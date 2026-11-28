@@ -99,7 +99,7 @@ body {
 .sub { font-size: 15px; color: #7d8a95; margin-top: 2px; white-space: nowrap; }
 
 /* ---- Section heading (not clickable) ---- */
-h2 { font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+h2 { font-size: 14px; letter-spacing: .16em; text-transform: uppercase;
      color: #64737f; margin: 16px 0 6px; font-weight: 700; }
 
 /* ---- Speed grid ---- */
@@ -136,8 +136,8 @@ h2 { font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
 
 /* ---- Setup ---- */
 .field { background: #fff; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
-.field label { display: block; font-size: 11px; letter-spacing: .13em;
-               text-transform: uppercase; color: #64737f; margin-bottom: 5px; }
+.field label { display: block; font-size: 13px; letter-spacing: .1em; font-weight: 700;
+               text-transform: uppercase; color: #3d4a55; margin-bottom: 6px; }
 .field input { -webkit-appearance: none; border: 1px solid #c3ccd4;
   border-radius: 5px; padding: 11px 10px; font-family: inherit; font-size: 21px;
   font-variant-numeric: tabular-nums; width: 62%; color: #16202a; background: #fbfcfd; }
@@ -152,6 +152,11 @@ h2 { font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
 .fmtbar div { height: 100%; width: 0; background: #2f6f99; transition: width .5s; }
 /* ---- calibration procedure (calib.h) ---- */
 .calp { clear: both; padding-top: 8px; }
+/* Calibration line: the three buttons stay on one line, the details small. */
+.view .calbtns { float: right; white-space: nowrap; }
+.view .calbtns button { float: none; margin-left: 6px; }
+#vCalib { font-size: 21px; }
+#vCalib small { display: block; margin: 2px 0 0; }
 .calp .act { font-size: 20px; font-weight: 700; color: #16202a; background: #fff3cd; border-left: 6px solid #e0a800;
   border-radius: 6px; padding: 10px 12px; margin: 8px 0; }
 .calp .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
@@ -167,6 +172,12 @@ h2 { font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
 .calp svg .pt { fill: var(--cal-pt); }
 .calp svg .eb { stroke: var(--cal-bar); stroke-width: 2; }
 .calp svg text { fill: var(--cal-axis); }
+/* Method comparison (TEMPORARY 2026-11-28) */
+.calp .row button.on { outline: 3px solid #16202a; }
+.calp .cmpin { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 15px; color: #64737f; margin: 8px 0; }
+.calp .cmpin input { width: 5.5em; font-size: 17px; padding: 6px; margin-left: 4px; }
+.calp .tw { overflow-x: auto; }
+.calp .tw table td, .calp .tw table th { white-space: nowrap; }
 .field .hint { font-size: 15px; color: #7d8a95; margin-top: 6px; clear: both;
                padding-top: 6px; line-height: 1.45; }
 /* ---- small icon in a tile label, here: zero ---- */
@@ -178,6 +189,9 @@ h2 { font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
 .lab .ico.busy { background: #2f6f99; color: #fff; }
 /* Utilization scale with marks 0, overload (2026-11-26), as at the end stop. */
 .uscale { position: relative; margin: 26px 0 18px; }
+/* Live graph of the cell (2026-11-28): utilization in % FS over the last 60 s, with the zones. */
+.cellg svg { display: block; width: 100%; height: 130px; }
+.cellg text { font-size: 11px; fill: #64737f; }
 .uscale .ml.up { top: -20px; }
 .uscale .tr { position: relative; height: 14px; border-radius: 4px; overflow: hidden; background: #e4e9ed; }
 .uscale .tr i { position: absolute; left: 0; top: 0; bottom: 0; background: #2f6f99; opacity: .75; }
@@ -551,14 +565,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
     <h2>Tire</h2>
     <div class="tiles">
-      <div class="tile half big"><div>
-        <div class="lab">Power loss</div>
-        <div class="val"><span id="pw">—</span><small>W</small></div>
-      </div></div>
-      <div class="tile half big"><div>
-        <div class="lab" id="crrLab">Crr</div>
-        <div class="val"><span id="crr">—</span></div>
-      </div></div>
+      <!-- Power loss and Crr removed from the manual page 2026-11-28: they need the zero and
+           the idle-loss curve of a run; live they only showed offsets. -->
       <div class="tile half" id="tileBar"><div>
         <div class="lab">Pressure <button type="button" class="ico" id="bAir" title="Sensor">i</button></div>
         <div class="val"><span id="bar">—</span><small>bar</small></div>
@@ -583,7 +591,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <div class="lab">Utilization</div>
         <div class="val"><span id="pct">—</span><small>%</small></div>
         <div class="sub" id="pctSub">—</div>
-        <div class="uscale" id="uScale"></div>
+      </div></div>
+      <div class="tile full"><div>
+        <div class="lab">Load cell, last 60 s</div>
+        <div id="cellGraph" class="cellg"></div>
       </div></div>
     </div>
 
@@ -687,11 +698,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
     <div class="field" id="fieldCalib">
       <label>Calibration</label>
-      <div class="view"><span id="vCalib">—</span>
-        <button type="button" id="eCalib">Calibrate</button>
-        <button type="button" id="eCalHist">History</button></div>
+      <div class="view"><span class="calbtns"><button type="button" id="eCalib">Calibrate</button><button type="button" id="eCalHist">History</button><button type="button" id="eCalCmp">Compare</button></span><span id="vCalib">—</span></div>
       <div class="calp" id="calPanel" hidden></div>
       <div class="calp" id="calHist" hidden></div>
+      <div class="calp" id="calCmp" hidden></div>
     </div>
 
     <h2>Drive direction</h2>
@@ -1065,6 +1075,169 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     x.onerror = function () { loadHist(media.slice(1)); };
     x.send();
   }
+  /* ---- Method comparison (TEMPORARY 2026-11-28, remove once a method is chosen) ----
+     A cable: arm lifted, stirrup on the Bowden cable, F = m g at the cell.
+     B drum:  arm locked to the rotor, weight on a thin string hanging tangentially from the
+              drum, T = m g (R + d/2).
+     Each reading is one 5 s mean of the calibration procedure (C0 / Cz / Cm, calib.h); the
+     page labels it with method, side and mass and keeps it in browser storage (CSV export).
+       Δcounts of a load = counts minus the mean of the zeros right before and after it
+       repeatability    = σ of Δcounts per (method, side, mass), % of Δcounts
+       A: k = m g / Δc [N/count], weighted line through the origin over all masses
+       B: m g (R + d/2) / Δc [Nm/count];  a_eff = B / k = the cell arm B implies
+     The firmware ignores the cmp= argument of /api/cmd; tools/fake_stand.py uses it. */
+  var cmpOpen = false, cmpM = "A", cmpSide = "+", cmpBusy = null, cmpData = [], CMPKEY = "vmrr-cmp-v1";
+  var CMPMASS = { A: [200, 500, 1000, 2000], B: [200, 500] };
+  try { cmpData = JSON.parse(localStorage.getItem(CMPKEY) || "[]") || []; } catch (e) { cmpData = []; }
+  var cmpIn = { dstr: "" };   /* arm and drum circumference come from the stand settings (j.arm, j.drumU) */
+  try { var ci = JSON.parse(localStorage.getItem(CMPKEY + "-in") || "{}"); for (var ck in cmpIn) if (ci[ck]) cmpIn[ck] = ci[ck]; } catch (e) {}
+  function cmpSave() {
+    try { localStorage.setItem(CMPKEY, JSON.stringify(cmpData)); localStorage.setItem(CMPKEY + "-in", JSON.stringify(cmpIn)); } catch (e) {}
+  }
+  function cmpNum(k) { var v = parseFloat(String(cmpIn[k]).replace(",", ".")); return isFinite(v) ? v : NaN; }
+  function cmpF(v, d) { return isFinite(v) ? de(v, d) : "—"; }
+  $("eCalCmp").onclick = function () {
+    cmpOpen = !cmpOpen; $("calCmp").hidden = !cmpOpen; $("eCalCmp").textContent = cmpOpen ? "Close" : "Compare";
+    if (!cmpOpen && lastJ && lastJ.calib && !cmpBusy) cmpSend("Cx");
+    cmpPaint(true); if (lastJ) paintCalib(lastJ);
+  };
+  function cmpSend(c) {
+    var x = new XMLHttpRequest();
+    x.open("POST", "/api/cmd?c=" + encodeURIComponent(c) + "&t=" + encodeURIComponent(lastUp) + "&cmp=" + encodeURIComponent(cmpM + (cmpM === "B" ? cmpSide : "")), true);
+    x.onload = function () { if (x.status >= 400 && cmpBusy) { cmpBusy = null; cmpMsg = "Rejected"; cmpPaint(true); } };
+    x.onerror = function () { if (cmpBusy) { cmpBusy = null; cmpMsg = "Send failed"; cmpPaint(true); } };
+    x.send();
+  }
+  var cmpMsg = "";
+  function cmpRead(g) {
+    if (cmpBusy) return;
+    if (cmpM === "B" && g > 0 && !(cmpNum("dstr") > 0)) { cmpMsg = "String Ø first"; cmpPaint(true); return; }
+    var k = lastJ && lastJ.calib, n0 = k && k.pts ? k.pts.length : 0;
+    var fresh = !k || n0 >= 16 || k.st === 3;          /* no session, full or evaluated: start anew */
+    cmpBusy = { g: g, seen: false, n0: fresh ? 0 : n0, t0: Date.now(), m: cmpM, side: cmpM === "B" ? cmpSide : "" };
+    cmpMsg = "";
+    cmpSend(fresh ? "C0" : g > 0 ? "Cm" + (g / 1000) : "Cz");
+    cmpPaint(true);
+  }
+  function cmpTick(j) {
+    if (!cmpBusy) return;
+    var k = j.calib;
+    if (k && k.st === 1) { cmpBusy.seen = true; cmpBusy.left = Math.max(0, Math.ceil((k.avgMs - k.ms) / 1000)); cmpPaint(true); return; }
+    if (cmpBusy.seen && k && k.pts && k.pts.length > cmpBusy.n0) {
+      var q = k.pts[k.pts.length - 1];
+      cmpData.push({ t: new Date().toISOString(), method: cmpBusy.m, side: cmpBusy.side, g: cmpBusy.g, counts: q[1], sigma: q[2], n: q[5] });
+      cmpBusy = null; cmpSave(); cmpPaint(true); return;
+    }
+    if (cmpBusy.seen || Date.now() - cmpBusy.t0 > 15000) { cmpBusy = null; cmpMsg = "No reading"; cmpPaint(true); }
+  }
+  function cmpDeltas() {
+    var out = [], i, j;
+    for (i = 0; i < cmpData.length; i++) {
+      var d = cmpData[i]; if (!(d.g > 0)) continue;
+      var zs = [];
+      for (j = i - 1; j >= 0; j--) { if (cmpData[j].method !== d.method || cmpData[j].side !== d.side) break; if (cmpData[j].g === 0) { zs.push(cmpData[j].counts); break; } }
+      for (j = i + 1; j < cmpData.length; j++) { if (cmpData[j].method !== d.method || cmpData[j].side !== d.side) break; if (cmpData[j].g === 0) { zs.push(cmpData[j].counts); break; } }
+      if (!zs.length) continue;
+      var z = (zs[0] + zs[zs.length - 1]) / 2;
+      out.push({ method: d.method, side: d.side, g: d.g, dc: Math.abs(d.counts - z), zd: zs.length === 2 ? zs[1] - zs[0] : NaN });
+    }
+    return out;
+  }
+  function cmpMsd(a) {
+    var n = a.length, m = 0, v = 0, i;
+    for (i = 0; i < n; i++) m += a[i] / n;
+    for (i = 0; i < n; i++) v += (a[i] - m) * (a[i] - m);
+    return { n: n, m: m, sd: n > 1 ? Math.sqrt(v / (n - 1)) : NaN };
+  }
+  function cmpEval() {
+    var ds = cmpDeltas(); if (!ds.length) return '<div class="hint">No load with a zero next to it</div>';
+    var gs = {}, key;
+    ds.forEach(function (d) { key = d.method + d.side + "|" + (10000 + d.g);
+      (gs[key] = gs[key] || { method: d.method, side: d.side, g: d.g, dc: [], zd: [] }).dc.push(d.dc); if (isFinite(d.zd)) gs[key].zd.push(d.zd); });
+    var U = lastJ && lastJ.drumU > 0 ? lastJ.drumU : NaN, arm = lastJ && lastJ.arm > 0 ? lastJ.arm : NaN;
+    var R = U / (2 * Math.PI), rs = R + (cmpNum("dstr") || 0) / 2000;
+    var rows = [], sx = 0, sxx = 0, B = [], relA = [], relB = [];
+    Object.keys(gs).sort().forEach(function (k2) {
+      var g = gs[k2], s = cmpMsd(g.dc), z = g.zd.length ? cmpMsd(g.zd) : null, F = g.g / 1000 * 9.80665, sem = s.sd / Math.sqrt(s.n);
+      var per = g.method === "A" ? F / s.m : F * rs / s.m;
+      rows.push([g.method + (g.side ? " " + g.side : ""), g.g + " g", s.n, cmpF(s.m, 0), cmpF(s.sd / s.m * 100, 3), cmpF(sem / s.m * 100, 3), z ? cmpF(z.m, 0) : "—"]);
+      (g.method === "A" ? relA : relB).push(s.sd / s.m);
+      if (g.method === "A") { var w = sem > 0 ? 1 / (sem * sem) : 1; sx += w * F * s.m; sxx += w * F * F; }
+      else B.push({ per: per, rel: sem / s.m, g: g.g, side: g.side });
+    });
+    var rms = function (a) { var v = 0, n = 0; a.forEach(function (x) { if (isFinite(x)) { v += x * x; n++; } }); return n ? Math.sqrt(v / n) * 100 : NaN; };
+    var sum = "Repeatability (σ of one reading) A <b>" + cmpF(rms(relA), 3) + " %</b> · B <b>" + cmpF(rms(relB), 3) + " %</b>";
+    var h = "", tab = tbl(["Group", "Mass", "n", "Δcounts", "σ %", "σ mean %", "Zero drift"], rows);
+    if (sxx > 0) {
+      var kA = sxx / sx;
+      sum += "<br>A: k <b>" + de(kA * 1e6, 4) + "</b> µN/count";
+      if (B.length) {
+        var br = [], wa = 0, wsum = 0, side = { "+": [], "−": [] };
+        B.forEach(function (b) { var a0 = b.per / kA, w0 = b.rel > 0 ? 1 / (b.rel * b.rel) : 1; wa += w0 * a0; wsum += w0; side[b.side].push(a0); });
+        var aM = wa / wsum, sp = side["+"].length && side["−"].length
+          ? (side["+"].reduce(function (x, y) { return x + y; }, 0) / side["+"].length - side["−"].reduce(function (x, y) { return x + y; }, 0) / side["−"].length) / aM * 100 : NaN;
+        sum += "<br>B: cell arm <b>" + cmpF(aM * 1000, 2) + " mm</b> against " + cmpF(arm * 1000, 1) + " mm set: <b>"
+             + (aM >= arm ? "+" : "") + cmpF((aM / arm - 1) * 100, 2) + " %</b>" + (isFinite(sp) ? " · sides + − " + (sp >= 0 ? "+" : "") + cmpF(sp, 2) + " %" : "");
+        B.forEach(function (b) { var a = b.per / kA;
+          br.push([b.side + " " + b.g + " g", de(b.per * 1e6, 4), cmpF(a * 1000, 2), isFinite(arm) ? (a >= arm ? "+" : "") + cmpF((a / arm - 1) * 100, 2) + " %" : "—", cmpF(b.rel * 100, 2) + " %"]); });
+        h += tbl(["B", "µNm/count", "a_eff mm", "vs arm", "±1σ"], br);
+        h += '<div class="hint">a_eff: cell arm B implies with k from A. Shunt by bearing friction: a_eff too large, falling with the load, + and − apart.</div>';
+      }
+    } else if (B.length) h += '<div class="hint">A readings needed for a_eff</div>';
+    return '<div class="res">' + sum + "</div>" + tab + h;
+  }
+  function cmpPaint(force) {
+    if (!cmpOpen) return;
+    var h = '<div class="row">' + '<button type="button" data-k="mA" class="' + (cmpM === "A" ? "on" : "plain") + '">A cable</button>'
+      + '<button type="button" data-k="mB" class="' + (cmpM === "B" ? "on" : "plain") + '">B drum</button>';
+    if (cmpM === "B") h += '</div><div class="row"><button type="button" data-k="s+" class="' + (cmpSide === "+" ? "on" : "plain") + '">Side +</button>'
+      + '<button type="button" data-k="s-" class="' + (cmpSide === "−" ? "on" : "plain") + '">Side −</button>';
+    h += "</div>";
+    h += '<div class="act">' + (cmpBusy ? "Hands off" + (cmpBusy.seen ? " · " + cmpBusy.left + " s" : "")
+      : cmpMsg ? esc(cmpMsg) : cmpM === "A" ? "Arm lifted · re-hang each time" : "Arm locked · tap drum each time") + "</div>";
+    h += '<div class="row"><button type="button" data-g="0"' + (cmpBusy ? " disabled" : "") + ">Zero</button>";
+    CMPMASS[cmpM].forEach(function (g) { h += '<button type="button" data-g="' + g + '"' + (cmpBusy ? " disabled" : "") + ">" + (g >= 1000 ? g / 1000 + " kg" : g + " g") + "</button>"; });
+    h += "</div>";
+    h += '<div class="cmpin"><label>String Ø mm<input data-i="dstr" inputmode="decimal" placeholder="measure" value="' + esc(cmpIn.dstr) + '"></label>'
+      + "<span>arm " + (lastJ && lastJ.arm ? de(lastJ.arm * 1000, 1) : "—") + " mm · drum U " + (lastJ && lastJ.drumU ? de(lastJ.drumU * 1000, 1) : "—") + " mm (settings)</span></div>";
+    h += '<div id="cmpRes">' + cmpEval() + "</div>";
+    var rows = [];
+    for (var i = cmpData.length - 1; i >= 0 && rows.length < 30; i--) { var d = cmpData[i];
+      rows.push([i + 1, d.t.slice(11, 19), d.method + " " + d.side, d.g ? d.g + " g" : "zero", cmpF(d.counts, 0), cmpF(d.sigma, 0)]); }
+    if (rows.length) h += tbl(["#", "Time", "Method", "Load", "Counts", "σ"], rows);
+    h += '<div class="row"><button type="button" class="plain" data-k="undo"' + (cmpData.length ? "" : " disabled") + '>Undo last</button>'
+      + '<button type="button" class="plain" data-k="csv"' + (cmpData.length ? "" : " disabled") + '>CSV</button>'
+      + '<button type="button" class="plain" data-k="clr"' + (cmpData.length ? "" : " disabled") + ">" + (cmpSure ? "Sure?" : "Clear all") + "</button></div>";
+    var p = $("calCmp");
+    if (force || p.getAttribute("data-h") !== h) {
+      if (p.contains(document.activeElement) && document.activeElement.tagName === "INPUT") { $("cmpRes").innerHTML = cmpEval(); return; }
+      p.innerHTML = h; p.setAttribute("data-h", h);
+    }
+  }
+  var cmpSure = false;
+  $("calCmp").onclick = function (e) {
+    var b = e.target.closest ? e.target.closest("button") : null; if (!b || b.disabled) return;
+    var g = b.getAttribute("data-g"), k = b.getAttribute("data-k");
+    if (g !== null) { cmpRead(+g); return; }
+    if (k !== "clr") cmpSure = false;
+    if (k === "mA" || k === "mB") cmpM = k.charAt(1);
+    else if (k === "s+") cmpSide = "+"; else if (k === "s-") cmpSide = "−";
+    else if (k === "undo") { cmpData.pop(); cmpSave(); }
+    else if (k === "clr") { if (cmpSure) { cmpData = []; cmpSave(); cmpSure = false; } else cmpSure = true; }
+    else if (k === "csv") {
+      var t = "# arm_mm=" + (lastJ ? lastJ.arm * 1000 : "") + " circ_mm=" + (lastJ ? lastJ.drumU * 1000 : "") + " string_mm=" + cmpIn.dstr + "\ntime,method,side,mass_g,counts,sigma,n\n";
+      cmpData.forEach(function (d) { t += [d.t, d.method, d.side, d.g, d.counts, d.sigma, d.n].join(",") + "\n"; });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([t], { type: "text/csv" }));
+      a.download = "calib-compare-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".csv";
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    cmpMsg = ""; cmpPaint(true);
+  };
+  $("calCmp").oninput = function (e) {
+    var k = e.target.getAttribute && e.target.getAttribute("data-i"); if (!k) return;
+    cmpIn[k] = e.target.value; cmpSave(); $("cmpRes").innerHTML = cmpEval();
+  };
   function parseBook(t) {
     var ls = t.split("\n"), head = null, out = [], i, c, r;
     for (i = 0; i < ls.length; i++) {
@@ -1103,8 +1276,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     s += "</svg>";
     var rows = [];
     for (i = h.length - 1; i >= 0 && rows.length < 12; i--)
-      rows.push([esc(h[i].t), esc(h[i].m), h[i].f.toExponential(4), (d[i] >= 0 ? "+" : "") + de(d[i], 2), esc(h[i].lin) + (h[i].linFs ? " FS" : ""), esc(h[i].kg)]);
-    s += tbl(["Time", "Method", "N/count", "%", "Lin. %", "Max kg"], rows);
+      rows.push([esc(h[i].t), esc(h[i].m), de(h[i].f * 1e6, 3), (d[i] >= 0 ? "+" : "") + de(d[i], 2), esc(h[i].lin) + (h[i].linFs ? " FS" : ""), esc(h[i].kg)]);
+    s += tbl(["Time", "Method", "µN/count", "%", "Lin. %", "Max kg"], rows);
     $("calHist").innerHTML = s;
   }
   function calBtn(label, cmd, cls, dis) { return '<button type="button" class="' + (cls || "") + '" data-c="' + esc(cmd) + '"' + (dis ? " disabled" : "") + '>' + label + '</button>'; }
@@ -1156,12 +1329,62 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     h += '<text x="' + (W - R) + '" y="' + (y0 + H2 + 14) + '" text-anchor="end">bar ±2σ</text>';
     return h + "</svg>";
   }
+  /* Live graph of the cell: ABSOLUTE % FS (zero + arm preload j.preN), last
+     CG_SPAN_S seconds, zones as the bar: green measuring range, orange the firmware's force
+     limit up to full scale, yellow end-stop band, red above. Lets the end stop be checked by
+     hand (push the arm, watch the peak) -- the run's end-stop step was dropped 2026-11-28. */
+  var cgPts = [], CG_SPAN_S = 60;
+  /* Display smoothing of the cell (2026-11-28): adaptive low-pass ("1€ filter", Casiez et al.
+     2012). The corner frequency rises with the rate of change: a real load step goes through
+     at once, the small swinging and noise at rest are swallowed. Plus a hysteresis of half a
+     gram so the last digit does not flicker. Only for the number; measurement untouched. */
+  var csX = null, csD = 0, csT = 0, csShown = null;
+  var CS_MIN_HZ = 0.3, CS_BETA = 40, CS_D_HZ = 1.0, CS_HYST_KG = 0.0005;
+  function cellSmooth(x) {
+    if (x === null || x === undefined || !isFinite(x)) { csX = null; csShown = null; return null; }
+    var t = Date.now() / 1000;
+    if (csX === null || t - csT > 3) { csX = x; csD = 0; csT = t; csShown = x; return x; }
+    var dt = Math.max(0.02, t - csT); csT = t;
+    var a = function (hz) { var tau = 1 / (2 * Math.PI * hz); return 1 / (1 + tau / dt); };
+    csD += a(CS_D_HZ) * ((x - csX) / dt - csD);                 /* smoothed rate of change, kg/s */
+    csX += a(CS_MIN_HZ + CS_BETA * Math.abs(csD)) * (x - csX);
+    if (csShown === null || Math.abs(csX - csShown) > CS_HYST_KG) csShown = csX;
+    return csShown;
+  }
+  function cellGraph(j, pct, mg0, mg1, ovP, sMin, sMax, usc, preP) {
+    var now = Date.now() / 1000, i;
+    if (pct !== null && pct !== undefined && isFinite(pct)) cgPts.push([now, pct]);
+    while (cgPts.length && cgPts[0][0] < now - CG_SPAN_S) cgPts.shift();
+    var el = $("cellGraph"); if (!el || el.offsetParent === null) return;
+    var W = Math.max(300, el.clientWidth || 600), H = 130, L = 36, R = 6, T = 6, B = 18;
+    var lo = -10, hi = usc;
+    var fy = function (v) { return T + (H - T - B) * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)); };
+    var fx = function (t) { return L + (W - L - R) * (1 - (now - t) / CG_SPAN_S); };
+    var band = function (a, b, c) { return b > a ? '<rect x="' + L + '" width="' + (W - L - R) + '" y="' + fy(b) + '" height="' + (fy(a) - fy(b)) + '" fill="' + c + '"/>' : ""; };
+    var h = '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="Load cell">'
+      + '<rect x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="#eef2f5"/>'
+      + band(mg0, mg1, "#cfe6d2") + band(ovP, 100, "#f5c99a") + band(sMin, sMax, "#f1dfa3") + band(sMax, hi, "#f0b8b2");
+    if (preP > 0) { var yp = fy(preP); h += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yp + '" y2="' + yp + '" stroke="#7d8a95" stroke-dasharray="4 3"/><text x="' + (L + 4) + '" y="' + (yp - 3) + '">arm preload</text>'; }
+    [0, 50, 100, sMax].forEach(function (v) { var y = fy(v);
+      h += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="' + (v === 100 ? "#16202a" : "#c3ccd4") + '" stroke-width="1"/>'
+        + '<text x="' + (L - 4) + '" y="' + (y + 4) + '" text-anchor="end">' + v + "%</text>"; });
+    var pk = null, pl = "";
+    for (i = 0; i < cgPts.length; i++) { pl += (i ? " " : "") + fx(cgPts[i][0]).toFixed(1) + "," + fy(cgPts[i][1]).toFixed(1); if (pk === null || cgPts[i][1] > pk) pk = cgPts[i][1]; }
+    if (pl) h += '<polyline points="' + pl + '" fill="none" stroke="' + (pk > sMax ? "#c0392b" : "#2f6f99") + '" stroke-width="2"/>';
+    if (pk !== null) h += '<text x="' + (W - R - 4) + '" y="' + (T + 14) + '" text-anchor="end" style="font-weight:700;fill:#16202a">peak ' + de(pk, 0) + " %</text>";
+    h += '<text x="' + L + '" y="' + (H - 4) + '">−' + CG_SPAN_S + ' s</text><text x="' + (W - R) + '" y="' + (H - 4) + '" text-anchor="end">now</text></svg>';
+    el.innerHTML = h;
+  }
   function paintCalib(j) {
-    $("vCalib").innerHTML = (j.calV > 0 ? mark("good") : j.calV === 0 ? mark("warn") : mark("bad")) + esc(j.calWhy || "—");
+    /* "26.680 µN/count · 2026-11-28 10:42, direct": the factor large, the rest small below */
+    var cw = String(j.calWhy || "—"), cs = cw.search(/ · |, /);
+    $("vCalib").innerHTML = (j.calV > 0 ? mark("good") : j.calV === 0 ? mark("warn") : mark("bad"))
+      + (cs > 0 ? esc(cw.slice(0, cs).replace(" µN/count", "")) + ' <small style="display:inline">µN/count</small><small>' + esc(cw.slice(cs).replace(/^ · |^, /, "")) + "</small>" : esc(cw));
     var k = j.calib || null;
     $("eCalib").textContent = calOpen && !k ? "Close" : "Calibrate";
     $("eCalib").hidden = !!k;
-    var p = $("calPanel"); p.hidden = !(calOpen || k);
+    cmpTick(j);
+    var p = $("calPanel"); p.hidden = !(calOpen || k) || cmpOpen;
     if (p.hidden) return;
     var h = "", i, rows = [];
     if (k && k.pts.length) {
@@ -1181,7 +1404,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       var loads = 0; for (i = 0; i < k.pts.length; i++) if (k.pts[i][0] > 0) loads++;
       if (k.st === 3) {
         var d = (k.npc / k.old - 1) * 100;
-        h += '<div class="res">Factor <b>' + k.npc.toExponential(4) + "</b> N/count" + (k.old > 0 ? " (" + (d >= 0 ? "+" : "") + de(d, 2) + " %)" : "")
+        h += '<div class="res">Factor <b>' + de(k.npc * 1e6, 4) + "</b> µN/count" + (k.old > 0 ? " (" + (d >= 0 ? "+" : "") + de(d, 2) + " %)" : "")
            + "<br>Linearity <b>" + de(k.linLoad, 3) + " %</b> of load · " + de(k.lin, 3) + " % FS"
            + "<br>Hysteresis " + (k.hyst === null ? "—" : de(k.hyst, 3) + " % FS")
            + " · zero return " + (k.zero === null ? "—" : de(k.zero, 3) + " % FS") + "</div>" + calSvg(k);
@@ -1369,7 +1592,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   var runOpen = false, runBusy = false, runStep = -1, runSub = -1, runShown = null;
   var RUN_STEPS = [
     ["A", "Create run"], ["A", "Visual check, e-stop"], ["A", "System check"],
-    ["A", "Zero, wheel lifted"], ["A", "Check weight, end stop"], ["A", "No-load + wheel coast-down"], ["A", "Wheel model"],
+    ["A", "Zero, wheel lifted"], ["", "End stop (dropped 2026-11-28)"], ["A", "No-load + wheel coast-down"], ["A", "Wheel model"],
     ["A", "Wheel down, load"], ["B", "Warm-up"], ["B", "Reference + plateaus"],
     ["B", "Reference after"], ["B", "Stop"], ["C", "Zero, after-run"]
   ];
@@ -2211,17 +2434,19 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("runBack").hidden = !r.back;
     $("runCancel").hidden = (s === 14 || s === 99 || s === 0);
     /* Step list */
-    var html = { A: "", B: "", C: "" }, now = (s === 99) ? -1 : s;
+    var html = { A: "", B: "", C: "" }, now = (s === 99) ? -1 : s, shown;
     /* Map warnings to steps: a finished step with a warning turns orange. */
     var WSTEP = { W07: 1, W13: 4, W01: 5, W10: 5, W16: 5, W17: 5, W21: 5, W22: 5, W02: 6, W12: 6, W08: 6, W09: 7, W11: 9, W03: 10, W04: 11, W05: 13, W14: 13 };
     var wsteps = {}, wl = r.warn || [];
     for (i = 0; i < wl.length; i++) { var ws = WSTEP[wl[i].substr(0, 3)]; if (ws) wsteps[ws] = true; }
-    for (i = 0; i < RUN_STEPS.length; i++) {
+    for (i = 0, shown = 0; i < RUN_STEPS.length; i++) {
       var n = i + 1, cls = "";
+      if (!RUN_STEPS[i][0]) continue;   /* step dropped from the run, number kept in the firmware */
+      shown++;
       if (s === 99) cls = (n < runAbortStep) ? "done" : (n === runAbortStep ? "bad" : "");
       else cls = (n < now || s === 14) ? "done" : (n === now ? "now" : "");
       if (cls === "done" && wsteps[n]) cls = "done warn";
-      html[RUN_STEPS[i][0]] += '<li class="' + cls + '">' + n + " · " + RUN_STEPS[i][1] + "</li>";
+      html[RUN_STEPS[i][0]] += '<li class="' + cls + '">' + shown + " · " + RUN_STEPS[i][1] + "</li>";
     }
     /* Rebuild the lists only when the step changes -- innerHTML would throw away
        the work panel inside them along with inputs and keyboard focus. Then hang
@@ -2331,17 +2556,18 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("pct").className = "val" + (calOk ? "" : " dim");
     var busyV = j.taring ? "&lt;tare&gt;" : "";
     if (busyV) { $("kg").innerHTML = $("pct").innerHTML = '<span class="busyv">' + busyV + '</span>'; }
-    else { show("kg", j.kg, 3); show("pct", j.pct, 1); }
-    show("pw",  j.pw,  1);
-    show("crr", j.crr, 4);
-    $("crrLab").innerHTML = j.corr ? "Crr" : "Crr raw";
+    else {   /* smoothed for reading (cellSmooth), absolute incl. arm preload; the graph keeps the raw values */
+      var kgS = cellSmooth(j.kg);
+      show("kg", kgS, 3);
+      show("pct", kgS === null ? null : kgS * 9.80665 / j.fsN * 100 + (j.preN > 0 && j.fsN > 0 ? j.preN / j.fsN * 100 : 0), 1);
+    }
     /* Peak-to-peak in the same 0.5 s window that is averaged. Tells how calm the
        mean really is -- a clean value and a mean over wild jitter would
        otherwise look the same. */
     $("ppSub").innerHTML = calOk
       ? ("± " + de(j.ripple * j.npc / 9.80665 * 1000 / 2, 0) + " g · mean 0.5 s")
       : (j.counts + " counts raw");
-    $("pctSub").innerHTML = calOk ? ("of " + de(j.fsN / 9.80665, 2) + " kg")
+    $("pctSub").innerHTML = calOk ? ("of " + de(j.fsN / 9.80665, 2) + " kg" + (j.preN > 0 ? " · incl. arm " + de(j.preN / 9.80665, 1) + " kg" : ""))
                                 : "not calibrated";
     /* Scale 0 ... end-stop bar end (2026-11-26), zones as at the end stop:
        green  measuring range of the torque signal (config.h MEAS_TORQUE_*)
@@ -2351,16 +2577,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var pc = function (n) { return j.fsN > 0 ? n / j.fsN * 100 : 0; };
     var ovP = j.maxN > 0 ? pc(j.maxN) : 100;
     var sMin = j.stopMin || 100, sMax = j.stopMax || 140, usc = j.stopBar || 160;
-    var up = function (v) { return Math.max(0, Math.min(100, v / usc * 100)); };
     var mg0 = j.arm > 0 && j.mMin ? pc(j.mMin / j.arm) : 0, mg1 = j.arm > 0 && j.mMax ? pc(j.mMax / j.arm) : 0;
-    var uNow = calOk && j.pct !== null && j.pct !== undefined && !j.taring ? j.pct : 0, nogo = uNow > sMax;
-    var zone = function (a, b, c) { return b > a ? '<b style="left:' + up(a) + '%;width:' + (up(b) - up(a)) + '%;background:' + c + '"></b>' : ''; };
-    $("uScale").innerHTML = '<div class="tr"' + (nogo ? ' style="background:#e8a49c"' : '') + '>'
-      + (nogo ? '' : zone(mg0, mg1, "#cfe6d2") + zone(ovP, sMin, "#f5c99a") + zone(sMin, sMax, "#f1dfa3") + zone(sMax, usc, "#f0b8b2"))
-      + '<i style="width:' + up(uNow) + '%' + (nogo ? ';background:#c0392b;opacity:1' : '') + '"></i></div>'
-      + '<span class="mk" style="left:0;margin-left:0"></span><span class="ml l" style="left:0">0</span>'
-      + '<span class="mk over" style="left:' + up(ovP) + '%"></span><span class="ml" style="left:' + up(ovP) + '%">overload ' + de(ovP, 0) + ' %</span>'
-      + '<span class="mk" style="left:' + up(100) + '%;width:1px;background:#64737f"></span>';
+    /* Absolute cell load (2026-11-28): the zero hides the arm's preload (j.preN, 1 kg), the
+       limits act on the real load. The measuring range sits on top of the preload. */
+    var preP = j.preN > 0 ? pc(j.preN) : 0;
+    mg0 += preP; mg1 += preP;
+    /* the utilization bar went 2026-11-28: the live graph below shows the same zones */
+
+    cellGraph(j, calOk ? (j.taring || j.pct === null ? null : j.pct + preP) : null, mg0, mg1, ovP, sMin, sMax, usc, preP);
 
     /* Drive */
     show("imot", j.link ? j.imot : null, 2);

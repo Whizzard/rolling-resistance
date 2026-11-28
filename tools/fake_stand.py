@@ -140,13 +140,13 @@ class Stand:
             "uWheelN": 10, "uWheelMin": 10, "plateaus": self.set["plateaus"], "phase": "SETTLE" if v > 0.5 and not steady else ("POINT" if steady else "IDLE"),
             "run": 0, "plateau": 0, "sfault": "", "load": self.set["load_n"], "motorOpen": False, "estop": False,
             "drumU": self.set["drum_u"], "arm": self.set["arm"], "npc": self.set["npc"],
-            "vmax": 100, "vmin": 10, "step": 5, "fsN": 49.03, "maxN": 45, "mMin": 0.5, "mMax": 1.4, "stopMin": 100, "stopMax": 140, "stopBar": 160,
+            "vmax": 100, "vmin": 10, "step": 5, "fsN": 49.03, "preN": 9.81, "tared": True, "maxN": 45, "mMin": 0.5, "mMax": 1.4, "stopMin": 100, "stopMax": 140, "stopBar": 160,
             "rs": self.run.step if self.run.step else 0, "build": "fake", "mRad": self.set["m_wheel"],
             "sto": {"sd": self.sd, "sdPct": sd_pct, "sdMB": 30436, "sdFmt": bool(self.sd_fmt_until), "sdFmtRes": "" if self.sd_fmt_until else self.sd_fmt_res, "sdFmtN": self.sd_fmt_n, "sdFs": "FAT32" if self.sd in (1, 2) else "", "flFs": "LittleFS", "fl": self.fl,
                     "flPct": 2, "flMB": 3, "flFmt": False, "rec": self.rec, "recMan": self.rec_man,
                     "recOn": "sd", "recKB": int(self.rec_kb), "recPend": 3, "recDrop": 0},
             "chg": self.chg,
-            "calV": 1, "calWhy": f"{self.set['npc']:.4g} N/count \u00b7 direct (FAKE)",
+            "calV": 1, "calWhy": f"{self.set['npc'] * 1e6:.3f} \u00b5N/count \u00b7 direct (FAKE)",
         })
         c = self.cal_json()
         if c:
@@ -155,9 +155,21 @@ class Stand:
 
     # ---- calibration procedure as calib.cpp: direct at the cell, F = m g
     def cal_counts(self, kg):
-        """Fake cell: slight nonlinearity (-0.02 % of load per kg) plus noise."""
+        """Fake cell: slight nonlinearity (-0.02 % of load per kg) plus noise.
+        Method comparison (cmp= of /api/cmd, web UI Setup -> Compare): "A" cable as above
+        plus re-hang scatter; "B+" / "B-" weight on a string at the drum, arm locked: the
+        arm's own weight preloads the cell, the string torque adds (+) or relieves (-), and
+        bearing friction holds back a random 0.002-0.012 Nm (FAKE shunt)."""
+        k = 0.00002690
+        mode = getattr(self, "cmp_mode", "")
+        if mode.startswith("B"):
+            pre = 81234 + 20.0 / k                                   # arm preload 20 N (FAKE)
+            if kg <= 0:
+                return pre + random.gauss(0, 30)
+            t = kg * 9.80665 * (R_DRUM + 0.00025) - random.uniform(0.002, 0.012)
+            return pre + (1 if mode == "B+" else -1) * t / ARM / k + random.gauss(0, 30)
         f = kg * 9.80665
-        return 81234 + f / 0.00002690 * (1 - 0.0002 * kg) + random.gauss(0, 1.5)
+        return 81234 + f / k * (1 - 0.0002 * kg) * (1 + random.gauss(0, 0.0001)) + random.gauss(0, 1.5)
 
     def cal_json(self):
         k = self.cal
@@ -333,6 +345,8 @@ class Run:
             if e >= 4:
                 if sub == 1:
                     self.tare_sigma = 0.012
+                    S.stamp("tare")
+                    self.go(6)   # no quarter-turn check since 2026-11-28 (run.cpp)
                 else:
                     self.tare_chk = round(random.gauss(0.04, 0.03), 3)
                     S.stamp("tare")
@@ -530,12 +544,10 @@ class Run:
             self.go(3, 1)
         elif st == 3 and sub == 1:
             self.go(4)
-        elif st == 4 and (sub == 0 or (sub == 2 and getattr(self, "turn_ready", False))):
-            self.turn_deg, self.turn_ready = 0, False
+        elif st == 4 and sub == 0:
             self.next_sub()
         elif st == 4 and sub == 4:
-            self.stop_peak = None
-            self.go(5, 0)
+            self.go(6)   # end-stop step dropped 2026-11-28 (run.cpp)
         elif st == 5 and sub == 0:
             self.go(5, 4)
         elif st == 5 and sub == 5:
@@ -702,6 +714,7 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/cmd":
             c = parse_qs(u.query).get("c", [""])[0]
             with LOCK:
+                STAND.cmp_mode = parse_qs(u.query).get("cmp", [""])[0].replace("\u2212", "-")
                 code, msg = STAND.cmd(c)
             print("cmd", c, code)
             return self.out(code, msg, "text/plain")

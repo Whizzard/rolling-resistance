@@ -120,7 +120,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 | B0 | Before switching on | 5 min |
 | B1 | Insert wheel, set geometry | 10 min |
 | B2 | Prepare tire | 5 min |
-| B3 | Static tare `t`, wheel lifted, cross-reading after a quarter turn | 2 min |
+| B3 | Static tare `t`, wheel lifted | 1 min |
 | B4 | Pre-run baseline `b`, wheel lifted | 15 min |
 | B5 | Warm-up, wheel lowered | 30 min |
 | B6 | Measurement run: reference 28.8 → plateaus → reference 28.8 | 10 min |
@@ -166,8 +166,9 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 
 1. **Lift the wheel.** Nudge the drum by hand, let it settle, stationary. (20)
 2. `t`. `TARE_SAMPLES` = 80 samples, 1 s at full rate; with a browser polling, 2 to 4 s.
-3. Turn the drum a **quarter turn** further, let it settle: the display must stay at zero
-   (< 0.25 N on F_roll; up to 0.1 N of standstill cogging is normal and cancels in Crr). Otherwise something is holding the rotor.
+3. *(Dropped 2026-11-28: the quarter-turn cross-reading. The cogging offset it showed, up to
+   0.1 N on F_roll, cancels in Crr because idle-loss curve and measurement share the zero; drift
+   is caught by the zero check after the run, W14.)*
 4. Repeat after **every** mechanical intervention, including after changing the outrigger
    height or rerouting a cable.
 

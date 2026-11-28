@@ -147,7 +147,7 @@ void checkFaults() {
   // Short; the user interface shows the text as it is.
   if (torque::isSaturated())        reason = "FAULT: load cell saturated";
   else if (!torque::isResponding()) reason = "FAULT: HX711 not responding";
-  else if (isCalibrated() && fabsf(torque::newtons()) > MAX_FORCE_N)
+  else if (isCalibrated() && fabsf(torque::newtons() + CELL_PRELOAD_N) > MAX_FORCE_N)   // absolute cell load (2026-11-28)
                                     reason = "FAULT: force limit";
   else if (revsrc::revPerSec() * 60.0f > MAX_DRUM_RPM)
                                     reason = "FAULT: speed limit";

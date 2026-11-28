@@ -10,6 +10,14 @@ Days with only design or documentation work are left out.
 
 ## 2026-11-28
 
+**Spin zero tried and judged bad; acceleration raised.** Zero by spinning the drum at 10 km/h
+forwards and backwards (test build, console `Z`): the crawl swung 9.2–13.3 km/h, the cell
+reading was dominated by the drum's inertia (counts 108k–413k at "constant" speed), the
+reversal failed (drum springs back after braking); revolution spread 0.06 Nm. Speed control:
+the duty may now fall fast down to the no-load duty, the ramp lead is 2.3 km/h; 1 → 27.3 km/h
+in 14.6 s instead of 19.4 s, peak 73 % FS at the cell, overshoot still +1.0 km/h at 28.8.
+Source: [../data/2026-11-28-speedctl/README](../data/2026-11-28-speedctl/README.md) (uncommitted).
+
 **Calibration moved to the cell itself** (builder's decision). The arm is lifted off the
 Bowden cable, a stirrup on the cable carries 200, 500, 1000 and 2000 g; F = m g, a straight
 line over all readings, linearity in % of load with a graphic. The check weight left the

@@ -283,11 +283,11 @@ void service() {
 int8_t validity(char* why, size_t n) {
   const settings::CalRecord& r = settings::calRecord();
   if (!settings::calibrated()) { snprintf(why, n, "not calibrated: Setup → Calibrate"); return -1; }
-  if (r.ver == 0) { snprintf(why, n, "%.4g N/count, conditions unknown (no calibration record): calibrate in Setup", settings::loadcellNPerCount()); return 0; }
-  if (r.ver == 1) { snprintf(why, n, "%.4g N/count, lever calibration (before 2026-11-28): recalibrate directly", settings::loadcellNPerCount()); return 0; }
+  if (r.ver == 0) { snprintf(why, n, "%.3f µN/count, conditions unknown (no calibration record): calibrate in Setup", settings::loadcellNPerCount() * 1e6f); return 0; }
+  if (r.ver == 1) { snprintf(why, n, "%.3f µN/count, lever calibration (before 2026-11-28): recalibrate directly", settings::loadcellNPerCount() * 1e6f); return 0; }
   char t[24]; calc::fmtTime(r.epoch, t, sizeof(t), true);
   if (r.sps != HX711_RATE_SPS || r.gainPulses != HX711_GAIN_PULSES) { snprintf(why, n, "HX711 now %u SPS / gain %u, calibrated at %u / %u: recalibrate", (unsigned)HX711_RATE_SPS, (unsigned)HX711_GAIN_PULSES, (unsigned)r.sps, (unsigned)r.gainPulses); return -1; }
-  snprintf(why, n, "%.4g N/count · %s, %s", r.npc, t, r.method);
+  snprintf(why, n, "%.3f µN/count · %s, %s", r.npc * 1e6f, t, r.method);
   return 1;
 }
 

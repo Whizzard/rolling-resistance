@@ -29,6 +29,9 @@ namespace run {
 namespace {
 
 // ------------------------------------------------------------- Steps
+// S_CTRL (load-cell end stop, before that the check weight) is no longer entered since
+// 2026-11-28 (builder): the end stop is checked on the live graph of the Manual page.
+// The number stays so the step numbers in UI and protocols do not shift.
 enum Step : uint8_t { S_OFF = 0, S_META = 1, S_VISUAL, S_CHECKS, S_TARE, S_CTRL, S_BASE,
                       S_WHEEL, S_READY, S_WARMUP, S_PLATEAUS, S_ANCHOR, S_STOP, S_POST,
                       S_REPORT, S_ABORT = 99 };
@@ -490,13 +493,6 @@ void writeMd(Print& o) {
   }
   o.print("| Zeroing, wheel lifted | ok | tare "); if (g_r.tareTaken) o.print(g_r.tareRaw); else o.print("—");
   o.print(" counts · peak-to-peak "); o.print(g_r.tarePp); o.print(" counts ("); pf(o, countsToFrollN(g_r.tarePp), 4); o.print(" N) · noise σ = "); pf(o, countsToFrollN(g_r.tareSigma), 4); o.print(" N on F_roll ("); pf(o, g_r.tareSigma, 0); o.println(" counts) |");
-  o.print("| Zero check after turning | "); o.print(isnan(g_r.tareCheckN) ? "not done" : (g_r.tareCheckOk ? "ok" : "DEVIATION (W13)"));
-  o.print(" | "); if (!isnan(g_r.tareCheckN)) { pf(o, g_r.tareCheckN, 3); o.print(" N on F_roll, limit "); o.print(RUN_ZERO_LIMIT_N, 2); o.print(" N"); } o.println(" |");
-  o.print("| Load cell end stop | "); o.print(g_r.stopSkipped || isnan(g_r.stopPeakPct) ? "skipped" : ((g_r.stopPeakPct >= RUN_STOP_MIN_PCT && g_r.stopPeakPct <= RUN_STOP_MAX_PCT) ? "ok" : "OUTSIDE (W16)"));
-  o.print(" | "); if (!isnan(g_r.stopPeakPct)) { o.print("peak "); pf(o, g_r.stopPeakPct, 0); o.print(" % FS, target "); o.print(RUN_STOP_MIN_PCT, 0); o.print(" to "); o.print(RUN_STOP_MAX_PCT, 0); o.print(" %"); } else o.print("W17"); o.println(" |");   // print, not printf: one %
-  o.print("| Zero after end stop | ");
-  if (isnan(g_r.stopZeroN)) o.print("not read | |\n");
-  else { o.print(fabsf(g_r.stopZeroN) <= RUN_ZERO_LIMIT_N ? "ok" : "SHIFTED (W21)"); o.print(" | "); pf(o, g_r.stopZeroN, 3); o.print(" N on F_roll, limit "); pf(o, RUN_ZERO_LIMIT_N, 2); o.println(" N |"); }
   o.print("| Zero point after the run | "); o.print(isnan(g_r.zeroEndN) ? "not checked" : (fabsf(g_r.zeroEndN) <= RUN_ZERO_LIMIT_N ? "ok" : "DRIFT (W14)"));
   o.print(" | "); if (!isnan(g_r.zeroEndN)) { pf(o, g_r.zeroEndN, 3); o.print(" N on F_roll"); } o.println(" |");
   o.println();
@@ -846,7 +842,7 @@ void onOk() {
     case S_TARE:
       if (g_sub == 0) { state::startTare(); sub(1); }                 // wheel lifted -> zero by hand at rest
       else if (g_sub == 2 && (isnan(g_r.turnDeg) || g_r.turnReady)) { torque::sampleBegin(); sub(3); }   // turned, still -> measure
-      else if (g_sub == 4) { g_r.stopPeakPct = NAN; go(S_CTRL, 0); }   // result -> end stop
+      else if (g_sub == 4) { go(S_BASE); }   // result -> idle-loss model (end stop dropped 2026-11-28)
       break;
     case S_CTRL:
       // Since 2026-11-28 without the check weight (calibration is a Setup procedure, calib.h):
@@ -885,8 +881,8 @@ void onAlt() {
   switch (g_step) {
     case S_TARE:
       // Zero point already set since boot (tare at start-up or by hand): adopt it.
-      if (g_sub == 0 && !isnan(torque::tareSigma())) { warn("W20", "Zeroing skipped: existing zero point %ld counts, angle check missing", torque::tareOffset()); g_r.stopPeakPct = NAN; go(S_CTRL, 0); }
-      if (g_sub == 4) { warn("W13", "Zero point depends on angle: %.3f N on F_roll, continued anyway", g_r.tareCheckN); g_r.stopPeakPct = NAN; go(S_CTRL, 0); }
+      if (g_sub == 0 && !isnan(torque::tareSigma())) { warn("W20", "Zeroing skipped: existing zero point %ld counts", torque::tareOffset()); go(S_BASE); }
+      if (g_sub == 4) { warn("W13", "Zero point depends on angle: %.3f N on F_roll, continued anyway", g_r.tareCheckN); go(S_BASE); }
       break;
     case S_CTRL:
       if (g_sub == 0) { g_r.stopSkipped = true; g_r.stopPeakPct = NAN; warn("W17", "End-stop check skipped"); go(S_BASE); }
@@ -930,7 +926,7 @@ void onBack() {
     case S_CHECKS: go(S_VISUAL); break;
     case S_TARE:   runChecks(); go(S_CHECKS, 1); break;
     case S_CTRL:   if (g_sub == 0) go(S_TARE); else { g_r.stopPeakPct = NAN; sub(0); } break;
-    case S_BASE:   if (g_sub == 1) sub(0); else { g_r.stopPeakPct = NAN; go(S_CTRL, 0); } break;
+    case S_BASE:   if (g_sub == 1) sub(0); else go(S_TARE); break;
     case S_WHEEL:  go(S_BASE); break;
     case S_READY:  go(S_WHEEL); break;
     default: break;
@@ -970,8 +966,10 @@ void service() {
           for (uint16_t i = 1; i < n; i++) { if (tv[i] < lo) lo = tv[i]; if (tv[i] > hi) hi = tv[i]; }
           g_r.tarePp = hi - lo; }
         rawNote("tare raw_counts=%ld sigma_counts=%.1f pp_counts=%ld", g_r.tareRaw, g_r.tareSigma, g_r.tarePp);
-        g_r.turnTacho0 = vesc::values().tacho; g_r.turnDeg = NAN; g_r.turnStandstillMs = 0; g_r.turnReady = false;
-        sub(2);   // -> turn further
+        // The quarter-turn angle check (sub 2-4, W13) was dropped 2026-11-28 (builder): the
+        // cogging offset it measured cancels in Crr, because the idle-loss curve and the
+        // measurement share this zero; drift is caught by the zero check after the run (W14).
+        go(S_BASE);
       }
       if (g_sub == 2) {
         // The controller's tachometer counts the Hall steps also when turned by hand.

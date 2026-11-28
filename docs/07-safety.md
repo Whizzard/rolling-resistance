@@ -314,7 +314,7 @@ keeps driving" it is effective, against "drum is still turning" it is not.
 |---|---|---|
 | No speed pulses despite setpoint > 0 | `STALL_TIMEOUT_MS` = 2000 ms | FAULT, drive off |
 | n_motor vs n_drum implausible | `SLIP_TOLERANCE` = 5 % | FAULT, drive off |
-| Force at the load cell | `MAX_FORCE_N` = 45 N | FAULT, drive off |
+| Force at the load cell | `MAX_FORCE_N` = 45 N, absolute: tared force + arm preload `CELL_PRELOAD_N` 9.81 N (since 2026-11-28; before only the tared force, the cell could reach about 110 % FS) | FAULT, drive off |
 | Load cell saturated or HX711 not responding | — | FAULT, drive off |
 | Drum speed above limit | `MAX_DRUM_RPM` = 370 rpm (63 km/h) | FAULT, drive off |
 | Motor temperature | **TBD**, see A5 | FAULT, drive off |

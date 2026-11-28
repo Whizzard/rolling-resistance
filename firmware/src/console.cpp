@@ -4,6 +4,7 @@ extern "C" {
 #include "relaytest.h"
 #include "console.h"
 #include "calib.h"
+#include "autozero.h"
 
 
 #include "config.h"
@@ -553,6 +554,13 @@ void handleCommand(const String& cmd) {
   // Guided run (run.h). Whoever starts it is subject to the dead-man check.
   if (cmd == "Gb") { if (run::busy() || state::phase() != state::IDLE || storage::info(storage::SD_CARD).formatting) Serial.println("# SD bench: only at standstill"); else storage::sdBench(); return; }
   if (cmd[0] == 'C' && cmd.length() > 1) { calib::command(cmd.c_str() + 1); return; }
+  // TEST ONLY (2026-11-28): zero by spinning forwards and backwards (autozero.h), measures
+  // only, never sets the tare. Z start, Zx stop.
+  if (cmd[0] == 'Z') {
+    if (cmd == "Zx") { autozero::stop(); note("Auto zero stopped"); return; }
+    if (autozero::start(false)) note("Auto zero: drum spins both ways, keep clear"); else fail(autozero::why());
+    return;
+  }
   if (cmd[0] == 'G') { fileGet(cmd); return; }
   if (cmd[0] == 'X') { relaytest::start(static_cast<uint8_t>(constrain(cmd.substring(1).toInt(), 1, 20))); return; }
   if (cmd[0] == 'B') {   // stand revision, free text; "B" alone clears it

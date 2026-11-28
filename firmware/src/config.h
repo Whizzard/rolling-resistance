@@ -367,7 +367,12 @@ constexpr float CRR_DESIGN_MAX = 0.007f;
 
 // ------------------------------------------------------ Safety limits
 
-constexpr float MAX_FORCE_N = 45.0f;          // 92 % of cell full scale (5 kg)
+constexpr float MAX_FORCE_N = 45.0f;          // 92 % of cell full scale (5 kg), ABSOLUTE load on the cell
+// [meas+est] Static preload of the cell that the zero hides: the arm alone pulls 900 g
+// (builder 2026-11-28), taken as 1.0 kg with the stirrup and a margin (builder). Since
+// 2026-11-28 the force limit and the acceleration limit add it to the tared force, so they
+// act on the real cell load; before, the cell could reach 45 N + 8.8 N = 110 % FS unnoticed.
+constexpr float CELL_PRELOAD_N = 1.0f * 9.80665f;
 // [calc] DERIVED, not hard-coded: the limit means "60 km/h at the
 // drum surface" and must follow the circumference. The old fixed value 333 applied to the
 // planned Ø 955 drum; on the built Ø 933 drum it would already have tripped at 58.4 km/h,
@@ -555,6 +560,28 @@ constexpr float    RUN_TURN_DEG       = 90.0f;     // [est] zero check: the drum
 // [est] Accepted short of RUN_TURN_DEG (builder, 2026-11-26: "88 or so"). The tachometer
 // counts 4 degrees per step (VESC_TACHO_PER_REV = 90), so 88 passes, 84 does not.
 constexpr float    RUN_TURN_TOL_DEG   = 5.0f;
+// TEST ONLY (2026-11-28, builder): zero by spinning the drum forwards and backwards
+// (autozero.h, console Z), restored to compare it against the zero at rest. Not used by
+// calibration or run. Remove with autozero.* after the comparison.
+// Automatic zero with the drum motor: the drum runs at AZ_SPIN_KMH, first in the
+// measuring direction, then against it; the cell is averaged over AZ_SPIN_REVS whole
+// revolutions each. Mean of the two = zero, half the difference = drum friction.
+// [spec] speed: builder 2026-11-27. [est] the rest.
+constexpr uint8_t  AZ_POSITIONS        = 2;        // readings: +, - (even, alternating)
+constexpr float    AZ_SPIN_KMH         = 10.0f;
+constexpr uint8_t  AZ_SPIN_REVS        = 5;
+constexpr float    AZ_SPIN_TOL_KMH     = 1.0f;
+constexpr uint32_t AZ_SPIN_STEADY_MS   = 3000;
+constexpr float    AZ_SPIN_DRIFT_KMH   = 0.05f;    // [est] first vs last revolution of a reading; more = read again
+constexpr uint32_t AZ_POS_TIMEOUT_MS   = 60000;
+constexpr uint32_t AZ_WHEEL_PULSES_MAX = 1;
+// Crawl drive (speedctl::crawl). [spec] CRAWL_KMH_MAX: builder 2026-11-27.
+// [est] duty limit, ramp, trim gain, overspeed factor that ends the crawl.
+constexpr float    CRAWL_KMH_MAX        = 15.0f;
+constexpr float    CRAWL_DUTY_MAX       = 0.15f;
+constexpr float    CRAWL_RAMP_PER_S     = 0.02f;
+constexpr float    CRAWL_TRIM_PER_KMH_S = 0.002f;
+constexpr float    CRAWL_MAX_FACTOR     = 1.5f;
 constexpr uint32_t RUN_TURN_STANDSTILL_MS  = 1500;      // [est] then still for this long before the Measure button appears (no automatic start since 2026-11-26)
 // Type B components of the uncertainty per point (R9), relative. Origin docs/03-parameters.md.
 constexpr float    UNC_K_REL     = 0.002f;        // [est] calibration factor: weights, averaging, linearity
@@ -897,18 +924,28 @@ constexpr float NOLOAD_VIN_FLOOR_V = 10.0f;       // [est]
 
 // [spec] Ramp of the inner setpoint. 2 km/h per second is 30 s from 0 to 60
 // and slow enough that a mistake becomes apparent before it gets fast.
-constexpr float SPEEDCTL_RAMP_KMH_PER_S = 2.0f;
+// 2026-11-28: 4.0, held back by SPEEDCTL_ACCEL_IIN_A and SPEEDCTL_ACCEL_FORCE_N (builder:
+// "accelerates timidly, the power supply has more"). Was 2.0.
+constexpr float SPEEDCTL_RAMP_KMH_PER_S = 4.0f;
+// [spec] Builder 2026-11-28: power supply 5 A, "4 A with reserve". Input current (VESC,
+// computed on HW 4.x) above which the ramp holds; from 80 % of it the ramp slows.
+constexpr float SPEEDCTL_ACCEL_IIN_A = 4.0f;
+// [est] Cell force above which the ramp holds (85 % FS, below MAX_FORCE_N 45 N = 92 %):
+// the accelerating torque J dω/dt is in the cell. From 90 % of it the ramp slows.
+constexpr float SPEEDCTL_ACCEL_FORCE_N = 41.7f;   // absolute, includes CELL_PRELOAD_N
 // [est 2026-11-23] Over the last SPEEDCTL_APPROACH_KMH before the setpoint the ramp
 // flattens down to SPEEDCTL_APPROACH_MIN of the slope. Reason: under load the drum
 // lags the full ramp by 3 km/h; if the ramp runs into the target at full
 // slope, the drum arrives with momentum -- 1.9 km/h overshoot.
-constexpr float SPEEDCTL_APPROACH_KMH = 4.0f;
+constexpr float SPEEDCTL_APPROACH_KMH = 8.0f;   // 2026-11-28: 8 (was 4) with the larger SPEEDCTL_LEAD_KMH
 constexpr float SPEEDCTL_APPROACH_MIN = 0.25f;
 // [est 2026-11-23] The ramp runs ahead of the drum by at most this much. Otherwise
 // the trim integrates against a large deviation during the whole run-up
 // and, on reaching the target, stands 0.04 above the steady-state duty cycle --
 // that was the 2 km/h overshoot despite damping and anti-windup.
-constexpr float SPEEDCTL_LEAD_KMH = 1.5f;
+// 2026-11-28: 2.3 (was 1.5; 4.0 gave 90 % FS and +2.2 km/h overshoot); 1.5 throttled the acceleration to about 1.4 km/h/s. The
+// accelerating share no longer winds up: the duty may fall fast down to the no-load duty.
+constexpr float SPEEDCTL_LEAD_KMH = 2.3f;
 
 // Trim as PI-D (since 2026-11-23). Before that a pure integrator with 0.02 per
 // (km/h · s): with 494 N wheel load the drum oscillated by +-0.8 km/h with a period of about 10 s,

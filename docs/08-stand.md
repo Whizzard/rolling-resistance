@@ -545,6 +545,9 @@ diverts an angle-dependent share of the torque; a weight delivers a constant for
 falls entirely into the static tare. Measuring range thus 12 % (tare) to 76 % FS in the
 design case.
 
+**Measured 2026-11-28 (builder): the arm alone puts 900 g on the cell** (8.8 N, 18 % FS),
+without any weight. With the design case on top (44 to 59 % FS) the cell works at about 62 to 77 % FS.
+
 **Implementation: hanging.** The arm sits **below** the bracket, the load cell above it, the
 tension link pulls upward. Gravity thus provides the preload itself — no pulley, no
 additional friction, and the cable stays taut even when unpowered. The bracket ends up

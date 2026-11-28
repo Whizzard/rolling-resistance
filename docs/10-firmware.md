@@ -232,7 +232,7 @@ the zero; the weights hang in the stirrup. `F = m · g`, no lever ratio;
 | W1 | M | Zero with the stirrup on, mean over `CAL_AVG_MS` (5 s, about 400 values) at rest. Done. |
 | W2 | M | The masses are buttons (`CAL_MASSES_G`: 200, 500, 1000, 2000 g); the console takes any mass (`Cm<kg>`). No lever arm is involved. Done. |
 | W3 | M | Each load read the same way, factor from a least-squares line `counts = a + b·F`, `k = 1/|b|`. Done. |
-| W4 | M | The factor is shown with its change against the old one; **Accept** stores it in NVS with a calibration record (ver 2) and a row in `/vmrr/calibration.md` on the SD and in the flash (mirror, so the history survives without a card; the flash row is skipped while the drum turns). The two books are compared at every SD mount and after every calibration; rows one side lacks are added from the other. Setup → Calibration → **History** shows the factor over time (% against the latest) and the last rows. Entering it into `config.h` stays manual. |
+| W4 | M | The factor is shown with its change against the old one; **Accept** stores it in NVS with a calibration record (ver 2) and a row in `/vmrr/calibration.md` on the SD and in the flash (mirror, so the history survives without a card; the flash row is skipped while the drum turns). The two books are compared at every SD mount and after every calibration; rows one side lacks are added from the other. Setup → Calibration → **History** shows the factor over time (% against the latest) and the last rows. **Compare** (temporary, 2026-11-28) compares two calibration methods: cable (A) against a weight on a string at the drum, arm locked to the rotor (B). It drives the 5 s readings `C0`/`Cz`/`Cm`, keeps every reading labelled in the browser (CSV export) and shows repeatability per method and mass, zero drift, k from A and the cell arm B implies against the set arm. Removed once a method is chosen. Entering it into `config.h` stays manual. |
 | W5 | S | Linearity: largest residual of a load in % of that load and in % FS; graphic of counts against load (fit line) and of the residuals per load (±2 σ of the mean as a bar). Done 2026-11-28. |
 | W6 | – | Dropped with the lever calibration (2026-11-28). The cell arm enters every torque and is measured separately (A12 in [06-open-questions](06-open-questions.md)). |
 | W7 | K | Creep: leave the load on for 5 min, log the deviation. Open. |
@@ -357,9 +357,11 @@ carried over to another combination.
   minute, no longer the last snapshot; one console line per minute with M, P, Crr, tire
   temperature and the span the settle test sees.
 - **Automatic zero by the drum motor (2026-11-27 to 2026-11-28):** dropped before it ran on
-  the stand (builder 2026-11-28). Zeroing in the run is by hand again (nudge, tare, quarter
-  turn, check), the post-run zero a single reading at rest; console `Z…` and
-  `speedctl::crawl` are gone.
+  the stand (builder 2026-11-28). Zeroing in the run is by hand again (nudge, tare), the post-run
+  zero a single reading at rest. 2026-11-28 the spin zero came back as a TEST build only
+  (console `Z`, never sets the tare) for a comparison; it was judged bad (logbook). The
+  quarter-turn cross-reading after the tare (W13) and the end-stop step were dropped the same
+  day; the end stop is checked on the live graph of the Manual page.
 - **Relay pulse test (since 2026-11-26):** console `X<n>` lets the brake relays drop and pull
   in n times at standstill and prints per cycle the edges on all four inputs and the
   load-cell excursion, against a quiet window of the same length (`RELAYTEST_WIN_MS`).
