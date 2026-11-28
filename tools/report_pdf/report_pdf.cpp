@@ -1,0 +1,171 @@
+// Host tool: test report PDF from a run directory copied off the stand's SD card
+// (protocol.md + points.csv), with the SAME layout code as the firmware
+// (firmware/src/calc/report_pdf.h). For runs from before the stand wrote report.pdf
+// itself, and to check the layout without flashing.
+//
+//   tools/report_pdf/build.sh
+//   tools/report_pdf/report_pdf <run dir> [--id <id>] [--out <file.pdf>]
+//
+// --id overrides the run id (and with it the URL in the QR code): runs from before
+// 2026-11-28 have the bare time stamp as id.
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "calc/report_pdf.h"
+
+using calc::report::Data;
+
+static std::vector<std::string> lines(const std::string& path) {
+  std::ifstream f(path); std::vector<std::string> v; std::string l;
+  while (std::getline(f, l)) { if (!l.empty() && l.back() == '\r') l.pop_back(); v.push_back(l); }
+  return v;
+}
+static std::vector<std::string> split(const std::string& s, const std::string& sep) {
+  std::vector<std::string> out; size_t a = 0, b;
+  while ((b = s.find(sep, a)) != std::string::npos) { out.push_back(s.substr(a, b - a)); a = b + sep.size(); }
+  out.push_back(s.substr(a)); return out;
+}
+static std::string trim(std::string s) {
+  while (!s.empty() && (s.back() == ' ' || s.back() == '|')) s.pop_back();
+  size_t i = 0; while (i < s.size() && (s[i] == ' ' || s[i] == '|')) i++;
+  return s.substr(i);
+}
+static float num(const std::string& s) {
+  std::string t; for (char c : s) if ((c >= '0' && c <= '9') || c == '.' || c == '-' || c == 'e' || c == 'E' || c == '+') t += c; else if (!t.empty()) break;
+  return t.empty() ? NAN : strtof(t.c_str(), nullptr);
+}
+// Number right after `key` in s.
+static float after(const std::string& s, const std::string& key) {
+  const size_t p = s.find(key); return p == std::string::npos ? NAN : num(s.substr(p + key.size()));
+}
+static std::string textAfter(const std::string& s, const std::string& key, const std::string& end) {
+  const size_t p = s.find(key); if (p == std::string::npos) return "";
+  const size_t a = p + key.size(), b = s.find(end, a);
+  return trim(s.substr(a, b == std::string::npos ? std::string::npos : b - a));
+}
+static void cp(char* dst, size_t n, const std::string& s) { snprintf(dst, n, "%s", s.c_str()); }
+static std::vector<std::string> cells(const std::string& row) {
+  auto v = split(row, "|"); std::vector<std::string> o;
+  for (size_t i = 1; i + 1 < v.size(); i++) o.push_back(trim(v[i]));
+  return o;
+}
+
+int main(int argc, char** argv) {
+  if (argc < 2) { fprintf(stderr, "usage: report_pdf <run dir> [--id <id>] [--out <file>]\n"); return 2; }
+  std::string dir = argv[1], idOver, out;
+  for (int i = 2; i + 1 < argc; i += 2) { if (!strcmp(argv[i], "--id")) idOver = argv[i + 1]; else if (!strcmp(argv[i], "--out")) out = argv[i + 1]; }
+  if (out.empty()) out = dir + "/report.pdf";
+  static Data d;
+  const auto md = lines(dir + "/protocol.md");
+  const auto csv = lines(dir + "/points.csv");
+  if (md.empty() || csv.empty()) { fprintf(stderr, "protocol.md or points.csv missing in %s\n", dir.c_str()); return 1; }
+
+  // ---- points.csv: header comment with the constants, then the points
+  std::map<std::string, std::string> kv;
+  for (auto& w : split(csv[0], " ")) { auto e = w.find('='); if (e != std::string::npos) kv[w.substr(0, e)] = w.substr(e + 1); }
+  auto K = [&](const char* k) { return kv.count(k) ? num(kv[k]) : NAN; };
+  d.uDrum = K("U"); d.rDrum = K("r"); d.arm = K("L"); d.npc = K("N_per_count"); d.loadN = K("load_N");
+  d.a0 = K("A0"); d.b0 = K("B0"); d.a1 = K("A1"); d.b1 = K("B1"); d.uWheel = K("U_wheel"); d.jWheel = K("J_wheel");
+  d.jMeasured = kv["J_wheel_src"] != "est"; d.jDrum = K("J_drum"); d.uJRel = K("unc_j");
+  d.uncK = K("unc_k"); d.uncArm = K("unc_arm"); d.uncN = K("unc_n"); d.uncP = K("unc_p"); d.uncBearing = K("unc_bearing"); d.uncWheel = K("unc_rad");
+  d.driftLimitN = K("drift_limit_N"); cp(d.source, sizeof(d.source), kv["source"]);
+  d.haveBase = !std::isnan(d.a0); d.wheelUsed = !std::isnan(d.a1);
+  d.loadKg = d.loadN / 9.80665f;
+  for (size_t i = 2; i < csv.size() && d.ptN < calc::report::MAX_PT; i++) {
+    auto c = split(csv[i], ","); if (c.size() < 21) continue;
+    const std::string& k = c[0];
+    if (k != "baseline_pre" && k != "anchor_pre" && k != "measure" && k != "anchor_post" && k != "baseline_post") continue;   // warmup rows
+    calc::report::Pt& p = d.pt[d.ptN++];
+    p.kind = k == "baseline_pre" ? calc::report::PRE : k == "anchor_pre" ? calc::report::ANCHOR_PRE : k == "measure" ? calc::report::MEAS
+           : k == "anchor_post" ? calc::report::ANCHOR_POST : calc::report::POST;
+    p.plateau = atoi(c[1].c_str()); p.v = num(c[4]); p.vSd = num(c[5]); p.m = num(c[6]); p.mInert = num(c[8]); p.sd = num(c[9]); p.ripple = num(c[10]);
+    p.bar = num(c[16]); p.tTire = num(c[17]); p.ok = c[20] == "1";
+  }
+
+  // ---- protocol.md
+  enum { NONE, WARM, RESULT, WARNS } sec = NONE;
+  for (auto& l : md) {
+    if (l.rfind("# Measurement run ", 0) == 0) cp(d.id, sizeof(d.id), trim(l.substr(18)));
+    if (l.rfind("Tire: ", 0) == 0) {
+      for (auto& part : split(l, " · ")) {
+        auto t = trim(part);
+        auto take = [&](const char* key, char* dst, size_t n) { if (t.rfind(key, 0) == 0) { std::string v = trim(t.substr(strlen(key))); auto br = v.find(" ("); cp(dst, n, br == std::string::npos ? v : v.substr(0, br)); } };
+        take("Tire: ", d.tire, sizeof(d.tire)); take("ETRTO: ", d.etrto, sizeof(d.etrto)); take("Tube: ", d.tube, sizeof(d.tube));
+        take("Rim: ", d.rim, sizeof(d.rim)); take("Hub: ", d.hub, sizeof(d.hub));
+        if (t.rfind("Pressure cold:", 0) == 0) d.barCold = after(t, "cold:");
+        if (t.rfind("after warm-up:", 0) == 0) d.barWarm = after(t, "warm-up:");
+        if (t.rfind("Wheel load:", 0) == 0) d.loadMeasured = t.find("entered") != std::string::npos || t.find("measured") != std::string::npos;
+      }
+    }
+    if (l.find("tire temperature after warm-up:") != std::string::npos) {
+      d.tTireWarm = after(l, "after warm-up:");
+      d.tAirStart = after(l, "AirSpy temperature start:"); d.tAirEnd = after(l, " · end:");
+      cp(d.start, sizeof(d.start), textAfter(l, " · start ", " · end"));
+      d.durationMin = static_cast<int>(after(l, "duration "));
+      cp(d.ctrlFw, sizeof(d.ctrlFw), textAfter(l, "controller FW ", " ·"));
+    }
+    if (l.rfind("Tire state: ", 0) == 0) cp(d.tireState, sizeof(d.tireState), trim(l.substr(12)));
+    if (l.rfind("Note: ", 0) == 0) cp(d.note, sizeof(d.note), trim(l.substr(6)));
+    if (l.rfind("Raw data: ", 0) == 0) { std::string r = trim(l.substr(10)); auto br = r.find(" ("); cp(d.fileRaw, sizeof(d.fileRaw), br == std::string::npos ? r : r.substr(0, br)); }
+    if (l.rfind("| Firmware |", 0) == 0) cp(d.fw, sizeof(d.fw), textAfter(l, "commit ", ","));
+    if (l.rfind("| Calibration |", 0) == 0) {
+      const auto c = cells(l);
+      if (c.size() >= 3) { const float u = num(c[2]); if (!std::isnan(u)) d.npc = u * 1e-6f; auto p = split(c[2], " · "); if (p.size() > 1) { auto q = split(p[1], ", "); cp(d.calWhen, sizeof(d.calWhen), q[0]); if (q.size() > 1) cp(d.calMethod, sizeof(d.calMethod), q[1]); } }
+    }
+    if (l.rfind("| Zeroing, wheel lifted |", 0) == 0) { d.tareSigmaN = after(l, "noise σ = "); d.tarePpN = after(l, "counts ("); }
+    if (l.rfind("| Zero point after the run |", 0) == 0) { const auto c = cells(l); if (c.size() >= 3) d.zeroEndN = num(c[2]); }
+    if (l.rfind("| A0 / B0 |", 0) == 0) { auto o = split(textAfter(l, "before ", " |"), " / "); if (o.size() == 2) { d.a0Old = num(o[0]); d.b0Old = num(o[1]); } }
+    if (l.rfind("## ", 0) == 0) sec = l.find("Warm-up") != std::string::npos ? WARM : l.find("Result per plateau") != std::string::npos ? RESULT : l.find("Warnings") != std::string::npos ? WARNS : NONE;
+    if (sec == WARM && l.rfind("| ", 0) == 0 && isdigit(static_cast<unsigned char>(l[2])) && d.warmN < calc::report::MAX_WARM) {
+      const auto c = cells(l); auto& w = d.warm[d.warmN++];
+      w.min = static_cast<uint8_t>(num(c[0])); w.m = num(c[1]); w.p = num(c[2]); w.crr = num(c[3]); w.bar = num(c[4]); w.tTire = num(c[5]);
+    }
+    if (sec == WARM && l.rfind("Ended after ", 0) == 0) {
+      d.warmSettledMin = static_cast<uint8_t>(after(l, "Ended after ")); d.warmStableMin = static_cast<uint8_t>(after(l, "(last ")); d.warmStableNm = after(l, "within ");
+    }
+    if (sec == RESULT && l.rfind("| ", 0) == 0 && isdigit(static_cast<unsigned char>(l[2])) && d.plN < calc::report::MAX_PL) {
+      const auto c = cells(l); auto& p = d.pl[d.plN++];
+      // | v | n/all | M | σ | F_roll | Crr raw | Crr corr. | u(Crr) | ν | u_A/M |
+      p.v = p.vNom = num(c[0]); p.n = static_cast<uint8_t>(num(c[1])); p.all = static_cast<uint8_t>(after(c[1], "/"));
+      p.m = num(c[2]); p.sd = num(c[3]); p.froll = num(c[4]); p.cRaw = num(c[5]); p.cCorr = num(c[6]); p.u = after(c[7], "± ");
+      p.dof = static_cast<uint8_t>(num(c[8]));
+      p.uA = num(c[9]) / 100.0f * p.froll * d.rDrum;   // u_A/M is relative to the loss-corrected torque
+      // The stand's plateau v is the nominal; the mean of the readings is in the points.
+      const auto m = calc::report::meanOf(d, calc::report::MEAS, d.plN - 1);
+      if (m.n) p.v = m.v;
+      // Parts of u as run.cpp plateauStat() forms them; the sync residual is not in points.csv.
+      const float mR = p.froll * d.rDrum;
+      double si = 0; int ni = 0;
+      for (int i = 0; i < d.ptN; i++) if (d.pt[i].kind == calc::report::MEAS && d.pt[i].plateau == d.plN - 1 && d.pt[i].ok) { si += std::fabs(d.pt[i].mInert); ni++; }
+      p.uInertRel = ni ? d.uJRel * static_cast<float>(si / ni) / mR : NAN;
+      p.uIdleRel = calc::report::idleDriftN(d) * d.rDrum / mR;
+      p.uSyncRel = NAN;
+      // u recomputed from the parts: the table in protocol.md rounds it to 5 decimals.
+      const float wr = d.wheelUsed ? d.uncWheel : 0, ar = p.uA / mR;
+      p.u = p.cCorr * std::sqrt(ar * ar + d.uncK * d.uncK + d.uncArm * d.uncArm + d.uncN * d.uncN + d.uncP * d.uncP
+                                + d.uncBearing * d.uncBearing + p.uIdleRel * p.uIdleRel + wr * wr + p.uInertRel * p.uInertRel);
+    }
+    if (sec == WARNS && l.rfind("- ", 0) == 0 && d.warnN < calc::report::MAX_WARN) cp(d.warn[d.warnN++], sizeof(d.warn[0]), l.substr(2));
+  }
+  d.refKmh = 28.8f;
+  { const auto a = calc::report::meanOf(d, calc::report::ANCHOR_PRE, -1); if (a.n) d.refKmh = a.v; }
+  d.zeroLimitN = 0.25f;   // RUN_ZERO_LIMIT_N, firmware/src/config.h
+  if (!idOver.empty()) cp(d.id, sizeof(d.id), idOver);
+  snprintf(d.url, sizeof(d.url), "https://vmrr.de/logs/%s", d.id);
+  snprintf(d.fileMd, sizeof(d.fileMd), "/vmrr/%s/protocol.md", d.id);
+  snprintf(d.fileCsv, sizeof(d.fileCsv), "/vmrr/%s/points.csv", d.id);
+
+  FILE* f = fopen(out.c_str(), "wb");
+  if (!f) { perror(out.c_str()); return 1; }
+  const bool ok = calc::report::write(d, [](void* ctx, const char* p, size_t n) { return fwrite(p, 1, n, static_cast<FILE*>(ctx)) == n; }, f);
+  fclose(f);
+  printf("%s %s (%s)\n", ok ? "wrote" : "FAILED", out.c_str(), d.id);
+  return ok ? 0 : 1;
+}

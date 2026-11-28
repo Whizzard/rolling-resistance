@@ -10,6 +10,7 @@
 
 #include <cstdio>
 
+#include "calc/runid.h"
 #include "calc/crc32.h"
 #include "calc/json.h"
 #include "calc/zip.h"
@@ -369,6 +370,20 @@ void test_warmup_settled() {
   TEST_ASSERT_FALSE(calc::warmupSettled(gap, tFlat, 5, 0.025f, 0.2f));     // a missing minute
 }
 
+
+// Run id: tire type + ETRTO + date and time (2026-11-28).
+void test_run_id() {
+  char b[64];
+  calc::runId(b, sizeof(b), "Schwalbe SX-R", "42-406", 1795871991u - 3600u);
+  TEST_ASSERT_EQUAL_STRING("schwalbe-sx-r-42-406-2026-11-28-1219", b);
+  calc::runId(b, sizeof(b), "Continental GP 5000 32-622", "32-622", 1795871991u);
+  TEST_ASSERT_EQUAL_STRING("continental-gp-5000-32-622-2026-11-28-1319", b);
+  calc::runId(b, sizeof(b), "", "", 1795871991u);
+  TEST_ASSERT_EQUAL_STRING("2026-11-28-1319", b);
+  calc::runId(b, sizeof(b), "Ä  Reifen!", "", 1795871991u);
+  TEST_ASSERT_EQUAL_STRING("reifen-2026-11-28-1319", b);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc32_catalog_value);
@@ -391,5 +406,6 @@ int main(int, char**) {
   RUN_TEST(test_json_str_escapes);
   RUN_TEST(test_json_str_truncates_safely);
   RUN_TEST(test_warmup_settled);
+  RUN_TEST(test_run_id);
   return UNITY_END();
 }

@@ -137,7 +137,7 @@ void setRunMeta(const RunMeta& m);
 // known = false: model from before 2026-11-26 or from the console, origin unknown.
 struct WheelOrigin {
   RunMeta  m;
-  char     run[24];   // run id, "" = spin-down wizard under Setup
+  char     run[64];   // run id, "" = spin-down wizard under Setup (64 since 2026-11-28: tire + date + time)
   uint32_t epoch;     // local time of the fit (wallclock), 0 = unknown
   bool     known;
 };

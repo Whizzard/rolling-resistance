@@ -426,8 +426,10 @@ Constants: [03-parameters](03-parameters.md) §10.
 | internal flash | NVS (settings, calibration) and LittleFS, partition `spiffs` | 3.4 MB | `/profiles.tsv`; `/vmrr/<session>/` protocols only when no card is ready at the end of a run |
 
 **Layout (since 2026-11-26), the same on both media:** one directory per run or manual
-raw log, `/vmrr/<session>/`, `<session>` = run id = local time `YYYY-MM-DD-HHMMSS`
-(`up<seconds since boot>` while the browser has not set the clock). In it the raw log as three files
+raw log, `/vmrr/<session>/`, `<session>` = run id. A guided run since 2026-11-28 is named after
+tire type, date and time, `schwalbe-sx-r-42-406-2026-11-28-1319` (`calc/runid.h`, §12); a manual
+raw log keeps local time `YYYY-MM-DD-HHMMSS` (`up<seconds since boot>` while the browser has not
+set the clock). In it the raw log as three files
 `raw_<session>.csv` (the stream), `raw_<session>.json` (metadata) and `raw_<session>.md`
 (legend), §11.4 (`raw_<session>-b.*` … after a name clash, never overwritten), and
 `protocol.md`, `points.csv` of a run. Raw files written before 2026-11-27 are in an older
@@ -679,3 +681,31 @@ log is active on that medium. The old pages `/runs` and `/raw` are gone.
 | ? | **Deleting raw files** from the UI. Not yet. |
 | ? | **Second load cell** (wheel load) — gets its own record type once it is fitted. |
 | ? | **First test with a card.** Firmware builds and the format is host-tested; insert/remove detection, the write probe and formatting have not run on the stand. |
+
+## 12 Test Report PDF and Online Copy
+
+As of 2026-11-28. Code: `calc/pdfw.h` (PDF writer), `calc/pdffont.h` (Helvetica widths),
+`calc/report_pdf.h` (layout), `calc/runid.h` (run id), `lib/qrcodegen` (Nayuki, MIT, v1.8.0);
+filled from the run record in `run.cpp` `writePdf()`.
+
+- **Run id** (builder 2026-11-28): tire type, ETRTO, date and time, lower case with dashes,
+  e.g. `schwalbe-sx-r-42-406-2026-11-28-1319`. Set when step 1 is confirmed, so the session
+  directory and the raw log already carry it. Without the browser clock the old time stamp.
+- **report.pdf** next to `protocol.md` and `points.csv` at the end of every run (also after an
+  abort). Two A4 pages, data only, no interpretation: tire and conditions, power at the tire
+  (P = F_roll · v) and Crr at the reference speed with u (k = 1 and 2), both over speed,
+  result per plateau, repeatability of the reference speed, warm-up, uncertainty budget with
+  the same terms as `plateauStat()`, noise and fluctuation, idle loss before and after,
+  measurement chain, warnings, files. A QR code links the online copy.
+- **PDF without a library:** standard fonts Helvetica, Helvetica-Bold and Symbol (not
+  embedded), vector graphics only, no compression; about 50 KB. Only the current page's
+  content is in memory.
+- **Host tool** `tools/report_pdf` builds the same PDF from `protocol.md` + `points.csv` of a
+  run copied off the card (`tools/report_pdf/build.sh`), for runs from before this firmware and
+  to check the layout without flashing. It has no sync residual (not in `points.csv`) and
+  recomputes u from the parts.
+- **Online:** `REPORT_URL_BASE` + id, i.e. `https://vmrr.de/logs/<id>`; the line `Online:` in
+  `protocol.md`. `tools/publish_run.sh <run dir> [<id>]` uploads `protocol.md`, `points.csv`
+  and `report.pdf` (no raw data). The site (hosts repo, `sites/vmrr.de/logs.html`) renders
+  the overview `/logs/` and each run from the uploaded `protocol.md` in the browser.
+

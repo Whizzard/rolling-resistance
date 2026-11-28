@@ -10,6 +10,14 @@ Days with only design or documentation work are left out.
 
 ## 2026-11-28
 
+**First test report online.** Run of the Schwalbe SX-R 42-406 (Vittoria latex, 5.14 bar,
+49.8 kg): power at the tire 18.8 ± 0.7 W and Crr 0.00479 ± 0.00018 (k = 1) at 28.8 km/h,
+Crr 0.00447 to 0.00490 over 15 to 60 km/h; the loaded drum did not break away and was
+started by hand. From now on report.pdf on the card and a page per run on
+https://vmrr.de/logs/schwalbe-sx-r-42-406-2026-11-28-1319; run ids carry tire, date and time.
+Source: [../data/sd/vmrr/2026-11-28-1319/protocol.md](../data/sd/vmrr/2026-11-28-1319/protocol.md),
+[../data/reports](../data/reports/schwalbe-sx-r-42-406-2026-11-28-1319.pdf), [10-firmware](10-firmware.md) §12.
+
 **Spin zero tried and judged bad; acceleration raised.** Zero by spinning the drum at 10 km/h
 forwards and backwards (test build, console `Z`): the crawl swung 9.2–13.3 km/h, the cell
 reading was dominated by the drum's inertia (counts 108k–413k at "constant" speed), the

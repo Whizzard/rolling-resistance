@@ -2401,11 +2401,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         var wn = r.warn || [];
         if (wn.length) { body += "<h2>Warnings</h2><ul>"; for (i = 0; i < wn.length; i++) body += '<li class="txt ' + (wn[i].indexOf("W06") === 0 ? "bad" : "warn") + '">' + mark(wn[i].indexOf("W06") === 0 ? "bad" : "warn") + wn[i] + "</li>"; body += "</ul>"; }
         else body += '<div class="txt good">' + mark("good") + 'no warnings</div>';
-        if (r.dir) body += '<a class="dl" href="' + r.dir + '?zip=1">Report + data .zip</a>';
-        if (r.md) body += '<a class="dl" href="' + r.md + '">Report .md</a>';
-        if (r.csv) body += '<a class="dl" href="' + r.csv + '">Data .csv</a>';
-        if (r.md) body += '<div class="sub">download, share via AirDrop or mail · <a href="#fv:' + r.md + '">view report</a>' + (r.csv ? ' · <a href="#fv:' + r.csv + '">view data</a>' : '') + '</div>';
-        if (r.dir) body += '<div class="sub"><a href="#fb:' + r.dir.replace(/^\/fs\//, "") + '">all files of this run</a></div>';
+        /* No download buttons here (2026-11-28): the files are in the file browser. */
+        if (r.md) body += '<div class="sub"><a href="#fv:' + r.md + '">view report</a>' + (r.csv ? ' · <a href="#fv:' + r.csv + '">view data</a>' : '')
+          + (r.dir ? ' · <a href="#fb:' + r.dir.replace(/^\/fs\//, "") + '">all files</a>' : '') + '</div>';
       }
       /* Age of zero point and calibration at zeroing. */
       if (s === 4 && r.sub <= 1) {
@@ -2427,8 +2425,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     /* Forward buttons carry an arrow, Back one to the left (2026-11-26); Close none. */
     /* Report and abort: no button step, the run is over; close with the X at the top (2026-11-26). */
     var over = (s === 14 || s === 99);
-    $("runX").hidden = !over && s !== 0;   /* s 0: no run (start refused or none): Close must still be there */
-    $("runOk").innerHTML = r.ok ? r.ok + " \u2192" : ""; $("runOk").hidden = !r.ok || over;
+    /* Report and abort (2026-11-28): one Close at the bottom where Next sits, none at the top. */
+    $("runX").hidden = s !== 0;   /* s 0: no run (start refused or none): Close must still be there */
+    $("runOk").innerHTML = over ? "Close" : (r.ok ? r.ok + " \u2192" : ""); $("runOk").hidden = over ? false : !r.ok;
     $("runAlt").innerHTML = r.alt || ""; $("runAlt").hidden = !r.alt;
     $("runRedo").innerHTML = r.redo || ""; $("runRedo").hidden = !r.redo;
     $("runBack").hidden = !r.back;
@@ -2493,14 +2492,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   function runClose() { runClosedAt = Date.now(); runOpen = false; runShown = null; listStep = ""; runFitKey = ""; $("runHome").appendChild($("runPanel")); $("run").hidden = true; }
   $("runOk").onclick = function () {
     if (runStep === 1) { runSubmitMeta(); return; }
-    if (runStep === 14 || runStep === 99) { send("Rk"); runClose(); return; }
+    if (runStep === 14 || runStep === 99) { send("Rk"); runClose(); tab(true); return; }   /* straight to Manual */
     send("Rk"); setTimeout(pollRun, 300);
   };
   $("runAlt").onclick  = function () {
     send("Rs"); setTimeout(pollRun, 300); };
   $("runRedo").onclick = function () { send("Rn"); setTimeout(pollRun, 300); };
   $("runBack").onclick = function () { send("Rb"); runShown = null; setTimeout(pollRun, 300); };
-  $("runX").onclick = function () { send("Rk"); runClose(); };
+  $("runX").onclick = function () { send("Rk"); runClose(); tab(true); };
   $("runCancel").onclick = function () { send("Rx"); setTimeout(pollRun, 300); };
   setInterval(pollRun, 500);
 

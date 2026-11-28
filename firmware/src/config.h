@@ -555,6 +555,10 @@ constexpr float    RUN_ANCHOR_WARN_N = 0.03f;     // [est] anchor drift on F_rol
 // is 0.1 N on F_roll -- the natural fuzziness of a standstill zero point
 // on this machine. Beyond that means: something is holding the arm.
 constexpr float    RUN_ZERO_LIMIT_N  = 0.25f;     // [est] above this W13 or W14
+
+// Online copy of a run's report (2026-11-28, builder): vmrr.de/logs/<run id>, as a line in
+// protocol.md and as the QR code in report.pdf. A macro, so it joins string literals.
+#define REPORT_URL_BASE "https://vmrr.de/logs/"
 constexpr uint32_t RUN_ZERO_AVG_MS   = 2000;      // [est] averaging time of the zero checks
 constexpr float    RUN_TURN_DEG       = 90.0f;     // [est] zero check: the drum is turned on by hand this far (monitored via the controller's tachometer)
 // [est] Accepted short of RUN_TURN_DEG (builder, 2026-11-26: "88 or so"). The tachometer

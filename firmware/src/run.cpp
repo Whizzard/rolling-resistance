@@ -8,12 +8,15 @@
 #include "calc/linfit.h"
 #include "calc/loss.h"
 #include "calc/timefmt.h"
+#include "calc/runid.h"
+#include "calc/report_pdf.h"
 #include <LittleFS.h>
 #include "storage.h"
 #include "rawlog.h"
 #include "profiles.h"
 #include <stdarg.h>
 #include <new>
+#include <memory>
 #include "config.h"
 #include "settings.h"
 #include "state.h"
@@ -65,7 +68,7 @@ constexpr uint8_t  WARM_N  = WARMUP_MS / 60000 + 1;
 constexpr uint8_t  MEAS_N  = PLATEAU_MAX * RUN_POINTS_PER_PLATEAU;
 
 struct Record {
-  char     id[24] = "";
+  char     id[64] = "";                  // tire + date + time (calc/runid.h), since 2026-11-28
   Meta     meta;
   Check    checks[CHECK_N];
   uint8_t  checkN = 0;
@@ -73,7 +76,7 @@ struct Record {
   long     tarePp = 0;                    // peak-to-peak of the tare values, counts (the noise record since 2026-11-26)
   long     tareRaw = 0;                   // zero point taken in step 4, raw counts
   bool     tareTaken = false;
-  char     rawFile[88] = "";              // raw-data file of this run ("" = none, no SD)
+  char     rawFile[160] = "";              // raw-data file of this run ("" = none, no SD)
   float    tareCheckN = NAN;             // zero check by turning further, on F_roll
   bool     tareCheckOk = false;
   int32_t  turnTacho0 = 0;                // tachometer at the start of turning further
@@ -110,7 +113,7 @@ struct Record {
   float    plateaus[PLATEAU_MAX]; uint8_t plateauN = 0;
   float    seq[PLATEAU_MAX + 1]; uint8_t seqN = 0;   // reference point + plateaus for the measurement drive
   float    loadN = NAN;
-  char     fileMd[56] = "", fileCsv[56] = "";   // full paths on fileMedia
+  char     fileMd[112] = "", fileCsv[112] = "", filePdf[112] = "";   // full paths on fileMedia
   uint8_t  fileMedia = 0;                        // storage::Media of the two files
 };
 Record g_r;
@@ -240,9 +243,9 @@ float baselineUncN() {
 }
 
 // Statistics per plateau over the measurement points
-struct PlStat { float v, m, sd, froll, cRaw, cCorr, u, uA, mInert; uint8_t n, all, dof; };
+struct PlStat { float v, m, sd, froll, cRaw, cCorr, u, uA, mInert, uIdleRel, uSyncRel, uInertRel; uint8_t n, all, dof; };   // u parts relative (report.pdf)
 PlStat plateauStat(uint8_t plateau) {
-  PlStat s = {NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, 0, 0, 0};
+  PlStat s = {NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, 0, 0, 0};
   double sm = 0, smm = 0, sv = 0, sdIn = 0, sSync = 0, sIn = 0; uint8_t n = 0;
   for (uint8_t i = 0; i < g_r.measN; i++) {
     const Point& p = g_r.meas[i];
@@ -284,6 +287,7 @@ PlStat plateauStat(uint8_t plateau) {
                         + sq(static_cast<float>(sSync / n) / mR)
                         + sq(UNC_J_REL * s.mInert / mR));
   s.u = fabsf(s.cCorr) * rel;
+  s.uIdleRel = uIdleNm / mR; s.uSyncRel = static_cast<float>(sSync / n) / mR; s.uInertRel = UNC_J_REL * s.mInert / mR;
   return s;
 }
 
@@ -481,6 +485,7 @@ void writeMd(Print& o) {
   o.print(" · thickness "); if (isnan(g_r.meta.treadMm)) o.print("not measured"); else { pf(o, g_r.meta.treadMm, 2); o.print(" mm"); } o.println("  ");
   if (g_r.meta.note[0]) { o.print("Note: "); o.println(g_r.meta.note); }
   o.print("Raw data: "); o.println(g_r.rawFile[0] ? g_r.rawFile : "none (no SD card ready)");
+  o.print("Online: " REPORT_URL_BASE); o.print(g_r.id); o.println("  ");
   if (g_r.abortWhy[0]) { o.println(); o.print("**ABORTED: "); o.print(g_r.abortWhy); o.println("**"); }
   o.println();
   writeBuild(o);
@@ -628,6 +633,65 @@ void writeCsv(Print& o) {
   for (uint8_t i = 0; i < g_r.postN; i++)   csvPoint(o, "baseline_post", g_r.post[i]);
 }
 
+// report.pdf (2026-11-28): the two-page test report, layout in calc/report_pdf.h, the same
+// code as the host tool tools/report_pdf. Fills its Data from the run record.
+bool writePdf(fs::FS* fsp) {
+  if (!fsp || !g_r.filePdf[0]) return false;
+  std::unique_ptr<calc::report::Data> dp(new (std::nothrow) calc::report::Data());
+  if (!dp) { logger::fail("report.pdf: no memory"); return false; }
+  calc::report::Data& d = *dp;
+  const Meta& m = g_r.meta;
+  snprintf(d.id, sizeof(d.id), "%s", g_r.id);
+  snprintf(d.url, sizeof(d.url), REPORT_URL_BASE "%s", g_r.id);
+  snprintf(d.tire, sizeof(d.tire), "%s", m.tire); snprintf(d.etrto, sizeof(d.etrto), "%s", m.etrto);
+  snprintf(d.tube, sizeof(d.tube), "%s", m.tube); snprintf(d.rim, sizeof(d.rim), "%s", m.rim);
+  snprintf(d.hub, sizeof(d.hub), "%s", m.hub); snprintf(d.note, sizeof(d.note), "%s", m.note);
+  fmtTime(m.epoch, d.start, sizeof(d.start), true);
+  if (isnan(m.treadMm)) snprintf(d.tireState, sizeof(d.tireState), "%s · thickness not measured", m.tireNew == 1 ? "new" : m.tireNew == 0 ? "ridden" : "state not stated");
+  else snprintf(d.tireState, sizeof(d.tireState), "%s · thickness %.2f mm", m.tireNew == 1 ? "new" : m.tireNew == 0 ? "ridden" : "state not stated", m.treadMm);
+  snprintf(d.fw, sizeof(d.fw), "%s", FW_COMMIT);
+  snprintf(d.ctrlFw, sizeof(d.ctrlFw), "%u.%u", static_cast<unsigned>(vesc::fwMajor()), static_cast<unsigned>(vesc::fwMinor()));
+  snprintf(d.source, sizeof(d.source), "%s", revsrc::sourceName());
+  fmtTime(settings::calibEpoch(), d.calWhen, sizeof(d.calWhen), true);
+  { char why[150]; calib::validity(why, sizeof(why));   // "23.696 µN/count · 2026-11-28 13:18, direct"
+    const char* c = strrchr(why, ','); snprintf(d.calMethod, sizeof(d.calMethod), "%s", c ? c + 2 : "—"); }
+  snprintf(d.fileMd, sizeof(d.fileMd), "%s", g_r.fileMd); snprintf(d.fileCsv, sizeof(d.fileCsv), "%s", g_r.fileCsv);
+  snprintf(d.fileRaw, sizeof(d.fileRaw), "%s", g_r.rawFile);
+  d.barCold = m.bar; d.barWarm = g_r.barWarm; d.loadKg = m.loadKg; d.loadN = g_r.loadN; d.loadMeasured = !isnan(m.loadMeasKg);
+  d.tTireWarm = g_r.tTireWarm; d.tAirStart = m.tempC; d.tAirEnd = m.tempEndC; d.durationMin = static_cast<int>((g_r.endMs - g_r.startMs) / 60000);
+  d.refKmh = g_r.anchorKmh; d.rDrum = rDrum(); d.uDrum = settings::drumCircumferenceM(); d.jDrum = DRUM_INERTIA_KGM2; d.uJRel = UNC_J_REL;
+  d.arm = settings::torqueArmM(); d.npc = settings::loadcellNPerCount();
+  d.a0 = g_r.a0; d.b0 = g_r.b0; d.a0Old = g_r.a0Old; d.b0Old = g_r.b0Old; d.haveBase = !isnan(g_r.a0);
+  d.a1 = settings::wheelA1(); d.b1 = settings::wheelB1(); d.uWheel = settings::wheelCircM(); d.wheelUsed = g_r.wheelUsed;
+  d.jWheel = wheel::jWheelKgm2(); d.jMeasured = wheel::jWheelMeasured();
+  d.tareSigmaN = countsToFrollN(g_r.tareSigma); d.tarePpN = countsToFrollN(g_r.tarePp); d.zeroEndN = g_r.zeroEndN;
+  d.zeroLimitN = RUN_ZERO_LIMIT_N; d.driftLimitN = RUN_DRIFT_LIMIT_N;
+  d.uncK = UNC_K_REL; d.uncArm = UNC_ARM_REL; d.uncN = UNC_N_REL; d.uncP = UNC_P_REL; d.uncBearing = UNC_BEARING_REL;
+  d.uncWheel = wheel::jWheelMeasured() ? UNC_WHEEL_REL : UNC_WHEEL_EST_REL;
+  d.warmSettledMin = g_r.warmSettledMin; d.warmStableMin = WARMUP_STABLE_MIN; d.warmStableNm = WARMUP_STABLE_NM;
+  for (uint8_t i = 0; i < g_r.warmN && d.warmN < calc::report::MAX_WARM; i++) {
+    const Warm& w = g_r.warm[i]; d.warm[d.warmN++] = {w.min, w.m, w.p, w.crr, w.bar, w.tTire}; }
+  for (uint8_t i = 0; i < g_r.plateauN && d.plN < calc::report::MAX_PL; i++) {
+    const PlStat s = plateauStat(i);
+    d.pl[d.plN++] = {s.v, g_r.plateaus[i], s.m, s.sd, s.froll, s.cRaw, s.cCorr, s.u, s.uA, s.uIdleRel, s.uSyncRel, s.uInertRel, s.n, s.all, s.dof};
+  }
+  auto add = [&](uint8_t kind, const Point* p, uint8_t n) {
+    for (uint8_t i = 0; i < n && d.ptN < calc::report::MAX_PT; i++)
+      d.pt[d.ptN++] = {kind, p[i].plateau, p[i].v, p[i].vSd, p[i].m, p[i].mInert, p[i].sd, p[i].ripple, p[i].bar, p[i].tTire, p[i].ok};
+  };
+  add(calc::report::PRE, g_r.pre, g_r.preN); add(calc::report::ANCHOR_PRE, g_r.anchorPre, g_r.anchorPreN);
+  add(calc::report::MEAS, g_r.meas, g_r.measN); add(calc::report::ANCHOR_POST, g_r.anchor, g_r.anchorN);
+  add(calc::report::POST, g_r.post, g_r.postN);
+  for (uint8_t i = 0; i < g_r.warnN && d.warnN < calc::report::MAX_WARN; i++) snprintf(d.warn[d.warnN++], sizeof(d.warn[0]), "%s", g_r.warn[i]);
+  File f = fsp->open(g_r.filePdf, "w");
+  if (!f) return false;
+  const bool ok = calc::report::write(d, [](void* ctx, const char* p, size_t n) {
+    return static_cast<File*>(ctx)->write(reinterpret_cast<const uint8_t*>(p), n) == n; }, &f);
+  f.close();
+  if (!ok) logger::fail("report.pdf: write failed");
+  return ok;
+}
+
 void writeFiles() {
   g_r.endMs = millis();
   g_r.readsEnd = torque::readsTotal();
@@ -637,10 +701,11 @@ void writeFiles() {
   }
   // Into the run's session directory /vmrr/<id>/ (storage.h, since 2026-11-26), on the SD
   // card when it is ready, otherwise in the flash (storage::protocolMedia).
-  char dir[40];
+  char dir[96];
   snprintf(dir, sizeof(dir), "%s/%s", storage::ROOT_DIR, g_r.id);
   snprintf(g_r.fileMd, sizeof(g_r.fileMd), "%s/protocol.md", dir);
   snprintf(g_r.fileCsv, sizeof(g_r.fileCsv), "%s/points.csv", dir);
+  snprintf(g_r.filePdf, sizeof(g_r.filePdf), "%s/report.pdf", dir);
   const storage::Media m = storage::protocolMedia();
   g_r.fileMedia = static_cast<uint8_t>(m);
   fs::FS* fsp = storage::fs(m);
@@ -650,6 +715,7 @@ void writeFiles() {
   if (f) { writeMd(f); f.close(); } else { g_r.fileMd[0] = '\0'; logger::fail("Report not written: file system"); }
   f = fsp ? fsp->open(g_r.fileCsv, "w") : File();
   if (f) { writeCsv(f); f.close(); } else g_r.fileCsv[0] = '\0';
+  if (!writePdf(fsp)) g_r.filePdf[0] = '\0';
   if (m == storage::SD_CARD) storage::unlockSd();
   Serial.print("# Report ("); Serial.print(storage::name(m)); Serial.print("): "); Serial.print(g_r.fileMd);
   Serial.print("  Data: "); Serial.println(g_r.fileCsv);
@@ -836,6 +902,9 @@ void onOk() {
         // Mass and J of THIS wheel into use; without a measured J none (estimated from the mass).
         settings::setWheelMassKg(p.mWheel);
         settings::setWheelJKgm2(isnan(p.jWheel) ? 0.0f : p.jWheel); }
+      // Run id from tire type, date and time (builder 2026-11-28); the raw log starts in
+      // step 2, so its directory already carries this name.
+      if (g_r.meta.epoch) calc::runId(g_r.id, sizeof(g_r.id), g_r.meta.tire, g_r.meta.etrto, g_r.meta.epoch);
       go(S_VISUAL); break;
     case S_VISUAL: runChecks(); go(S_CHECKS, 1); break;   // no noise window since 2026-11-26: zeroing measures it
     case S_CHECKS: if (g_sub == 1 && !checksBlock()) go(S_TARE); break;
@@ -1317,7 +1386,7 @@ void json(char* buf, size_t len) {
   for (uint8_t i = 0; i < g_r.warnN; i++) { J("%s", i ? "," : ""); JS(g_r.warn[i]); }
   // URLs of the file browser (webui.cpp /fs/<medium><path>), null while not written.
   { const char* mn = storage::name(static_cast<storage::Media>(g_r.fileMedia));
-    char u[72];
+    char u[136];
     J("],\"md\":"); if (g_r.fileMd[0]) { snprintf(u, sizeof(u), "/fs/%s%s", mn, g_r.fileMd); JS(u); } else J("null");
     J(",\"csv\":"); if (g_r.fileCsv[0]) { snprintf(u, sizeof(u), "/fs/%s%s", mn, g_r.fileCsv); JS(u); } else J("null");
     J(",\"dir\":"); if (g_r.fileMd[0]) { snprintf(u, sizeof(u), "/fs/%s%s/%s", mn, storage::ROOT_DIR, g_r.id); JS(u); } else J("null"); }

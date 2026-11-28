@@ -40,11 +40,11 @@ std::atomic<uint8_t> g_w{W_IDLE};
 std::atomic<const char*> g_err{nullptr};   // set by the task, reported by service()
 
 storage::Media g_media = storage::SD_CARD;
-char     g_file[80] = "";    // <base>.csv, the stream
-char     g_base[72] = "";    // /vmrr/<session>/raw_<session>[-b...] without extension
+char     g_file[128] = "";    // <base>.csv, the stream
+char     g_base[120] = "";    // /vmrr/<session>/raw_<session>[-b...] without extension
 char     g_hdr[calc::rawcsv::HEADER_MAX];   // metadata JSON without the file keys (<base>.json)
 size_t   g_hdrLen = 0;
-char     g_origin[64] = "";  // first sentence of the legend
+char     g_origin[112] = "";  // first sentence of the legend
 char     g_leg[calc::rawcsv::LEGEND_MAX];   // task only: legend Markdown (<base>.md)
 std::atomic<uint32_t> g_written{0};
 
@@ -148,9 +148,9 @@ void buildHeader() {
 // the wheel), and the Measure tab opens it on a tap -- that alone must not start a raw log.
 bool runWantsRaw() { return run::busy() && run::step() >= 2; }
 
-char g_dir[40] = "";
+char g_dir[88] = "";
 void buildName() {
-  char sess[24];
+  char sess[64];   // run id: tire + date + time since 2026-11-28 (calc/runid.h)
   if (run::active() && run::id()[0]) strncpy(sess, run::id(), sizeof(sess) - 1), sess[sizeof(sess) - 1] = '\0';
   else storage::sessionName(sess, sizeof(sess));
   snprintf(g_dir, sizeof(g_dir), "%s/%s", storage::ROOT_DIR, sess);
@@ -234,11 +234,11 @@ bool openFile(fs::FS& f) {
   char base[sizeof(g_base)];
   strncpy(base, g_base, sizeof(base));
   storage::makeDir(f, g_dir);
-  for (char c = 'b'; exists3(f, base) && c <= 'z'; c++) snprintf(base, sizeof(base), "%.64s-%c", g_base, c);
+  for (char c = 'b'; exists3(f, base) && c <= 'z'; c++) snprintf(base, sizeof(base), "%.110s-%c", g_base, c);
   strncpy(g_base, base, sizeof(g_base));
   snprintf(g_file, sizeof(g_file), "%s.csv", g_base);
   const char* name = g_base + strlen(g_dir) + 1;   // raw_<session>[-b]
-  char csvName[48], mdName[48], p[sizeof(g_base) + 8];
+  char csvName[96], mdName[96], p[sizeof(g_base) + 8];
   snprintf(csvName, sizeof(csvName), "%s.csv", name);
   snprintf(mdName, sizeof(mdName), "%s.md", name);
   char files[160];
