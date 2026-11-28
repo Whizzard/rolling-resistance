@@ -27,6 +27,8 @@ void service();           // cyclically from the main loop
 bool     valid();         // enough revolutions at steady speed
 float    circumferenceRawM();  // before the plausibility check, diagnostics
 float    circumferenceM();// NAN as long as not valid()
+uint32_t revCount();      // wheel revolutions since begin() (tire watch)
+float    revCircM();      // circumference of the newest single revolution; NAN after a gap
 uint32_t revsUsed();      // wheel revolutions in the window, at most WHEEL_CIRC_WINDOW_REVS
 
 // WHEEL SPIN-DOWN (docs/08-stand.md §6, 09-measurement-theory eq. 12): wheel lifted,

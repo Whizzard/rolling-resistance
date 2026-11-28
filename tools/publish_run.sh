@@ -18,11 +18,15 @@ cd "$(dirname "$0")/.."
 case "$ID" in *[!a-z0-9-]*) echo "id must be a-z, 0-9 and -: $ID" >&2; exit 1;; esac
 TMP=$(mktemp -d)
 cp "$DIR/protocol.md" "$DIR/points.csv" "$TMP/"
-if [ -f "$DIR/report.pdf" ]; then cp "$DIR/report.pdf" "$TMP/"
+# A re-evaluation in data/reports (tools/report_pdf --j-wheel ... --revision) wins over the
+# stand's report.pdf; its revision.md goes along and vmrr.de shows its values.
+if [ -f "data/reports/$ID.pdf" ]; then cp "data/reports/$ID.pdf" "$TMP/report.pdf"
+elif [ -f "$DIR/report.pdf" ]; then cp "$DIR/report.pdf" "$TMP/"
 else
   [ -x tools/report_pdf/report_pdf ] || tools/report_pdf/build.sh
   tools/report_pdf/report_pdf "$DIR" --id "$ID" --out "$TMP/report.pdf"
 fi
+[ -f "data/reports/$ID-revision.md" ] && cp "data/reports/$ID-revision.md" "$TMP/revision.md"
 ssh "$HOST" "mkdir -p /var/www/vmrr/logs/$ID"
 rsync -a --chmod=F644,D755 "$TMP/" "$HOST:/var/www/vmrr/logs/$ID/"
 rm -rf "$TMP"

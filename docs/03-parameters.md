@@ -267,7 +267,7 @@ typed in. *Earlier versions of this document called everything a
 | `PLATEAU_MAX` | 16 | – | spec | Room for measurement speeds in the settings |
 | `RAMP_KMH_PER_S` | 0.5 | km/h/s | est | 2 min from 0 to 60 |
 | `SETTLE_MS` | 15000 | ms | est | Settling after plateau change, **minimum time**. Since 2026-11-24 settling does not end by the clock but by state (next three rows): the control loop needs 17 to 22 s to reach the target (§8.2), 15 s alone were too short ([11-review](11-review.md) D5). |
-| `SETTLE_TOL_KMH` | 0.3 | km/h | est | Band around the setpoint within which the actual value must lie for settling to count as finished. |
+| `SETTLE_TOL_KMH` | 0.3 | km/h | est | Band around the setpoint within which the actual value must lie for settling to count as finished. Since 2026-11-28 measured against the target, and only once the ramp has reached it: before, following the ramp counted as steady, and in run 2026-11-28-1709 the points at 60 and 100 km/h were taken during acceleration (W03). |
 | `RUN_TARE_SETTLE_MS` | 300 | ms | est | Guided run: wait this long after the tare before the zero check starts. |
 | `RUN_WARM_LIVE_MAX_MS` | 60000 | ms | est | Guided run, warm-up table: a live value older than this is not entered. |
 | `LIVE_MIN_N` | 3 | – | est | Fewer values in the live window are no mean. |
@@ -281,7 +281,14 @@ typed in. *Earlier versions of this document called everything a
 | `HX711_FRESH_MS` | 1000 | ms | est | No cell value for this long = "HX711 not responding" (80 values at 80 SPS). |
 | `NOLOAD_VIN_FLOOR_V` | 10 | V | est | The no-load speed is computed with the momentary bus voltage; below this floor it is not divided (a controller without voltage reports 0 V, not "no value"). |
 | `SETTLE_STEADY_MS` | 5000 | ms | est | It must have stayed within the band continuously for this long. |
-| `SETTLE_MAX_MS` | 60000 | ms | est | After this the measurement proceeds anyway; the point is then judged by net dv/dt and marked invalid if necessary. |
+| `SETTLE_MAX_MS` | 60000 | ms | est | Counted from the moment the ramp has reached the target (since 2026-11-28; a 40 km/h step at `RAMP_KMH_PER_S` takes 80 s on its own). After this the measurement proceeds anyway; the point is then judged by net dv/dt and marked invalid if necessary. |
+| `SETTLE_GIVEUP_MS` | 240000 | ms | est | Absolute limit of settling from the plateau change (2026-11-28). The ramp runs only `SPEEDCTL_LEAD_KMH` ahead of the drum, so a target the drum cannot reach is never reached by the ramp and `SETTLE_MAX_MS` would never start; 0 to 100 km/h at `RAMP_KMH_PER_S` takes 200 s. After it the point is judged by net dv/dt. |
+| `WHEEL_CIRC_MAX_CHANGE_REL` | 0.05 | – | est | A wheel circumference measured while rolling is stored only within this relative change of the stored value, only while the drum drives the resting wheel and never during a spin-down (2026-11-28, `calc::wheelCircStorable`). At the end of the spin-down of run schwalbe-sx-r-42-406-2026-11-28-1806 the lifted wheel turned faster than the coasting drum and 0.8485 instead of 1.524 m went into the profile. Pressure changes the circumference by well under 1 %; a new wheel starts without a stored value. |
+| `TIRE_DROP_BAR` | 0.5 | bar | spec | Tire watch (docs/07-safety.md §4): FAULT when the AirSpy pressure stays this far below the run's first fresh value for `TIRE_HOLD_MS`. Builder 2026-11-28: at least 0.5 bar. |
+| `TIRE_CIRC_REL` | 0.08 | – | est | Tire watch: FAULT when single wheel revolutions deviate this much from the run's reference circumference at steady speed. Flat on the rim about −13 %; stored vs live differed 2.1 % in run 1854. |
+| `TIRE_MIN_KMH` | 10 | km/h | est | Tire watch: below this no circumference and no still check. |
+| `TIRE_HOLD_MS` | 2000 | ms | est | Tire watch: a pressure or circumference criterion must hold this long (AirSpy sends at 2 Hz). |
+| `TIRE_STILL_MS` | 2000 | ms | est | Tire watch: FAULT when no wheel revolution comes this long above `TIRE_MIN_KMH` (one revolution takes 0.55 s at 10 km/h). |
 | `AVG_REVS_PER_POINT` | 10 | – | est | at 60 km/h ≈ 1.8 s, at 10 km/h ≈ 10.8 s |
 | `WARMUP_MS` | 1800000 | ms | lit | **30 min**, as on the reference test rig. Crr drops markedly with tire temperature. |
 | `WARMUP_MIN_MS` | 600000 | ms | est | The warm-up may end early only after 10 min. Since 2026-11-26. |

@@ -260,6 +260,12 @@ h2 { font-size: 14px; letter-spacing: .16em; text-transform: uppercase;
 .wiz .ok-mark.good { background: #1f8a5c; } .wiz .ok-mark.warn { background: #d98b00; } .wiz .ok-mark.bad { background: #c0392b; }
 .wiz li small { display: block; font-weight: 400; font-size: 16px; color: inherit; opacity: .85; }
 .wiz .txt { font-size: 20px; color: #28475c; line-height: 1.45; margin-bottom: 18px; }
+/* Wheel position cue (2026-11-28): lift = orange arrow up, lower/resting = green arrow down. */
+.wcue { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; gap: 14px; border-radius: 8px;
+  padding: 12px 16px; margin: 12px 0; font-size: 30px; font-weight: 800; letter-spacing: .02em; }
+.wcue svg { width: 64px; height: 64px; flex: none; stroke: currentColor; fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.wcue.up { background: #fde4cf; color: #8a3b00; border: 3px solid #e06a00; }
+.wcue.down { background: #dcefdc; color: #1f5a1f; border: 3px solid #3c8f3c; }
 .wiz .act { font-size: 24px; font-weight: 700; color: #16202a; background: #fff3cd; border-left: 6px solid #e0a800;
   border-radius: 6px; padding: 14px 16px; margin: 14px 0 12px; }
 .wiz .big { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -298,7 +304,11 @@ a.link { display: inline-block; margin-top: 6px; color: #2f6f99; font-weight: 70
 .wiz .field input, .wiz .field select { height: 44px; font-size: 17px; padding: 0 8px; }
 .wiz .field select { padding-right: 30px; background-position: right 10px center; }
 #profForm .pbar { position: -webkit-sticky; position: sticky; bottom: 0; background: #fff; padding: 8px 0; border-top: 1px solid #e4e9ed; display: -webkit-flex; display: flex; }
-#profForm .pbar button { -webkit-flex: 1; flex: 1; float: none; margin: 0 4px; }
+#profForm .pbar button { -webkit-flex: 1; flex: 1; float: none; margin: 0 4px;
+  -webkit-appearance: none; border: 0; cursor: pointer; font-family: inherit; font-size: 19px; font-weight: 700;
+  border-radius: 8px; padding: 16px 0; background: #2f6f99; color: #fff; }   /* as the run buttons (2026-11-28) */
+#profForm .pbar button.plain { background: #c3ccd4; color: #16202a; }
+#profForm .pbar button svg { vertical-align: -3px; margin-right: 6px; }
 svg.bi { width: 15px; height: 15px; margin: 0 6px -2px 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .pgroup > label svg.bi { width: 20px; height: 20px; margin: 0 8px -5px 0; stroke: #2f6f99; stroke-width: 1.4; }
 /* ---- File browser (Setup -> Storage) and viewer, 2026-11-26 ---- */
@@ -821,6 +831,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     <div class="step" id="runTitle">—</div>
     <div class="txt" id="runTxt" hidden></div>
     <div id="runBody"></div>
+    <div class="wcue" id="runWheel" hidden></div>
     <div class="act" id="runAct" hidden></div>
     <div class="btns">
       <button type="button" id="runOk" hidden>Next &rarr;</button>
@@ -2190,7 +2201,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     return '<div class="field"><label>Wheel profile</label>' + sel + '<div class="sub" id="profInfo"></div>'
       + '<a href="#" class="link" id="rToSetup">Edit wheels in Setup \u2192</a></div>'
       + '<div class="cols">'
-      + '<div class="field"><label>Pressure bar' + (live ? ' (AirSpy)' : '') + '</label><input id="rBar" inputmode="decimal" value="' + bar + '"></div>'
+      + '<div class="field"><label>Pressure bar' + (live ? ' (AirSpy)' : '') + '</label><input id="rBar" inputmode="decimal" value="' + bar + '" oninput="this.setAttribute(\'data-typed\', 1)"></div>'
       + '<div class="field"><label>Wheel load kg</label><input id="rLoad" inputmode="decimal" value="' + (isNaN(kg) ? "" : de(kg, 1)) + '"></div>'
       + '<div class="field"><label>Tire thickness mm (optional)</label><input id="rTread" inputmode="decimal" placeholder="centre of tread" value="' + (m.k !== null && m.k !== undefined ? de(m.k, 2) : "") + '"></div>'
       + '<div class="field"><label>Tire state</label><select id="rNew">'
@@ -2323,6 +2334,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (spin) rt = WARN_SIGN + "<b>Keep clear.</b>" + (rt ? " " + rt.replace(WARN_SIGN, "") : "");
     $("runTxt").innerHTML = (s === 2 || spin) ? rt : handsOff(rt); $("runTxt").hidden = !rt;
     $("runAct").innerHTML = esc(r.act || ""); $("runAct").hidden = !r.act;
+    var wc = $("runWheel"), wu = r.wheel === "up", wd = r.wheel === "down";
+    wc.hidden = !(wu || wd);
+    if (wu || wd) {
+      wc.className = "wcue " + (wu ? "up" : "down");
+      wc.innerHTML = '<svg viewBox="0 0 48 48">' + (wu ? '<path d="M24 40V9M11 22l13-13 13 13"/>' : '<path d="M24 8v31M11 26l13 13 13-13"/>')
+        + '<path d="M6 44h36"/></svg><span>' + (wu ? "WHEEL UP" : "WHEEL DOWN") + '<br><small style="font-size:17px;font-weight:600">'
+        + (wu ? "lift with the eccentric" : "on the drum") + '</small></span>';
+    }
     /* Content per step. Build the form (step 1) only once. */
     var body = "", key = s + "/" + r.sub;
     if (s === 1) {
@@ -2650,6 +2669,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     paintCalib(j);
     lastJ = j;
     paintWiz(j);
+    /* Step 1 open: the pressure follows the AirSpy until the operator types into the field.
+       The form is built once; after a reboot the sensor subscribes a few seconds later and the
+       field kept the value of the previous run (builder 2026-11-28). */
+    var rb = $("rBar");
+    if (rb && !rb.getAttribute("data-typed") && j.pSrc === "ble" && j.pFresh && j.bar !== null && document.activeElement !== rb) {
+      rb.value = de(j.bar, 2);
+      var lb = rb.parentNode && rb.parentNode.querySelector("label"); if (lb) lb.innerHTML = "Pressure bar (AirSpy)";
+    }
     if (j.rs > 0 && !runOpen && !runParked && Date.now() - runClosedAt > 4000) { runOpen = true; $("run").hidden = false; pollRun(); }
     if (j.rs === 0) runParked = false;
     if (j.rs === 0 && runOpen && runStep > 0 && runStep !== 14 && runStep !== 99) runClose();

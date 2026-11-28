@@ -7,6 +7,9 @@ runs: **349 mm (Brompton), 406 mm (velomobile front, recumbent), 584 mm and 622 
 metrology that is calibrated and self-checking, and a measurement run that the
 firmware carries out on its own.
 
+**Results:** every test report is published at **https://vmrr.de/logs/** (power and Crr per
+plateau, PDF, raw points); the overview of all tires and pressures is on **https://vmrr.de/**.
+
 ## Goals
 
 | Goal | How |

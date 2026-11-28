@@ -116,9 +116,23 @@ regression stood five times in the firmware with five different degeneracy guard
 The firmware calls these headers; so do the tests:
 
 ```sh
-cd firmware && pio test -e native          # Unity, 13 cases + the VESC frame test
+cd firmware && pio test -e native          # Unity, 34 cases + the VESC frame test
 .venv/bin/python -m pytest analysis -q     # crr.py: header, loss model, plateau statistics, drift
+tools/report_pdf/check.sh                  # report PDF of every run in data/sd/vmrr: no nan/inf, two pages
 ```
+
+**Lessons as tests (2026-11-28).** Every fault found on the stand or in the logs gets a host
+test next to the fix, named after what went wrong:
+
+| Header | Fault | Tests |
+|---|---|---|
+| `calc/settle.h` (state.cpp SPINUP/SETTLE) | run 2026-11-28-1709: steady judged against the ramp, points at 60 and 100 km/h taken while accelerating; an unreachable target (ramp only `SPEEDCTL_LEAD_KMH` ahead) would have hung in SPINUP | `test_settle_*` |
+| `calc/wheelmodel.h` (profiles.cpp, wheel.cpp, tools/report_pdf) | wheel model fitted with the estimated J_wheel; UI rounding of J must not drop a model; 0.8485 instead of 1.524 m wheel circumference stored from the end of a spin-down | `test_wheel_*` |
+| `calc/runid.h` | 40 + 12 + 16 characters did not fit the 64-byte id, the time stamp was cut | `test_run_id_length` |
+| `calc/report_pdf.h`, `calc/pdfw.h` | a plateau without a valid point broke page 1 (NaN in the path); NaN printed in the header | `test_pdf_*`, `tools/report_pdf/check.sh` |
+
+Not covered by a host test: the stack overflow of the loopTask when the stand wrote the PDF
+(frame sizes differ on the host); the PDF is no longer written on the stand.
 
 The expected values in the tests are computed independently (an exact line, a
 spin-down integrated from known A₁/B₁/J, calendar dates, a power balance for the
@@ -691,8 +705,11 @@ filled from the run record in `run.cpp` `writePdf()`.
 - **Run id** (builder 2026-11-28): tire type, ETRTO, date and time, lower case with dashes,
   e.g. `schwalbe-sx-r-42-406-2026-11-28-1319`. Set when step 1 is confirmed, so the session
   directory and the raw log already carry it. Without the browser clock the old time stamp.
-- **report.pdf** next to `protocol.md` and `points.csv` at the end of every run (also after an
-  abort). Two A4 pages, data only, no interpretation: tire and conditions, power at the tire
+- **report.pdf** is made on the PC when the run is pulled off the card (`tools/report_pdf`) and
+  lies next to the run in `data/reports/`. The stand wrote it itself for one run only
+  (2026-11-28): `calc::report::write()` needs about 5.4 KB of stack and overflowed the 8 KB
+  loopTask at the end of run `schwalbe-sx-r-42-406-2026-11-28-1806`, after protocol and points
+  were written; dropped on the stand by the builder's decision. Two A4 pages, data only, no interpretation: tire and conditions, power at the tire
   (P = F_roll · v) and Crr at the reference speed with u (k = 1 and 2), both over speed,
   result per plateau, repeatability of the reference speed, warm-up, uncertainty budget with
   the same terms as `plateauStat()`, noise and fluctuation, idle loss before and after,

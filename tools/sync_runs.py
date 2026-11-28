@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Sync the stand's runs: SD card -> data/sd -> report PDFs -> vmrr.de/logs (2026-11-28).
+
+    ~/.platformio/penv/bin/python tools/sync_runs.py            # pull, PDFs, publish
+    ~/.platformio/penv/bin/python tools/sync_runs.py --no-pull  # only PDFs and publish
+    ~/.platformio/penv/bin/python tools/sync_runs.py --dry-run  # say what would happen
+
+1. Pull (tools/console.py over USB, the port must be free, i.e. no logger running): the
+   top-level files of /vmrr (wheels.md, calibration.md) always, every run directory whose
+   files are missing locally or differ in size. data/sd/vmrr is a mirror of the card
+   (raw streams are git-ignored).
+2. PDF: data/reports/<id>.pdf for every completed run (protocol.md with a result table;
+   aborted runs are skipped), made by tools/report_pdf (the stand no longer writes it,
+   docs/10-firmware.md §12). Remade when the protocol is newer than the PDF.
+   Run evaluated with the ESTIMATED J_wheel and the same wheel (tire, tube, rim, hub) now has a
+   measured J in the Wheels section of wheels.md: re-evaluated with --j-wheel, the result goes
+   to data/reports/<id>-revision.md (calc/wheelmodel.h; the stand's files stay untouched).
+3. Publish: tools/publish_run.sh for every run whose PDF, revision or protocol changed since
+   the last publish (state in data/reports/published.json).
+
+Run id: the directory name; runs from before 2026-11-28 are named by time only and get
+tire + ETRTO + time as calc/runid.h builds it.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import unicodedata
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SD = os.path.join(ROOT, "data", "sd")
+RUNS = os.path.join(SD, "vmrr")
+REPORTS = os.path.join(ROOT, "data", "reports")
+STATE = os.path.join(REPORTS, "published.json")
+PY = sys.executable
+CONSOLE = os.path.join(ROOT, "tools", "console.py")
+TOOL = os.path.join(ROOT, "tools", "report_pdf", "report_pdf")
+
+
+def sh(args, dry=False, capture=False):
+    print("  $ " + " ".join(args))
+    if dry:
+        return ""
+    r = subprocess.run(args, cwd=ROOT, text=True, capture_output=capture)
+    if r.returncode != 0:
+        sys.exit(f"failed ({r.returncode}): {' '.join(args)}\n{r.stdout if capture else ''}{r.stderr if capture else ''}")
+    return r.stdout if capture else ""
+
+
+# ---------------------------------------------------------------- 1 pull
+def card_listing():
+    """{dir: {file: size}} from the stand's D command."""
+    out = subprocess.run([PY, CONSOLE, "--tail", "3", "D"], cwd=ROOT, text=True, capture_output=True).stdout
+    runs, cur = {}, None
+    for line in out.splitlines():
+        m = re.match(r"\s*[\d.]+\s+#   (\S+)/$", line)
+        if m:
+            cur = m.group(1); runs[cur] = {}; continue
+        m = re.match(r"\s*[\d.]+\s+#     (\S+)\s+(\d+) B$", line)
+        if m and cur:
+            runs[cur][m.group(1)] = int(m.group(2))
+    if not runs and "SD" not in out:
+        sys.exit("no listing from the stand (port busy? logger running?)\n" + out[-500:])
+    return runs
+
+
+def pull(dry):
+    print("pull")
+    sh([PY, CONSOLE, "--get", "vmrr", "--out", SD], dry)
+    for d, files in sorted(card_listing().items()):
+        local = os.path.join(RUNS, d)
+        stale = [f for f, n in files.items()
+                 if not os.path.exists(os.path.join(local, f)) or os.path.getsize(os.path.join(local, f)) != n]
+        if stale:
+            print(f"  {d}: {len(stale)} file(s) new or changed")
+            sh([PY, CONSOLE, "--get", "vmrr/" + d, "--out", RUNS], dry)
+
+
+# ---------------------------------------------------------------- 2 PDFs
+def slug(s):
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+
+def run_id(d, proto):
+    """Directory name, or tire + ETRTO + time for the old time-only names (calc/runid.h)."""
+    m = re.fullmatch(r"(\d{4}-\d\d-\d\d-\d{4})(\d\d)?", d)
+    if not m:
+        return d
+    tire = re.search(r"^Tire: ([^·\n]+)", proto, re.M)
+    etrto = re.search(r"ETRTO: ([0-9-]+)", proto)
+    name = slug(tire.group(1)) if tire else ""
+    if etrto and etrto.group(1) not in name:
+        name = (name + "-" + etrto.group(1)).strip("-")
+    return (name + "-" if name else "") + m.group(1)
+
+
+def completed(proto):
+    return bool(re.search(r"^## Result per plateau", proto, re.M)) and bool(re.search(r"^\| \d", proto.split("## Result per plateau", 1)[1], re.M))
+
+
+def wheel_parts(proto):
+    get = lambda k: (re.search(k + r": ([^·(\n]+)", proto) or [None, ""])[1].strip()
+    return (get("Tire"), get("Tube"), get("Rim"), get("Hub"))
+
+
+def measured_j():
+    """{(tire, tube, rim, hub): J} from the Wheels section of wheels.md."""
+    p = os.path.join(RUNS, "wheels.md")
+    out = {}
+    if not os.path.exists(p):
+        return out
+    sec = False
+    for line in open(p, encoding="utf-8"):
+        if line.startswith("## "):
+            sec = line.strip() == "## Wheels"; continue
+        if sec and line.startswith("| ") and not line.startswith("| Tire"):
+            c = [x.strip() for x in line.strip().strip("|").split("|")]
+            try:
+                out[tuple(c[:4])] = float(c[6])
+            except (ValueError, IndexError):
+                pass
+    return out
+
+
+def pdfs(dry):
+    print("PDFs")
+    if not os.path.exists(TOOL):
+        sh([os.path.join(ROOT, "tools", "report_pdf", "build.sh")], dry)
+    js = measured_j()
+    done = []
+    for d in sorted(os.listdir(RUNS)):
+        p = os.path.join(RUNS, d, "protocol.md")
+        if not os.path.exists(p):
+            continue
+        proto = open(p, encoding="utf-8").read()
+        if not completed(proto):
+            print(f"  {d}: no result (aborted), skipped")
+            continue
+        rid = run_id(d, proto)
+        pdf = os.path.join(REPORTS, rid + ".pdf")
+        rev = os.path.join(REPORTS, rid + "-revision.md")
+        args = [TOOL, os.path.join(RUNS, d), "--id", rid, "--out", pdf]
+        estimated = "J ESTIMATED" in proto or "J_wheel estimated" in proto
+        j = js.get(wheel_parts(proto))
+        if estimated and j:
+            args += ["--j-wheel", f"{j:.4f}", "--revision", rev]
+        newest = max(os.path.getmtime(p), os.path.getmtime(os.path.join(RUNS, "wheels.md")) if estimated and j else 0,
+                     os.path.getmtime(TOOL) if os.path.exists(TOOL) else 0)
+        if not os.path.exists(pdf) or os.path.getmtime(pdf) < newest:
+            print(f"  {rid}" + (f": J_wheel {j:.4f} measured, revision" if estimated and j else ""))
+            sh(args, dry, capture=True)
+        done.append((d, rid))
+    return done
+
+
+# ---------------------------------------------------------------- 3 publish
+def digest(paths):
+    h = hashlib.sha256()
+    for p in paths:
+        if os.path.exists(p):
+            h.update(open(p, "rb").read())
+    return h.hexdigest()[:16]
+
+
+def publish(runs, dry):
+    print("publish")
+    state = json.load(open(STATE)) if os.path.exists(STATE) else {}
+    for d, rid in runs:
+        files = [os.path.join(RUNS, d, f) for f in ("protocol.md", "points.csv")] + \
+                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md")]
+        h = digest(files)
+        if state.get(rid) == h:
+            continue
+        sh([os.path.join(ROOT, "tools", "publish_run.sh"), os.path.join(RUNS, d), rid], dry)
+        state[rid] = h
+    if not dry:
+        with open(STATE, "w") as f:
+            json.dump(state, f, indent=1, sort_keys=True)
+            f.write("\n")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--no-pull", action="store_true", help="do not read the card (stand off or port busy)")
+    ap.add_argument("--no-publish", action="store_true", help="do not upload to vmrr.de")
+    ap.add_argument("--dry-run", action="store_true", help="only print what would be done")
+    a = ap.parse_args()
+    os.makedirs(REPORTS, exist_ok=True)
+    if not a.no_pull:
+        pull(a.dry_run)
+    runs = pdfs(a.dry_run)
+    if not a.no_publish:
+        publish(runs, a.dry_run)
+    print(f"{len(runs)} completed run(s)")
+
+
+if __name__ == "__main__":
+    main()

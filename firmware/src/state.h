@@ -54,6 +54,7 @@ typedef void (*SeqDoneFn)(bool completed);
 bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
                    bool coastAtEnd, PointFn onPoint, SeqDoneFn onDone);
 bool startHold(float kmh);     // from IDLE or HOLD; false with the reason in logger::lastNote()
+void tireWatch(bool on);      // tire watch on/off (run.cpp: wheel on the driven drum), calc/tirewatch.h
 void endHold();                // HOLD -> IDLE, the drive stays as it is
 
 // WIZARD spin-down + idle loss (config.h WIZ_*): startWizard() runs the drum up to

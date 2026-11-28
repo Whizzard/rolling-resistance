@@ -1,4 +1,5 @@
 #include "profiles.h"
+#include "calc/wheelmodel.h"
 #include <vector>
 #include <ctype.h>
 #include "storage.h"
@@ -245,8 +246,9 @@ String mdText() {
   o += "# Wheel parts\n\nTires, tubes, rims and hubs as the test stand knows them (Setup, wheel profiles).\n"
        "Edit the tables on a computer and put the card back: the stand reads this file when\n"
        "the card is mounted. A new row is a new entry, a removed row deletes the entry unless\n"
-       "a profile uses it. \"Changed\" is set by the stand. Profiles and wheel models stay in\n"
-       "the stand's flash.\n";
+       "a profile uses it. \"Changed\" is set by the stand. The section \"Wheels\" at the end is\n"
+       "only a copy of the profiles in the stand's flash (edit them in Setup); changes there\n"
+       "are not taken over.\n";
   for (uint8_t l = 0; l < LIST_N; l++) {
     o += "\n## "; o += MD_HEAD[l]; o += "\n\n"; o += MD_COLS[l];
     for (auto& it : g_list[l]) {
@@ -255,6 +257,22 @@ String mdText() {
       for (uint8_t k = 0; k < n; k++) { String v = c[k]; v.replace("|", "/"); o += " "; o += v; o += " |"; }
       o += " "; o += dateText(it.epoch); o += " |\n";
     }
+  }
+  // Wheels (2026-11-28): the assembled wheels, i.e. the profiles, with what belongs to the wheel
+  // and not to a part: mass, bifilar pendulum, J_wheel, wheel-loss model and its origin.
+  o += "\n## Wheels\n\nCopy of the profiles (read only). J_wheel only when measured with the bifilar "
+       "pendulum, otherwise the stand estimates 0.85 m r^2.\n\n"
+       "| Tire | Tube | Rim | Hub | Mass kg | Bifilar spacing mm · length mm · n · time s | J_wheel kg·m² | A1 Nm | B1 Nm/(rad/s)² | Circumference m | Model from |\n"
+       "|---|---|---|---|---|---|---|---|---|---|---|\n";
+  auto nf = [](float v, int d) { return isnan(v) ? String("—") : String(v, d); };
+  for (auto& p : g_prof) {
+    String bif = isnan(p.bifT) ? String("—") : nf(p.bifD, 1) + " · " + nf(p.bifL, 1) + " · " + nf(p.bifN, 0) + " · " + nf(p.bifT, 2);
+    String org = p.hasModel() ? ((p.run.length() ? p.run : String("spin-down wizard")) + (isnan(p.bar) ? String("") : ", " + String(p.bar, 2) + " bar")
+                                 + (p.epoch ? ", " + dateText(p.epoch) : String(""))) : String("—");
+    String c[11] = {p.tire, p.tube, p.rim, p.hub, nf(p.mWheel, 3), bif, nf(p.jWheel, 4), nf(p.a1, 5), nf(p.b1, 8), nf(p.uWheel, 4), org};
+    o += "|";
+    for (auto& v : c) { v.replace("|", "/"); o += " "; o += v.length() ? v : String("—"); o += " |"; }
+    o += "\n";
   }
   return o;
 }
@@ -444,9 +462,18 @@ int save(int i, const char* tire, const char* etrto, const char* tube, const cha
   const bool changed = !same(p.tire, tire) || !same(p.tube, tube) || !same(p.rim, rim) || !same(p.hub, hub);
   p.tire = clean(tire); p.tube = clean(tube); p.rim = clean(rim); p.hub = clean(hub);
   if (changed) { p.a1 = p.b1 = p.bar = p.uWheel = NAN; p.run = ""; p.epoch = 0; }   // the model was the old wheel's
+  const float jOld = p.jWheel, mOld = p.mWheel;
   p.mWheel = massKg > 0.0f ? massKg : NAN;
   p.bifD = bifD; p.bifL = bifL; p.bifN = bifN; p.bifT = bifT;
   p.jWheel = jWheel > 0.0f ? jWheel : NAN;
+  // The spin-down fit yields A1/J and B1/J: a model fitted with another J (measured, or the
+  // estimate from the mass) is wrong now. Dropped, so the next run measures it anew (2026-11-28).
+  // 0.5 % tolerance: the UI recomputes J on every save and the flash keeps 5 decimals
+  // (calc/wheelmodel.h, host test test_wheel_model_stale).
+  if (p.hasModel() && calc::wheelModelStale(jOld, p.jWheel, mOld, p.mWheel)) {
+    p.a1 = p.b1 = p.bar = NAN; p.run = ""; p.epoch = 0;
+    Serial.println("# Profile: J_wheel or mass changed, wheel-loss model dropped (measure it in the next run)");
+  }
   g_dirty = true;
   return i;
 }

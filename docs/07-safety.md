@@ -399,6 +399,22 @@ The status LED shows the same state: steady green = link up, blinking red = wait
 With direct drive there is no slip; the speed comparison is a plausibility check of the
 two sensors.
 
+### 4.x Tire watch in the guided run (2026-11-28)
+
+Armed only while the wheel rests on the driven drum (warm-up, reference point, plateaus, anchor);
+each criterion is a FAULT with the brake as on STOP. Logic in `firmware/src/calc/tirewatch.h`,
+host tests `test_tire_*`.
+
+| Criterion | Trips when | Constants |
+|---|---|---|
+| Pressure drop | AirSpy value (fresh only) below the run's first value by more than 0.5 bar for 2 s | `TIRE_DROP_BAR`, `TIRE_HOLD_MS` |
+| Circumference jump | single wheel revolutions off the run's reference by more than 8 % at steady speed for 2 s | `TIRE_CIRC_REL`, `TIRE_HOLD_MS` |
+| Wheel not turning | no wheel revolution for 2 s with the drum above 10 km/h (after the first revolution of the run) | `TIRE_STILL_MS`, `TIRE_MIN_KMH` |
+
+A sudden burst raises the drag; the first line against it stays the force limit `MAX_FORCE_N`
+(at 28.8 km/h it trips at about 2.4 times the rolling resistance of the SX-R at 4 bar).
+A slow leak below 0.5 bar is not stopped; it shows as anchor drift (W04) and in the pressure column.
+
 ## 5 Clearance for higher speeds
 
 `MAX_DRUM_RPM` = 370 rpm corresponds to 63 km/h (`V_MAX_KMH` + `OVERSPEED_MARGIN_KMH`)

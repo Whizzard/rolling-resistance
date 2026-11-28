@@ -1,5 +1,7 @@
 #include "wheel.h"
 #include "calc/spindown.h"
+#include "calc/wheelmodel.h"
+#include "state.h"
 #include "config.h"
 #include "settings.h"
 #include "speed.h"
@@ -21,6 +23,9 @@ uint32_t g_filled = 0;       // entries since the last standstill
 uint32_t g_lastPulse = 0;    // last seen pulse counter
 uint32_t g_lastPulseMs = 0;
 float    g_circ = NAN;
+uint32_t g_revCount = 0;     // wheel revolutions (tire watch, calc/tirewatch.h)
+double   g_revDrumInt = NAN; // drum integral at the previous pulse; NAN after a gap
+float    g_revCirc = NAN;
 
 void clear() {
   g_filled = 0;
@@ -110,8 +115,13 @@ void service() {
   // Several pulses since the last round (does not happen with a 1 kHz loop,
   // but could not be separated) -- then only the newest counts.
   const uint32_t prevPulseUs = g_sdPrevUs;
+  const bool gap = millis() - g_lastPulseMs > WHEEL_CIRC_GAP_MS;
   g_lastPulse = pulses;
   g_lastPulseMs = millis();
+  if (++g_revCount % WHEEL_MARKS_PER_REV == 0) {
+    g_revCirc = (gap || isnan(g_revDrumInt)) ? NAN : settings::drumCircumferenceM() * static_cast<float>(g_drumInt - g_revDrumInt);
+    g_revDrumInt = g_drumInt;
+  }
 
   // Spin-down: w from the pulse interval; one point (t, I, w) per pulse for the fit.
   if (g_sdActive) {
@@ -166,9 +176,14 @@ void service() {
   // should not be written on every revolution.
   // ... and only at steady speed: during the ramp the drum integral lags the
   // pulses, and 1428 instead of 1540 mm ended up in storage that way (2026-11-23).
+  // ... and only while the drum drives the resting wheel, never in a spin-down (2026-11-28,
+  // calc::wheelCircStorable).
   static uint32_t lastStoreMs = 0;
   const float dvdt = revsrc::dvdtKmhS();
-  if (!isnan(dvdt) && fabsf(dvdt) < STEADY_DVDT_KMH_S && millis() - lastStoreMs > 10000 &&
+  const state::Phase ph = state::phase();
+  const bool driven = ph == state::SPINUP || ph == state::SETTLE || ph == state::POINT || ph == state::HOLD || ph == state::WIZ_SPINUP;
+  if (calc::wheelCircStorable(driven, g_sdActive, dvdt, STEADY_DVDT_KMH_S, g_circ, settings::wheelCircM(), WHEEL_CIRC_MAX_CHANGE_REL)
+      && millis() - lastStoreMs > 10000 &&
       (isnan(settings::wheelCircM()) || fabsf(settings::wheelCircM() - g_circ) > 0.001f)) {
     settings::setWheelCircM(g_circ);
     lastStoreMs = millis();
@@ -209,6 +224,8 @@ uint32_t spindownRevs()   { return g_sdRevs; }
 
 bool     valid()          { return !isnan(g_circ); }
 float    circumferenceM() { return g_circ; }
+uint32_t revCount()       { return g_revCount / WHEEL_MARKS_PER_REV; }
+float    revCircM()       { return g_revCirc; }
 float    circumferenceRawM() { return g_circRaw; }
 uint32_t revsUsed()       { return g_filled ? (g_filled - 1) / WHEEL_MARKS_PER_REV : 0; }
 

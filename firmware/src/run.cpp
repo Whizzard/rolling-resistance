@@ -146,7 +146,10 @@ void rawNote(const char* fmt, ...) {
   char t[96]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof(t), fmt, a); va_end(a);
   rawlog::text(t);
 }
-void go(Step s, uint8_t sub = 0) { g_step = s; g_sub = sub; g_subMs = millis(); rawMark(); }
+void go(Step s, uint8_t sub = 0) {
+  g_step = s; g_sub = sub; g_subMs = millis(); rawMark();
+  state::tireWatch(s == S_WARMUP || s == S_PLATEAUS || s == S_ANCHOR);   // wheel on the driven drum
+}
 void sub(uint8_t s) { g_sub = s; g_subMs = millis(); rawMark(); }
 uint32_t inSubMs() { return millis() - g_subMs; }
 
@@ -715,7 +718,11 @@ void writeFiles() {
   if (f) { writeMd(f); f.close(); } else { g_r.fileMd[0] = '\0'; logger::fail("Report not written: file system"); }
   f = fsp ? fsp->open(g_r.fileCsv, "w") : File();
   if (f) { writeCsv(f); f.close(); } else g_r.fileCsv[0] = '\0';
-  if (!writePdf(fsp)) g_r.filePdf[0] = '\0';
+  // report.pdf is no longer written on the stand (builder 2026-11-28): calc::report::write()
+  // needs about 5.4 KB of stack and overflowed the 8 KB loopTask at the end of run
+  // schwalbe-sx-r-42-406-2026-11-28-1806 (protocol and points were already written). The PDF is
+  // made on the PC when the run is pulled off the card (tools/report_pdf, same layout code).
+  g_r.filePdf[0] = '\0'; (void)writePdf;
   if (m == storage::SD_CARD) storage::unlockSd();
   Serial.print("# Report ("); Serial.print(storage::name(m)); Serial.print("): "); Serial.print(g_r.fileMd);
   Serial.print("  Data: "); Serial.println(g_r.fileCsv);
@@ -1205,6 +1212,10 @@ void json(char* buf, size_t len) {
   // Buttons per step: ok = main button, alt = secondary button, redo = Again; "" = hidden.
   const char *ok = "", *alt = "", *redo = "", *title = "", *txt = "";
   const char* act = "";   // what to do now, shown large right above the buttons
+  // Wheel position the operator has to set or confirm now: "up" lift, "down" lower or resting,
+  // "" nothing to do with the wheel. The UI shows it as a large arrow (builder 2026-11-28: the
+  // hint to lift or lower was not clear enough).
+  const char* wheelCue = "";
   switch (g_step) {
     case S_META:   title = "Create run"; ok = "Next";   // refused in onOk without a complete profile
       if (g_r.profile >= 0 && profiles::missing(g_r.profile).length()) { static char tm[120]; snprintf(tm, sizeof(tm), "Profile incomplete: %s. Setup \xe2\x86\x92 Wheels.", profiles::missing(g_r.profile).c_str()); txt = tm; }
@@ -1215,7 +1226,7 @@ void json(char* buf, size_t len) {
       txt = checksBlock() ? "Fix what is marked red (Setup stays reachable), then Again." : "Everything the run needs now is there.";
       break;
     case S_TARE:   title = "Zeroing";
-      if (g_sub == 0) { txt = "LIFT the wheel with the eccentric. Nudge the drum by hand and let it swing out: the rotor must fall freely into its detent position, otherwise the cogging torque ends up in the zero point."; act = "Lift the wheel"; ok = "Wheel free, drum still";
+      if (g_sub == 0) { txt = "LIFT the wheel with the eccentric. Nudge the drum by hand and let it swing out: the rotor must fall freely into its detent position, otherwise the cogging torque ends up in the zero point."; wheelCue = "up"; act = "Lift the wheel"; ok = "Wheel free, drum still";
                         if (!isnan(torque::tareSigma())) alt = "Use stored"; }
       else if (g_sub == 1) { static char ttxt[40]; snprintf(ttxt, sizeof(ttxt), "Hands off. %u values.", static_cast<unsigned>(TARE_SAMPLES)); txt = ttxt; }
       else if (g_sub == 2) { txt = isnan(g_r.turnDeg) ? "Turn the drum a quarter turn further by hand, let it swing out."
@@ -1250,14 +1261,14 @@ void json(char* buf, size_t len) {
           snprintf(t6, sizeof(t6), "Spin up with the wheel resting, lift at 40 km/h: idle loss and wheel model in one. Same wheel as the stored model (%s): stored allowed in a pressure series.", o); }
         else snprintf(t6, sizeof(t6), "Spin up with the wheel resting, lift at 40 km/h: idle loss and wheel model in one. Part of every run.");
         txt = t6; }
-      else if (g_sub == 1) { title = "Wheel resting?"; txt = "Wheel rests on the drum, sliding weight in position. The drum runs up to 40 km/h, then the wheel is lifted."; ok = "Spin up"; }
+      else if (g_sub == 1) { title = "Wheel resting?"; txt = "Wheel rests on the drum, sliding weight in position. The drum runs up to 40 km/h, then the wheel is lifted."; ok = "Spin up"; wheelCue = "down"; }
       else if (g_sub == 2) {
         const uint8_t w = state::wizardStep();
         if (w == 1)      { title = "Spin-up with wheel"; txt = "The wheel stays down until the drum has run steadily at 40 km/h for 3 s."; }
-        else if (w == 2) { title = "Lift wheel now"; txt = "Lift with the eccentric. Detected from the wheel/drum speed ratio."; }
+        else if (w == 2) { title = "Lift wheel now"; txt = "Lift with the eccentric. Detected from the wheel/drum speed ratio."; wheelCue = "up"; }
         else             { title = "Idle-loss pre-run"; txt = "Wheel coasts freely (wheel model), drum runs the plateaus (idle-loss model). Do not touch the wheel."; } }
       else if (g_sub == 3) { title = "Stopping"; txt = wheel::spindownActive() ? "Wheel still coasting, do not touch -- the fit only ends below 5 km/h at the wheel." : ""; }
-      else { title = "Lower wheel"; txt = "Drum still, wheel still. Wheel onto the drum."; ok = "Wheel lowered"; }
+      else { title = "Lower wheel"; txt = "Drum still, wheel still. Wheel onto the drum."; ok = "Wheel lowered"; wheelCue = "down"; }
       break;
     case S_WHEEL:  title = "Wheel model";
       { static char t7[360]; const char* jt = wheel::jWheelMeasured() ? "J_wheel measured." : "J_wheel only estimated (0.85 m r\xc2\xb2): \xc2\xb1" "3.5 %. Bifilar pendulum: step 1.";
@@ -1274,13 +1285,13 @@ void json(char* buf, size_t len) {
         else snprintf(t7, sizeof(t7), "No wheel model from the spin-down (W19). \xe2\x86\x90 Back and measure again.");
         txt = t7; }
       break;
-    case S_READY:  title = "Wheel placed"; txt = "Sliding weight in position, beam level, wheel centred, cold pressure noted."; ok = "Start measurement"; break;
+    case S_READY:  title = "Wheel placed"; txt = "Sliding weight in position, beam level, wheel centred, cold pressure noted."; ok = "Start measurement"; wheelCue = "down"; break;
     case S_WARMUP: title = "Warm-up"; alt = "Skip rest"; break;
     case S_PLATEAUS: title = (state::plateauIndex() == 0) ? "Reference point" : "Plateaus"; break;
     case S_ANCHOR: title = "Reference point after"; break;
     case S_STOP:   title = "Stopping"; break;
     case S_POST:   title = "Idle-loss post-run";
-      if (g_sub == 0) { txt = "Then the zero point is checked first, then the idle loss is repeated warm."; act = "Lift the wheel"; ok = "Wheel lifted"; alt = "Skip"; }
+      if (g_sub == 0) { txt = "Then the zero point is checked first, then the idle loss is repeated warm."; act = "Lift the wheel"; ok = "Wheel lifted"; alt = "Skip"; wheelCue = "up"; }
       else if (g_sub == 1) { title = "Zero point"; txt = "Hands off, measuring."; }
       else if (g_sub == 3) title = "Stopping";
       break;
@@ -1295,7 +1306,7 @@ void json(char* buf, size_t len) {
                                      "Reference point after", "Stopping", "Idle-loss post-run", "Report"};
   if (g_step >= 1 && g_step <= 14 && strcmp(title, BASE[g_step]) == 0) title = "";
   J("{\"step\":%u,\"sub\":%u,\"id\":", static_cast<unsigned>(g_step), static_cast<unsigned>(g_sub)); JS(g_r.id);
-  J(",\"title\":"); JS(title); J(",\"txt\":"); JS(txt); J(",\"act\":"); JS(act);
+  J(",\"title\":"); JS(title); J(",\"txt\":"); JS(txt); J(",\"act\":"); JS(act); J(",\"wheel\":"); JS(wheelCue);
   J(",\"ok\":"); JS(ok); J(",\"alt\":"); JS(alt); J(",\"redo\":"); JS(redo); J(",\"back\":%s", canBack() ? "true" : "false");
   J(",\"subMs\":%lu,\"warmMs\":%lu", static_cast<unsigned long>(inSubMs()), static_cast<unsigned long>(WARMUP_MS));
   { LiveVals lv; const bool ok = g_live && g_live(lv);   // live values for the display, NAN while not steady

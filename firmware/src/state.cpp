@@ -1,5 +1,7 @@
 #include "state.h"
 #include "calc/linfit.h"
+#include "calc/settle.h"
+#include "calc/tirewatch.h"
 #include "config.h"
 #include "settings.h"
 #include "speed.h"
@@ -64,14 +66,15 @@ struct RevStats {
   }
 };
 RevStats g_rs;
-uint32_t g_settleStartMs = 0;
-uint32_t g_settleSteadyMs = 0;   // since when |v - target| < SETTLE_TOL_KMH
+calc::Settle g_settle;           // settling after a plateau change (calc/settle.h)
 uint32_t g_faultSinceMs = 0;
 uint32_t g_faultStandstillMs = 0;   // since when the drum has been still in FAULT
 float g_loadN = NAN;
 const char* g_faultReason = "";
 
 constexpr float SPEED_TOLERANCE_KMH = 0.5f;
+const calc::SettleCfg SETTLE_CFG = {SETTLE_MS, SETTLE_STEADY_MS, SETTLE_MAX_MS, SETTLE_GIVEUP_MS,
+                                    SETTLE_TOL_KMH, SPEED_TOLERANCE_KMH * 2};
 // Idle-loss model M_idle(w) = A0 + B0 w^2: during an idle-loss run the measurement
 // points (w^2, M) are collected as regression sums, at the end they are fitted and
 // stored (settings::setBaseline). No point list needed.
@@ -122,7 +125,12 @@ void deliverPending() {
 // (docs/07-safety.md §4, docs/10-firmware.md W3: the run aborts, the drum coasts
 // down) -- until 2026-11-25 this case braked with 20 A and also reported
 // "control loop switched off", because loop() had already released.
+// Tire watch (calc/tirewatch.h): armed by the guided run while the wheel rests on the drum.
+bool            g_tireOn = false;
+calc::TireWatch g_tire;
+
 void enterFault(const char* reason, bool coast = false) {
+  g_tireOn = false;
   // An idle-loss run with at least three points is a result even when aborted.
   if (g_run == RUN_BASELINE && g_fit.n >= 3) storeBaselineFit("abort");
   g_faultReason = reason;
@@ -135,6 +143,21 @@ void enterFault(const char* reason, bool coast = false) {
 }
 
 // Shutdown criteria. See docs/07-safety.md §4.
+const char* tireCheck() {
+  if (!g_tireOn) return nullptr;
+  static const calc::TireCfg cfg = {TIRE_DROP_BAR, TIRE_CIRC_REL, TIRE_MIN_KMH, TIRE_HOLD_MS, TIRE_STILL_MS};
+  const bool steady = fabsf(speedctl::rampKmh() - speedctl::targetKmh()) < 0.05f
+                      && fabsf(revsrc::dvdtKmhS()) < STEADY_DVDT_KMH_S;
+  const float bar = (tirepressure::source() == tirepressure::SRC_BLE && tirepressure::fresh()) ? tirepressure::bar() : NAN;
+  switch (calc::tireStep(g_tire, cfg, millis(), bar, wheel::revCount(), wheel::revCircM(),
+                         wheel::circumferenceM(), revsrc::kmh(), steady)) {
+    case calc::TIRE_PRESSURE: return "FAULT: tire pressure drop";
+    case calc::TIRE_CIRC:     return "FAULT: wheel circumference jump";
+    case calc::TIRE_STILL:    return "FAULT: wheel not turning";
+    default:                  return nullptr;
+  }
+}
+
 void checkFaults() {
   const char* reason = nullptr;
 
@@ -179,6 +202,7 @@ void checkFaults() {
                                     reason = "FAULT: no speed pulses";
   else if (revsrc::angleReference() && speed::slipDetected())
                                     reason = "FAULT: belt slip";
+  else if (const char* t = tireCheck()) reason = t;   // debounced in calc/tirewatch.h, then FAULT_SETTLE_MS
 
   if (reason == nullptr) {
     g_faultSinceMs = 0;
@@ -197,6 +221,7 @@ void gotoPlateau(uint8_t idx) {
     enterFault(speedctl::lastRefusal());
     return;
   }
+  calc::settlePlateau(g_settle, millis());
   g_phase = SPINUP;
 }
 
@@ -355,30 +380,36 @@ void service() {
 
     case SPINUP:
       if (fabsf(revsrc::kmh() - speedctl::rampKmh()) < SPEED_TOLERANCE_KMH) {
-        g_settleStartMs = millis();
-        g_settleSteadyMs = 0;
+        calc::settleBegin(g_settle, millis());
         g_phase = SETTLE;
+      } else if (calc::spinupGiveUp(g_settle, SETTLE_CFG, millis())) {
+        // The drum does not follow the ramp (target out of reach): measure anyway, the
+        // points are judged by net dv/dt (calc/settle.h).
+        logger::note("Settling: target not reached, point judged by dv/dt");
+        torque::resetAccumulator();
+        g_rs.reset();
+        g_revs = 0;
+        g_phase = POINT;
       }
       break;
 
     case SETTLE: {
       // Let it settle after the plateau change: residual acceleration of the flywheel
-      // mass and oscillations of the weighing part decay here. It is done not by the
-      // clock, but when the actual value was within SETTLE_TOL_KMH of the target for
-      // SETTLE_STEADY_MS (at least SETTLE_MS, at most SETTLE_MAX_MS).
-      const uint32_t now = millis();
-      const float dev = fabsf(revsrc::kmh() - speedctl::rampKmh());
-      if (dev < SETTLE_TOL_KMH) { if (g_settleSteadyMs == 0) g_settleSteadyMs = now; }
-      else g_settleSteadyMs = 0;
-      const bool steady = g_settleSteadyMs && now - g_settleSteadyMs >= SETTLE_STEADY_MS;
-      if ((now - g_settleStartMs >= SETTLE_MS && steady) || now - g_settleStartMs >= SETTLE_MAX_MS) {
-        if (!steady) logger::note("Settling: target not reached, point judged by dv/dt");
+      // mass and oscillations of the weighing part decay here. Done not by the clock but
+      // when the drum has been at the TARGET (ramp at the target too) for SETTLE_STEADY_MS,
+      // at least SETTLE_MS after the change; SETTLE_MAX_MS from the ramp reaching the target,
+      // SETTLE_GIVEUP_MS absolute. Decision and the lessons behind it: calc/settle.h
+      // (host tests test_settle_*).
+      const calc::SettleOut o = calc::settleStep(g_settle, SETTLE_CFG, millis(), revsrc::kmh(),
+                                                 speedctl::rampKmh(), speedctl::targetKmh());
+      if (o == calc::SETTLE_POINT || o == calc::SETTLE_POINT_UNSTEADY) {
+        if (o == calc::SETTLE_POINT_UNSTEADY) logger::note("Settling: target not reached, point judged by dv/dt");
         torque::resetAccumulator();
         g_rs.reset();
         g_revs = 0;
         g_phase = POINT;
-      } else if (dev > SPEED_TOLERANCE_KMH * 2) {
-        g_phase = SPINUP;   // drifted off again
+      } else if (o == calc::SETTLE_RESPIN) {
+        g_phase = SPINUP;   // drifted off the ramp again
       }
       break;
     }
@@ -518,6 +549,11 @@ bool startHold(float kmh) {
   return true;
 }
 
+void tireWatch(bool on) {
+  if (on && !g_tireOn) calc::tireArm(g_tire, millis(), wheel::revCount());
+  g_tireOn = on;
+}
+
 void endHold() { if (g_phase == HOLD) g_phase = IDLE; }
 
 void startWizard(PointFn onPoint, SeqDoneFn onDone, const float* kmh, uint8_t n) {
@@ -594,7 +630,7 @@ uint8_t plateauIndex() { return g_plateau; }
 uint8_t pointIndex() { return g_k; }
 uint8_t seqLength() { return g_seqN; }
 uint8_t pointsPerPlateau() { return g_pointsPer; }
-uint32_t settleElapsedMs() { return g_phase == SETTLE ? millis() - g_settleStartMs : 0; }
+uint32_t settleElapsedMs() { return g_phase == SETTLE ? millis() - g_settle.startMs : 0; }
 uint8_t revsInPoint() { return g_revs; }
 const char* faultReason() { return g_faultReason; }
 

@@ -202,7 +202,10 @@ class Doc {
   void at(int num) { off_[num - 1] = pos_; char h[24]; snprintf(h, sizeof(h), "%d 0 obj\n", num); put(h); }
   int obj() { off_.push_back(0); const int n = static_cast<int>(off_.size()); at(n); return n; }
   void op(const char* fmt, ...) __attribute__((format(printf, 2, 3))) {
-    char b[160]; va_list a; va_start(a, fmt); vsnprintf(b, sizeof(b), fmt, a); va_end(a); c_ += b;
+    char b[160]; va_list a; va_start(a, fmt); vsnprintf(b, sizeof(b), fmt, a); va_end(a);
+    // A NaN or inf coordinate would make the page unreadable from here on; drop the operator.
+    if (strstr(b, "nan") || strstr(b, "inf")) return;
+    c_ += b;
   }
   static void appendEsc(std::string& s, uint8_t c) {
     if (c == '(' || c == ')' || c == '\\') { s += '\\'; s += static_cast<char>(c); }

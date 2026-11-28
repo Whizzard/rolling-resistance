@@ -106,7 +106,7 @@ static const Color INK = pdf::rgb(0x16202a), ACC = pdf::rgb(0x2f6f99), MUT = pdf
 constexpr float kML = 40, kMR = pdf::A4_W - 40, kCW = kMR - kML;
 
 inline std::string f(float v, int dec) {
-  if (std::isnan(v)) return "—";
+  if (!std::isfinite(v)) return "—";   // NaN and ±inf (host test test_pdf_all_nan_does_not_crash)
   char b[32]; snprintf(b, sizeof(b), "%.*f", dec, v);
   if (b[0] == '-') { std::string s = "−"; s += b + 1; return s; }   // a real minus
   return b;
@@ -241,7 +241,7 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
 
   // ================= page 1
   c.newPage();
-  { char sub[96]; snprintf(sub, sizeof(sub), "Drum stand vmrr · drum Ø %.1f mm · torque at the drum", d.uDrum / static_cast<float>(M_PI) * 1000.0f);
+  { char sub[96]; snprintf(sub, sizeof(sub), "Drum stand vmrr · drum Ø %s mm · torque at the drum", f(d.uDrum / static_cast<float>(M_PI) * 1000.0f, 1).c_str());
     header(c, d, "Rolling resistance test report", sub, 1); }
   float y = H - 108;
   c.text(kML, y, tireLine.c_str(), 21, true, INK);
@@ -312,12 +312,16 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
   Mark mp[MAX_PL + 2], mc[MAX_PL + 2]; int nm = 0;
   float lx[MAX_PL], lyp[MAX_PL], lyc[MAX_PL]; std::string labP[MAX_PL], labC[MAX_PL]; const char* lp[MAX_PL]; const char* lc[MAX_PL];
   float allP[MAX_PL + 2], allC[MAX_PL + 2];
+  // Only plateaus with a result (2026-11-28: a plateau without a valid point, 100 km/h in run
+  // 2026-11-28-1709, put NaN into the path and broke the rest of the page).
+  int nl = 0;
   for (int i = 0; i < d.plN; i++) {
     const Pl& p = d.pl[i]; const float P = powerW(p.froll, p.v);
+    if (!std::isfinite(P) || !std::isfinite(p.cCorr)) continue;
     mp[nm] = {p.v, P, P * uPowerRel(p, d), false}; mc[nm] = {p.v, p.cCorr, p.u, false};
     allP[nm] = P + P * uPowerRel(p, d); allC[nm] = p.cCorr; nm++;
-    lx[i] = p.v; lyp[i] = P; lyc[i] = p.cCorr;
-    labP[i] = f(P, 1) + " W"; labC[i] = f(p.cCorr, 5); lp[i] = labP[i].c_str(); lc[i] = labC[i].c_str();
+    lx[nl] = p.v; lyp[nl] = P; lyc[nl] = p.cCorr;
+    labP[nl] = f(P, 1) + " W"; labC[nl] = f(p.cCorr, 5); lp[nl] = labP[nl].c_str(); lc[nl] = labC[nl].c_str(); nl++;
   }
   for (uint8_t kind : {ANCHOR_PRE, ANCHOR_POST}) {
     const Mean a = meanOf(d, kind, -1);
@@ -326,13 +330,13 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     const float off = kind == ANCHOR_PRE ? -1.4f : 1.4f;
     mp[nm] = {a.v + off, P, NAN, true}; mc[nm] = {a.v + off, cr, NAN, true}; allP[nm] = P; allC[nm] = cr; nm++;
   }
-  float xmax = 10; for (int i = 0; i < d.plN; i++) xmax = std::fmax(xmax, std::ceil((d.pl[i].v + 4) / 10) * 10);
+  float xmax = 10; for (int i = 0; i < nl; i++) xmax = std::fmax(xmax, std::ceil((lx[i] + 4) / 10) * 10);
   { float lo, hi; range(allP, nm, 0.1f, lo, hi); lo = 0; const float st = niceStep(hi, 3); hi = std::ceil(hi / st) * st;
     h2(c, kML, cy + 172, "Power at the tire over speed");
-    chart(c, kML, cy, cw, 166, xmax, lo, hi, st, st < 1 ? 1 : 0, mp, nm, lx, lyp, d.plN, "P / W", lp); }
+    chart(c, kML, cy, cw, 166, xmax, lo, hi, st, st < 1 ? 1 : 0, mp, nm, lx, lyp, nl, "P / W", lp); }
   { float lo, hi; range(allC, nm, 0.6f, lo, hi); const float st = niceStep(hi - lo, 4); lo = std::floor(lo / st) * st; hi = std::ceil(hi / st) * st;
     h2(c, kML + cw + 18, cy + 172, "Crr over speed");
-    chart(c, kML + cw + 18, cy, cw, 166, xmax, lo, hi, st, st < 0.0001f ? 6 : st < 0.001f ? 5 : 4, mc, nm, lx, lyc, d.plN, "Crr", lc); }
+    chart(c, kML + cw + 18, cy, cw, 166, xmax, lo, hi, st, st < 0.0001f ? 6 : st < 0.001f ? 5 : 4, mc, nm, lx, lyc, nl, "Crr", lc); }
   c.text(kML, cy - 12, "Filled: plateau means with combined standard uncertainty (k = 1). Hollow: reference speed before and after the plateaus.", 6.8f, false, MUT);
   // Plateau table
   float ty = cy - 34;
@@ -348,7 +352,7 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
       r[8] = f(p.sd / p.m * 100, 2); r[9] = std::to_string(p.dof); r[10] = f(m.barLo, 2) + (m.barHi > m.barLo ? "–" + f(m.barHi, 2) : "");
     }
     ty = table(c, kML, ty - 8, kCW, cols, W, 11, cells, d.plN, "rrrrrrrrrrr", (1 << 4) | (1 << 6)); }
-  c.text(kML, ty - 10, "F_roll: rolling resistance force at the drum surface after idle-loss, wheel-loss and inertia correction; Crr = F_roll / wheel load.", 6.8f, false, MUT);
+  c.text(kML, ty - 10, "F_roll at the drum surface, corrected for idle loss, wheel loss and inertia; Crr = F_roll / wheel load. Drum values: above flat road.", 6.8f, false, MUT);
   c.text(kML, ty - 19, "σ: spread of the n readings relative to M. u: combined standard uncertainty (k = 1), budget on page 2; ν: degrees of freedom of type A.", 6.8f, false, MUT);
   // Repeatability + warm-up
   const float by = ty - 44;
@@ -476,10 +480,11 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     const float W[] = {50, 60, 44, 60, 44, 60, 50, 64, 0};
     std::string cells[MAX_PL * 9]; int nr = 0;
     for (int k = 0; k < d.plN; k++) {
-      const Mean a = meanOf(d, PRE, k), b = meanOf(d, POST, k); if (!a.n) continue;
-      const float w = d.pl[k].v / 3.6f / d.rDrum, dm = b.n ? b.m - a.m : NAN;
+      const Mean a = meanOf(d, PRE, k), b = meanOf(d, POST, k); if (!a.n && !b.n) continue;
+      const float w = d.pl[k].v / 3.6f / d.rDrum, dm = a.n && b.n ? b.m - a.m : NAN;
       std::string* r = &cells[nr++ * 9];
-      r[0] = f(a.v, 1); r[1] = f(a.m, 4); r[2] = f(a.m * w, 2); r[3] = f(b.m, 4); r[4] = f(b.m * w, 2);
+      r[0] = f(a.n ? a.v : b.v, 1); r[1] = a.n ? f(a.m, 4) : "—"; r[2] = a.n ? f(a.m * w, 2) : "—";
+      r[3] = b.n ? f(b.m, 4) : "—"; r[4] = b.n ? f(b.m * w, 2) : "—";
       r[5] = std::isnan(dm) ? "—" : fs(dm, 4); r[6] = std::isnan(dm) ? "—" : fs(dm / a.m * 100, 1);
       r[7] = std::isnan(dm) ? "—" : fs(dm / d.rDrum, 3); r[8] = std::isnan(dm) ? "—" : fs(dm / d.rDrum / d.pl[k].froll * 100, 2);
     }

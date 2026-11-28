@@ -5,9 +5,18 @@
 //
 //   tools/report_pdf/build.sh
 //   tools/report_pdf/report_pdf <run dir> [--id <id>] [--out <file.pdf>]
+//                                     [--j-wheel <kgm2> --revision <revision.md>]
 //
 // --id overrides the run id (and with it the URL in the QR code): runs from before
 // 2026-11-28 have the bare time stamp as id.
+//
+// --j-wheel re-evaluates a run that was computed with the ESTIMATED J_wheel with a measured
+// one (2026-11-28, bifilar pendulum). The spin-down fit yields A1/J and B1/J, so the wheel-loss
+// model scales with J_new/J_old; F_roll, Crr, P, the warm-up values and u follow. The stand's
+// files stay untouched; --revision writes the corrected result as its own file (revision.md),
+// which vmrr.de/logs shows instead of the protocol's table. Not re-evaluated: the J_wheel share
+// of the per-point inertia correction (net dv/dt on the plateaus is below 0.03 km/h/s, well
+// under 0.1 % of M).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -19,6 +28,7 @@
 #include <vector>
 
 #include "calc/report_pdf.h"
+#include "calc/wheelmodel.h"
 
 using calc::report::Data;
 
@@ -59,8 +69,12 @@ static std::vector<std::string> cells(const std::string& row) {
 
 int main(int argc, char** argv) {
   if (argc < 2) { fprintf(stderr, "usage: report_pdf <run dir> [--id <id>] [--out <file>]\n"); return 2; }
-  std::string dir = argv[1], idOver, out;
-  for (int i = 2; i + 1 < argc; i += 2) { if (!strcmp(argv[i], "--id")) idOver = argv[i + 1]; else if (!strcmp(argv[i], "--out")) out = argv[i + 1]; }
+  std::string dir = argv[1], idOver, out, revOut; float jNew = NAN;
+  for (int i = 2; i + 1 < argc; i += 2) {
+    if (!strcmp(argv[i], "--id")) idOver = argv[i + 1]; else if (!strcmp(argv[i], "--out")) out = argv[i + 1];
+    else if (!strcmp(argv[i], "--j-wheel")) jNew = static_cast<float>(atof(argv[i + 1]));
+    else if (!strcmp(argv[i], "--revision")) revOut = argv[i + 1];
+  }
   if (out.empty()) out = dir + "/report.pdf";
   static Data d;
   const auto md = lines(dir + "/protocol.md");
@@ -158,9 +172,64 @@ int main(int argc, char** argv) {
   { const auto a = calc::report::meanOf(d, calc::report::ANCHOR_PRE, -1); if (a.n) d.refKmh = a.v; }
   d.zeroLimitN = 0.25f;   // RUN_ZERO_LIMIT_N, firmware/src/config.h
   if (!idOver.empty()) cp(d.id, sizeof(d.id), idOver);
+  std::string revNote;
+  if (!std::isnan(jNew)) {
+    if (!d.wheelUsed || !(d.jWheel > 0) || d.jMeasured) { fprintf(stderr, "--j-wheel: run has no estimated J_wheel to replace\n"); return 1; }
+    const float k = jNew / d.jWheel;
+    // change of F_roll with the scaled wheel model (calc/wheelmodel.h, host test test_wheel_loss_delta_run_1709)
+    auto dFAt = [&](float kmh) { return calc::wheelLossDeltaN(kmh, d.rDrum, d.a1, d.b1, d.uWheel, k); };
+    for (int i = 0; i < d.plN; i++) {
+      auto& p = d.pl[i]; if (!std::isfinite(p.cCorr)) continue;
+      const float dF = dFAt(p.v), f0 = p.froll;
+      p.froll += dF; p.cCorr += dF / d.loadN;
+      p.uIdleRel *= f0 / p.froll; if (!std::isnan(p.uInertRel)) p.uInertRel *= f0 / p.froll;
+    }
+    for (int i = 0; i < d.warmN; i++) {
+      auto& w = d.warm[i]; const float dF = dFAt(d.refKmh);
+      w.m += dF * d.rDrum; w.crr += dF / d.loadN; w.p += dF * d.refKmh / 3.6f;
+    }
+    char t[200];
+    snprintf(t, sizeof(t), "R1 Revised 2026-11-28: J_wheel %.4f kg·m² bifilar (was %.4f estimated), wheel-loss model ×%.3f",
+             jNew, d.jWheel, k);
+    revNote = t;
+    d.a1 *= k; d.b1 *= k; d.jWheel = jNew; d.jMeasured = true; d.uncWheel = 0.005f;   // UNC_WHEEL_REL, config.h
+    // keep the revision note first in the warnings
+    if (d.warnN == calc::report::MAX_WARN) d.warnN--;
+    for (int i = d.warnN; i > 0; i--) memcpy(d.warn[i], d.warn[i - 1], sizeof(d.warn[0]));
+    cp(d.warn[0], sizeof(d.warn[0]), revNote); d.warnN++;
+  }
+  // u from the parts (also after a revision: wheel share and relative terms changed)
+  for (int i = 0; i < d.plN; i++) {
+    auto& p = d.pl[i]; if (!std::isfinite(p.cCorr) || !(p.froll > 0)) continue;
+    const float mR = p.froll * d.rDrum, wr = d.wheelUsed ? d.uncWheel : 0, ar = p.uA / mR;
+    const float ui = std::isnan(p.uIdleRel) ? 0 : p.uIdleRel, uj = std::isnan(p.uInertRel) ? 0 : p.uInertRel;
+    p.u = p.cCorr * std::sqrt(ar * ar + d.uncK * d.uncK + d.uncArm * d.uncArm + d.uncN * d.uncN + d.uncP * d.uncP
+                              + d.uncBearing * d.uncBearing + ui * ui + wr * wr + uj * uj);
+  }
+  if (!revOut.empty() && !revNote.empty()) {
+    FILE* r = fopen(revOut.c_str(), "w");
+    if (!r) { perror(revOut.c_str()); return 1; }
+    fprintf(r, "# Revision of run %s\n\n%s.\n\n", d.id, revNote.substr(3).c_str());
+    fprintf(r, "J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, "
+               "so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged. "
+               "Source: data/2026-11-28-bifilar/README.md of the stand repository.\n\n", d.a1, d.b1);
+    fprintf(r, "## Result per plateau\nu(Crr) with k = 1, J_wheel measured.\n\n");
+    fprintf(r, "| v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M |\n|---|---|---|---|---|---|---|---|---|---|\n");
+    for (int i = 0; i < d.plN; i++) {
+      const auto& p = d.pl[i];
+      if (!std::isfinite(p.cCorr)) { fprintf(r, "| %.1f | %u/%u | — | — | — | — | — | ± — | %u | — %% |\n", p.vNom, p.n, p.all, p.dof); continue; }
+      char sd[16]; if (std::isnan(p.sd)) snprintf(sd, sizeof(sd), "—"); else snprintf(sd, sizeof(sd), "%.4f", p.sd);
+      fprintf(r, "| %.1f | %u/%u | %.4f | %s | %.3f | %.5f | %.5f | ± %.5f | %u | %.2f %% |\n", p.vNom, p.n, p.all, p.m,
+              sd, p.froll, p.cRaw, p.cCorr, p.u, p.dof, p.uA / (p.froll * d.rDrum) * 100);
+    }
+    fclose(r);
+  }
   snprintf(d.url, sizeof(d.url), "https://vmrr.de/logs/%s", d.id);
-  snprintf(d.fileMd, sizeof(d.fileMd), "/vmrr/%s/protocol.md", d.id);
-  snprintf(d.fileCsv, sizeof(d.fileCsv), "/vmrr/%s/points.csv", d.id);
+  // Paths on the card: the directory of the raw file (runs before 2026-11-28 are named by time, not id).
+  std::string sdDir = std::string("/vmrr/") + d.id;
+  { const std::string r = d.fileRaw; const auto k = r.rfind('/'); if (k != std::string::npos && k > 0) sdDir = r.substr(0, k); }
+  snprintf(d.fileMd, sizeof(d.fileMd), "%s/protocol.md", sdDir.c_str());
+  snprintf(d.fileCsv, sizeof(d.fileCsv), "%s/points.csv", sdDir.c_str());
 
   FILE* f = fopen(out.c_str(), "wb");
   if (!f) { perror(out.c_str()); return 1; }

@@ -40,8 +40,8 @@ std::atomic<uint8_t> g_w{W_IDLE};
 std::atomic<const char*> g_err{nullptr};   // set by the task, reported by service()
 
 storage::Media g_media = storage::SD_CARD;
-char     g_file[128] = "";    // <base>.csv, the stream
-char     g_base[120] = "";    // /vmrr/<session>/raw_<session>[-b...] without extension
+char     g_file[152] = "";    // <base>.csv, the stream
+char     g_base[144] = "";    // /vmrr/<session>/raw_<session>[-b...] without extension
 char     g_hdr[calc::rawcsv::HEADER_MAX];   // metadata JSON without the file keys (<base>.json)
 size_t   g_hdrLen = 0;
 char     g_origin[112] = "";  // first sentence of the legend
@@ -234,7 +234,7 @@ bool openFile(fs::FS& f) {
   char base[sizeof(g_base)];
   strncpy(base, g_base, sizeof(base));
   storage::makeDir(f, g_dir);
-  for (char c = 'b'; exists3(f, base) && c <= 'z'; c++) snprintf(base, sizeof(base), "%.110s-%c", g_base, c);
+  for (char c = 'b'; exists3(f, base) && c <= 'z'; c++) snprintf(base, sizeof(base), "%.140s-%c", g_base, c);
   strncpy(g_base, base, sizeof(g_base));
   snprintf(g_file, sizeof(g_file), "%s.csv", g_base);
   const char* name = g_base + strlen(g_dir) + 1;   // raw_<session>[-b]

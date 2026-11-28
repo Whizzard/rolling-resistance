@@ -299,6 +299,19 @@ constexpr uint32_t SETTLE_MS = 15000;         // [est] after a plateau change, m
 constexpr float    SETTLE_TOL_KMH   = 0.3f;
 constexpr uint32_t SETTLE_STEADY_MS = 5000;
 constexpr uint32_t SETTLE_MAX_MS    = 60000;
+// [est 2026-11-28] absolute limit from the plateau change, for a target the drum does not reach
+// (the ramp runs only SPEEDCTL_LEAD_KMH ahead of it): 0 -> 100 km/h at RAMP_KMH_PER_S is 200 s.
+constexpr uint32_t SETTLE_GIVEUP_MS = 240000;
+// [est 2026-11-28] a measured wheel circumference is stored only within this relative change of
+// the stored one (calc::wheelCircStorable): 0.8485 instead of 1.524 m slipped in at the end of a
+// spin-down. Tire pressure moves it by well under 1 %.
+constexpr float    WHEEL_CIRC_MAX_CHANGE_REL = 0.05f;
+// Tire watch in the guided run (calc/tirewatch.h, docs/07-safety.md §4), 2026-11-28.
+constexpr float    TIRE_DROP_BAR  = 0.5f;    // [spec] builder 2026-11-28: at least 0.5 bar below the run's first AirSpy value
+constexpr float    TIRE_CIRC_REL  = 0.08f;   // [est] flat on the rim about -13 %; stored vs live differed 2.1 % in run 1854
+constexpr float    TIRE_MIN_KMH   = 10.0f;   // [est] below this no circumference and no still check
+constexpr uint32_t TIRE_HOLD_MS   = 2000;    // [est] a criterion must hold this long (AirSpy sends at 2 Hz)
+constexpr uint32_t TIRE_STILL_MS  = 2000;    // [est] no wheel revolution this long above TIRE_MIN_KMH (one takes 0.55 s at 10 km/h)
 constexpr uint8_t AVG_REVS_PER_POINT = 10;    // [est] whole revolutions
 // [lit] The reference test rig warms up for 30 min before measuring.
 // Crr drops markedly with tire temperature; without a defined warm-up,

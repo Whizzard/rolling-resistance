@@ -31,8 +31,12 @@ inline void runId(char* out, size_t n, const char* tire, const char* etrto, uint
   if (!n) return;
   out[0] = '\0';
   size_t p = 0;
-  if (tire && *tire) p = slugAppend(out, p, n, tire, 40);
-  if (etrto && *etrto && !(tire && strstr(tire, etrto))) p = slugAppend(out, p, n, etrto, 12);
+  // The time stamp "-YYYY-MM-DD-HHMM" (16 characters) must always fit whole: cut the slug, not
+  // the time (2026-11-28: 40 + 1 + 12 + 16 = 69 characters did not fit 64 and two runs of the
+  // same minute-less prefix would have shared an id). Host test test_run_id_length.
+  const size_t ns = epoch ? (n > 17 ? n - 16 : 1) : n;   // slugAppend keeps pos <= ns - 1
+  if (tire && *tire) p = slugAppend(out, p, ns, tire, 40);
+  if (etrto && *etrto && !(tire && strstr(tire, etrto))) p = slugAppend(out, p, ns, etrto, 12);
   char t[24]; fmtTime(epoch, t, sizeof(t), false);
   if (!epoch) return;
   if (p && p + 1 < n) out[p++] = '-';

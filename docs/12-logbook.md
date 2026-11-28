@@ -10,6 +10,37 @@ Days with only design or documentation work are left out.
 
 ## 2026-11-28
 
+**Three tires compared, evening.** At 28.8 km/h, 49.8 kg, tire 11–13 °C, drum values: SX-R 42-406
+4.07 bar 0.00524, 6.07 bar 0.00469; Michelin Blue Flange 44-406 3.98 bar 0.00460, 5.05 bar 0.00426;
+Schwalbe Pro One SR 28-406 6.02 bar 0.00554 (own wheel, rim "Schwer", hub with higher idle
+friction A1). Ranking and pressure effect (about −6 % per bar) the same at all plateaus. Review
+afterwards: the anchor is lower after the plateaus in all 8 runs (−0.4 to −2.1 % in Crr), the tire
+is still warming while the plateaus climb; calibration so far only up to 9.8 N while the cell sees
+14–23 N. Sources: protocols under `data/sd/vmrr/` (runs 1854, 1925, 2011, 2034, 2119),
+https://vmrr.de/logs/.
+
+**Tire watch in the guided run.** Asked before the first 6 bar run: pressure drop over 0.5 bar,
+wheel circumference jump over 8 % or a still wheel now stop the run with the brake.
+Source: [07-safety](07-safety.md) §4.
+
+**Axle load cells arrived.** The load cells for measuring the wheel load at the axle are here;
+the builder is building the mechanics of a new axle mount with load measurement (until now the
+wheel load comes from the lever balance and is entered). Source: builder, 2026-11-28.
+
+**Pressure series SX-R begun; report format, PDF and vmrr.de/logs.** Report format refined, test
+report PDF built (made on the PC since the stand overflowed its stack writing it), runs synced to
+https://vmrr.de/logs/ and retrievable there. Corrected with the measured J_wheel, at 28.8 km/h:
+5.14 bar 0.00499 and 5.07 bar 0.00492 (repeat after remounting the wheel, −1.4 %, mostly a
+different wheel-loss model), 4.12 bar 0.00534 (+8 %). Settling fixed: points at 60 and
+100 km/h had been taken during the acceleration. Sources:
+[../data/reports/schwalbe-sx-r-42-406-2026-11-28-1806-revision](../data/reports/schwalbe-sx-r-42-406-2026-11-28-1806-revision.md) (revision
+files of runs 1319, 1709, 1806), [10-firmware](10-firmware.md) §12.
+
+**J_wheel measured, bifilar pendulum.** SX-R wheel 1.435 kg: J_wheel 0.0400 kg·m² instead of the
+estimate 0.0693 (−42 %); the wheel-loss model scaled with it. Runs 1319 and 1709 still carry the
+estimated J, so their Crr is low by about 2 % at 15 km/h up to 15 % at 60 km/h.
+Source: [../data/2026-11-28-bifilar/README](../data/2026-11-28-bifilar/README.md).
+
 **First test report online.** Run of the Schwalbe SX-R 42-406 (Vittoria latex, 5.14 bar,
 49.8 kg): power at the tire 18.8 ± 0.7 W and Crr 0.00479 ± 0.00018 (k = 1) at 28.8 km/h,
 Crr 0.00447 to 0.00490 over 15 to 60 km/h; the loaded drum did not break away and was
@@ -26,13 +57,15 @@ the duty may now fall fast down to the no-load duty, the ramp lead is 2.3 km/h; 
 in 14.6 s instead of 19.4 s, peak 73 % FS at the cell, overshoot still +1.0 km/h at 28.8.
 Source: [../data/2026-11-28-speedctl/README](../data/2026-11-28-speedctl/README.md) (uncommitted).
 
-**Calibration moved to the cell itself** (builder's decision). The arm is lifted off the
-Bowden cable, a stirrup on the cable carries 200, 500, 1000 and 2000 g; F = m g, a straight
-line over all readings, linearity in % of load with a graphic. The check weight left the
-run, the lever calibration over the 330 mm mark and the automatic zero by the motor of
-the day before were dropped. The cell arm (84 mm) now enters every torque and still has
-to be measured to ±0.1 mm. Source: [09-measurement-theory](09-measurement-theory.md) §5.1
-(uncommitted).
+**Calibration moved to the cell itself** (builder's decision), done in the morning: measured
+directly at the load cell, the arm lifted off the Bowden cable, a stirrup on the cable with
+200, 500 and 1000 g (a 2 kg weight is ordered); F = m g, a straight line over all readings,
+linearity in % of load with a graphic. Calibrated 13:18: 23.696 µN/count, linearity 0.014 % of
+load, cell arm 85.0 mm. Since the rotor and its bearings are no longer in the calibration
+path, the cogging of the motor no longer enters it. The check weight left the run, the lever
+calibration over the 330 mm mark and the automatic zero by the motor of the day before were
+dropped. Sources: [../data/sd/vmrr/calibration.md](../data/sd/vmrr/calibration.md),
+[09-measurement-theory](09-measurement-theory.md) §5.1.
 
 ## 2026-11-27
 

@@ -1299,6 +1299,23 @@ above and marks its vertical centre plane. As of 2026-11-27, not printed yet.
 | Print | lying on its side: the part is one extruded profile, no overhang, no support; V faces and stop come out as smooth walls |
 | `hardware/shaft_prism.py` | builds the part, exports `.step` |
 
+### 7.15 Reverse lock for the drum
+
+For measurements at the drum circumference the drum must not turn back (builder
+2026-11-28). A pawl on the calibration tube swings about an M6 into the path of a latch
+bolt in the drum motor; the bolt passes perpendicular to the top of the tube, beside it.
+As of 2026-11-28, not printed yet.
+
+| | |
+|---|---|
+| Body | fan about the M6, 49.5 × 40 × 12 mm, top flat, half round at the screw: the union of the tube top over every swing angle 0 to 35°, so the tube stays covered in full in every position. Corner on the motor side 34.4 mm from the pivot, from there a facet slanted 35°: swung out it lies parallel to the motor face, 20.0 mm off the arm edge; arc R 40 about the pivot |
+| Reverse | bolt comes from above onto the flat top of the nose: blocked |
+| Forward | bolt comes from below onto a 45° ramp under the facet (10.5 mm wide band square to it) and swings the pawl back. The bolt must overlap the facet by no more than that band |
+| Detent | the underside is a 1 mm pad over the whole fan, out to the stop; only along the rest position is it a groove (0.2 mm clearance per side, 45° flanks) that takes the tube. At rest the pawl sits low, swinging out it climbs the flank and rides on the pad up to the stop: lift 1 mm, disc spring or rubber under the screw head. Contact on the tube 84 % at rest, 74 % swung out (the groove crosses the tube), down to 30 % at 15° |
+| Stop | 4 mm deep rib under the far fan edge: at 35° it lies flat against the tube side away from the motor. A short lug on the motor side ahead of the pivot reaches its side face at the same angle and stops overshoot at rest after 1.5° |
+| Print | on its back, top on the bed; no support |
+| `hardware/drum_pawl.py` | builds the part, checks both stop angles, exports `.step` |
+
 ## 8 Mark mounting on the drum
 
 Co-rotating side, counterpart to §7. Not a printed part.
