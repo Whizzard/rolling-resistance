@@ -2,6 +2,9 @@
 #include "calc/linfit.h"
 #include "calc/settle.h"
 #include "calc/tirewatch.h"
+#include "calc/runtime.h"
+#include "rawlog.h"
+#include <stdarg.h>
 #include "config.h"
 #include "settings.h"
 #include "speed.h"
@@ -23,11 +26,29 @@ uint8_t g_plateau = 0;
 uint8_t g_revs = 0;
 
 // Sequence (state.h): speeds, points per plateau, callbacks.
-float     g_seq[PLATEAU_MAX + 1];
+float     g_seq[SEQ_MAX];
 uint8_t   g_seqN = 0, g_pointsPer = 1, g_k = 0;
 bool      g_coastAtEnd = true;
 PointFn   g_onPoint = nullptr;
 SeqDoneFn g_onDone = nullptr;
+
+// Machine times of the run in progress (calc/runtime.h, 2026-11-29) and the events of the
+// measurement (builder 2026-11-29: begin and end of every point in the log).
+calc::RunTimes g_times;
+uint32_t g_transMs = 0;          // plateau change: since when, and from which speed
+float    g_transFrom = NAN;
+uint32_t g_pointMs = 0;          // begin of the current point
+Phase    g_obsPhase = IDLE; uint32_t g_obsMs = 0; float g_obsKmh = 0;   // phase observer
+bool     g_coastBraked = false;   // COAST entered by stopRun (brake), not by coastRun (free coasting)
+// "event <name> key=value ..." to the console and as a note into the raw log. Not through
+// logger::note: that line is the UI's message line, an event must not overwrite a failure.
+void event(const char* fmt, ...) {
+  char t[112] = "event ";
+  va_list a; va_start(a, fmt); vsnprintf(t + 6, sizeof(t) - 6, fmt, a); va_end(a);
+  Serial.print("# "); Serial.println(t);
+  rawlog::text(t);
+}
+const char* runName();
 
 // Spread within a point: mean per revolution from the partial sums of the
 // accumulator (torque::sumRaw) and the speed per revolution.
@@ -139,6 +160,7 @@ void enterFault(const char* reason, bool coast = false) {
   endSequence(false);
   if (g_wizard) g_wizardAborted = true;
   if (coast) speedctl::coast(); else speedctl::stop();
+  g_coastBraked = !coast;
   logger::fail(reason);
 }
 
@@ -222,7 +244,19 @@ void gotoPlateau(uint8_t idx) {
     return;
   }
   calc::settlePlateau(g_settle, millis());
+  g_transMs = millis();
+  g_transFrom = idx == 0 ? revsrc::kmh() : g_seq[idx - 1];
+  event("plateau seq=%u target=%.1f from=%.1f run=%s", static_cast<unsigned>(idx), g_seq[idx], g_transFrom, runName());
   g_phase = SPINUP;
+}
+// SETTLE or SPINUP -> POINT: first point of the plateau begins; the plateau change is a sample.
+void beginFirstPoint(bool steady) {
+  const uint32_t now = millis();
+  const float s = (now - g_transMs) / 1000.0f;
+  event("%s seq=%u dt_s=%.1f", steady ? "settled" : "settle_giveup", static_cast<unsigned>(g_plateau), s);
+  calc::timeTrans(g_times, s, g_seq[g_plateau] - g_transFrom, g_run == RUN_MEASURE);
+  g_pointMs = now;
+  event("point_begin seq=%u k=%u v=%.2f", static_cast<unsigned>(g_plateau), static_cast<unsigned>(g_k), revsrc::kmh());
 }
 
 // Standard runs (m0/m1): all plateaus from the settings, one point per plateau,
@@ -270,6 +304,10 @@ void finishPoint() {
     crr = fRoll / g_loadN;
   }
 
+  { const uint32_t now = millis();
+    calc::timeAdd(g_times, calc::TK_POINT, (now - g_pointMs) / 1000.0f * v);
+    event("point_end seq=%u k=%u v=%.2f m_nm=%.4f dt_s=%.1f", static_cast<unsigned>(g_plateau), static_cast<unsigned>(g_k), v, mNm, (now - g_pointMs) / 1000.0f);
+    g_pointMs = now; }
   logger::point(name(), revsrc::revCount(), v, raw, fN, mNm, pW, crr,
                 g_loadN, tirepressure::bar(),
                 g_run == RUN_BASELINE ? "baseline" : "measure");
@@ -312,6 +350,7 @@ void finishPoint() {
     torque::resetAccumulator();
     g_rs.reset();
     g_revs = 0;
+    event("point_begin seq=%u k=%u v=%.2f", static_cast<unsigned>(g_plateau), static_cast<unsigned>(g_k), revsrc::kmh());
     return;
   }
   if (g_plateau + 1 < g_seqN) {
@@ -390,6 +429,7 @@ void service() {
         g_rs.reset();
         g_revs = 0;
         g_phase = POINT;
+        beginFirstPoint(false);
       }
       break;
 
@@ -408,6 +448,7 @@ void service() {
         g_rs.reset();
         g_revs = 0;
         g_phase = POINT;
+        beginFirstPoint(o == calc::SETTLE_POINT);
       } else if (o == calc::SETTLE_RESPIN) {
         g_phase = SPINUP;   // drifted off the ramp again
       }
@@ -482,10 +523,24 @@ void service() {
       break;
     }
   }
+  // Phase observer: braking to rest and the wizard spin-up as machine-time samples.
+  if (g_phase != g_obsPhase) {
+    const uint32_t now = millis();
+    const float s = (now - g_obsMs) / 1000.0f;
+    if (g_obsPhase == COAST && g_phase == IDLE && g_obsKmh > RT_STOP_MIN_KMH && g_coastBraked) calc::timeAdd(g_times, calc::TK_STOP, s / g_obsKmh);
+    if (g_obsPhase == WIZ_SPINUP && g_phase == WIZ_LIFT) calc::timeAdd(g_times, calc::TK_WIZUP, s);
+    g_obsPhase = g_phase; g_obsMs = now; g_obsKmh = revsrc::kmh();
+  }
 }
+
+calc::RunTimes& runTimes() { return g_times; }
+void runTimesReset() { g_times = calc::RunTimes(); }
+uint32_t plateauChangeMs() { return g_transMs; }
 
 Phase phase() { return g_phase; }
 RunMode runMode() { return g_run; }
+
+namespace { const char* runName() { return g_run == RUN_MEASURE ? "measure" : g_run == RUN_BASELINE ? "baseline" : "none"; } }
 
 const char* name() {
   switch (g_phase) {
@@ -515,7 +570,7 @@ bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
     logger::fail("Start refused: wheel load not set (command 'l<N>')");
     return false;
   }
-  if (n == 0 || n > PLATEAU_MAX + 1) {
+  if (n == 0 || n > SEQ_MAX) {
     logger::fail("Start refused: no measurement speeds (command 'h<kmh>')");
     return false;
   }
@@ -549,10 +604,20 @@ bool startHold(float kmh) {
   return true;
 }
 
+// Arming keeps the pressure and circumference reference of the run (2026-11-29): a step
+// repeated after a FAULT must not take the already dropped pressure as its new reference and
+// so grant another TIRE_DROP_BAR. Only a new run (tireWatchNewRun) starts from scratch.
+bool g_tireNewRun = true;
 void tireWatch(bool on) {
-  if (on && !g_tireOn) calc::tireArm(g_tire, millis(), wheel::revCount());
+  if (on && !g_tireOn) {
+    const float rb = g_tire.refBar, rc = g_tire.refCirc;
+    calc::tireArm(g_tire, millis(), wheel::revCount());
+    if (!g_tireNewRun) { g_tire.refBar = rb; g_tire.refCirc = rc; }
+    g_tireNewRun = false;
+  }
   g_tireOn = on;
 }
+void tireWatchNewRun() { g_tireNewRun = true; }
 
 void endHold() { if (g_phase == HOLD) g_phase = IDLE; }
 
@@ -597,6 +662,7 @@ void startTare() {
 
 void stopRun() {
   speedctl::stop();
+  g_coastBraked = true;
   g_run = RUN_NONE;
   if (g_wizard && !g_wizardDone) g_wizardAborted = true;
   if (g_phase != FAULT) g_phase = COAST;
@@ -605,6 +671,7 @@ void stopRun() {
 
 void coastRun() {
   speedctl::coast();
+  g_coastBraked = false;
   g_run = RUN_NONE;
   if (g_wizard && !g_wizardDone) g_wizardAborted = true;
   if (g_phase != FAULT) g_phase = COAST;

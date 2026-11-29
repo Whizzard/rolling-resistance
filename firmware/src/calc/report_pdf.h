@@ -30,6 +30,7 @@ struct Warm { uint8_t min; float m, p, crr, bar, tTire; };
 constexpr int MAX_PL = 8, MAX_PT = 96, MAX_WARM = 32, MAX_WARN = 8;
 
 struct Data {
+  bool driftNorm = false;   // plateau Crr normalised with reference brackets (calc/drift.h), 2026-11-28
   char id[64] = "", url[112] = "";
   char tire[40] = "", etrto[16] = "", tube[32] = "", rim[32] = "", hub[32] = "", note[64] = "";
   char start[24] = "", tireState[48] = "", fw[48] = "", ctrlFw[12] = "", source[24] = "";
@@ -353,7 +354,7 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     }
     ty = table(c, kML, ty - 8, kCW, cols, W, 11, cells, d.plN, "rrrrrrrrrrr", (1 << 4) | (1 << 6)); }
   c.text(kML, ty - 10, "F_roll at the drum surface, corrected for idle loss, wheel loss and inertia; Crr = F_roll / wheel load. Drum values: above flat road.", 6.8f, false, MUT);
-  c.text(kML, ty - 19, "σ: spread of the n readings relative to M. u: combined standard uncertainty (k = 1), budget on page 2; ν: degrees of freedom of type A.", 6.8f, false, MUT);
+  c.text(kML, ty - 19, d.driftNorm ? "Crr normalised to the tire state after warm-up with the reference points between the plateaus. σ: spread relative to M; u: k = 1, page 2." : "σ: spread of the n readings relative to M. u: combined standard uncertainty (k = 1), budget on page 2; ν: degrees of freedom of type A.", 6.8f, false, MUT);
   // Repeatability + warm-up
   const float by = ty - 44;
   h2(c, kML, by, "Repeatability at the reference speed");

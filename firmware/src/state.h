@@ -17,6 +17,7 @@
 // docs/09-measurement-theory.md §1.7 and §3.5.
 //
 #include <Arduino.h>
+#include "calc/runtime.h"
 
 namespace state {
 
@@ -54,7 +55,8 @@ typedef void (*SeqDoneFn)(bool completed);
 bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
                    bool coastAtEnd, PointFn onPoint, SeqDoneFn onDone);
 bool startHold(float kmh);     // from IDLE or HOLD; false with the reason in logger::lastNote()
-void tireWatch(bool on);      // tire watch on/off (run.cpp: wheel on the driven drum), calc/tirewatch.h
+void tireWatch(bool on);
+void tireWatchNewRun();       // next arming starts with a new pressure/circumference reference      // tire watch on/off (run.cpp: wheel on the driven drum), calc/tirewatch.h
 void endHold();                // HOLD -> IDLE, the drive stays as it is
 
 // WIZARD spin-down + idle loss (config.h WIZ_*): startWizard() runs the drum up to
@@ -93,6 +95,11 @@ float loadN();
 
 // Progress (for display)
 uint8_t plateauIndex();
+uint32_t plateauChangeMs();     // millis() of the last plateau change (sequence start included)
+// Machine-time samples of the guided run (calc/runtime.h, 2026-11-29): run.cpp resets them at
+// the run start, adds the warm-up and commits them at the end of a completed run.
+calc::RunTimes& runTimes();
+void runTimesReset();
 uint8_t pointIndex();          // point within the plateau, from 0
 uint8_t seqLength();           // speeds of the running sequence
 uint8_t pointsPerPlateau();

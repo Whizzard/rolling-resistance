@@ -288,6 +288,7 @@ constexpr float V_MAX_KMH = 100.0f;  // [spec] builder 2026-11-25, entry docs/07
 constexpr float PLATEAUS_KMH[] = {15, 28.8f, 40, 50, 60};
 constexpr uint8_t PLATEAU_COUNT = sizeof(PLATEAUS_KMH) / sizeof(PLATEAUS_KMH[0]);
 constexpr uint8_t PLATEAU_MAX = 16;           // room in the settings
+constexpr uint8_t SEQ_MAX = 2 * PLATEAU_MAX + 1;   // measurement drive: plateaus with reference points between them (2026-11-28)
 
 constexpr float RAMP_KMH_PER_S = 0.5f;        // [est] 2 min from 0 to 60
 constexpr uint32_t SETTLE_MS = 15000;         // [est] after a plateau change, minimum time
@@ -312,6 +313,21 @@ constexpr float    TIRE_CIRC_REL  = 0.08f;   // [est] flat on the rim about -13 
 constexpr float    TIRE_MIN_KMH   = 10.0f;   // [est] below this no circumference and no still check
 constexpr uint32_t TIRE_HOLD_MS   = 2000;    // [est] a criterion must hold this long (AirSpy sends at 2 Hz)
 constexpr uint32_t TIRE_STILL_MS  = 2000;    // [est] no wheel revolution this long above TIRE_MIN_KMH (one takes 0.55 s at 10 km/h)
+// Remaining-time estimate of the guided run (calc/runtime.h, 2026-11-29): start values until
+// three runs have been measured; [meas] mean of the console logs 2026-11-28 g, h, j
+// (analysis/run_timing.py). Learned values live in the NVS and in /vmrr/timing.md.
+constexpr float RUN_REF_MATCH_KMH   = 0.5f;     // [spec] a plateau this close to the reference speed counts as the reference (no extra reference point next to it)
+constexpr float WHEEL_CMP_KMH       = 30.0f;    // [spec] the wheel model is compared with its previous one at this speed (loss at the wheel, Nm)
+constexpr float RT_SAME_KMH         = 1.0f;     // [spec] a plateau change below this |dv| counts as "same speed" (settle only); also the floor for v in POINT / v
+constexpr float RT_STOP_MIN_KMH     = 5.0f;     // [spec] braking to rest is learned only from above this speed
+constexpr float RT_SETTLE_S         = 15.0f;    // [meas] plateau change without a speed change
+constexpr float RT_UP_S_PER_KMH     = 0.60f;    // [meas] on top of settle, upwards, wheel lifted
+constexpr float RT_UPLOAD_S_PER_KMH = 1.13f;    // [meas] on top of settle, upwards, wheel on the drum
+constexpr float RT_DOWN_S_PER_KMH   = 0.71f;    // [meas] on top of settle, downwards
+constexpr float RT_STOP_S_PER_KMH   = 0.41f;    // [meas] braking to standstill
+constexpr float RT_POINT_KMH_S      = 99.8f;    // [meas] one point: this / v seconds
+constexpr float RT_WARMUP_S         = 600.0f;   // [meas] warm-up incl. spin-up (settled after WARMUP_MIN_MS)
+constexpr float RT_WIZUP_S          = 27.1f;    // [meas] wizard spin-up with the wheel resting
 constexpr uint8_t AVG_REVS_PER_POINT = 10;    // [est] whole revolutions
 // [lit] The reference test rig warms up for 30 min before measuring.
 // Crr drops markedly with tire temperature; without a defined warm-up,
@@ -401,10 +417,12 @@ constexpr uint32_t FAULT_SETTLE_MS = 500;     // debouncing of the fault criteri
 // ONE number for everything that needs standstill: FAULT clears, tare and acknowledgement
 // allowed, relay brake pulls in again, STOP ends, start window, "driving but not
 // turning", turning backwards. Until 2026-11-25 this was 0.05 1/s (0.5 km/h) here, and
-// five files had their own numbers between 0.3 and 1 km/h.
-constexpr float    STANDSTILL_KMH  = 1.0f;
-constexpr float    STANDSTILL_RPS  = STANDSTILL_KMH / 3.6f / DRUM_CIRCUMFERENCE_M;  // [calc] 0.098 1/s
-constexpr float    STANDSTILL_RPM  = STANDSTILL_RPS * 60.0f;                       // [calc] 5.9 rpm, for controller speeds
+// five files had their own numbers between 0.3 and 1 km/h. 1 km/h until 2026-11-29, then
+// 3 km/h (builder): the drum then holds 3.3 J, little rest energy, and waiting for the last
+// km/h of the coast-down goes.
+constexpr float    STANDSTILL_KMH  = 3.0f;
+constexpr float    STANDSTILL_RPS  = STANDSTILL_KMH / 3.6f / DRUM_CIRCUMFERENCE_M;  // [calc] 0.293 1/s
+constexpr float    STANDSTILL_RPM  = STANDSTILL_RPS * 60.0f;                       // [calc] 17.6 rpm, for controller speeds
 constexpr uint32_t FAULT_CLEAR_STILL_MS = 2000; // [est] after this long at standstill a FAULT clears by itself
 // [est] Duty cycle from which "driving but not turning" is a finding and not
 // noise. On 2026-11-18 the drum stood still at duty 0.045 and 2.5 A motor current
@@ -1059,6 +1077,9 @@ constexpr uint8_t  AIRSPY_TAG_PRESSURE  = 0x2E;
 constexpr uint8_t  AIRSPY_TAG_TEMP      = 0x22;
 constexpr uint8_t  AIRSPY_TAG_BATTERY   = 0x1E;
 constexpr uint8_t  AIRSPY_AVG_N         = 1;      // [spec] 1 = current value, no averaging (2026-11-24: the pressure hardly varies, prefer fresh); >1 = moving average over that many values
+constexpr uint32_t RUN_CHECK_REFRESH_MS = 1000;   // [spec] the system check page is rebuilt this often (live, no Again)
+constexpr uint32_t RUN_CHECK_ALIVE_MS   = 60000;  // [est] system check: drum Hall and wheel Hall must have reported within this; a short turn by hand turns it green (builder 2026-11-29)
+constexpr uint32_t RUN_CHECK_AIRSPY_MS  = 300000; // [est] system check: AirSpy value older than this is red (turn the wheel, wait for fresh values); between RUN_CHECK_ALIVE_MS and this orange (builder 2026-11-29)
 constexpr uint32_t AIRSPY_STALE_MS      = 10000;  // [est] after this the value counts as stale (sensor sleeps ~10 min after standstill)
 // Connection interval in 1.25-ms units: 400..500 ms instead of 30..50, otherwise the
 // coin cell is empty within a day (airspy/docs/20-protocol.md §3.3). A request, not a

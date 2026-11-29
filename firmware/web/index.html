@@ -45,7 +45,7 @@ body {
   font-family: inherit; font-size: 14px; font-weight: 700;
   letter-spacing: .1em; text-transform: uppercase;
   background: #d7dde3; color: #51606d; border-radius: 6px;
-  padding: 11px 0; width: 26%; margin-right: 2%; }
+  padding: 11px 0; width: 44%; margin-right: 2%; }   /* logo 8 + 2, two tabs fill the rest */
 .tabs button#tabSetup { margin-right: 0; }
 /* Logo top left (vmrr mark E3, logo/vmrr-mark.svg) */
 .tabs .logo { float: left; width: 8%; height: 40px; margin-right: 2%; }
@@ -319,6 +319,8 @@ svg.bi { width: 15px; height: 15px; margin: 0 6px -2px 0; fill: none; stroke: cu
 .recrow button i { display: inline-block; width: 14px; height: 14px; margin: 0 9px -1px 0; border-radius: 50%; background: #c0392b; }
 .recrow button.on i { border-radius: 2px; background: #16202a; }
 .recrow button:disabled { opacity: .45; }
+.recrow #bRec { margin-right: 0; }   /* measurement left, recording right with its hint (builder 2026-11-29) */
+.recrow #recHint { margin: 0 12px 0 auto; }
 .fbcrumb { font-size: 15px; margin: 2px 0 6px; word-break: break-all; }
 .fbcrumb a, .fbrow a.n { color: #2f6f99; text-decoration: none; font-weight: 700; }
 .fbrow { border-bottom: 1px solid #e4e9ed; padding: 9px 0; line-height: 1.35; }
@@ -406,6 +408,21 @@ a.link.fbentry svg.bi.big { width: 36px; height: 36px; margin: 0 10px -10px 0; }
 .wiz .btns #runBack { flex: 0 0 auto; order: -1; padding: 11px 16px;
   background: #4a5560; color: #fff; border-color: #333c44; }   /* Back: own colour, dark grey */
 .wiz .btns #runOk { order: 9; }
+/* Page head of the run (2026-11-29): title, the steps as segments, step k of N and time left. */
+.wiz .rpage { font-size: 26px; font-weight: 800; color: #16202a; margin: 2px 0 8px; line-height: 1.2; }
+.wiz .rsteps { display: -webkit-flex; display: flex; gap: 3px; margin: 0 0 5px; }
+.wiz .rsteps i { -webkit-flex: 1 1 0; flex: 1 1 0; height: 9px; border-radius: 3px; background: #d4dbe1; }
+.wiz .rsteps i.done { background: #1f8a5c; } .wiz .rsteps i.done.warn { background: #d98b00; }
+.wiz label.ack { display: block; margin: 12px 0 0; font-weight: 700; }
+.wiz label.ack input { width: 20px; height: 20px; margin: 0 8px -4px 0; }
+#runOk:disabled { opacity: .4; cursor: default; }
+.wiz .rsteps i.now { background: #2f6f99; } .wiz .rsteps i.bad { background: #c0392b; }
+.wiz .rmeta { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between;
+  font-size: 15px; color: #51606d; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+#run .panel { margin-top: 4px; }
+#run.turning { padding-bottom: 110px; }   /* room for the STOP bar */
+.recrow button.go { background: #2f6f99; color: #fff; }
+.recrow button.go svg { width: 13px; height: 13px; margin: 0 8px -1px 0; fill: currentColor; }
 /* The work panel moves into the step list, directly below the current step. */
 .wiz li.slot { padding: 0; background: transparent; margin: 6px 0 10px; }
 .wiz li.slot .panel { margin: 0; }
@@ -485,7 +502,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
        word-break: break-all; }
 
 /* ---- STOP ---- */
-.stopbar { position: fixed; left: 0; right: 0; bottom: 0;
+.stopbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;   /* above the run window */
   background: #eef1f4; border-top: 1px solid #c3ccd4;
   padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px)); }
 .stopbar button { -webkit-appearance: none; border: 0; width: 100%;
@@ -546,7 +563,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   <div class="tabs">
     <div class="logo" aria-hidden="true"><svg viewBox="0 -2 64 64"><path class="la" d="M38 28V14A14 14 0 0 1 52 28Z"/><circle class="li" cx="38" cy="28" r="20" stroke-width="4"/><path class="li" d="M4 20H11M2 30H9M5 40H12" stroke-width="3"/><path class="li" d="M14 52H60" stroke-width="4"/><circle class="lf" cx="38" cy="28" r="3"/></svg></div>
     <button type="button" id="tabMess" class="on"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11a6 6 0 0 1 12 0M8 11l3-4M2 13.5h12"/></svg>Manual</button>
-    <button type="button" id="tabRun"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>Measure</button>
     <button type="button" id="tabSetup"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>Setup</button>
     <span class="dot" id="st"></span>
   </div>
@@ -658,7 +674,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
     <!-- Raw data by hand (2026-11-26 moved here from Setup -> Storage): a measurement run
          records on its own; this is for manual driving only. -->
-    <div class="recrow"><button type="button" id="bRec"><i></i>Turn recording on</button><span class="sub" id="recHint"></span></div>
+    <div class="recrow"><button type="button" class="go" id="bRun"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><span id="bRunTxt">Start measurement</span></button>
+      <span class="sub" id="recHint"></span>
+      <button type="button" id="bRec"><i></i>Turn recording on</button></div>
 
 
     <footer id="foot"></footer>
@@ -817,7 +835,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 <div class="wiz" id="run" hidden>
   <div class="wizhead">
   <button type="button" class="plain runx" id="runX" hidden>&#x2715; Close</button>
+  <!-- Top right, away from Next (builder 2026-11-29) -->
+  <button type="button" class="plain runx" id="runCancel">&#x2715; Cancel run</button>
   <h1>Test run <span id="runId"></span></h1>
+  <!-- One page per step (builder 2026-11-29): title on top, the steps of the run as a bar,
+       "Step k of N" with the remaining machine time (firmware calc/runtime.h). -->
+  <div class="rpage" id="runPage">—</div>
+  <div class="rsteps" id="runSteps"></div>
+  <div class="rmeta"><span id="runK"></span><span id="runEta"></span></div>
   <div class="tiles">
     <div class="tile half big"><div><div class="lab">Target</div>
       <div class="val"><span id="runTgt">—</span><small>km/h</small></div></div></div>
@@ -826,7 +851,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   </div>
   </div>
   <div class="note bad" id="runErr" hidden></div>
-  <div id="runHome"></div>
   <div class="panel" id="runPanel">
     <div class="step" id="runTitle">—</div>
     <div class="txt" id="runTxt" hidden></div>
@@ -840,13 +864,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <button type="button" class="plain" id="runBack" hidden>&larr; Back</button>
     </div>
   </div>
-  <h2>A · Preparation</h2><ol id="runA"></ol>
-  <h2>B · Measurement</h2><ol id="runB"></ol>
-  <h2>C · Completion</h2><ol id="runC"></ol>
-  <button type="button" class="plain" id="runCancel">Cancel</button>
 </div>
 
-<div class="stopbar">
+<div class="stopbar" id="stopbar">
   <button type="button" id="stop">STOP</button>
 </div>
 
@@ -1016,7 +1036,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      state poll must not bring it back by itself. Measure brings it back -- and starts a
      run only if none is active (otherwise the stand answers "Run already active"). */
   var runParked = false;
-  $("tabRun").onclick = function () {
+  /* Start a measurement from the Manual page (2026-11-29, the Measure tab is gone); with a run
+     already active it brings that run back. */
+  $("bRun").onclick = function () {
     var active = lastJ && lastJ.rs > 0;
     runParked = false; runOpen = true; runShown = null; $("run").hidden = false;
     if (!active) send("R");
@@ -1535,8 +1557,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("recHint").innerHTML = s.rec
         ? s.recKB + " kB" + (s.recPend > 64 ? " · buffer " + s.recPend + " kB" : "")
           + (s.recDrop ? ' · <span style="color:#c0392b">' + s.recDrop + " B lost</span>" : "")
-          + (s.recMan ? "" : " · recorded by the open measurement run; ends with it (Measure → Cancel)")
-        : (s.sd !== 1 ? "no SD card" : "raw data to SD");
+          + (s.recMan ? "" : " · recorded by the open measurement run; ends with it (Cancel run)")
+        : (s.sd !== 1 ? "no SD card" : "");
   }
   $("sto").onclick = function (ev) {
     var k = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-fmt");
@@ -1558,6 +1580,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   function paintWiz(j) {
     if (!j) return;
     var w = j.wiz || 0;
+    /* The guided run (step 6) drives the wizard itself and shows it on its own page: the
+       wizard window must not open underneath and stay there after the run (2026-11-29). */
+    if (j.rs > 0) { if (wizOpen) wizClose(); return; }
     if (w > 0) wizOpen = true;
     $("wiz").hidden = !wizOpen;
     if (!wizOpen) return;
@@ -1573,7 +1598,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       ["Spin up, measure circumference", "to " + de(j.wizKmh, 0) + " km/h · circumference " + fmt(j.uWheelMem) + " mm"],
       ["Lift wheel", "pull lever once shown here"],
       ["Coast-down and no-load", "wheel coasts freely, drum runs the plateaus · " + fmt(j.spindownN) + " wheel revs"],
-      ["Result", "No-load A0 " + fmt(j.a0) + " · B0 " + fmt(j.b0) + "<br>Wheel A1 " + fmt(j.a1) + " · B1 " + fmt(j.b1)]
+      ["Result", "No-load A0 " + fm(j.a0, 5) + " · B0 " + fm(j.b0, 7) + "<br>Wheel A1 " + fm(j.a1, 5) + " · B1 " + fm(j.b1, 7)]
     ];
     /* Index of the running step: wiz 0 -> 0, 1 -> 1, 2 -> 2, 3 -> 3, 4 -> 4, 9 -> abort */
     var now = (w === 9) ? -1 : w, html = "", i;
@@ -1601,12 +1626,29 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      text and button labels per step; only the tables live here. Step 1 is a
      form whose fields are sent as Rm commands. */
   var runOpen = false, runBusy = false, runStep = -1, runSub = -1, runShown = null;
-  var RUN_STEPS = [
-    ["A", "Create run"], ["A", "Visual check, e-stop"], ["A", "System check"],
-    ["A", "Zero, wheel lifted"], ["", "End stop (dropped 2026-11-28)"], ["A", "No-load + wheel coast-down"], ["A", "Wheel model"],
-    ["A", "Wheel down, load"], ["B", "Warm-up"], ["B", "Reference + plateaus"],
-    ["B", "Reference after"], ["B", "Stop"], ["C", "Zero, after-run"]
-  ];
+  var runRed = false, runHard = false, runAck = false;   /* system check: red present / red that cannot be acknowledged / acknowledged */
+  /* Pages of the run (2026-11-29): [firmware step, title]. Dropped steps keep their firmware
+     number but get no page: 2 visual check (2026-11-29), 5 end stop (2026-11-28). Step 7, the
+     wheel model, is shown only when the model is missing and then shares the number of step 6. */
+  /* Steps of the guided run: mirror of enum Step in firmware/src/run.cpp (the only copy here). */
+  var ST = { OFF: 0, META: 1, VISUAL: 2, CHECKS: 3, TARE: 4, CTRL: 5, BASE: 6, WHEEL: 7, READY: 8, WARMUP: 9,
+             PLATEAUS: 10, ANCHOR: 11, STOP: 12, POST: 13, REPORT: 14, ABORT: 99 };
+  /* STOP bar: hidden only while the newest state is younger than this and says still. */
+  var STOP_STALE_MS = 1500, STOP_TICK_MS = 500;
+  var RUN_PAGES = [[ST.META, "Create run"], [ST.CHECKS, "System check"], [ST.TARE, "Zero, wheel lifted"],
+    [ST.BASE, "No-load + wheel coast-down"], [ST.READY, "Wheel down, load"], [ST.WARMUP, "Warm-up"],
+    [ST.PLATEAUS, "Reference + plateaus"], [ST.ANCHOR, "Reference after"], [ST.STOP, "Stop"], [ST.POST, "After-run: zero, no-load"]];
+  function runPageOf(s) {   /* index into RUN_PAGES of firmware step s; -1 none */
+    if (s === ST.WHEEL) s = ST.BASE;
+    for (var i = 0; i < RUN_PAGES.length; i++) if (RUN_PAGES[i][0] === s) return i;
+    return -1;
+  }
+  /* Remaining machine time: rough, so in minutes. */
+  function etaTxt(sec) {
+    if (sec === null || sec === undefined) return "";
+    var m = Math.round(sec / 60);
+    return sec < 60 ? "< 1 min left" : (m < 60 ? "\u2248 " + m + " min left" : "\u2248 " + Math.floor(m / 60) + " h " + ("0" + (m % 60)).slice(-2) + " min left");
+  }
   function fm(v, d) { return (v === null || v === undefined) ? "—" : de(v, d); }
   /* Traffic-light level of a magnitude: up to ok green, below bad orange (decide), else red. bad null: green/orange only. */
   function lvl(v, ok, bad) { if (v === null || v === undefined) return ""; var a = Math.abs(v); return a <= ok ? "good" : ((bad === null || a < bad) ? "warn" : "bad"); }
@@ -2195,7 +2237,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var sel = '<input type="hidden" id="rProf" value="' + (cur >= 0 ? cur : "") + '">'
       + '<div class="pdrop" id="rProfD">' + (cur >= 0 ? profCard(ps[cur], cur, false) : '<div class="pcard">Choose a wheel</div>') + '</div>'
       + '<div class="plist" id="rProfL" hidden>';
-    for (i = 0; i < ps.length; i++) sel += profCard(ps[i], i, cur === i);
+    /* Newest first (builder 2026-11-29): by the time of the wheel model, profiles without one
+       (just created) on top, among equals the later created first. */
+    var ord = [];
+    for (i = 0; i < ps.length; i++) ord.push(i);
+    ord.sort(function (a, b) { var ea = ps[a].ep || 0, eb = ps[b].ep || 0;
+      if (!ea !== !eb) return ea ? 1 : -1;
+      return (eb - ea) || (b - a); });
+    for (i = 0; i < ord.length; i++) sel += profCard(ps[ord[i]], ord[i], cur === ord[i]);
     if (!ps.length) sel += '<div class="sub">No wheel profile yet.</div>';
     sel += '</div>';
     return '<div class="field"><label>Wheel profile</label>' + sel + '<div class="sub" id="profInfo"></div>'
@@ -2203,7 +2252,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + '<div class="cols">'
       + '<div class="field"><label>Pressure bar' + (live ? ' (AirSpy)' : '') + '</label><input id="rBar" inputmode="decimal" value="' + bar + '" oninput="this.setAttribute(\'data-typed\', 1)"></div>'
       + '<div class="field"><label>Wheel load kg</label><input id="rLoad" inputmode="decimal" value="' + (isNaN(kg) ? "" : de(kg, 1)) + '"></div>'
-      + '<div class="field"><label>Tire thickness mm (optional)</label><input id="rTread" inputmode="decimal" placeholder="centre of tread" value="' + (m.k !== null && m.k !== undefined ? de(m.k, 2) : "") + '"></div>'
       + '<div class="field"><label>Tire state</label><select id="rNew">'
       + '<option value="-1"' + (m.u !== 1 && m.u !== 0 ? ' selected' : '') + '>unknown</option>'
       + '<option value="1"' + (m.u === 1 ? ' selected' : '') + '>new</option>'
@@ -2267,7 +2315,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       "Rmq=" + $("rProf").value,
       "Rmb=" + $("rBar").value.replace(",", "."),
       "Rml=" + $("rLoad").value.replace(",", "."),
-      "Rmu=" + $("rNew").value, "Rmk=" + $("rTread").value.replace(",", "."),
+      "Rmu=" + $("rNew").value,
       "Rmn=" + $("rNote").value, "Rmv=" + spdMask(), "Rmd=" + local, "Rk"
     ], pollRun);
   }
@@ -2319,20 +2367,28 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   function paintRun(r) {
     var s = r.step || 0, i;
+    /* The run ended while open (Cancel run goes straight to OFF since 2026-11-29): close to Manual,
+       whichever poll sees it first (review 2026-11-29). */
+    if (s === ST.OFF && runStep > ST.OFF && runStep !== ST.REPORT) { runStep = ST.OFF; runClose(); tab(true); return; }
+    /* Next is only ever blocked on the system check; reset it for every other page (review: after
+       Back from a red check, Next in step 1 stayed disabled). */
+    if (s !== ST.CHECKS) { runRed = runHard = runAck = false; }
+    $("runOk").disabled = false;
     $("runId").innerHTML = r.id || "";
     $("runTgt").innerHTML = $("tgt").innerHTML;
     $("runIst").innerHTML  = $("kmh").innerHTML;
     var err = (lastJ && lastJ.err) || "";
     $("runErr").innerHTML = err; $("runErr").hidden = !err;
-    $("runTitle").innerHTML = (s === 2 && r.title ? WARN_SIGN : "") + (r.title || "");   /* step 2: safety check */ $("runTitle").hidden = !r.title;
+    $("runTitle").innerHTML = (s === ST.VISUAL && r.title ? WARN_SIGN : "") + (r.title || "");   /* step 2: safety check */ $("runTitle").hidden = !r.title;
     /* A text with "; " is a checklist: one bullet per item. Step 2 carries the warning sign. */
     var rt = r.txt || "";
     if (rt.indexOf("; ") >= 0) rt = '<ul class="checklist"><li>' + rt.split("; ").join("</li><li>") + "</li></ul>";
     /* Drum turning under power: "Keep clear" with the warning sign ahead of the hint,
        always (2026-11-26). Not in step 4: there the drum is nudged and turned by hand. */
-    var spin = s !== 4 && lastJ && lastJ.link && (lastJ.driving || (lastJ.kmh !== null && lastJ.kmh > 0.3));
+    var spin = s !== ST.TARE && lastJ && lastJ.link && (lastJ.driving || (lastJ.kmh !== null && lastJ.kmh > 0.3));
     if (spin) rt = WARN_SIGN + "<b>Keep clear.</b>" + (rt ? " " + rt.replace(WARN_SIGN, "") : "");
-    $("runTxt").innerHTML = (s === 2 || spin) ? rt : handsOff(rt); $("runTxt").hidden = !rt;
+    $("runTxt").innerHTML = (s === ST.VISUAL || spin) ? rt : handsOff(rt); $("runTxt").hidden = !rt;
+    $("runTxt").className = r.stopped ? "txt bad" : "txt";   /* STOP or FAULT ended the step */
     $("runAct").innerHTML = esc(r.act || ""); $("runAct").hidden = !r.act;
     var wc = $("runWheel"), wu = r.wheel === "up", wd = r.wheel === "down";
     wc.hidden = !(wu || wd);
@@ -2344,7 +2400,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     }
     /* Content per step. Build the form (step 1) only once. */
     var body = "", key = s + "/" + r.sub;
-    if (s === 1) {
+    if (s === ST.META) {
       if (runShown !== "form") {
         $("runBody").innerHTML = runForm(r); runShown = "form"; profBind();
         /* The profiles arrive after the first draw: draw again with them. */
@@ -2352,7 +2408,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       }
     }
     else {
-      if (s === 3 && r.checks) {
+      runRed = s === ST.CHECKS && !!r.checks && r.checks.some(function (c) { return c[1] < 0; });
+      /* c[3]: a red row may be acknowledged (sensors); controller, e-stop, cell, calibration may not */
+      runHard = runRed && r.checks.some(function (c) { return c[1] < 0 && !c[3]; });
+      if (runHard) runAck = false;
+      if (s !== ST.CHECKS || !runRed) runAck = false;
+      if (s === ST.CHECKS && r.checks) {
         var rows = [];
         for (i = 0; i < r.checks.length; i++) {
           var c = r.checks[i];
@@ -2361,14 +2422,16 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           rows.push([mark(lv) + c[0], { t: c[1] === 2 ? "recorded" : c[1] > 0 ? "ok" : (c[1] === 0 ? "note" : "missing"), c: c[1] === 2 ? "" : c[1] > 0 ? "ok" : (c[1] === 0 ? "due" : "miss") }, c[2]]);
         }
         body = rows.length ? tbl(["Check", "", "Value"], rows) : '';
+        /* Red: Next stays, but only with the Acknowledge tick (builder 2026-11-29, W24) */
+        if (runRed && !runHard) body += '<label class="ack"><input type="checkbox" id="runAck"' + (runAck ? " checked" : "") + '> Acknowledge</label>';
       }
-      if (s === 4) {
+      if (s === ST.TARE) {
         body = (r.tareSigma === null) ? '<div class="txt">…</div>'
              : (r.tareSigmaN === null ? '' : '<div class="txt">Zeroed. Noise ±' + de(r.tareSigmaN, 3) + ' N on F_roll</div>');
         if (r.sub >= 4) body += '<div class="tiles"><div class="tile half ' + lvl(r.tareChk, r.zeroLim, null) + '"><div><div class="lab">Zero check</div><div class="val" style="white-space:nowrap">' + (r.tareChk === null ? "—" : ((r.tareChk >= 0 ? "+" : "") + de(r.tareChk, 2))) + '<small>N</small></div><div class="sub">on F_roll · limit ' + de(r.zeroLim, 2) + ' N · up to 0.1 is cogging, normal</div></div></div></div>';
       }
-      if (s === 13 && r.sub >= 1 && r.zeroEnd !== null) body = '<div class="tiles"><div class="tile half ' + lvl(r.zeroEnd, r.zeroLim, null) + '"><div><div class="lab">Zero after run</div><div class="val" style="white-space:nowrap">' + ((r.zeroEnd >= 0 ? "+" : "") + de(r.zeroEnd, 2)) + '<small>N</small></div><div class="sub">on F_roll · limit ' + de(r.zeroLim, 2) + ' N</div></div></div></div>';
-      if (s === 5 && r.sub === 0) {
+      if (s === ST.POST && r.sub >= 1 && r.zeroEnd !== null) body = '<div class="tiles"><div class="tile half ' + lvl(r.zeroEnd, r.zeroLim, null) + '"><div><div class="lab">Zero after run</div><div class="val" style="white-space:nowrap">' + ((r.zeroEnd >= 0 ? "+" : "") + de(r.zeroEnd, 2)) + '<small>N</small></div><div class="sub">on F_roll · limit ' + de(r.zeroLim, 2) + ' N</div></div></div></div>';
+      if (s === ST.CTRL && r.sub === 0) {
         /* End stop: live force as a bar in % of full scale with target band, peak held. */
         var sc = r.stopBar || 160, lv = r.stopLive === null ? 0 : r.stopLive, pk = r.stopPeak === null ? 0 : r.stopPeak;
         var pct = function (v) { return Math.max(0, Math.min(100, v / sc * 100)); };
@@ -2382,14 +2445,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           + '<div style="position:absolute;left:' + pct(100) + '%;top:0;height:100%;width:1px;background:#64737f"></div></div>'
           + '<div class="sub">0 … ' + de(sc, 0) + ' % of cell full scale · green measuring range · yellow target band ' + de(r.stopMin, 0) + '–' + de(r.stopMax, 0) + ' % · red too far · line = peak</div>';
       }
-      else if (s === 5 && r.sub === 5) body = '<div class="tiles"><div class="tile half ' + lvl(r.stopZero, r.zeroLim, null) + '"><div><div class="lab">Zero after end stop</div><div class="val" style="white-space:nowrap">' + (r.stopZero === null ? "\u2014" : ((r.stopZero >= 0 ? "+" : "") + de(r.stopZero, 3))) + '<small>N</small></div><div class="sub">on F_roll \u00b7 limit ' + de(r.zeroLim, 2) + ' N</div></div></div></div>';
-      if ((s === 6 && r.sub >= 2) || (s === 13 && r.sub >= 2)) {
-        var pts = (s === 6) ? (r.pre || []) : (r.post || []), rr = [];
-        for (i = 0; i < pts.length; i++) rr.push(s === 6 ? [fm(pts[i][0], 1), fm(pts[i][2], 4), fm(pts[i][3], 4), fm(pts[i][5], 3)] : [fm(pts[i][0], 1), fm(pts[i][1], 4), fm(pts[i][2], 3) + " N"]);
-        if (rr.length) body += tbl(s === 6 ? ["km/h", "M Nm", "σ", "J·dω/dt"] : ["km/h", "M Nm", "Δ F_roll"], rr);
-        if (s === 6 && r.a0 !== null && r.sub >= 3) body += '<div class="txt">A₀ ' + fm(r.a0, 4) + ' · B₀ ' + (r.b0 === null ? "—" : r.b0.toExponential(2)) + '</div>';
+      else if (s === ST.CTRL && r.sub === 5) body = '<div class="tiles"><div class="tile half ' + lvl(r.stopZero, r.zeroLim, null) + '"><div><div class="lab">Zero after end stop</div><div class="val" style="white-space:nowrap">' + (r.stopZero === null ? "\u2014" : ((r.stopZero >= 0 ? "+" : "") + de(r.stopZero, 3))) + '<small>N</small></div><div class="sub">on F_roll \u00b7 limit ' + de(r.zeroLim, 2) + ' N</div></div></div></div>';
+      if ((s === ST.BASE && r.sub >= 2) || (s === ST.POST && r.sub >= 2)) {
+        var pts = (s === ST.BASE) ? (r.pre || []) : (r.post || []), rr = [];
+        for (i = 0; i < pts.length; i++) rr.push(s === ST.BASE ? [fm(pts[i][0], 1), fm(pts[i][2], 4), fm(pts[i][3], 4), fm(pts[i][5], 3)] : [fm(pts[i][0], 1), fm(pts[i][1], 4), fm(pts[i][2], 3) + " N"]);
+        if (rr.length) body += tbl(s === ST.BASE ? ["km/h", "M Nm", "σ", "J·dω/dt"] : ["km/h", "M Nm", "Δ F_roll"], rr);
+        if (s === ST.BASE && r.a0 !== null && r.sub >= 3) body += '<div class="txt">A₀ ' + fm(r.a0, 4) + ' · B₀ ' + (r.b0 === null ? "—" : de(r.b0, 7)) + '</div>';
       }
-      if (s === 9) {
+      if (s === ST.WARMUP) {
         var min = Math.floor(r.subMs / 60000), w = r.warm || [], last = w.length ? w[w.length - 1] : null;
         var live = (r.lvP !== null && r.lvP !== undefined);
         body = '<div class="bar"><div style="width:' + Math.min(100, r.subMs / r.warmMs * 100) + '%"></div></div>'
@@ -2397,7 +2460,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           + '<div class="tiles"><div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">P live</div><div class="val">' + fm(r.lvP, 1) + '<small>W</small></div><div class="sub">' + (live ? 'steady speed' : 'waiting for steady speed') + '</div></div></div>'
           + '<div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">Crr live</div><div class="val">' + fm(r.lvCrr, 5) + '</div><div class="sub">' + (last ? 'minute ' + last[0] + ': ' + fm(last[1], 1) + ' W · ' + fm(last[2], 5) : 'first minute point pending') + '</div></div></div></div>';
       }
-      if (s === 10 || s === 11 || s === 12 || s === 14 || s === 99) {
+      if (s === ST.PLATEAUS || s === ST.ANCHOR || s === ST.STOP || s === ST.REPORT || s === ST.ABORT) {
         var prow = function (q) { return [fm(q[0], 1), q[1], fm(q[2], 4), fm(q[7], 4), fm(q[3], 4), fm(q[4], 5), fm(q[5], 5), { t: q[6] ? "yes" : "no", c: q[6] ? "ok" : "miss" }]; };
         var hd = ["km/h", "#", "M Nm", "J·dω/dt", "σ", "Crr raw", "Crr corr.", "valid"];
         var ap = r.anchorPre || [], rap = [];
@@ -2406,15 +2469,20 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         var p = r.pts || [], rows2 = [];
         for (i = 0; i < p.length; i++) rows2.push(prow(p[i]));
         if (rows2.length && s < 14) body += "<h2>Plateaus</h2>" + tbl(hd, rows2);
-        if (s === 11 || s === 12) { var a = r.anchor || [], ra = [];
+        var mi = r.mid || [], rm = [];   /* reference points between the plateaus (2026-11-28) */
+        for (i = 0; i < mi.length; i++) rm.push(prow(mi[i]));
+        if (rm.length && s < 14) body += "<h2>Reference between</h2>" + tbl(hd, rm);
+        if (s === ST.ANCHOR || s === ST.STOP) { var a = r.anchor || [], ra = [];
           for (i = 0; i < a.length; i++) ra.push(prow(a[i]));
           if (ra.length) body += "<h2>Reference after</h2>" + tbl(hd, ra);
           if (r.anchorDN !== null && r.anchorDN !== undefined) body += '<div class="txt">Drift ' + (r.anchorDN >= 0 ? "+" : "") + de(r.anchorDN, 3) + ' N on F_roll</div>'; }
       }
-      if (s === 14 || s === 99) {
+      if (s === ST.REPORT || s === ST.ABORT) {
         var st = r.stat || [], rs = [];
-        for (i = 0; i < st.length; i++) rs.push([fm(st[i][0], 1), st[i][1] + "/" + st[i][2], fm(st[i][3], 4), fm(st[i][4], 4), fm(st[i][5], 5), fm(st[i][6], 5), "± " + fm(st[i][7], 5), st[i][8]]);
-        if (rs.length) body += tbl(["km/h", "n", "M Nm", "σ", "Crr raw", "Crr corr.", "u (k=1)", "ν"], rs);
+        var hasN = false; for (i = 0; i < st.length; i++) if (st[i][9] !== null && st[i][9] !== undefined) hasN = true;
+        for (i = 0; i < st.length; i++) { var row = [fm(st[i][0], 1), st[i][1] + "/" + st[i][2], fm(st[i][3], 4), fm(st[i][4], 4), fm(st[i][5], 5), fm(st[i][6], 5), "± " + fm(st[i][7], 5), st[i][8]];
+          if (hasN) row.push(fm(st[i][9], 5)); rs.push(row); }
+        if (rs.length) body += tbl(["km/h", "n", "M Nm", "σ", "Crr raw", "Crr corr.", "u (k=1)", "ν"].concat(hasN ? ["Crr norm."] : []), rs);
         if (r.anchorDN !== null && r.anchorDN !== undefined) body += '<div class="txt">Anchor drift ' + (r.anchorDN >= 0 ? "+" : "") + de(r.anchorDN, 3) + ' N on F_roll</div>';
         if (r.zeroEnd !== null && r.zeroEnd !== undefined) body += '<div class="txt">Zero after run ' + (r.zeroEnd >= 0 ? "+" : "") + de(r.zeroEnd, 3) + ' N on F_roll</div>';
         var wn = r.warn || [];
@@ -2425,7 +2493,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           + (r.dir ? ' · <a href="#fb:' + r.dir.replace(/^\/fs\//, "") + '">all files</a>' : '') + '</div>';
       }
       /* Age of zero point and calibration at zeroing. */
-      if (s === 4 && r.sub <= 1) {
+      if (s === ST.TARE && r.sub <= 1) {
         var ago = function (sec) { return sec < 120 ? Math.round(sec) + " s" : (sec < 7200 ? Math.round(sec / 60) + " min" : (sec < 172800 ? de(sec / 3600, 1) + " h" : Math.round(sec / 86400) + " days")); };
         var calTxt = !r.calEpoch ? "unknown" : (r.nowEpoch && r.nowEpoch >= r.calEpoch ? ago(r.nowEpoch - r.calEpoch) + " ago" : "stored");
         body += '<div class="sub">zeroed ' + (r.tareAgeS === null ? "not yet" : ago(r.tareAgeS) + " ago") + ' · calibrated ' + calTxt + '</div>';
@@ -2434,52 +2502,41 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       /* Live raw values while zeroing (2026-11-26): what is being judged, as tiles and
          as a curve of the last 2 s with a scale fine enough to see flutter. */
       /* Quarter turn by hand (step 4, sub 2): the drum as a dial, live (2026-11-26). */
-      if (s === 4 && r.sub === 2 && r.turnDeg !== null && r.turnDeg !== undefined) body = turnDial(r.turnDeg, r.turnTarget || 90, r.turnMin || r.turnTarget || 90) + body;
+      if (s === ST.TARE && r.sub === 2 && r.turnDeg !== null && r.turnDeg !== undefined) body = turnDial(r.turnDeg, r.turnTarget || 90, r.turnMin || r.turnTarget || 90) + body;
       if (r.trace && r.trace.length) body = traceHtml(r) + body;
       if (r.prog !== null && r.prog !== undefined)
         body = '<div class="bar"><div style="width:' + (r.prog * 100) + '%"></div></div><div class="txt" style="margin-bottom:10px">' + (r.progTxt || '') + '</div>' + body;
       if (runShown !== key || s >= 3) { $("runBody").innerHTML = body; runShown = key; }
+      if ($("runAck")) $("runAck").onchange = function () { runAck = this.checked; $("runOk").disabled = runRed && (runHard || !runAck); };
+      $("runOk").disabled = runRed && (runHard || !runAck);
     }
     /* Buttons */
     /* Forward buttons carry an arrow, Back one to the left (2026-11-26); Close none. */
     /* Report and abort: no button step, the run is over; close with the X at the top (2026-11-26). */
-    var over = (s === 14 || s === 99);
+    var over = (s === ST.REPORT || s === ST.ABORT);
     /* Report and abort (2026-11-28): one Close at the bottom where Next sits, none at the top. */
-    $("runX").hidden = s !== 0;   /* s 0: no run (start refused or none): Close must still be there */
+    $("runX").hidden = s !== ST.OFF;   /* s 0: no run (start refused or none): Close must still be there */
     $("runOk").innerHTML = over ? "Close" : (r.ok ? r.ok + " \u2192" : ""); $("runOk").hidden = over ? false : !r.ok;
     $("runAlt").innerHTML = r.alt || ""; $("runAlt").hidden = !r.alt;
     $("runRedo").innerHTML = r.redo || ""; $("runRedo").hidden = !r.redo;
     $("runBack").hidden = !r.back;
-    $("runCancel").hidden = (s === 14 || s === 99 || s === 0);
-    /* Step list */
-    var html = { A: "", B: "", C: "" }, now = (s === 99) ? -1 : s, shown;
-    /* Map warnings to steps: a finished step with a warning turns orange. */
-    var WSTEP = { W07: 1, W13: 4, W01: 5, W10: 5, W16: 5, W17: 5, W21: 5, W22: 5, W02: 6, W12: 6, W08: 6, W09: 7, W11: 9, W03: 10, W04: 11, W05: 13, W14: 13 };
+    $("runCancel").hidden = (s === ST.REPORT || s === ST.ABORT || s === ST.OFF);
+    /* Page head: title, the steps of the run as segments, "Step k of N" and the time left. */
+    var WSTEP = { W24: ST.CHECKS, W07: 1, W20: 4, W13: 4, W02: 6, W12: 6, W08: 13, W19: 6, W11: 9, W03: 10, W04: 11, W05: 13, W14: 13 };
     var wsteps = {}, wl = r.warn || [];
     for (i = 0; i < wl.length; i++) { var ws = WSTEP[wl[i].substr(0, 3)]; if (ws) wsteps[ws] = true; }
-    for (i = 0, shown = 0; i < RUN_STEPS.length; i++) {
-      var n = i + 1, cls = "";
-      if (!RUN_STEPS[i][0]) continue;   /* step dropped from the run, number kept in the firmware */
-      shown++;
-      if (s === 99) cls = (n < runAbortStep) ? "done" : (n === runAbortStep ? "bad" : "");
-      else cls = (n < now || s === 14) ? "done" : (n === now ? "now" : "");
-      if (cls === "done" && wsteps[n]) cls = "done warn";
-      html[RUN_STEPS[i][0]] += '<li class="' + cls + '">' + shown + " · " + RUN_STEPS[i][1] + "</li>";
+    var N = RUN_PAGES.length, pg = (s === ST.REPORT) ? N : (s === ST.ABORT ? runPageOf(runAbortStep) : runPageOf(s)), segs = "";
+    for (i = 0; i < N; i++) {
+      var cls = (s === ST.REPORT || i < pg) ? "done" : (i === pg ? (s === ST.ABORT || r.stopped ? "bad" : "now") : "");
+      if (cls === "done" && wsteps[RUN_PAGES[i][0]]) cls = "done warn";
+      segs += '<i class="' + cls + '"></i>';
     }
-    /* Rebuild the lists only when the step changes -- innerHTML would throw away
-       the work panel inside them along with inputs and keyboard focus. Then hang
-       the panel below the current step (on abort below the red one). */
-    var wkey = s + "/" + wl.length;
-    if (listStep !== wkey) {
-      $("runHome").appendChild($("runPanel"));   /* rescue it first, otherwise innerHTML deletes the panel too */
-      $("runA").innerHTML = html.A; $("runB").innerHTML = html.B; $("runC").innerHTML = html.C;
-      listStep = wkey;
-      var cur = document.querySelector("#run li.now") || document.querySelector("#run li.bad");
-      if (cur) { var slot = document.createElement("li"); slot.className = "slot";
-        cur.parentNode.insertBefore(slot, cur.nextSibling); slot.appendChild($("runPanel")); }
-      else $("runHome").appendChild($("runPanel"));
-    }
-    if (s !== 99) runAbortStep = s;
+    $("runSteps").innerHTML = segs;
+    $("runPage").innerHTML = s === ST.REPORT ? "Report" : s === ST.ABORT ? "Aborted"
+      : (pg >= 0 ? (pg + 1) + " \u00b7 " + (s === ST.WHEEL ? "Wheel model" : RUN_PAGES[pg][1]) : "Test run");
+    $("runK").innerHTML = (pg >= 0 && s !== ST.REPORT && s !== ST.ABORT) ? "Step " + (pg + 1) + " of " + N : (s === ST.REPORT ? N + " of " + N + " done" : "");
+    $("runEta").innerHTML = (s === ST.REPORT || s === ST.ABORT) ? "" : etaTxt(r.eta);
+    if (s !== ST.ABORT) runAbortStep = s;
     /* Into view: the panel when the step changes, the newest row when one is added. */
     var nRows = $("runBody").getElementsByTagName("tr").length;
     if (s + "/" + r.sub !== runFitKey) { runFitKey = s + "/" + r.sub; runRows = nRows; setTimeout(function () { fitIn($("runPanel"), $("run"), false); }, 0); }
@@ -2490,7 +2547,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     } else runRows = nRows;
     runStep = s; runSub = r.sub;
   }
-  var runAbortStep = 0, listStep = "", runFitKey = "", runRows = 0;
+  var runAbortStep = 0, runFitKey = "", runRows = 0;
   function pollRun() {
     if (!runOpen || runBusy) return;
     runBusy = true;
@@ -2508,10 +2565,20 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Closing the report: a state poll already on its way still says rs = 14 and would
      reopen the window at once (2026-11-26); hold reopening off for a few seconds. */
   var runClosedAt = 0;
-  function runClose() { runClosedAt = Date.now(); runOpen = false; runShown = null; listStep = ""; runFitKey = ""; $("runHome").appendChild($("runPanel")); $("run").hidden = true; }
+  /* STOP bar in the run window: hidden only while the NEWEST state (under 1.5 s old) says the
+     drum stands; a stale or failed poll shows it again (review 2026-11-29: fail towards shown). */
+  var stillAt = 0;
+  function stopVis() {
+    var still = stillAt && Date.now() - stillAt < STOP_STALE_MS;
+    $("stopbar").hidden = runOpen && !!still;
+    $("run").className = "wiz" + (runOpen && !still ? " turning" : "");
+  }
+  setInterval(stopVis, STOP_TICK_MS);
+  function runClose() { runClosedAt = Date.now(); runOpen = false; runShown = null; runFitKey = ""; $("run").hidden = true; }
   $("runOk").onclick = function () {
-    if (runStep === 1) { runSubmitMeta(); return; }
-    if (runStep === 14 || runStep === 99) { send("Rk"); runClose(); tab(true); return; }   /* straight to Manual */
+    if (runStep === ST.META) { runSubmitMeta(); return; }
+    if (runStep === ST.REPORT || runStep === ST.ABORT) { send("Rk"); runClose(); tab(true); return; }   /* straight to Manual */
+    if (runStep === ST.CHECKS && runRed) { if (runAck) { runAck = false; send("Rs"); setTimeout(pollRun, 300); } return; }
     send("Rk"); setTimeout(pollRun, 300);
   };
   $("runAlt").onclick  = function () {
@@ -2650,8 +2717,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     view("Arm",  j.arm * 1000,   1);
     $("dia").innerHTML = de(j.drumU / Math.PI * 1000, 1);
     $("bTare").className = "ico" + (j.taring ? " busy" : "") + (j.taring || !j.driving && !(j.link && j.kmh > 0.3) ? "" : " away");
-    $("a0").innerHTML = (j.a0 === null) ? "—" : j.a0;
-    $("b0").innerHTML = (j.b0 === null) ? "—" : j.b0;
+    $("a0").innerHTML = fm(j.a0, 5);
+    $("b0").innerHTML = fm(j.b0, 7);   /* fixed decimals, never exponent notation (builder 2026-11-29) */
 
     /* Tire pressure and temperature: AirSpy via BLE, otherwise manual entry.
        Found without data: dash. Data older than one minute: warning. */
@@ -2678,8 +2745,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       var lb = rb.parentNode && rb.parentNode.querySelector("label"); if (lb) lb.innerHTML = "Pressure bar (AirSpy)";
     }
     if (j.rs > 0 && !runOpen && !runParked && Date.now() - runClosedAt > 4000) { runOpen = true; $("run").hidden = false; pollRun(); }
-    if (j.rs === 0) runParked = false;
-    if (j.rs === 0 && runOpen && runStep > 0 && runStep !== 14 && runStep !== 99) runClose();
+    if (j.rs === ST.OFF) runParked = false;
+    /* STOP in the run window only while the drum turns or is driven (builder 2026-11-29);
+       outside the run always. */
+    var turning = !!(j.driving || j.kmh === null || j.kmh === undefined || Math.abs(j.kmh) >= j.still);   /* config.h STANDSTILL_KMH */
+    stillAt = turning ? 0 : Date.now();
+    stopVis();
+    $("bRunTxt").innerHTML = j.rs > 0 ? "Back to measurement" : "Start measurement";
+    if (j.rs === ST.OFF && runOpen && runStep > 0 && runStep !== ST.REPORT && runStep !== ST.ABORT) runClose();
 
     /* Error: the firmware supplies ONE text or nothing (currentError). */
     var errTxt = j.err || (Date.now() < localErrUntil ? localErr : "");

@@ -230,7 +230,7 @@ bool store(uint8_t loads, uint8_t points) {
   float maxKg = 0; for (uint8_t i = 0; i < g_n; i++) if (g_pt[i].kg > maxKg) maxKg = g_pt[i].kg;
   appendBook(r, old, maxKg);
   char t[120];
-  snprintf(t, sizeof(t), "Calibrated (direct): %.4e N/count, before %.4e", g_npc, old);
+  snprintf(t, sizeof(t), "Calibrated (direct): %.3f µN/count, before %.3f", g_npc * 1e6f, old * 1e6f);   // no exponent notation (builder 2026-11-29)
   logger::note(t);
   rawlog::text(t);
   return true;
@@ -307,7 +307,7 @@ size_t json(char* out, size_t n) {
                   static_cast<unsigned long>(g_pt[i].n));
   if (p < n) p += snprintf(out + p, n - p, "],\"reading\":%s", g_st == READING ? String(g_pendingKg, 4).c_str() : "null");
   if (p < n && g_st == RESULT)
-    p += snprintf(out + p, n - p, ",\"npc\":%.4e,\"old\":%.4e,\"a\":%.2f,\"b\":%.4f,\"lin\":%.3f,\"linLoad\":%.3f,\"hyst\":%s,\"zero\":%s",
+    p += snprintf(out + p, n - p, ",\"npc\":%.10f,\"old\":%.10f,\"a\":%.2f,\"b\":%.4f,\"lin\":%.3f,\"linLoad\":%.3f,\"hyst\":%s,\"zero\":%s",
                   g_npc, settings::loadcellNPerCount(), g_a, g_b, g_lin, g_linLoad, num(g_hyst, 3).c_str(), num(g_zero, 3).c_str());
   if (p < n) p += snprintf(out + p, n - p, ",\"g\":%.5f,\"fs\":%.2f,\"masses\":[", G, LOADCELL_CAPACITY_N);
   for (uint8_t i = 0; i < sizeof(CAL_MASSES_G) / sizeof(CAL_MASSES_G[0]) && p < n; i++) p += snprintf(out + p, n - p, "%s%u", i ? "," : "", (unsigned)CAL_MASSES_G[i]);

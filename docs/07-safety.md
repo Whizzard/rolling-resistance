@@ -25,13 +25,17 @@ spin-down test), U = 2.842 m (measured 2026-11-23). At 60 km/h (ω = 36.9 rad/s)
 
 1321 J corresponds to 17 kg at 45 km/h. Surface speed at 60 km/h: 16.7 m/s.
 
+**Standstill threshold (2026-11-29).** Below `STANDSTILL_KMH` = 3.0 km/h the drum counts as
+standing (FAULT clears, Repeat and tare allowed, STOP bar hidden in the run window). With the drum's
+J = 1.94 kg·m² and U = 2.842 m it holds 3.3 J there (½ · J · ω², ω = 1.84 rad/s; at 1 km/h, the value until that day: 0.4 J).
+
 ## 2 Hazards and measures
 
 Without a guard, the speed limit, balance quality and visual inspection carry the load.
 
 | Hazard | Measure |
 |---|---|
-| Drum bursting or coming loose | Speed limit §5, balancing §6, visual inspection before every run. Do not stand in the plane of rotation. |
+| Drum bursting or coming loose | Speed limit §5, balancing §6, visual inspection before every run (checklist §7 and [05-test-procedure](05-test-procedure.md) B0; since 2026-11-29 no longer a page of the guided run). Do not stand in the plane of rotation. |
 | Detached marker magnet | 2 g at 16.7 m/s = 0.28 J. Safety glasses. Check magnet screws before every run. |
 | Drawing-in between drum and test wheel | No loose clothing, no long hair left open, no gloves. Do not reach into the gap. |
 | Touching the drum surface while running | Defined standing position to the side, outside the plane of rotation. |
@@ -321,7 +325,7 @@ keeps driving" it is effective, against "drum is still turning" it is not.
 | **Control link lost** | `LINK_TIMEOUT_MS` = 10 s (2 s until 2026-11-23; iOS holds the single-client web server for up to 5 s with empty preconnections while the page's requests wait) | FAULT, drive **released, the drum coasts** — no brake. Until 2026-11-25 the fault was reported as "Regelung hat abgeschaltet" and braked with 20 A, because the main loop had already released the drive before the criterion ran; the link check now comes first |
 | **No motor on the controller** (emergency stop triggered or motor disconnected): duty cycle > `ESTOP_DUTY_MIN` = 0.05 (until the evening of 2026-11-23 `STALL_DUTY_MIN` = 0.20, hence blind below 30 km/h), motor current < `ESTOP_IMOT_MAX_A` = 0.3 A **and** (speed < `ESTOP_SPEED_RATIO` = 0.6 × no-load speed for the duty cycle **or** drum decelerates faster than `ESTOP_DECEL_KMH_S` = 0.5 km/h/s without the setpoint decreasing). Current alone gave a false alarm at no load (0.2 A at 28 km/h); standstill alone came 25 s too late because the Hall sensors report the coasting drum (both 2026-11-23). A connected motor cannot lag behind its voltage without drawing current | `ESTOP_DETECT_MS` = 1000 ms | Drive released, message in UI and console; FAULT during a run. Since 2026-11-23. **Must be muted while the firmware itself has dropped the relays** ([04-hardware](04-hardware.md) §9.4, proposal) |
 | **Emergency stop auxiliary contact** on `PIN_ESTOP_FB` | only if `ESTOP_FB_WIRED` | FAULT; **not yet wired (TBD)**. Option without an extra wire in [04-hardware](04-hardware.md) §9.1, meaningful only while the relays are dropped |
-| **Control loop switched itself off** while the state machine is still in a driving phase (dropout: no controller values for 1 s, breakaway failed) | immediate, debounced by `FAULT_SETTLE_MS` | FAULT, sequence ends, guided run aborts. Since 2026-11-24: before that the state machine stayed in POINT with the drum at rest and the run waited forever |
+| **Control loop switched itself off** while the state machine is still in a driving phase (dropout: no controller values for 1 s, breakaway failed) | immediate, debounced by `FAULT_SETTLE_MS` | FAULT, sequence ends, the guided run stops the current step (§4.y; until 2026-11-29 it aborted). Since 2026-11-24: before that the state machine stayed in POINT with the drum at rest and the run waited forever |
 
 FAULT holds as long as the drum turns and clears itself two seconds after standstill
 (since 2026-11-23; previously latching with acknowledgement, which was only a nuisance at
@@ -383,7 +387,7 @@ panel. `q` on the console still acknowledges, likewise only at standstill.
 > at speed and must be tested. [TBD]
 
 **On the control link.** While a run is in progress, the control computer must check in
-— if the link drops, the run aborts and the drum coasts. Three decisions on this:
+— if the link drops, the drum coasts and the guided run stops the current step (§4.y). Three decisions on this:
 
 - What counts is a **heartbeat**, not the TCP connection: a phone that has been put
   down or has gone to sleep is noticed by TCP only after minutes. Every request to
@@ -414,6 +418,22 @@ host tests `test_tire_*`.
 A sudden burst raises the drag; the first line against it stays the force limit `MAX_FORCE_N`
 (at 28.8 km/h it trips at about 2.4 times the rolling resistance of the SX-R at 4 bar).
 A slow leak below 0.5 bar is not stopped; it shows as anchor drift (W04) and in the pressure column.
+
+### 4.y STOP and FAULT in the guided run end the step, not the run (2026-11-29)
+
+Builder's decision. What the drum does is unchanged: STOP brakes as before, a FAULT brakes or
+coasts as in §4 and clears itself only at standstill. What changed is the run around it: it
+stays on the interrupted step (W23 in the protocol) instead of aborting. **Nothing drives again
+by itself.** Repeat appears only with the drum still and the FAULT phase over, and restarts
+the whole step from standstill on the operator's press (`run.cpp` `stepStop`, `repeatStep`).
+The FAULT phase ends by itself at standstill, whether or not the cause is gone; so before it
+drives again Repeat refuses with the emergency stop input or a disconnected motor, the
+controller missing or reporting a fault, or the load cell not responding or saturated. The tire
+watch is disarmed while stopped and armed again by the repeated step **with the run's first
+pressure and circumference reference kept**: a repeat after a pressure drop does not grant
+another `TIRE_DROP_BAR` (review 2026-11-29). Back is offered only up to the plateaus, never
+when it would throw away measured plateaus. Cancel run ends it as before. In the run window the STOP bar is shown only while the drum turns or is driven; outside
+the run it is always there.
 
 ## 5 Clearance for higher speeds
 

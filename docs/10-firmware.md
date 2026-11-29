@@ -66,7 +66,7 @@ joystick breakouts: they output a voltage, not five contacts.
 |---|---|---|
 | W1 | M | The stand serves the web UI **itself**, via its own access point. No internet, no router, no app ([04-hardware](04-hardware.md) §13). |
 | W2 | M | **The same command vocabulary as the serial console.** `/api/cmd?c=…` passes the string on to the same parser; there is only one list of commands (G5). |
-| W3 | M | **Dead-man switch**: without a heartbeat from the operator's computer, a running run aborts ([07-safety](07-safety.md) §4). |
+| W3 | M | **Dead-man switch**: without a heartbeat from the operator's computer, the drum coasts and the guided run stops the current step ([07-safety](07-safety.md) §4, §4.y). |
 | W4 | S | The same file runs as a draft in the browser (simulated) and on the device (live). If `/api/state` answers, the test stand leads; otherwise the page simulates itself. |
 | W5 | S | Refresh display values at most **5 times per second**. The HX711 delivers 80 SPS; the display shows the moving average over 40 values. A number jittering at 80 Hz is neither readable nor meaningful. |
 | W6 | K | Designed for an **iPad in landscape** in kiosk mode, but usable down to phone width. |
@@ -129,6 +129,7 @@ test next to the fix, named after what went wrong:
 | `calc/settle.h` (state.cpp SPINUP/SETTLE) | run 2026-11-28-1709: steady judged against the ramp, points at 60 and 100 km/h taken while accelerating; an unreachable target (ramp only `SPEEDCTL_LEAD_KMH` ahead) would have hung in SPINUP | `test_settle_*` |
 | `calc/wheelmodel.h` (profiles.cpp, wheel.cpp, tools/report_pdf) | wheel model fitted with the estimated J_wheel; UI rounding of J must not drop a model; 0.8485 instead of 1.524 m wheel circumference stored from the end of a spin-down | `test_wheel_*` |
 | `calc/runid.h` | 40 + 12 + 16 characters did not fit the 64-byte id, the time stamp was cut | `test_run_id_length` |
+| `calc/runtime.h` (run.cpp etaS, state.cpp samples) | remaining time of the guided run (2026-11-29): window of the last three runs, plateau change = settle + rate · Δv, never a negative rest | `test_runtime_*` |
 | `calc/report_pdf.h`, `calc/pdfw.h` | a plateau without a valid point broke page 1 (NaN in the path); NaN printed in the header | `test_pdf_*`, `tools/report_pdf/check.sh` |
 
 Not covered by a host test: the stack overflow of the loopTask when the stand wrote the PDF
@@ -297,6 +298,31 @@ For perspective: over an averaging window of 10 revolutions at 60 km/h (1.7 s),
 has to stand more precisely than one would assume, which is why the value belongs on the page and not
 in the analysis afterwards.
 
+### 7.2 Guided run window (as of 2026-11-29)
+
+Started with *Start measurement* on the Manual page, next to the recording button (*Back to
+measurement* while a run is active). One page per step: title, the steps of the run as a bar
+(done green, with a warning orange, current blue, stopped or aborted red), "Step k of N" and the
+remaining machine time. Pages: create run, system check, zero, no-load + wheel coast-down, wheel
+down/load, warm-up, reference + plateaus, reference after, stop, after-run; the wheel-model page
+only when the model is missing, the visual check is gone.
+
+**Remaining time** (`calc/runtime.h`, `run.cpp` `etaS`): machine time only, no waiting for
+buttons. state.cpp records per run the plateau changes (seconds from the end of the last point to
+the first point at the new speed, with Δv and whether the wheel is on the drum), the duration of
+every point (as km/h · s), braking to rest and the wizard spin-up; run.cpp the warm-up. At the end
+of a completed run the per-key means go into a window of the last three runs (NVS key
+`run_timing`, one write per run, drum still) and to `/vmrr/timing.md` on the SD. Start values
+`RT_*` in config.h, measured from the console logs of 2026-11-28 (`analysis/run_timing.py`).
+
+**STOP and FAULT** end only the current step (`stepStop`, W23); see
+[07-safety](07-safety.md) §4.y.
+
+**Events** in the console (`# event ...`) and as notes in the raw log: `plateau`, `settled` /
+`settle_giveup` (with the plateau change time), `point_begin`, `point_end` (M, duration), `wheel_model` (with `m_cmp_nm` at `WHEEL_CMP_KMH`),
+`step_stopped`, `step_repeat`, `step_back`. Not through `logger::note`, which is the
+UI's message line.
+
 ## 8 Inputs Before the Run
 
 Via the serial console, single-line, and included in the CSV header.
@@ -312,7 +338,7 @@ Via the serial console, single-line, and included in the CSV header.
 | `w<A₁> <B₁>` | Wheel-loss model by hand | `w0.012 0.000071` | from the wheel spin-down |
 | `n<A₀> <B₀>` | Idle-loss model by hand | `n0.004 0.000209` | the idle run `m0` fits and stores it itself since 2026-11-23; from the baseline run |
 | `t` | static tare | | offset |
-| `R` | **Guided measurement run** | `R`, then `Rk`/`Rs`/`Rn`/`Rx`, `Rm<k>=<v>` | Fourteen steps ([11-review](11-review.md) §3): create run, visual check, system check, zeroing, end stop and zero after it (check weight dropped 2026-11-28), idle-loss model (adopt, or since 2026-11-25 the spin-down wizard inside the run: wheel resting to 40 km/h, lift, wheel spin-down and idle pre-run together), wheel model, wheel resting; then on its own warm-up (`WARMUP_MS` at `WARMUP_KMH`, live point every minute), plateaus with `RUN_POINTS_PER_PLATEAU` points, anchor point, stop; optional idle post-run; report `protocol.md` and data `points.csv` in the session directory `/vmrr/<id>/` (SD, else flash), retrievable in the file browser (§11.7). Warnings W01…W12 in the report. In the web UI behind *Measurement*. Since 2026-11-23 |
+| `R` | **Guided measurement run** | `R`, then `Rk`/`Rs`/`Rn`/`Rx`, `Rm<k>=<v>` | Steps ([11-review](11-review.md) §3; since 2026-11-29 without the visual check and with the wheel-model page only when the model is missing, §7.2): create run, system check, zeroing, end stop and zero after it (check weight dropped 2026-11-28), idle-loss model (adopt, or since 2026-11-25 the spin-down wizard inside the run: wheel resting to 40 km/h, lift, wheel spin-down and idle pre-run together), wheel model, wheel resting; then on its own warm-up (`WARMUP_MS` at `WARMUP_KMH`, live point every minute), plateaus with `RUN_POINTS_PER_PLATEAU` points, anchor point, stop; optional idle post-run; report `protocol.md` and data `points.csv` in the session directory `/vmrr/<id>/` (SD, else flash), retrievable in the file browser (§11.7). Numbered warnings in the report ([11-review](11-review.md) R10). In the web UI *Start measurement* on the Manual page (§7.2). Since 2026-11-23 |
 
 ### 8.1 Wheel profiles (since 2026-11-26)
 
@@ -633,7 +659,7 @@ shorter, but large downloads belong to standstill as well.
 ### 11.6 Operation
 
 - **Automatic** while a guided run is active **from step 2 on** (since 2026-11-26; step 1
-  only creates the run, and tapping *Measure* alone must not start a recording), on the
+  only creates the run, and *Start measurement* alone must not start a recording), on the
   SD. Without a ready card: no raw log, the run still works.
   The whole run is recorded continuously, waiting times between steps included. Every
   step change writes an `N` (note) line `run <step>.<sub>` into the file, and the results of

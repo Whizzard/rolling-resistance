@@ -151,6 +151,11 @@ int main(int argc, char** argv) {
       p.m = num(c[2]); p.sd = num(c[3]); p.froll = num(c[4]); p.cRaw = num(c[5]); p.cCorr = num(c[6]); p.u = after(c[7], "± ");
       p.dof = static_cast<uint8_t>(num(c[8]));
       p.uA = num(c[9]) / 100.0f * p.froll * d.rDrum;   // u_A/M is relative to the loss-corrected torque
+      // Since 2026-11-28: | k drift | Crr norm. | (reference brackets, calc/drift.h). The report
+      // shows the normalised values; the protocol keeps both.
+      if (c.size() > 11 && std::isfinite(num(c[10])) && std::isfinite(num(c[11]))) {
+        const float k = num(c[10]); d.driftNorm = true; p.froll *= k; p.cCorr = num(c[11]); p.u *= k; p.uA *= k;
+      }
       // The stand's plateau v is the nominal; the mean of the readings is in the points.
       const auto m = calc::report::meanOf(d, calc::report::MEAS, d.plN - 1);
       if (m.n) p.v = m.v;

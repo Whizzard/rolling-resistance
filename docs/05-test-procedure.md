@@ -114,6 +114,20 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 > `/vmrr/<id>/`. Every point is corrected by `J·dω/dt`; pressure and tire temperature come
 > from the AirSpy ([11-review](11-review.md)). The steps below
 > remain the reference for what the human does meanwhile. **Not yet run on the stand.**
+>
+> **As of 2026-11-29:** *Start measurement* sits on the Manual page next to the recording
+> button (the Measurement tab is gone). The run shows one page per step: title, the steps as a
+> bar, "Step k of N" and the remaining machine time (learned from the last three runs,
+> `firmware/src/calc/runtime.h`, `/vmrr/timing.md`). No visual-check page (B0 is the
+> operator's), the wheel-model page only when the model is missing. STOP is shown in the run
+> window only while the drum turns; **STOP or a fault ends only the current step**: the drum
+> brakes, then Repeat (the whole step again, in B6 all plateaus), Back or Cancel run.
+> The system check holds only what is vital and follows live (no Again): controller, motor
+> and emergency stop, load cell, calibration, drum Hall and wheel Hall (a pulse within
+> `RUN_CHECK_ALIVE_MS` = 60 s: turn drum and wheel briefly by hand), AirSpy (up to 1 min old green, up to
+> `RUN_CHECK_AIRSPY_MS` = 5 min orange, older red: turn the wheel), storage only when not
+> ready. Red Hall or AirSpy can be acknowledged (tick *Acknowledge*, then Next; W24 in the
+> protocol); red controller, emergency stop, load cell or calibration cannot. Wheel load and pressure are checked in step 1. Cancel run closes straight to Manual.
 
 | # | Step | Duration |
 |---|---|---|
@@ -123,7 +137,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 | B3 | Static tare `t`, wheel lifted | 1 min |
 | B4 | Pre-run baseline `b`, wheel lifted | 15 min |
 | B5 | Warm-up, wheel lowered | 30 min |
-| B6 | Measurement run: reference 28.8 → plateaus → reference 28.8 | 10 min |
+| B6 | Measurement run: reference 28.8 → plateaus with 28.8 between two → reference 28.8 | 10 min |
 | B7 | Check zero, post-run baseline `b`, wheel lifted | 5 min |
 | B8 | Let spin down | 5–30 min |
 | B9 | Evaluation | 2 min |
@@ -139,7 +153,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 - [ ] Nothing loose in the test area, no loose clothing, safety glasses
 - [ ] Time budgeted for the spin-down (12)
 - [ ] Ambient temperature noted (start; once more at the end, step 13 asks)
-- [ ] AirSpy awake: turn the wheel once, pressure appears on the Measurement page
+- [ ] AirSpy awake: turn the wheel once, pressure appears on the Manual page
 
 ### B1 Insert wheel and set geometry
 
@@ -156,7 +170,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 ### B2 Prepare tire
 
 - [ ] Weigh the tire → `J_wheel = J_ref + (m_tire − m_ref) · r_tire²`, `Y<kgm2>`
-- [ ] Set pressure cold by gauge; the AirSpy shows it on the Measurement page, otherwise
+- [ ] Set pressure cold by gauge; the AirSpy shows it on the Manual page, otherwise
       enter `p<bar>`
 - [ ] The firmware measures the tire circumference from the speed ratio (Setup → Wheel)
 - [ ] Enter the wheel load from B1, `l<N>` — default `STANDARD_LOAD_N` = **416.9 N**
@@ -175,7 +189,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 ### B4 Pre-run baseline
 
 1. **Lift** the wheel with the eccentric lever.
-2. *Idle* on the Measurement page (console `m0`). The firmware runs through all
+2. Idle-loss run (console `m0`; in the guided run step 4). The firmware runs through all
    measurement speeds from the settings in order (default `PLATEAUS_KMH`: 15, 28.8, 40,
    50, 60 km/h), waits `SETTLE_MS` at each and averages over `AVG_REVS_PER_POINT`
    **whole** revolutions.
@@ -188,10 +202,13 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 
 ### B6 Measurement run
 
-1. *Measurement* on the Measurement page (console `m1`), enter the wheel load first.
+1. *Start measurement* on the Manual page (console `m1`), enter the wheel load first.
    **The same list** as in B4 — there is only one. The guided run first drives the
-   reference point 28.8 km/h straight out of the warm-up, then the list, then 28.8 km/h
-   once more; the difference is the drift of the run. (21)
+   reference point 28.8 km/h straight out of the warm-up, then the list with 28.8 km/h
+   again between two plateaus, then 28.8 km/h once more; the difference is the drift of the
+   run. Since 2026-11-28 every plateau is normalised with these reference points to the tire
+   state after the warm-up (`firmware/src/calc/drift.h`, column "Crr norm." in the protocol):
+   the anchor had been lower after the plateaus in all 8 runs of that day. (21)
 2. Pressure after the warm-up is in the report (AirSpy); without the sensor, read it now.
 3. During the run:
    - [ ] do not touch the rig, do not lean on it

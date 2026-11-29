@@ -265,6 +265,7 @@ typed in. *Earlier versions of this document called everything a
 | `V_MAX_KMH` | **100** | km/h | spec | **100 since 2026-11-25**, decision of the builder, entry in [07-safety](07-safety.md) §5; 60 until then. `MAX_DRUM_RPM` and `VESC_ERPM_MAX` follow it. |
 | `PLATEAUS_KMH` | 15, **28.8**, 40, 50, 60 | km/h | spec | **Default** of the measurement speeds; since 2026-11-23 the valid list lives in the settings (NVS) and is maintained via *Setup → Measurement*, sorted, with `h<kmh>` / `h-<kmh>`. 28.8 km/h is the reference speed of the published Crr database — together with 42.5 kg load a directly comparable point; 60 km/h was `V_MAX_KMH` until 2026-11-25, the default list still ends there. Baseline run and measurement run drive the same list. |
 | `PLATEAU_MAX` | 16 | – | spec | Room for measurement speeds in the settings |
+| `SEQ_MAX` | 2 · `PLATEAU_MAX` + 1 | – | calc | Measurement drive: plateaus with the reference point between them (2026-11-28, calc/drift.h). |
 | `RAMP_KMH_PER_S` | 0.5 | km/h/s | est | 2 min from 0 to 60 |
 | `SETTLE_MS` | 15000 | ms | est | Settling after plateau change, **minimum time**. Since 2026-11-24 settling does not end by the clock but by state (next three rows): the control loop needs 17 to 22 s to reach the target (§8.2), 15 s alone were too short ([11-review](11-review.md) D5). |
 | `SETTLE_TOL_KMH` | 0.3 | km/h | est | Band around the setpoint within which the actual value must lie for settling to count as finished. Since 2026-11-28 measured against the target, and only once the ramp has reached it: before, following the ramp counted as steady, and in run 2026-11-28-1709 the points at 60 and 100 km/h were taken during acceleration (W03). |
@@ -289,6 +290,18 @@ typed in. *Earlier versions of this document called everything a
 | `TIRE_MIN_KMH` | 10 | km/h | est | Tire watch: below this no circumference and no still check. |
 | `TIRE_HOLD_MS` | 2000 | ms | est | Tire watch: a pressure or circumference criterion must hold this long (AirSpy sends at 2 Hz). |
 | `TIRE_STILL_MS` | 2000 | ms | est | Tire watch: FAULT when no wheel revolution comes this long above `TIRE_MIN_KMH` (one revolution takes 0.55 s at 10 km/h). |
+| `RUN_REF_MATCH_KMH` | 0.5 | spec | A plateau this close to the reference speed counts as the reference: no extra reference point beside it (2026-11-28, named 2026-11-29). |
+| `WHEEL_CMP_KMH` | 30 | spec | Speed at which a fresh wheel model is compared with the previous one of the same wheel (loss at the wheel in Nm; event `wheel_model`, wheel-model page). |
+| `RT_SAME_KMH` | 1.0 | spec | Remaining-time model: a plateau change with \|Δv\| below this is "same speed" (settle only); also the floor for v in `RT_POINT_KMH_S` / v. |
+| `RT_STOP_MIN_KMH` | 5.0 | spec | Braking to rest is learned only from above this speed (and only when braked, not coasting). |
+| `RT_SETTLE_S` | 15.0 | s | meas | Remaining-time estimate of the guided run (`calc/runtime.h`, 2026-11-29), start value until three runs have been measured; then the mean of the last three runs (NVS, mirrored to `/vmrr/timing.md`). Plateau change without a speed change. All `RT_*`: mean of the console logs 2026-11-28 g, h, j, `analysis/run_timing.py`. |
+| `RT_UP_S_PER_KMH` | 0.60 | s/(km/h) | meas | Plateau change upwards, wheel lifted: `RT_SETTLE_S` + this · Δv. |
+| `RT_UPLOAD_S_PER_KMH` | 1.13 | s/(km/h) | meas | The same with the wheel on the drum. |
+| `RT_DOWN_S_PER_KMH` | 0.71 | s/(km/h) | meas | Plateau change downwards. |
+| `RT_STOP_S_PER_KMH` | 0.41 | s/(km/h) | meas | Braking to standstill. |
+| `RT_POINT_KMH_S` | 99.8 | km/h · s | meas | One measuring point takes this / v (`AVG_REVS_PER_POINT` drum revolutions). |
+| `RT_WARMUP_S` | 600 | s | meas | Warm-up including the spin-up; all three runs settled at `WARMUP_MIN_MS`. |
+| `RT_WIZUP_S` | 27.1 | s | meas | Wizard spin-up with the wheel resting until "Lift wheel now". |
 | `AVG_REVS_PER_POINT` | 10 | – | est | at 60 km/h ≈ 1.8 s, at 10 km/h ≈ 10.8 s |
 | `WARMUP_MS` | 1800000 | ms | lit | **30 min**, as on the reference test rig. Crr drops markedly with tire temperature. |
 | `WARMUP_MIN_MS` | 600000 | ms | est | The warm-up may end early only after 10 min. Since 2026-11-26. |
@@ -356,9 +369,9 @@ The MTB Crr is calculated by us, because the source only quotes watts there:
 | `STALL_TIMEOUT_MS` | 2000 | ms | see §3. Until 2026-11-25 also the threshold at which `revsrc` fell back from the drum marks to the controller speed; since then marks that have counted once stay the source, and a failed mark sensor is caught by "no speed pulses". |
 | `STALL_DUTY_MIN` | **0.20** | – | meas | **0.20 since 2026-11-23:** under 494 N wheel load the drum only breaks away at 0.139 with 8.3 A; 0.05 (determined without load) aborted every measurement run before. Duty cycle from which "driving, drum not turning" is a finding and not noise. On 2026-11-18, 0.045 duty cycle and 2.5 A motor current were present while the drum stood still — that is commutation, not load ([04-hardware](04-hardware.md) §11). Without separate drum marks this is the only way to detect standstill despite a setpoint. |
 | `FAULT_SETTLE_MS` | 500 | ms | debouncing of the fault criteria |
-| `STANDSTILL_KMH` | **1.0** | km/h | **Standstill, one number for everything** (decision of the builder, 2026-11-25): a FAULT clears itself, tare and acknowledgement are allowed, the relay brake pulls in again, a STOP ends, the start window opens, "driving but not turning", turning backwards. Until 2026-11-25 this was 0.05 1/s (0.5 km/h) here and five separate literals between 0.3 and 1 km/h in `speedctl`, `state`, `console` and `run`. |
-| `STANDSTILL_RPS` | **derived** → 0.098 | 1/s | `STANDSTILL_KMH / 3.6 / U`, for `revsrc::revPerSec()` |
-| `STANDSTILL_RPM` | **derived** → 5.9 | rpm | `STANDSTILL_RPS · 60`, for comparisons with the controller speed; times `MOTOR_POLE_PAIRS` for ERPM |
+| `STANDSTILL_KMH` | **3.0** | km/h | **Standstill, one number for everything** (decision of the builder, 2026-11-25; 1.0 until 2026-11-29, then 3.0 by the builder: 3.3 J left in the drum, [07-safety](07-safety.md) §1): a FAULT clears itself, tare and acknowledgement are allowed, the relay brake pulls in again, a STOP ends, the start window opens, "driving but not turning", turning backwards. Until 2026-11-25 this was 0.05 1/s (0.5 km/h) here and five separate literals between 0.3 and 1 km/h in `speedctl`, `state`, `console` and `run`. |
+| `STANDSTILL_RPS` | **derived** → 0.293 | 1/s | `STANDSTILL_KMH / 3.6 / U`, for `revsrc::revPerSec()` |
+| `STANDSTILL_RPM` | **derived** → 17.6 | rpm | `STANDSTILL_RPS · 60`, for comparisons with the controller speed; times `MOTOR_POLE_PAIRS` for ERPM |
 | `FAULT_CLEAR_STILL_MS` | 2000 | ms | standstill for this long, then a FAULT clears itself ([07-safety](07-safety.md) §4) |
 | `ESTOP_DUTY_MIN` | 0.05 | – | est | Duty cycle from which the emergency-stop detection checks. Until the evening of 2026-11-23 it was tied to `STALL_DUTY_MIN`, and since that has stood at 0.20 it was blind below about 30 km/h (15 km/h: duty cycle 0.10; 28.8 km/h: 0.19). An emergency stop at low speed went undetected. A motor on the controller draws more than `ESTOP_IMOT_MAX_A` from 0.05 upward as soon as it delivers torque; idling is caught by the other two conditions. |
 | `ESTOP_IMOT_MAX_A` | 0.3 | A | est | Motor current below which, with a duty cycle applied, **no motor is connected to the controller** (emergency stop tripped or disconnected). With the motor, the stationary drive drew 6.6 A at 0.11 duty cycle on 2026-11-23; after a tripped emergency stop from 60 km/h, Imot was at −0.2…+0.1 A while the sensors still reported speed for 25 s — hence no speed condition. |
@@ -498,6 +511,9 @@ controller every 150 ms).
 | `AIRSPY_TAG_TEMP` | 0x22 | meas | Second notification, byte 6; float32 at offset 0 in °C. |
 | `AIRSPY_TAG_BATTERY` | 0x1E | meas | Second notification, byte 13; float32 at offset 7 in %. |
 | `AIRSPY_AVG_N` | 1 | spec | 1 = the current value, no averaging (decision 2026-11-24: the pressure hardly varies, a fresh value is worth more than a smoothed one). Larger values give a moving average over that many samples; individual values scatter by 4.7 kPa (quantisation 16.7 hPa). |
+| `RUN_CHECK_REFRESH_MS` | 1000 | spec | The system check page of the guided run is rebuilt this often (live, no Again; 2026-11-29). |
+| `RUN_CHECK_ALIVE_MS` | 60000 | est | System check of the guided run (builder 2026-11-29): drum Hall and wheel Hall must have reported within this, otherwise red. A short turn of drum and wheel by hand makes them green. |
+| `RUN_CHECK_AIRSPY_MS` | 300000 | est | System check (builder 2026-11-29): AirSpy value younger than `RUN_CHECK_ALIVE_MS` green, up to this age orange, older or none red: turn the wheel and wait for fresh values. |
 | `AIRSPY_STALE_MS` | 10000 | est | Older counts as "stale": the sensor sleeps about 10 min after the last movement and then sends nothing. Turn the wheel once before the run. |
 | `AIRSPY_CONN_ITVL_MIN` | 320 | spec | Connection interval, lower limit, in 1.25-ms units (400 ms). With the NimBLE defaults (30 to 50 ms) the coin cell in the sister project was empty in a day. A request to the sensor, not a mandate. |
 | `AIRSPY_CONN_ITVL_MAX` | 400 | spec | … upper limit (500 ms). |

@@ -111,7 +111,7 @@ inline const char* kindText(Kind k) {
     case K_CTRL:  return "control: speed controller, on change and with every sync";
     case K_TIRE:  return "tire pressure sensor, empty = unknown";
     case K_GAP:   return "gap: ring buffer was full, bytes of records dropped before this line";
-    case K_NOTE:  return "note: message of the firmware";
+    case K_NOTE:  return "note: message of the firmware; 'run <step>.<sub>' at every step change; 'event <name> key=value ...' (2026-11-29): plateau, settled, settle_giveup, point_begin, point_end, wheel_model, step_stopped, step_repeat, step_back";
     default:      return "";
   }
 }

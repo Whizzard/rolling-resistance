@@ -50,6 +50,11 @@ volatile uint32_t g_wheelCount = 0;
 // Counted is what the measurement sees too -- i.e. after the noise filter.
 volatile uint32_t g_chCount[CH_N]  = {0};
 volatile uint32_t g_chLastUs[CH_N] = {0};
+// Last pulse per channel in millis(), kept on the main loop from the counters (2026-11-29):
+// micros() in the ISR wraps every 71.6 min, so "pulse 0 s ago" could be a pulse from an hour
+// before. millis() wraps only after 49 days. The ISR stays as it is.
+uint32_t g_chSeenCount[CH_N] = {0}, g_chSeenMs[CH_N] = {0};
+bool     g_chSeen[CH_N] = {false};
 volatile uint32_t g_wheelLastUs = 0;
 volatile uint32_t g_wheelDtUs = 0;      // last accepted wheel interval (echo filter)
 volatile uint32_t g_wheelEchoes = 0;
@@ -203,7 +208,10 @@ void begin() {
 void service() {
   portENTER_CRITICAL(&g_mux);
   const uint32_t cnt = g_markCount;
+  uint32_t chc[CH_N]; for (uint8_t i = 0; i < CH_N; i++) chc[i] = g_chCount[i];
   portEXIT_CRITICAL(&g_mux);
+  for (uint8_t i = 0; i < CH_N; i++)
+    if (chc[i] != g_chSeenCount[i]) { g_chSeenCount[i] = chc[i]; g_chSeenMs[i] = millis(); g_chSeen[i] = chc[i] != 0; }
   if (stalled()) { if (g_pattern || g_refUs > 0) resetPattern(); }
   if (g_seen + BUF <= cnt) g_seen = cnt - 1;   // too far behind: catch up, discard the rest
   while (g_seen < cnt) {
@@ -404,7 +412,8 @@ ChannelState channel(Channel ch) {
   portEXIT_CRITICAL(&g_mux);
   ChannelState s;
   s.count   = count;
-  s.sinceMs = count ? (micros() - last) / 1000UL : 0xFFFFFFFFUL;
+  (void)last;
+  s.sinceMs = (count && g_chSeen[ch]) ? millis() - g_chSeenMs[ch] : 0xFFFFFFFFUL;
   s.low     = digitalRead(CH_PIN[ch]) == LOW;
   return s;
 }
@@ -413,6 +422,7 @@ void resetCounters() {
   portENTER_CRITICAL(&g_mux);
   for (uint8_t i = 0; i < CH_N; i++) { g_chCount[i] = 0; g_chLastUs[i] = 0; }
   portEXIT_CRITICAL(&g_mux);
+  for (uint8_t i = 0; i < CH_N; i++) { g_chSeenCount[i] = 0; g_chSeen[i] = false; }
   g_resyncs = g_missed = g_glitches = 0;
   g_markEchoes = 0;
 }

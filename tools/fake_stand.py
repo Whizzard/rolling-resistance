@@ -10,6 +10,9 @@ judging numbers.
     python3 tools/fake_stand.py --sd unreadable      # SD state: ready|absent|readonly|unreadable
     python3 tools/fake_stand.py --fast 4             # run clock 4x faster still
 
+STOP ("s") ends the current step of a run as on the stand since 2026-11-29 (Repeat, Back,
+Cancel); "!f" through /api/cmd simulates a FAULT the same way (tire pressure drop).
+
 The page is re-read on every request: edit index.html, reload the browser.
 """
 import argparse
@@ -28,6 +31,17 @@ PAGE = ROOT / "firmware" / "web" / "index.html"
 STATEJSON = ROOT / "firmware" / "src" / "statejson.cpp"
 
 SD_STATES = {"absent": 0, "ready": 1, "readonly": 2, "unreadable": 3}
+
+
+def _cfg(name):
+    """A constant from firmware/src/config.h, so the fake does not carry its own numbers."""
+    src = (pathlib.Path(__file__).resolve().parent.parent / "firmware" / "src" / "config.h").read_text()
+    return float(re.search(r"\b" + name + r"\s*=\s*([0-9.]+)", src).group(1))
+
+
+STANDSTILL_KMH = _cfg("STANDSTILL_KMH")
+CHECK_ALIVE_S = _cfg("RUN_CHECK_ALIVE_MS") / 1000
+CHECK_AIRSPY_S = _cfg("RUN_CHECK_AIRSPY_MS") / 1000
 PLATEAUS = [15.0, 28.8, 40.0, 50.0, 60.0]
 LOAD_N = 494.3
 DRUM_U = 2.842
@@ -51,6 +65,7 @@ class Stand:
         self.wall = 0
         self.target = 0.0
         self.kmh = 0.0
+        self.turned_at = time.time() - 120   # Hall/AirSpy quiet at start: system check red until turned
         self.loaded = False          # wheel on the drum
         self.sd = SD_STATES[sd]
         self.sd_fmt_until = 0
@@ -85,6 +100,8 @@ class Stand:
     def tick(self, dt):
         rate = 6.0 * dt
         self.kmh += max(-rate, min(rate, self.target - self.kmh))
+        if self.kmh > 0.5:
+            self.turned_at = time.time()
         if self.target == 0 and self.kmh < 0.3:
             self.kmh = 0.0
         if self.sd_fmt_until and time.time() > self.sd_fmt_until:
@@ -99,6 +116,8 @@ class Stand:
             self.trace.append(int(81234 + wob + random.gauss(0, 12) + (300 * math.sin(self.trace_t * 9) if self.kmh > 0.5 else 0)
                                   + self.run.load_counts()))
         del self.trace[:-160]
+        if getattr(self, "fault_until", 0) and time.time() > self.fault_until and self.kmh < STANDSTILL_KMH:
+            self.fault_until, self.err = 0, ""
         self.run.tick()
 
     def force(self):
@@ -140,7 +159,7 @@ class Stand:
             "uWheelN": 10, "uWheelMin": 10, "plateaus": self.set["plateaus"], "phase": "SETTLE" if v > 0.5 and not steady else ("POINT" if steady else "IDLE"),
             "run": 0, "plateau": 0, "sfault": "", "load": self.set["load_n"], "motorOpen": False, "estop": False,
             "drumU": self.set["drum_u"], "arm": self.set["arm"], "npc": self.set["npc"],
-            "vmax": 100, "vmin": 10, "step": 5, "fsN": 49.03, "preN": 9.81, "tared": True, "maxN": 45, "mMin": 0.5, "mMax": 1.4, "stopMin": 100, "stopMax": 140, "stopBar": 160,
+            "vmax": 100, "vmin": 10, "still": STANDSTILL_KMH, "step": 5, "fsN": 49.03, "preN": 9.81, "tared": True, "maxN": 45, "mMin": 0.5, "mMax": 1.4, "stopMin": 100, "stopMax": 140, "stopBar": 160,
             "rs": self.run.step if self.run.step else 0, "build": "fake", "mRad": self.set["m_wheel"],
             "sto": {"sd": self.sd, "sdPct": sd_pct, "sdMB": 30436, "sdFmt": bool(self.sd_fmt_until), "sdFmtRes": "" if self.sd_fmt_until else self.sd_fmt_res, "sdFmtN": self.sd_fmt_n, "sdFs": "FAT32" if self.sd in (1, 2) else "", "flFs": "LittleFS", "fl": self.fl,
                     "flPct": 2, "flMB": 3, "flFmt": False, "rec": self.rec, "recMan": self.rec_man,
@@ -244,6 +263,13 @@ class Stand:
             self.target = max(0.0, min(100.0, arg))
         elif k == "s":
             self.target, self.note = 0.0, "STOP"
+            self.run.stop_step("STOP pressed")
+        elif c == "!t":   # drum and wheel turned by hand (fake only)
+            self.turned_at = time.time()
+        elif c == "!f":   # simulated FAULT (fake only)
+            self.target, self.err = 0.0, "FAULT: tire pressure drop"
+            self.fault_until = time.time() + 6
+            self.run.stop_step("FAULT: tire pressure drop")
         elif k == "c":
             self.target = 0.0
         elif k == "t":
@@ -299,6 +325,8 @@ class Run:
         self.meta = {"q": -1, "u": -1, "k": None, "t": "", "w": "", "h": "", "n": "", "r": "", "s": "", "b": None, "c": None, "l": None, "lc": None, "p": 0}
         self.checks, self.pre, self.post, self.warm = [], [], [], []
         self.anchor_pre, self.pts, self.anchor, self.stat, self.warns = [], [], [], [], []
+        self.mid, self.seq_done = [], 0
+        self.stopped = ""
         self.tare_sigma = self.tare_chk = self.zero_end = None
         self.stop_live = self.stop_peak = None
         self.stop_zero = None
@@ -330,6 +358,9 @@ class Run:
     def tick(self):
         st, sub, e = self.step, self.sub, self.el()
         S = self.s
+        if self.stopped:
+            S.target, S.loaded = 0, S.loaded
+            return
         if False:
             pass
         elif st == 4 and sub == 2:
@@ -362,8 +393,21 @@ class Run:
                 self.stop_zero = round(random.gauss(0.02, 0.02), 3)
                 self.sub = 5
                 self.t_sub, self.prog = time.time(), None
-        elif st == 6 and sub == 1:
+        elif st == 6 and sub == 2:
+            # as the firmware wizard: spin-up with the wheel resting, lift, then idle pre-run
             plat = S.set["plateaus"]
+            if e < 5:
+                self.wiz = 1
+                S.target, S.loaded = 40.0, True
+                self.prog, self.prog_txt = None, "Drum running up to 40 km/h with wheel"
+                return
+            if e < 8:
+                self.wiz = 2
+                S.loaded = False
+                self.prog, self.prog_txt = None, "Lift wheel now (40 km/h)"
+                return
+            self.wiz = 3
+            e -= 8
             i = int(e // 4)
             if i < len(plat):
                 S.target = plat[i]
@@ -373,13 +417,13 @@ class Run:
                     self.pre.append([v, i + 1, round(m_idle(v), 4), 0.003, True, round(random.gauss(0, 0.002), 4), 0.0])
             else:
                 S.target = 0
-                self.next_sub()
-        elif st == 6 and sub == 2:
-            self.prog, self.prog_txt = min(1, e / 6), "Wheel spin-down"
-            if e >= 6:
                 self.a0, self.b0 = 0.0512, 1.08e-5
                 S.set["a0"], S.set["b0"] = self.a0, self.b0
                 S.stamp("a0")
+                self.next_sub()
+        elif st == 6 and sub == 3:
+            self.prog = None
+            if S.kmh < STANDSTILL_KMH and e > 3:   # drum still and the wheel coasted out
                 self.next_sub()
         elif st == 9:
             warm_ms = 60000
@@ -395,17 +439,26 @@ class Run:
                 self.go(10)
         elif st == 10:
             S.loaded = True
-            seq = [28.8] + S.set["plateaus"]
+            # as run.cpp buildSeq (2026-11-28): reference, plateaus with the reference between two
+            # of them, not next to the plateau at the reference speed; role -1 = reference
+            plat, ref = S.set["plateaus"], 28.8
+            seq = [(ref, -1)]
+            for j, v in enumerate(plat):
+                seq.append((v, j))
+                if j + 1 < len(plat) and abs(v - ref) > 0.5 and abs(plat[j + 1] - ref) > 0.5:
+                    seq.append((ref, -1))
             i = int(e // 3)
             if i < len(seq):
-                S.target = seq[i]
-                self.prog, self.prog_txt = i / len(seq), f"Point {i + 1} of {len(seq)} · {seq[i]:.1f} km/h"
-                done = len(self.anchor_pre) + len(self.pts)
-                if e % 3 > 2.5 and done == i:
-                    if i == 0:
-                        self.anchor_pre.append(self.point(seq[i], 0))
-                    else:
-                        self.pts.append(self.point(seq[i], i - 1))
+                v, role = seq[i]
+                S.target = v
+                self.prog = i / len(seq)
+                self.prog_txt = f"{'Reference' if role < 0 else 'Plateau'} · step {i + 1} of {len(seq)} · {v:.1f} km/h"
+                # thermal drift: the tire warms, the reference falls by about 1.5 % over the drive
+                if e % 3 > 2.5 and self.seq_done == i:
+                    self.seq_done += 1
+                    q = self.point(v, 0 if role < 0 else role)
+                    q[2] = round(q[2] * (1 - 0.015 * i / len(seq)), 4)
+                    (self.anchor_pre if i == 0 else self.mid if role < 0 else self.pts).append(q)
             else:
                 self.go(11)
         elif st == 11:
@@ -418,7 +471,7 @@ class Run:
         elif st == 12:
             S.target = 0
             self.prog, self.prog_txt = 1 - S.kmh / 30, "Braking"
-            if S.kmh == 0:
+            if S.kmh < STANDSTILL_KMH:
                 S.loaded = False
                 self.go(13)
         elif st == 13 and sub == 1:
@@ -437,28 +490,39 @@ class Run:
             else:
                 S.target = 0
                 self.next_sub()
+        elif st == 13 and sub == 3:
+            S.target = 0
+            self.prog = None
+            if S.kmh < STANDSTILL_KMH:   # as run.cpp: the report follows by itself once the drum stands
+                self.finish()
+                self.go(14)
 
     def make_checks(self):
         S = self.s
         sd = S.sd
-        self.checks = [
-            ["Controller", 1, "FW 6.05 · 36.4 V · no fault"],
-            ["Motor on controller", 1, "disconnect quiet"],
-            ["Load cell", 1, "responds · 0.3 % of full scale"],
-            ["Calibration factor", 1, f"{S.set['npc']:.4g} N/count"],
-            ["Cell arm", 1, f"{S.set['arm'] * 1000:.1f} mm"],
-            ["Revolutions", 1, "source drum"],
-            ["Tire pressure", 1, "AirSpy 4C1A · 5.00 bar · 21.5 °C · battery 88 %"],
-            ["Plateaus", 1, " · ".join(f"{p:.1f}" for p in S.set["plateaus"]) + " km/h, reference 28.8 before and after"],
-            ["Load", 1, f"{S.set['load_n']:.1f} N"],
-            ["Storage", 1, "SD 37 % used · protocol and raw data"] if sd == 1
-            else ["Storage", 0, f"SD {['absent', 'ready', 'read-only', 'unreadable'][sd]}: protocol to flash, no raw data"],
+        # as run.cpp runChecks (2026-11-29): vital only, live; Hall and AirSpy need a report
+        # within 60 s (S.turned_at: drum or wheel turned; "!t" through /api/cmd = by hand)
+        age = time.time() - S.turned_at
+        hard = [
+            ["Controller", 1, "36.4 V · no fault"],
+            ["Motor at controller", 1, "Connected"],
+            ["Load cell", 1, "responding · 0.3 % of full scale"],
+            ["Calibration", 1, f"{S.set['npc'] * 1e6:.3f} µN/count · 2026-11-28 10:42, direct"],
         ]
+        self.checks = [c + [0] for c in hard] + [c + [1] for c in [   # 4th: may be acknowledged
+            ["Drum Hall", 1, f"pulse {age:.0f} s ago"] if age < CHECK_ALIVE_S else ["Drum Hall", -1, f"no pulse for over {CHECK_ALIVE_S:.0f} s: turn the drum briefly"],
+            ["Wheel Hall", 1, f"pulse {age:.0f} s ago"] if age < CHECK_ALIVE_S else ["Wheel Hall", -1, f"no pulse for over {CHECK_ALIVE_S:.0f} s: turn the wheel briefly"],
+            ["AirSpy", 1, "AirSpy 4C1A · 5.00 bar · 21.5 °C · battery 88 %"] if age < CHECK_ALIVE_S
+            else ["AirSpy", 0, f"5.00 bar · {age:.0f} s old"] if age < CHECK_AIRSPY_S
+            else ["AirSpy", -1, "no current value: turn the wheel, wait for fresh values"],
+        ]]
+        if sd != 1:
+            self.checks.append(["Storage", 0, f"SD {['absent', 'ready', 'read-only', 'unreadable'][sd]}: report to flash, no raw data", 0])
 
     def finish(self):
         self.stat = []
-        for p in self.anchor_pre + self.pts:
-            self.stat.append([p[0], 10, 10, p[2], p[3], p[4], p[5], 0.00004, 9])
+        for p in self.pts:
+            self.stat.append([p[0], 3, 3, p[2], p[3], p[4], p[5], 0.00008, 8, round(p[5] * random.uniform(1.0, 1.015), 5)])
         if self.anchor_dn is not None and abs(self.anchor_dn) > 0.05:
             self.warns.append(f"W04 Reference drift {self.anchor_dn:+.3f} N")
         if self.s.rec:
@@ -495,15 +559,50 @@ class Run:
                 S.target = 0
                 self.warns.append(f"W06 Run aborted in step {st}: cancelled")
                 self.finish()
-                self.go(99)
+                self.go(0)   # as run.cpp abortRun since 2026-11-29: no "Aborted" page
+                self.stopped = ""
             return 200, "ok"
-        if c == "Rb":
-            if 2 <= st <= 8:
-                if st == 4:
-                    self.make_checks()
-                self.go(st - 1, 1 if st == 4 else 0)
+        if c == "Rb":   # as run.cpp canBack/onBack
+            if self.stopped:
+                if not (S.kmh < STANDSTILL_KMH and not S.err and 3 <= st <= 10):   # nothing measured is thrown away
+                    return 200, "ok"
+                self.stopped = ""
+                if st >= 9:
+                    self.go(8)
+                    return 200, "ok"
+            if st == 3:
+                self.go(1)
+            elif st == 4:
+                self.make_checks()
+                self.go(3, 1)
+            elif st == 6:
+                self.go(6, 0) if sub == 1 else self.go(4)
+            elif st in (7, 8):
+                self.go(6)
             return 200, "ok"
         if c == "Rn":
+            if self.stopped:
+                if S.kmh > 0 or S.err:
+                    return 200, "ok"
+                self.stopped = ""
+                if st == 6:
+                    self.pre = []
+                    self.go(6, 1)
+                elif st == 9:
+                    self.warm = []
+                    self.go(9)
+                elif st == 10:
+                    self.anchor_pre, self.pts, self.mid, self.seq_done = [], [], [], 0
+                    self.go(10)
+                elif st == 11:
+                    self.anchor = []
+                    self.go(11)
+                elif st == 13:
+                    self.post = []
+                    self.go(13)
+                else:
+                    self.go(st, sub)
+                return 200, "ok"
             if st == 3:
                 self.make_checks()
             elif st == 4:
@@ -515,11 +614,20 @@ class Run:
                 self.go(4)
             return 200, "ok"
         if c == "Rs":
-            if st == 5 and sub == 0:
+            if st == 3 and sub == 1:   # as run.cpp onAlt S_CHECKS
+                self.make_checks()
+                if any(x[1] < 0 and not x[3] for x in self.checks):
+                    S.note = "Red: fix it first"
+                elif any(x[1] < 0 for x in self.checks):
+                    self.warns.append("W24 System check acknowledged with red: " + ", ".join(x[0] for x in self.checks if x[1] < 0))
+                    self.go(4)
+                else:
+                    self.go(4)
+            elif st == 5 and sub == 0:
                 self.warns.append("W17 End-stop check skipped")
                 self.go(6)
             elif st == 6 and sub == 0:
-                self.go(7)
+                self.go(8)
             elif st == 7:
                 self.go(8)
             elif st == 13 and sub == 0:
@@ -529,20 +637,27 @@ class Run:
                 self.sub_ms = 60000
                 self.go(10)
             return 200, "ok"
-        if c != "Rk":
+        if c != "Rk" or self.stopped:
             return 200, "ok"
         # Rk: the main button
         if st == 1:
             q = self.meta.get("q", -1)
             if q is None or q < 0 or PROFILES.miss(PROFILES.d["prof"][q]):
                 return 200, "ok"
-            self.go(2)
+            if not self.meta.get("l") or self.meta.get("b") is None:   # as run.cpp: load and pressure needed
+                S.note = "Wheel load missing" if not self.meta.get("l") else "Tire pressure missing"
+                return 200, "ok"
+            self.make_checks()
+            self.go(3, 1)   # visual check dropped 2026-11-29 (run.cpp)
             if S.sd == 1:
                 S.rec, S.rec_man, S.rec_kb = True, False, 0
         elif st == 2:
             self.make_checks()
             self.go(3, 1)
         elif st == 3 and sub == 1:
+            self.make_checks()
+            if any(c[1] < 0 for c in self.checks):
+                return 200, "ok"
             self.go(4)
         elif st == 4 and sub == 0:
             self.next_sub()
@@ -554,8 +669,11 @@ class Run:
             self.go(6)
         elif st == 6 and sub == 0:
             self.next_sub()
-        elif st == 6 and sub == 3:
-            self.go(7)
+        elif st == 6 and sub == 1:
+            self.pre = []
+            self.next_sub()
+        elif st == 6 and sub == 4:
+            self.go(8)      # wheel-model page only without a model (2026-11-29)
         elif st == 7:
             self.go(8)
         elif st == 8:
@@ -572,14 +690,17 @@ class Run:
     def buttons(self):
         st, sub = self.step, self.sub
         ok = alt = redo = None
-        back = 2 <= st <= 8
+        back = st in (3, 4, 8) or (st == 6 and sub in (0, 1, 4))   # as run.cpp canBack
         txt = ""
         if st == 1:
             ok, txt = "Next", ""
         elif st == 2:
             ok, txt = "Checked", "Drum and weighing part free; Wheel secured; E-stop within reach"
         elif st == 3:
-            ok, redo, txt = "Next", "Again", "Everything the run needs now is there."
+            self.make_checks()   # live, as run.cpp
+            red = any(c[1] < 0 for c in self.checks)
+            hard = any(c[1] < 0 and not c[3] for c in self.checks)
+            ok, txt = "Next", ("Fix what is marked red." if hard else "Fix what is marked red, or acknowledge." if red else "")
         elif st == 4:
             ready = getattr(self, "turn_ready", False)
             turned = getattr(self, "turn_deg", 0) >= 90
@@ -606,10 +727,17 @@ class Run:
                 txt, ok, alt = ("Spin up with the wheel resting, lift at 40 km/h: idle loss and wheel model in one. Same wheel as the stored model "
                                 "(Schwalbe SX-R \u00b7 Vittoria Latex \u00b7 test wheel, 4.50 bar, run 2026-11-25-183012): stored allowed in a pressure series.",
                                 "Measure new", "Use stored")
+            elif sub == 1:
+                txt, ok = "Wheel rests on the drum, sliding weight in position. The drum runs up to 40 km/h, then the wheel is lifted.", "Spin up"
+            elif sub == 2:
+                w = getattr(self, "wiz", 1)
+                txt = ("The wheel stays down until the drum has run steadily at 40 km/h for 3 s." if w == 1 else
+                       "Lift with the eccentric. Detected from the wheel/drum speed ratio." if w == 2 else
+                       "Wheel coasts freely (wheel model), drum runs the plateaus (idle-loss model). Do not touch the wheel.")
             elif sub == 3:
-                ok = "Next"
+                txt = "Wheel still coasting, do not touch -- the fit only ends below 5 km/h at the wheel."
             else:
-                txt = "Keep clear."
+                txt, ok = "Drum still, wheel still. Wheel onto the drum.", "Wheel lowered"
         elif st == 7:
             txt, ok, alt = "From this run. J_wheel measured. At 30 km/h 0.0121 Nm, previous model of this wheel 0.0118 Nm (+3 %).", "Next", None
         elif st == 8:
@@ -619,21 +747,85 @@ class Run:
         elif st == 13:
             if sub == 0:
                 txt, ok, alt = "Lift the wheel off the drum.", "Wheel lifted", "Skip"
-            elif sub == 3:
-                ok = "Next"
         elif st in (14, 99):
             ok = "Close"
         return ok, alt, redo, back, txt
 
+    # STOP or FAULT ends only the current step (run.cpp stepStop, 2026-11-29)
+    def stop_step(self, why):
+        if self.step in (0, 1, 14, 99) or self.stopped:
+            return
+        self.stopped = why
+        self.warns.append(f"W23 Step {self.step} stopped: {why}")
+        self.s.target = 0
+
+    # Remaining machine time, scaled to look like the stand (the fake clock is much faster).
+    def eta(self):
+        st, sub, e = self.step, self.sub, self.el()
+        if st in (0, 14, 99):
+            return None
+        n_pl = len(self.s.set["plateaus"])
+        n_seq = 2 * n_pl
+        full = {4: 4, 6: 4 * n_pl + 6, 9: 15, 10: 3 * n_seq, 11: 4, 12: 5, 13: 4 + 3 * n_pl + 5}
+        order = [4, 6, 9, 10, 11, 12, 13]
+        cur = 0 if self.stopped else min(e, full.get(st, 0))
+        first = next((i for i, k in enumerate(order) if k >= st), len(order))
+        rest = sum(full[k] for k in order[first:])
+        if first < len(order) and order[first] == st:
+            rest -= cur
+        return round(rest * 25)
+
+    # Sub-step titles as run.cpp; the step name itself stands in the page head (title "").
+    def subtitle(self):
+        st, sub = self.step, self.sub
+        if self.stopped:
+            return ""
+        w = getattr(self, "wiz", 1)
+        return {(6, 1): "Wheel resting?", (6, 2): ["Spin-up with wheel", "Spin-up with wheel", "Lift wheel now", "Idle-loss pre-run"][w],
+                (6, 3): "Stopping", (6, 4): "Lower wheel",
+                (13, 1): "Zero point", (13, 3): "Stopping"}.get((st, sub), "Reference point" if st == 10 and self.seq_role() < 0 else "")
+
+    def seq_role(self):
+        plat, ref = self.s.set["plateaus"], 28.8
+        roles = [-1]
+        for j, v in enumerate(plat):
+            roles.append(j)
+            if j + 1 < len(plat) and abs(v - ref) > 0.5 and abs(plat[j + 1] - ref) > 0.5:
+                roles.append(-1)
+        i = int(self.el() // 3)
+        return roles[i] if i < len(roles) else 0
+
+    # wheel up/down cue as run.cpp (2026-11-28): "up" lift, "down" lower or resting
+    def wheel_cue(self):
+        st, sub = self.step, self.sub
+        w = getattr(self, "wiz", 0)
+        if (st == 4 and sub == 0) or (st == 6 and sub == 2 and w == 2) or (st == 13 and sub == 0):
+            return "up"
+        if (st == 6 and sub in (1, 4)) or st == 8:
+            return "down"
+        return ""
+
+    def act(self):
+        return ""   # the wheel cue says it (builder 2026-11-29: was shown twice)
+
     def json(self):
         S = self.s
         ok, alt, redo, back, txt = self.buttons()
+        act = self.act()
+        cue = self.wheel_cue()
+        if self.stopped:
+            idle = S.kmh < STANDSTILL_KMH and not S.err
+            txt = f"Stopped: {self.stopped}. " + ("Repeat runs the whole step again." if idle else
+                                                  "Wait until the drum stands and the fault clears." if S.err else "Wait until the drum stands.")
+            ok, alt, redo, back = None, None, "Repeat" if idle else None, idle and self.step <= 10
+            act = "" if idle else "Keep clear"
+            cue = "down" if idle and self.step in (9, 10, 11) else ""
         live = self.step == 9 and S.kmh > 25
         md = f"/fs/sd/vmrr/{self.id}/protocol.md" if self.step in (14, 99) else None
         if md:
             FILES.write_run(self.id)
         return {
-            "step": self.step, "sub": self.sub, "id": self.id, "title": TITLES.get(self.step, ""), "txt": txt,
+            "step": self.step, "sub": self.sub, "id": self.id, "title": self.subtitle(), "txt": txt,
             "ok": ok, "alt": alt, "redo": redo, "back": back, "subMs": getattr(self, "sub_ms", 0), "warmMs": 60000,
             "lvP": round(crr_true(28.8) * LOAD_N * 8, 1) if live else None,
             "lvCrr": round(crr_true(28.8), 5) if live else None, "lvM": None,
@@ -646,10 +838,11 @@ class Run:
             "stopLive": self.stop_live, "stopPeak": self.stop_peak, "stopMin": 100, "stopMax": 140, "stopBar": 160,
             "bar": 5.0, "barWarm": 5.0, "tTire": 21.5, "meta": self.meta, "checks": self.checks,
             "pre": self.pre, "a0": self.a0, "b0": self.b0, "a0Old": 0.05, "post": self.post, "warm": self.warm,
-            "anchorPre": self.anchor_pre, "pts": self.pts, "anchor": self.anchor, "stat": self.stat,
+            "anchorPre": self.anchor_pre, "mid": self.mid, "pts": self.pts, "wheel": cue, "act": act,
+            "stopped": bool(self.stopped), "eta": self.eta(), "anchor": self.anchor, "stat": self.stat,
             "anchorKmh": 28.8, "anchorDN": self.anchor_dn, "warn": self.warns, "md": md,
             "csv": f"/fs/sd/vmrr/{self.id}/points.csv" if md else None, "dir": f"/fs/sd/vmrr/{self.id}" if md else None,
-            "plateaus": S.set["plateaus"],
+            "plateaus": S.set["plateaus"], "plAll": S.set["plateaus"],
             **self.trace_json(),
         }
 
@@ -822,6 +1015,10 @@ class Profiles:
                   "hub": [{"n": "Hub 1", "sp": 32, "ax": "quick release", "br": "none", "dr": 0, "co": "silver"}],
                   "prof": [{"t": "Tire A", "s": "Latex tube", "r": "Rim 1", "h": "Hub 1", "a1": 0.011, "b1": 2.1e-6,
                             "u": 2.105, "m": 1.42, "j": None, "bar": 4.5, "run": "2026-11-25-183012", "ep": 1795631412,
+                            "bd": None, "bl": None, "bn": None, "bt": None},
+                           # second profile, model measured later: listed first in step 1 (newest first)
+                           {"t": "Tire B", "s": "Butyl tube", "r": "Rim 1", "h": "Hub 1", "a1": 0.012, "b1": 2.3e-6,
+                            "u": 2.130, "m": 1.51, "j": 0.098, "bar": 5.0, "run": "2026-11-28-191500", "ep": 1795892100,
                             "bd": None, "bl": None, "bn": None, "bt": None}]}
 
     def miss(self, p):

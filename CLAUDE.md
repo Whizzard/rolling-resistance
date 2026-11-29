@@ -28,6 +28,12 @@ value there has a row in `docs/03-parameters.md` with its origin (measured /
 calculated / datasheet / estimated) and, where applicable, the calibration rule. Both
 lists change together; `analysis/check_params.py` finds what was forgotten.
 
+## DRY, modular, no magic numbers
+General rule (builder, 2026-11-29). Every threshold and limit is a named constant in
+`config.h`; the web UI takes it from the stand's JSON, `tools/fake_stand.py` reads it from
+`config.h`. No literal copies anywhere. Logic exists once, in a function or module of its own
+(Arduino-free under `calc/` when it can be tested on the host).
+
 ## No invented numbers
 Unknown values are written as `TBD` together with the method to determine them. A
 placeholder that looks like a measurement is worse than a gap. This applies above all

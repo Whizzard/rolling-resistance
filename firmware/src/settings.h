@@ -15,6 +15,7 @@
 //
 #include <Arduino.h>
 #include "config.h"
+#include "calc/runtime.h"
 
 namespace settings {
 
@@ -109,6 +110,10 @@ struct CalRecord {
   float    linPctLoad;     // largest residual of a load in % of that load (added 2026-11-28; NAN in older records)
 };
 const CalRecord& calRecord(); bool setCalRecord(const CalRecord& r);
+// Learned machine times of the guided run (calc/runtime.h, 2026-11-29): the last three runs
+// per key. Written once at the end of a completed run (drum still).
+const calc::Timing& timing(); bool setTiming(const calc::Timing& t);
+const float* timingStart();   // start values RT_* from config.h, index = calc::TimeKey
 bool npcPlausible(float x);   // the same range check setLoadcellNPerCount applies
 // Last measured wheel circumference [m] (wheel.h), survives standstill and
 // restart -- the assistant needs it before anything turns. NAN = never measured.

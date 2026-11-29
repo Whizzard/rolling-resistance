@@ -299,7 +299,7 @@ def evaluate_legacy(meta, rows, plot, force):
         sys.exit("Error: idle-loss model cannot be fitted (fewer than three points per run).")
     print(f"Baseline runs: {len(runs)}, of which fitted: {len(fits)}")
     for t, (a, b) in fits:
-        print(f"  t = {t:7.0f} s: A0 = {a:.4f} Nm, B0 = {b:.3e} Nm/(rad/s)²")
+        print(f"  t = {t:7.0f} s: A0 = {a:.4f} Nm, B0 = {b:.7f} Nm/(rad/s)²")
 
     def loss_at(v, t):
         w2 = (v / 3.6 / r) ** 2

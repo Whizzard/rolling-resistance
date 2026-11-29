@@ -23,6 +23,8 @@
 #include "calc/settle.h"
 #include "calc/wheelmodel.h"
 #include "calc/tirewatch.h"
+#include "calc/drift.h"
+#include "calc/runtime.h"
 #include "calc/report_pdf.h"
 #include <string>
 
@@ -569,6 +571,83 @@ void test_tire_wheel_still_trips() {
   TEST_ASSERT_EQUAL(calc::TIRE_OK, tireRun(w3, t, revs, 10000, NAN, 1.513f, 5.0f, true, false));
 }
 
+
+// ---- Drift normalisation with reference brackets (calc/drift.h, 2026-11-28)
+void test_drift_factor_interpolates() {
+  // Run 1854 shape: F_ref 2.561 N after the warm-up, 2.526 N after the plateaus (-0.035 N).
+  calc::RefSample r[] = {{700, 2.561f}, {1300, 2.526f}};
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.0f, calc::driftFactor(r, 2, 700));
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.561f / 2.5435f, calc::driftFactor(r, 2, 1000));   // half way
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.561f / 2.526f, calc::driftFactor(r, 2, 1300));
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.561f / 2.526f, calc::driftFactor(r, 2, 1500));     // held after the last
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.0f, calc::driftFactor(r, 2, 100));                 // held before the first
+}
+// Remaining-time model (calc/runtime.h, 2026-11-29).
+static const float RT_START[calc::TK_N] = {15.0f, 0.60f, 1.13f, 0.71f, 0.41f, 99.8f, 600.0f, 27.1f};
+static const float RT_SAME_KMH = 1.0f;   // test input; the firmware passes config.h RT_SAME_KMH (config.h needs Arduino)
+void test_runtime_window_keeps_last_three() {
+  calc::TimeWin w;
+  TEST_ASSERT_EQUAL_FLOAT(7.0f, calc::timeMean(w, 7.0f));          // empty: start value
+  calc::timePush(w, 1); calc::timePush(w, 2); calc::timePush(w, 3); calc::timePush(w, 10);
+  TEST_ASSERT_EQUAL_UINT8(3, w.n);
+  TEST_ASSERT_EQUAL_FLOAT(10.0f, w.v[0]);                            // newest first
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, 5.0f, calc::timeMean(w, 7.0f));  // (10 + 3 + 2) / 3, the 1 has dropped out
+}
+void test_runtime_commit_splits_transitions() {
+  // One run as in log j: warm-up -> reference without a speed change (settle 15 s), then
+  // 15 -> 28.8 loaded in 30.6 s, 60 -> 28.8 in 37.2 s, idle 15 -> 28.8 in 23.3 s.
+  calc::RunTimes r;
+  calc::timeTrans(r, 15.0f, 0.2f, true);
+  calc::timeTrans(r, 30.6f, 13.8f, true);
+  calc::timeTrans(r, 37.2f, -31.2f, true);
+  calc::timeTrans(r, 23.3f, 13.8f, false);
+  calc::timeAdd(r, calc::TK_POINT, 100.0f); calc::timeAdd(r, calc::TK_POINT, 99.0f);
+  calc::timeAdd(r, calc::TK_STOP, NAN);                               // ignored
+  calc::Timing t;
+  calc::timeCommit(t, r, RT_START, 1795900000u, RT_SAME_KMH);
+  TEST_ASSERT_EQUAL_UINT8(1, t.w[calc::TK_SETTLE].n);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 15.0f, t.w[calc::TK_SETTLE].v[0]);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, (30.6f - 15.0f) / 13.8f, t.w[calc::TK_UPLOAD].v[0]);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, (37.2f - 15.0f) / 31.2f, t.w[calc::TK_DOWN].v[0]);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, (23.3f - 15.0f) / 13.8f, t.w[calc::TK_UP].v[0]);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 99.5f, t.w[calc::TK_POINT].v[0]);
+  TEST_ASSERT_EQUAL_UINT8(0, t.w[calc::TK_STOP].n);                    // no sample: window untouched
+  TEST_ASSERT_EQUAL_UINT32(1795900000u, t.epoch);
+  // A run without a settle sample uses the model's settle for the rates; a change shorter
+  // than settle gives rate 0, never negative.
+  calc::RunTimes r2; calc::timeTrans(r2, 10.0f, 11.2f, false);
+  calc::timeCommit(t, r2, RT_START, 0, RT_SAME_KMH);
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, t.w[calc::TK_UP].v[0]);
+  TEST_ASSERT_EQUAL_UINT8(2, t.w[calc::TK_UP].n);
+}
+void test_runtime_sequence_remaining() {
+  calc::Timing t;
+  const calc::TimeModel m = calc::timeModel(t, RT_START, RT_SAME_KMH);             // start values
+  const float seq[] = {28.8f, 15.0f, 28.8f, 40.0f};
+  // whole: 28.8 -> 28.8 settle; 28.8 -> 15 down; 15 -> 28.8 up loaded; 28.8 -> 40 up loaded; 3 points each
+  const float pts = 3 * (99.8f / 28.8f) + 3 * (99.8f / 15.0f) + 3 * (99.8f / 28.8f) + 3 * (99.8f / 40.0f);
+  const float tr = 15.0f + (15.0f + 0.71f * 13.8f) + (15.0f + 1.13f * 13.8f) + (15.0f + 1.13f * 11.2f);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, tr + pts, calc::seqRemainS(m, 28.8f, seq, 4, 3, true, 0, NAN));
+  // at the last item, 10 s into it; past its estimate it counts zero, never negative
+  const float lastItem = 15.0f + 1.13f * 11.2f + 3 * (99.8f / 40.0f);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, lastItem - 10.0f, calc::seqRemainS(m, 28.8f, seq, 4, 3, true, 3, 10.0f));
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, calc::seqRemainS(m, 28.8f, seq, 4, 3, true, 3, 1000.0f));
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, calc::seqRemainS(m, 28.8f, seq, 4, 3, true, 4, 0.0f));   // past the end
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.41f * 60.0f, calc::stopS(m, 60.0f));
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, calc::pointS(m, 0.0f));
+}
+void test_drift_factor_brackets_and_fallbacks() {
+  calc::RefSample r[] = {{900, 2.50f}, {700, 2.60f}, {1100, 2.55f}};   // unsorted: the mid point came in late
+  calc::sortSamples(r, 3);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 700, r[0].tS); TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1100, r[2].tS);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.60f / 2.55f, calc::driftFactor(r, 3, 800));   // between 700 and 900
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.60f / 2.525f, calc::driftFactor(r, 3, 1000));
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, calc::driftFactor(r, 1, 1000));                  // one sample: no correction
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, calc::driftFactor(r, 3, NAN));
+  calc::RefSample z[] = {{0, 0.0f}, {10, 2.5f}};
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, calc::driftFactor(z, 2, 5));                      // no usable first reference
+}
+
 void test_wheel_circ_storable() {
   const float st = 0.3f, rel = 0.05f;
   TEST_ASSERT_FALSE(calc::wheelCircStorable(false, false, 0.0f, st, 1.524f, NAN, rel));     // not driven / lifted
@@ -689,6 +768,11 @@ int main(int, char**) {
   RUN_TEST(test_wheel_model_stale);
   RUN_TEST(test_wheel_loss_delta_run_1709);
   RUN_TEST(test_wheel_circ_storable);
+  RUN_TEST(test_drift_factor_interpolates);
+  RUN_TEST(test_drift_factor_brackets_and_fallbacks);
+  RUN_TEST(test_runtime_window_keeps_last_three);
+  RUN_TEST(test_runtime_commit_splits_transitions);
+  RUN_TEST(test_runtime_sequence_remaining);
   RUN_TEST(test_tire_normal_run_no_trip);
   RUN_TEST(test_tire_pressure_drop_trips);
   RUN_TEST(test_tire_flat_circumference_trips);

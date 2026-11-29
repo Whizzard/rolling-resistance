@@ -35,6 +35,7 @@ constexpr char K_RM_BAR[] = "rm_bar"; constexpr char K_RM_TEMP[] = "rm_temp"; co
 constexpr char K_ARMCAL[] = "arm_at_cal"; // cell arm at calibration
 constexpr char K_REV[] = "stand_rev";
 constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)      // stand revision, free text (2026-11-26)
+constexpr char K_TIMING[] = "run_timing";  // calc::Timing as bytes (2026-11-29)
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
 constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a different layout is ignored
 
@@ -77,6 +78,7 @@ float   g_jWheel = NAN;
 float   g_armCal = NAN;
 char    g_rev[STAND_REV_LEN + 1] = "";
 CalRecord g_calRec = {};
+calc::Timing g_timing;           // learned run times (calc/runtime.h), start values while empty
 RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
 WheelOrigin g_wo = {};
 float   g_ldEmpty = LOAD_EMPTY_KG, g_ldWeight = LOAD_WEIGHT_KG, g_ldArm = LOAD_ARM_A_M;
@@ -183,6 +185,10 @@ void begin() {
       char tk[16]; stampKey(tk, STAMPED[i]);
       g_stamp[i] = !g_nvs.isKey(STAMPED[i]) ? UINT32_MAX : (g_nvs.isKey(tk) ? g_nvs.getUInt(tk, 0) : 0);
     }
+    if (g_nvs.isKey(K_TIMING) && g_nvs.getBytesLength(K_TIMING) == sizeof(calc::Timing)) {
+      calc::Timing t; g_nvs.getBytes(K_TIMING, &t, sizeof(t));
+      if (t.ver == 1) g_timing = t;   // another layout is ignored: start values again
+    }
     if (g_nvs.isKey(K_WORG) && g_nvs.getBytesLength(K_WORG) == 1 + sizeof(WheelOrigin)) {
       uint8_t buf[1 + sizeof(WheelOrigin)];
       g_nvs.getBytes(K_WORG, buf, sizeof(buf));
@@ -270,6 +276,20 @@ bool setCalRecord(const CalRecord& r) {
   g_nvs.end();
   if (!ok) nvsFailed("calibration record");
   return ok;
+}
+const calc::Timing& timing() { return g_timing; }
+bool setTiming(const calc::Timing& t) {
+  g_timing = t;
+  if (!g_nvs.begin(NS, false)) { nvsFailed("run timing"); return false; }
+  const bool ok = g_nvs.putBytes(K_TIMING, &g_timing, sizeof(calc::Timing)) == sizeof(calc::Timing);
+  g_nvs.end();
+  if (!ok) nvsFailed("run timing");
+  return ok;
+}
+const float* timingStart() {
+  static const float S[calc::TK_N] = {RT_SETTLE_S, RT_UP_S_PER_KMH, RT_UPLOAD_S_PER_KMH, RT_DOWN_S_PER_KMH,
+                                      RT_STOP_S_PER_KMH, RT_POINT_KMH_S, RT_WARMUP_S, RT_WIZUP_S};
+  return S;
 }
 const char* standRev() { return g_rev; }
 bool setStandRev(const char* t) {

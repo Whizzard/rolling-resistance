@@ -154,6 +154,7 @@ float bar() {
   if (!isnan(g_manualBar)) return g_manualBar;
   return isnan(g_bleBar) ? NAN : g_bleBar;   // old, but better than nothing; fresh() tells
 }
+float bleBar()  { return g_bleLastMs ? g_bleBar : NAN; }
 float tempC()   { return g_bleLastMs ? g_bleTemp : NAN; }
 float battery() { return g_bleLastMs ? g_bleBatt : NAN; }
 
