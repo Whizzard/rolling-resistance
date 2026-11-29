@@ -43,8 +43,8 @@ credentials, e-mail addresses and keys are not.
 
 ## Measurement data
 The **averaged measurement points** are versioned as CSV under `data/`, unchanged. The
-raw 80 SPS stream stays on the stand (about 4–5 MB per run, estimate 2026-11-27) and does **not** go into
-the repo. Derived quantities are never written back into an existing file; evaluation
+raw 80 SPS stream (about 4–5 MB per run, estimate 2026-11-27) is versioned too, as the
+SD mirror under `data/sd/` (builder, 2026-11-29). Derived quantities are never written back into an existing file; evaluation
 always produces new files.
 
 ## Firmware

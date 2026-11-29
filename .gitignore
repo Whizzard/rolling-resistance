@@ -33,5 +33,3 @@ hardware/qr-wlan.svg
 # Generated at build time (git commit of the firmware)
 firmware/src/build_id.h
 
-# SD mirror: the raw 80 SPS stream stays out of git (CLAUDE.md, measurement data)
-data/sd/**/raw_*.csv
