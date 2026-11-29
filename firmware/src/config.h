@@ -364,6 +364,10 @@ constexpr uint32_t DVDT_WINDOW_MS = 1000;
 // STEADY_DVDT_KMH_S (0.3 km/h/s peak value), which would have been 51 % of the signal.
 constexpr float DVDT_CONST_KMH_PER_S = 0.010f;
 constexpr float POINT_DVDT_NET_MAX_KMH_S = DVDT_CONST_KMH_PER_S / UNC_J_REL;
+// [calc 2026-11-29] Settling ends only when the net dv/dt over the SETTLE_STEADY_MS window (line
+// fit) is below the "constant" limit, so the points no longer lean on the J*dw/dt correction
+// (run 2026-11-28-2011: 0.03 km/h/s, correction up to 4.7 % of M). calc/settle.h.
+constexpr float SETTLE_DVDT_KMH_S = DVDT_CONST_KMH_PER_S;
 
 // [spec] Standard wheel load: 42.5 kg, as in the published Crr database.
 // Only a suggested value for operation — the actual load is measured

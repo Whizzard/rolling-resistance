@@ -95,7 +95,7 @@ const char* g_faultReason = "";
 
 constexpr float SPEED_TOLERANCE_KMH = 0.5f;
 const calc::SettleCfg SETTLE_CFG = {SETTLE_MS, SETTLE_STEADY_MS, SETTLE_MAX_MS, SETTLE_GIVEUP_MS,
-                                    SETTLE_TOL_KMH, SPEED_TOLERANCE_KMH * 2};
+                                    SETTLE_TOL_KMH, SPEED_TOLERANCE_KMH * 2, SETTLE_DVDT_KMH_S};
 // Idle-loss model M_idle(w) = A0 + B0 w^2: during an idle-loss run the measurement
 // points (w^2, M) are collected as regression sums, at the end they are fitted and
 // stored (settings::setBaseline). No point list needed.
@@ -437,7 +437,7 @@ void service() {
       // Let it settle after the plateau change: residual acceleration of the flywheel
       // mass and oscillations of the weighing part decay here. Done not by the clock but
       // when the drum has been at the TARGET (ramp at the target too) for SETTLE_STEADY_MS,
-      // at least SETTLE_MS after the change; SETTLE_MAX_MS from the ramp reaching the target,
+      // with |net dv/dt| < SETTLE_DVDT_KMH_S over that window, at least SETTLE_MS after the change; SETTLE_MAX_MS from the ramp reaching the target,
       // SETTLE_GIVEUP_MS absolute. Decision and the lessons behind it: calc/settle.h
       // (host tests test_settle_*).
       const calc::SettleOut o = calc::settleStep(g_settle, SETTLE_CFG, millis(), revsrc::kmh(),

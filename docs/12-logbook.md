@@ -8,6 +8,15 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-11-29
+
+**External review of the plateau measurement.** A plot of the 28.8 km/h plateau of run
+michelin-blue-flange-44-406-2026-11-28-2011 showed the drum still accelerating in the
+measuring window (28.63 → 28.96 km/h), so the result leaned on the J·dω/dt correction. Over
+all eight runs it was 0.7–1.6 % of M (median), at most 4.7 % (`data/sd/vmrr/*/points.csv`).
+Settling now also waits for net dv/dt < 0.010 km/h/s (`SETTLE_DVDT_KMH_S`,
+[03-parameters](03-parameters.md)); not yet run on the stand.
+
 ## 2026-11-28
 
 **Three tires compared, evening.** At 28.8 km/h, 49.8 kg, tire 11–13 °C, drum values: SX-R 42-406

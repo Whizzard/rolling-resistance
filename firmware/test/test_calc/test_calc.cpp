@@ -395,8 +395,8 @@ void test_run_id() {
 // Each test below covers a fault found on the stand or in the logs that day.
 
 // Settling: SETTLE_MS, SETTLE_STEADY_MS, SETTLE_MAX_MS, SETTLE_GIVEUP_MS, SETTLE_TOL_KMH,
-// 2 * SPEED_TOLERANCE_KMH as in config.h (values copied: config.h needs Arduino).
-static const calc::SettleCfg kSettle = {15000, 5000, 60000, 240000, 0.3f, 2.0f};
+// 2 * SPEED_TOLERANCE_KMH, SETTLE_DVDT_KMH_S as in config.h (values copied: config.h needs Arduino).
+static const calc::SettleCfg kSettle = {15000, 5000, 60000, 240000, 0.3f, 2.0f, 0.010f};
 
 // Simulates SPINUP and SETTLE as state.cpp runs them (SPINUP -> SETTLE when |v - ramp| <
 // SPEED_TOLERANCE_KMH 0.5, SETTLE_RESPIN -> SPINUP, spinupGiveUp), v(t) and ramp(t) sampled
@@ -432,6 +432,28 @@ void test_settle_ramp_following_is_not_steady() {
   TEST_ASSERT_EQUAL(calc::SETTLE_POINT, o);
   TEST_ASSERT_TRUE(at >= 39900 + 5000);   // ramp within 0.05 km/h of 60 after 39.9 s, then 5 s steady
   TEST_ASSERT_TRUE(at <= 45100);
+}
+
+// Run 2026-11-28-2011: within the band, but creeping up at 0.03 km/h/s. No point while it
+// creeps; once it levels off (here after 25 s, 28.6 -> 28.9 km/h), a point after the next
+// steady window. Before 2026-11-29 the point came at 15 s, in the middle of the creep.
+void test_settle_creeping_is_not_steady() {
+  auto ramp = [](uint32_t) { return 28.8f; };
+  auto v = [](uint32_t t) { const float s = t / 1000.0f; return 28.6f + 0.012f * (s < 25 ? s : 25.0f); };
+  uint32_t at = 0;
+  const calc::SettleOut o = runSettle(28.8f, v, ramp, 1000, 300000, at);
+  TEST_ASSERT_EQUAL(calc::SETTLE_POINT, o);
+  TEST_ASSERT_TRUE(at >= 25000);
+  TEST_ASSERT_TRUE(at <= 35100);
+}
+// Creeping until SETTLE_MAX_MS: the point is taken anyway, marked unsteady.
+void test_settle_creeping_forever_ends_unsteady() {
+  auto ramp = [](uint32_t) { return 28.8f; };
+  auto w = [](uint32_t t) { return 28.6f + 0.02f * (t % 10000) / 1000.0f; };   // saw tooth in the band, never level
+  uint32_t at = 0;
+  const calc::SettleOut o = runSettle(28.8f, w, ramp, 1000, 300000, at);
+  TEST_ASSERT_EQUAL(calc::SETTLE_POINT_UNSTEADY, o);
+  TEST_ASSERT_TRUE(at >= 59900);
 }
 
 void test_settle_normal_plateau() {
@@ -759,6 +781,8 @@ int main(int, char**) {
   RUN_TEST(test_warmup_settled);
   RUN_TEST(test_run_id);
   RUN_TEST(test_settle_ramp_following_is_not_steady);
+  RUN_TEST(test_settle_creeping_is_not_steady);
+  RUN_TEST(test_settle_creeping_forever_ends_unsteady);
   RUN_TEST(test_settle_normal_plateau);
   RUN_TEST(test_settle_unreachable_target_gives_up);
   RUN_TEST(test_settle_oscillation_ends_after_max);

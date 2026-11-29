@@ -126,7 +126,7 @@ test next to the fix, named after what went wrong:
 
 | Header | Fault | Tests |
 |---|---|---|
-| `calc/settle.h` (state.cpp SPINUP/SETTLE) | run 2026-11-28-1709: steady judged against the ramp, points at 60 and 100 km/h taken while accelerating; an unreachable target (ramp only `SPEEDCTL_LEAD_KMH` ahead) would have hung in SPINUP | `test_settle_*` |
+| `calc/settle.h` (state.cpp SPINUP/SETTLE) | run 2026-11-28-1709: steady judged against the ramp, points at 60 and 100 km/h taken while accelerating; an unreachable target (ramp only `SPEEDCTL_LEAD_KMH` ahead) would have hung in SPINUP; run 2026-11-28-2011 (review 2026-11-29): in the band but still creeping at 0.03 km/h/s, now also net dv/dt < `SETTLE_DVDT_KMH_S` | `test_settle_*` |
 | `calc/wheelmodel.h` (profiles.cpp, wheel.cpp, tools/report_pdf) | wheel model fitted with the estimated J_wheel; UI rounding of J must not drop a model; 0.8485 instead of 1.524 m wheel circumference stored from the end of a spin-down | `test_wheel_*` |
 | `calc/runid.h` | 40 + 12 + 16 characters did not fit the 64-byte id, the time stamp was cut | `test_run_id_length` |
 | `calc/runtime.h` (run.cpp etaS, state.cpp samples) | remaining time of the guided run (2026-11-29): window of the last three runs, plateau change = settle + rate · Δv, never a negative rest | `test_runtime_*` |

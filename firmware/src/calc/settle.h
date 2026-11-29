@@ -13,6 +13,11 @@
 //    runs in SPINUP: with the ramp 2.3 km/h ahead, SETTLE falls back to SPINUP (off the ramp
 //    by more than respinKmh) and SPINUP waits for |v - ramp| < 0.5 km/h, which never comes
 //    (found by the host test test_settle_unreachable_target_gives_up).
+//  - run 2026-11-28-2011 (external review 2026-11-29): the drum was within the band but still
+//    creeping up at 0.03 km/h/s (the control never brakes, it approaches from below); the points
+//    then lean on the J*dw/dt correction (up to 4.7 % of M). Steady now also needs the NET
+//    acceleration over the steady window, a fitted line v(t), below dvdtKmhS; otherwise the
+//    window starts again. SETTLE_MAX_MS still ends it (point judged by dv/dt).
 #include <cmath>
 #include <cstdint>
 
@@ -25,12 +30,18 @@ struct SettleCfg {
   uint32_t giveUpMs;   // SETTLE_GIVEUP_MS: absolute, from the plateau change
   float    tolKmh;     // SETTLE_TOL_KMH
   float    respinKmh;  // off the ramp by more than this: back to spin-up (2 * SPEED_TOLERANCE_KMH)
+  float    dvdtKmhS;   // SETTLE_DVDT_KMH_S: |net dv/dt| over the steady window below this
 };
 
 struct Settle {
   uint32_t plateauMs = 0;                      // plateau change: giveUpMs counts from here
   uint32_t startMs = 0, rampDoneMs = 0, steadyMs = 0;   // this pass through SETTLE
   bool rampDone = false, steady = false;
+  // line fit v(t) over the current steady window (t in s from steadyMs, v relative to target)
+  double n = 0, st = 0, sv = 0, stt = 0, stv = 0;
+  void fitReset() { n = st = sv = stt = stv = 0; }
+  void fitAdd(double t, double v) { n++; st += t; sv += v; stt += t * t; stv += t * v; }
+  double slope() const { const double d = n * stt - st * st; return n > 2 && d > 0 ? (n * stv - st * sv) / d : NAN; }
 };
 
 enum SettleOut : uint8_t { SETTLE_WAIT, SETTLE_POINT, SETTLE_POINT_UNSTEADY, SETTLE_RESPIN };
@@ -50,8 +61,12 @@ inline SettleOut settleStep(Settle& s, const SettleCfg& c, uint32_t now, float k
   else if (!s.rampDone) { s.rampDone = true; s.rampDoneMs = now; }
   const bool inBand = rampAt && !std::isnan(kmh) && std::fabs(kmh - targetKmh) < c.tolKmh;
   if (!inBand) s.steady = false;
-  else if (!s.steady) { s.steady = true; s.steadyMs = now; }
-  const bool steadyLong = s.steady && now - s.steadyMs >= c.steadyMs;
+  else if (!s.steady) { s.steady = true; s.steadyMs = now; s.fitReset(); }
+  if (s.steady) s.fitAdd((now - s.steadyMs) / 1000.0, kmh - targetKmh);
+  bool steadyLong = s.steady && now - s.steadyMs >= c.steadyMs;
+  if (steadyLong && !(std::fabs(s.slope()) < c.dvdtKmhS)) {   // still accelerating: new window
+    s.steadyMs = now; s.fitReset(); s.fitAdd(0, kmh - targetKmh); steadyLong = false;
+  }
   if (now - s.startMs >= c.minMs && steadyLong) return SETTLE_POINT;
   const bool overdue = (s.rampDone && now - s.rampDoneMs >= c.maxMs) || now - s.plateauMs >= c.giveUpMs;
   if (overdue) return steadyLong ? SETTLE_POINT : SETTLE_POINT_UNSTEADY;
