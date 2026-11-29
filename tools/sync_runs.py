@@ -8,14 +8,14 @@
 1. Pull (tools/console.py over USB, the port must be free, i.e. no logger running): the
    top-level files of /vmrr (wheels.md, calibration.md) always, every run directory whose
    files are missing locally or differ in size. data/sd/vmrr is a mirror of the card
-   (raw streams are git-ignored).
+   (raw streams included, versioned since 2026-11-29).
 2. PDF: data/reports/<id>.pdf for every completed run (protocol.md with a result table;
    aborted runs are skipped), made by tools/report_pdf (the stand no longer writes it,
    docs/10-firmware.md §12). Remade when the protocol is newer than the PDF.
    Run evaluated with the ESTIMATED J_wheel and the same wheel (tire, tube, rim, hub) now has a
    measured J in the Wheels section of wheels.md: re-evaluated with --j-wheel, the result goes
    to data/reports/<id>-revision.md (calc/wheelmodel.h; the stand's files stay untouched).
-3. Publish: tools/publish_run.sh for every run whose PDF, revision or protocol changed since
+3. Publish: tools/publish_run.sh for every run whose PDF, revision, protocol or raw files changed since
    the last publish (state in data/reports/published.json).
 
 Run id: the directory name; runs from before 2026-11-28 are named by time only and get
@@ -171,7 +171,8 @@ def publish(runs, dry):
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     for d, rid in runs:
         files = [os.path.join(RUNS, d, f) for f in ("protocol.md", "points.csv")] + \
-                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md")]
+                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md")] + \
+                sorted(os.path.join(RUNS, d, f) for f in os.listdir(os.path.join(RUNS, d)) if f.startswith("raw_"))
         h = digest(files)
         if state.get(rid) == h:
             continue
