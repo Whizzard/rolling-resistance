@@ -21,6 +21,7 @@
 #include "calc/spindown.h"
 #include "calc/timefmt.h"
 #include "calc/settle.h"
+#include "calc/bifilar.h"
 #include "calc/wheelmodel.h"
 #include "calc/tirewatch.h"
 #include "calc/drift.h"
@@ -456,6 +457,13 @@ void test_settle_creeping_forever_ends_unsteady() {
   TEST_ASSERT_TRUE(at >= 59900);
 }
 
+// Bifilar J as the Setup page computes it: SX-R wheel 1.435 kg, 210 mm, 590 mm, 10 swings in
+// 24.5 s gave J_wheel 0.0400 kg m^2 (wheels.md 2026-11-28); incomplete input gives NAN.
+void test_bifilar_j() {
+  TEST_ASSERT_FLOAT_WITHIN(0.00005f, 0.0400f, calc::bifilarJ(1.435f, 210, 590, 10, 24.5f));
+  TEST_ASSERT_TRUE(std::isnan(calc::bifilarJ(1.435f, 210, NAN, 10, 24.5f)));
+}
+
 void test_settle_normal_plateau() {
   auto ramp = [](uint32_t) { return 28.8f; };
   auto v = [](uint32_t) { return 28.85f; };
@@ -783,6 +791,7 @@ int main(int, char**) {
   RUN_TEST(test_settle_ramp_following_is_not_steady);
   RUN_TEST(test_settle_creeping_is_not_steady);
   RUN_TEST(test_settle_creeping_forever_ends_unsteady);
+  RUN_TEST(test_bifilar_j);
   RUN_TEST(test_settle_normal_plateau);
   RUN_TEST(test_settle_unreachable_target_gives_up);
   RUN_TEST(test_settle_oscillation_ends_after_max);

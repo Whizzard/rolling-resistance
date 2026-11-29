@@ -1,5 +1,7 @@
 #include "tirepressure.h"
 #include "config.h"
+#include "settings.h"
+#include "calc/json.h"
 #include <NimBLEDevice.h>
 
 namespace tirepressure {
@@ -12,7 +14,7 @@ volatile float    g_bleTemp = NAN;
 volatile float    g_bleBatt = NAN;
 volatile uint32_t g_bleLastMs = 0;     // millis() of the last pressure value, 0 = never
 volatile bool     g_connected = false;
-char              g_name[24] = "";
+char              g_name[AIRSPY_NAME_LEN + 1] = "";
 
 float g_manualBar = NAN;
 
@@ -20,11 +22,12 @@ float g_manualBar = NAN;
 float   g_ring[AIRSPY_AVG_N];
 uint8_t g_ringPos = 0, g_ringFill = 0;
 
-// Sighting from the scan, handed from the scan callback to the task.
-NimBLEAddress g_seenAddr;
-volatile bool g_seen = false;
-volatile uint32_t g_seenMs = 0;
-char g_seenName[24] = "";
+// Every sensor heard (scan callback, NimBLE host task); read by the BLE task and the main
+// loop, so copied under a spinlock.
+struct Seen { char name[AIRSPY_NAME_LEN + 1]; NimBLEAddress addr; uint32_t ms; int8_t rssi; };
+Seen g_list[AIRSPY_LIST_MAX] = {};
+portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;
+bool inRange(const Seen& e, uint32_t now) { return e.ms && now - e.ms < AIRSPY_LIST_MS; }
 
 static float readF32(const uint8_t* p) { float f; memcpy(&f, p, 4); return f; }
 
@@ -52,10 +55,18 @@ class ScanCB : public NimBLEScanCallbacks {
   void onResult(const NimBLEAdvertisedDevice* dev) override {
     const std::string n = dev->getName();
     if (n.rfind(AIRSPY_NAME_PREFIX, 0) != 0) return;
-    strncpy(g_seenName, n.c_str(), sizeof(g_seenName) - 1);
-    g_seenAddr = dev->getAddress();
-    g_seenMs = millis();
-    g_seen = true;
+    const uint32_t now = millis();
+    portENTER_CRITICAL(&g_mux);
+    int slot = -1, oldest = 0;
+    for (int i = 0; i < AIRSPY_LIST_MAX; i++) {
+      if (g_list[i].ms && strncmp(g_list[i].name, n.c_str(), AIRSPY_NAME_LEN) == 0) { slot = i; break; }
+      if (now - g_list[i].ms > now - g_list[oldest].ms || !g_list[i].ms) oldest = i;
+    }
+    if (slot < 0) { slot = oldest; snprintf(g_list[slot].name, sizeof(g_list[slot].name), "%s", n.c_str()); }
+    g_list[slot].addr = dev->getAddress();
+    g_list[slot].ms = now ? now : 1;
+    g_list[slot].rssi = static_cast<int8_t>(dev->getRSSI());
+    portEXIT_CRITICAL(&g_mux);
   }
 };
 ScanCB g_scanCB;
@@ -83,7 +94,7 @@ void startScan() {
 
 // Connect and subscribe. Blocks for up to AIRSPY_CONNECT_TIMEOUT_MS -- hence in
 // its own task.
-bool connectAndSubscribe() {
+bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
   if (!g_client) {
     g_client = NimBLEDevice::createClient();
     if (!g_client) return false;
@@ -92,8 +103,8 @@ bool connectAndSubscribe() {
   }
   if (g_client->isConnected()) return true;
   NimBLEDevice::getScan()->stop();
-  Serial.print("# AirSpy: connecting to "); Serial.println(g_seenName);
-  if (!g_client->connect(g_seenAddr, true)) { Serial.println("# AirSpy: connection failed"); return false; }
+  Serial.print("# AirSpy: connecting to "); Serial.println(nm);
+  if (!g_client->connect(addr, true)) { Serial.println("# AirSpy: connection failed"); return false; }
   NimBLERemoteService* svc = g_client->getService(NimBLEUUID(AIRSPY_SVC_UUID16));
   NimBLERemoteCharacteristic* chr = svc ? svc->getCharacteristic(NimBLEUUID(AIRSPY_CHR_UUID16)) : nullptr;
   if (!chr || !chr->canNotify() || !chr->subscribe(true, onNotify)) {
@@ -103,7 +114,7 @@ bool connectAndSubscribe() {
   }
   // Request a slow connection interval, otherwise the coin cell is empty within a day.
   g_client->updateConnParams(AIRSPY_CONN_ITVL_MIN, AIRSPY_CONN_ITVL_MAX, 4, 600);
-  strncpy(g_name, g_seenName, sizeof(g_name) - 1);
+  snprintf(g_name, sizeof(g_name), "%s", nm);
   g_connected = true;
   Serial.print("# AirSpy: "); Serial.print(g_name); Serial.println(" subscribed (0xFFF4, 2 Hz)");
   return true;
@@ -116,7 +127,12 @@ void bleTask(void*) {
   startScan();
   uint32_t nextTry = 0;
   for (;;) {
+    char pk[AIRSPY_NAME_LEN + 1];
+    snprintf(pk, sizeof(pk), "%s", settings::airspyPick());
     if (g_connected) {
+      // A different sensor was chosen: drop this one, the next pass connects the chosen one.
+      if (pk[0] && strcmp(pk, g_name) != 0 && g_client) { Serial.println("# AirSpy: other sensor chosen"); g_client->disconnect(); }
+      startScan();   // keep listening: a second sensor showing up is reported (ambiguous())
       // Connected but silent: the sensor is asleep or the connection is dead.
       if (g_bleLastMs && millis() - g_bleLastMs > AIRSPY_MUTE_MS && g_client && g_client->isConnected()) {
         Serial.println("# AirSpy: silent, disconnecting");
@@ -125,10 +141,19 @@ void bleTask(void*) {
       vTaskDelay(pdMS_TO_TICKS(AIRSPY_POLL_MS));
       continue;
     }
-    // Only connect if the sensor was just heard -- then it answers at once.
-    if (g_seen && millis() - g_seenMs < AIRSPY_SEEN_MS && millis() >= nextTry) {
-      g_seen = false;
-      if (!connectAndSubscribe()) nextTry = millis() + AIRSPY_RETRY_MS;
+    // Which one: the chosen one, or the only one in range. Only connect if it was just heard
+    // -- then it answers at once.
+    const uint32_t now = millis();
+    Seen t = {}; int inR = 0; bool found = false;
+    portENTER_CRITICAL(&g_mux);
+    for (const Seen& e : g_list) {
+      if (!inRange(e, now)) continue;
+      inR++;
+      if (pk[0] ? strcmp(e.name, pk) == 0 : true) { t = e; found = true; }
+    }
+    portEXIT_CRITICAL(&g_mux);
+    if (found && (pk[0] || inR == 1) && now - t.ms < AIRSPY_SEEN_MS && now >= nextTry) {
+      if (!connectAndSubscribe(t.addr, t.name)) nextTry = millis() + AIRSPY_RETRY_MS;
     }
     if (!g_connected) startScan();
     vTaskDelay(pdMS_TO_TICKS(200));
@@ -173,5 +198,43 @@ const char* sourceName() {
 }
 
 void setManual(float b) { g_manualBar = b; }
+
+const char* pick() { return settings::airspyPick(); }
+bool choose(const char* n) { return settings::setAirspyPick(n ? n : ""); }
+
+bool ambiguous() {
+  if (pick()[0]) return false;
+  const uint32_t now = millis();
+  int n = g_connected ? 1 : 0;   // a connected sensor stops advertising: count it once
+  portENTER_CRITICAL(&g_mux);
+  for (const Seen& e : g_list) if (inRange(e, now) && !(g_connected && strcmp(e.name, g_name) == 0)) n++;
+  portEXIT_CRITICAL(&g_mux);
+  return n > 1;
+}
+
+void listJson(char* buf, size_t len) {
+  Seen l[AIRSPY_LIST_MAX];
+  portENTER_CRITICAL(&g_mux);
+  memcpy(l, g_list, sizeof(l));
+  portEXIT_CRITICAL(&g_mux);
+  const uint32_t now = millis();
+  size_t o = snprintf(buf, len, "[");
+  bool first = true, conInList = false;
+  char q[2 * AIRSPY_NAME_LEN + 8];
+  for (const Seen& e : l) {
+    const bool con = g_connected && strcmp(e.name, g_name) == 0;
+    if (!inRange(e, now) && !con) continue;
+    conInList |= con;
+    calc::jsonStr(q, sizeof(q), e.name);
+    if (o < len) o += snprintf(buf + o, len - o, "%s[%s,%d,%lu,%d]", first ? "" : ",", q, e.rssi,
+                               static_cast<unsigned long>((now - e.ms) / 1000), con ? 1 : 0);
+    first = false;
+  }
+  if (g_connected && !conInList) {
+    calc::jsonStr(q, sizeof(q), g_name);
+    if (o < len) o += snprintf(buf + o, len - o, "%s[%s,null,null,1]", first ? "" : ",", q);
+  }
+  if (o < len) snprintf(buf + o, len - o, "]");
+}
 
 }  // namespace tirepressure

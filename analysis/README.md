@@ -60,6 +60,14 @@ CLAUDE.md); the script finds what was forgotten while documenting.
 Checks every relative Markdown link in `README.md` and `docs/` for an existing target
 and reports link texts that do not use the file name.
 
+## j_from_ramps.py
+
+Inertia of the drum as the load cell sees it, from the raw logs (`data/sd/vmrr/*/raw_*.csv`):
+at every upward plateau change the cell torque steps by J·dω/dt while the speed has hardly
+moved; the step over the ramp's angular acceleration is J. Reports every ramp and the median,
+separately with the wheel lifted and turning. Basis of `CELL_INERTIA_KGM2`
+([03-parameters](../docs/03-parameters.md)).
+
 ## Tests
 
 `.venv/bin/python -m pytest analysis -q` runs `analysis/tests/test_crr.py`: header parsing,

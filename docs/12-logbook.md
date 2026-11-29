@@ -17,6 +17,13 @@ all eight runs it was 0.7–1.6 % of M (median), at most 4.7 % (`data/sd/vmrr/*/
 Settling now also waits for net dv/dt < 0.010 km/h/s (`SETTLE_DVDT_KMH_S`,
 [03-parameters](03-parameters.md)); not yet run on the stand.
 
+**Drum inertia measured from the ramps.** The step of the cell torque at the start of 36 upward
+plateau changes (wheel lifted) gives J = 1.82 kg·m² as the cell sees it, 6 % below the
+calculated 1.94 (`analysis/j_from_ramps.py`, raw logs of 2026-11-28); the inertia correction
+now uses it (`CELL_INERTIA_KGM2`). Same review, second round: point and settle limit now one
+constant, a stricter limit for the baseline, and a hold preset in the speed control against the
+creeping approach ([03-parameters](03-parameters.md)); not yet run on the stand.
+
 ## 2026-11-28
 
 **Three tires compared, evening.** At 28.8 km/h, 49.8 kg, tire 11–13 °C, drum values: SX-R 42-406

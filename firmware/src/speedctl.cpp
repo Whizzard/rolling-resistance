@@ -15,6 +15,22 @@ namespace {
 float    g_target = 0.0f;   // requested km/h
 float    g_ramp   = 0.0f;   // ramped inner setpoint
 float    g_duty   = 0.0f;   // magnitude of the output, the sign comes from config
+// Hold preset (config.h SPEEDCTL_HOLD_*): learned steady duty per context and target.
+struct Hold { float kmh = NAN, duty = NAN; };
+Hold    g_hold[3][SPEEDCTL_HOLD_N];
+uint8_t g_holdCtx = 0, g_holdNext[3] = {0, 0, 0};
+bool    g_atTarget = false;
+Hold* holdFind(float kmh) {
+  for (Hold& h : g_hold[g_holdCtx]) if (!isnan(h.kmh) && fabsf(h.kmh - kmh) < 0.05f) return &h;
+  return nullptr;
+}
+Hold& holdSlot(float kmh) {
+  if (Hold* h = holdFind(kmh)) return *h;
+  Hold& h = g_hold[g_holdCtx][g_holdNext[g_holdCtx]];
+  g_holdNext[g_holdCtx] = (g_holdNext[g_holdCtx] + 1) % SPEEDCTL_HOLD_N;
+  h = Hold(); h.kmh = kmh;
+  return h;
+}
 bool     g_run    = false;
 bool     g_fresh  = true;   // preset from the actual speed on the next pass
 uint32_t g_lastMs = 0;
@@ -405,6 +421,24 @@ void service() {
   if (step >  up)   step =  up;
   if (step < -down) step = -down;
 
+  // Hold preset: the ramp has just arrived at the target -- start the I part at the duty this
+  // target needed last time (same context), if that is not a brake command (>= no-load duty of
+  // the actual speed) and within the clamp. Then learn while the drum holds the target.
+  const bool atTarget = g_target > 0.0f && fabsf(g_ramp - g_target) < 0.01f;
+  if (atTarget && !g_atTarget) {
+    const Hold* h = holdFind(g_target);
+    if (h && !isnan(h->duty) && h->duty >= ffNow && h->duty <= clamp) {
+      Serial.printf("# Hold preset %.1f km/h: duty %.4f -> %.4f\n", g_target, g_duty, h->duty);
+      g_duty = h->duty;
+      step = 0.0f;
+    }
+  }
+  g_atTarget = atTarget;
+  if (atTarget && fabsf(err) < SPEEDCTL_HOLD_LEARN_KMH && !isnan(dvdtNow) && fabsf(dvdtNow) < SPEEDCTL_HOLD_LEARN_DVDT) {
+    Hold& h = holdSlot(g_target);
+    h.duty = isnan(h.duty) ? g_duty : h.duty + (g_duty - h.duty) * fminf(1.0f, dt / SPEEDCTL_HOLD_TAU_S);
+  }
+
   // Anti-windup: if the output sits at the clamp and the error keeps pushing
   // upwards, the I part does not integrate -- otherwise there is a surplus on
   // reaching the setpoint that has to be worked off first.
@@ -456,6 +490,7 @@ float rampKmh()   { return g_run ? g_ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }
 // An output is also applied during the breakaway measurement -- without g_brk here
 // the display showed 0 throughout, and that very number is the measurement result.
+void setHoldContext(uint8_t ctx) { g_holdCtx = ctx < 3 ? ctx : 0; g_atTarget = false; }
 float duty()      { return g_run ? g_out : (g_brk ? g_duty : (g_crawl ? g_crawlDuty * g_crawlDir : 0.0f)); }
 bool  running()   { return g_run; }
 bool  slowingDown() { return (g_run && g_coasting) || g_stopping; }

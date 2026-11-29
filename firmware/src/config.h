@@ -32,10 +32,18 @@ constexpr float DRUM_RADIUS_M = DRUM_CIRCUMFERENCE_M / (2.0f * PI);
 // docs/11-review.md K1). It therefore enters the result with UNC_J_REL;
 // re-measure by a spin-down test with a known added mass (docs/05 A5.3).
 constexpr float DRUM_INERTIA_KGM2 = 1.94f;
-// [est] Relative uncertainty of DRUM_INERTIA_KGM2 as long as J is only calculated.
-// Determines how much residual acceleration a point tolerates: after the correction
+// [meas 2026-11-29] Inertia AS THE LOAD CELL SEES IT, wheel lifted: the step in the cell torque at
+// the start of every upward plateau change divided by the angular acceleration of the ramp
+// (analysis/j_from_ramps.py over the raw logs of 2026-11-28: 36 ramps, median 1.823, quartiles
+// 1.817 .. 1.861 kg m^2). 6 % below the calculated DRUM_INERTIA_KGM2; the inertia correction per
+// point uses THIS value (state.cpp effectiveInertia, autozero), the calculated one stays for energy
+// and coast-down. Wheel turning: median 1.972, i.e. 0.15 for the wheel, as J_wheel (r/r_wheel)^2
+// expects. Measured after the external review 2026-11-29.
+constexpr float CELL_INERTIA_KGM2 = 1.82f;
+// [meas] Relative uncertainty of CELL_INERTIA_KGM2: quartile half range 1.2 %, plus about 1 % from
+// the loss curve rising over the ramp span (not taken out), rounded up. After the correction
 // UNC_J_REL * J * dw/dt remains as error.
-constexpr float UNC_J_REL = 0.05f;
+constexpr float UNC_J_REL = 0.03f;
 
 // [meas] Idle loss torque of the drum, determined on 2026-11-17 from the FREE SPIN-DOWN:
 // 97 -> 29 km/h in 140 s, eight support points, M = I * dw/dt. Fit
@@ -357,17 +365,24 @@ constexpr uint32_t DVDT_WINDOW_MS = 1000;
 // 0.010 km/h/s (docs/10-firmware.md §7.1).
 // Since 2026-11-24 the apparent torque is SUBTRACTED per point (state.cpp), not only
 // gated: what matters is the NET acceleration over the averaging window,
-// as a fitted line v(t) over the point. What remains is the fraction UNC_J_REL
-// of it; a point is therefore valid as long as
-//     |dv/dt net| < DVDT_CONST_KMH_PER_S / UNC_J_REL      (= 0.2 km/h/s)
-// -- then the residual error is below 1 % of the signal. Before, the gate was set to
-// STEADY_DVDT_KMH_S (0.3 km/h/s peak value), which would have been 51 % of the signal.
+// as a fitted line v(t) over the point; UNC_J_REL of it remains. Until 2026-11-29 a point was
+// valid up to DVDT_CONST_KMH_PER_S / UNC_J_REL (then 0.2 km/h/s); since then settling and the
+// point share one limit (below). Before 2026-11-24 the gate was STEADY_DVDT_KMH_S (0.3 km/h/s
+// peak value), which would have been 51 % of the signal.
 constexpr float DVDT_CONST_KMH_PER_S = 0.010f;
-constexpr float POINT_DVDT_NET_MAX_KMH_S = DVDT_CONST_KMH_PER_S / UNC_J_REL;
 // [calc 2026-11-29] Settling ends only when the net dv/dt over the SETTLE_STEADY_MS window (line
 // fit) is below the "constant" limit, so the points no longer lean on the J*dw/dt correction
 // (run 2026-11-28-2011: 0.03 km/h/s, correction up to 4.7 % of M). calc/settle.h.
 constexpr float SETTLE_DVDT_KMH_S = DVDT_CONST_KMH_PER_S;
+// [spec 2026-11-29] A point is valid up to this multiple of the settle limit: the same limit, with
+// some room so noise in the fit does not throw points away (external review: before, the point
+// allowed DVDT_CONST / UNC_J_REL = 0.2 km/h/s, twenty times the settle limit).
+constexpr float POINT_DVDT_HYST = 2.0f;
+constexpr float POINT_DVDT_NET_MAX_KMH_S = SETTLE_DVDT_KMH_S * POINT_DVDT_HYST;
+// [est 2026-11-29] Baseline run (wheel lifted): the signal is smaller (idle loss only, and the
+// baseline carries the loss model A0/B0), so settle and point limits are this fraction of the
+// above. Check at the stand how long settling then takes.
+constexpr float BASELINE_DVDT_REL = 0.5f;
 
 // [spec] Standard wheel load: 42.5 kg, as in the published Crr database.
 // Only a suggested value for operation — the actual load is measured
@@ -996,6 +1011,17 @@ constexpr float SPEEDCTL_KI  = 0.008f;   // duty cycle per (km/h · s)
 constexpr float SPEEDCTL_KPP = 0.008f;   // duty cycle per km/h deviation
 constexpr float SPEEDCTL_KD  = 0.015f;   // duty cycle per (km/h/s) acceleration beyond the ramp
 
+// HOLD PRESET (2026-11-29, external review): the I part reaches the steady duty only slowly and
+// the drum creeps towards the target (run 2026-11-28-2011: 0.03 km/h/s inside the settle band).
+// While the drum holds a target, the steady duty is learned per target and per context (manual,
+// baseline, measurement run: the load differs); when the ramp next arrives at that target, the I
+// part starts there. Only upwards of the no-load duty of the actual speed (never a brake command).
+// RAM only: learned again after a restart; a tire change shifts it a little, the trim does the rest.
+constexpr uint8_t SPEEDCTL_HOLD_N          = 8;       // [spec] targets remembered per context
+constexpr float   SPEEDCTL_HOLD_LEARN_KMH  = 0.2f;    // [est] learn only this close to the target
+constexpr float   SPEEDCTL_HOLD_LEARN_DVDT = 0.05f;   // [est] ... and below this |dv/dt| (1 s window, km/h/s)
+constexpr float   SPEEDCTL_HOLD_TAU_S      = 10.0f;   // [est] averaging time of the learned duty
+
 // [spec] Maximum change of the duty cycle per second.
 //
 // CAUTION, the asymmetry is the core: turning DOWN is a BRAKE COMMAND. A
@@ -1095,6 +1121,11 @@ constexpr uint32_t AIRSPY_MUTE_MS       = 6 * AIRSPY_STALE_MS;  // [est] connect
 constexpr uint32_t AIRSPY_SEEN_MS       = 3000;   // [est] only connect if the sensor was heard this recently
 constexpr uint32_t AIRSPY_RETRY_MS      = 2000;   // [est] pause after a failed connection attempt
 constexpr uint32_t AIRSPY_POLL_MS       = 500;    // [est] cycle of the BLE task in the connected state
+// Several sensors in range (builder 2026-11-29): warn and let the operator choose. A sensor
+// counts as "in range" while it was heard within AIRSPY_LIST_MS; the list holds AIRSPY_LIST_MAX.
+constexpr uint32_t AIRSPY_LIST_MS       = 30000;  // [est] the sensor advertises about once a second while awake
+constexpr uint8_t  AIRSPY_LIST_MAX      = 6;      // [spec] room in the list
+constexpr uint8_t  AIRSPY_NAME_LEN      = 23;     // [spec] "AIRSPY-<serial>" plus room
 
 constexpr float KMH_TO_MS = 1.0f / 3.6f;
 constexpr float MS_TO_KMH = 3.6f;

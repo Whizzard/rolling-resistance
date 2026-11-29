@@ -34,6 +34,7 @@ constexpr char K_RM_ETRTO[] = "rm_etrto"; constexpr char K_RM_TUBE[] = "rm_tube"
 constexpr char K_RM_BAR[] = "rm_bar"; constexpr char K_RM_TEMP[] = "rm_temp"; constexpr char K_RM_LOAD[] = "rm_load"; constexpr char K_RM_POS[] = "rm_pos";
 constexpr char K_ARMCAL[] = "arm_at_cal"; // cell arm at calibration
 constexpr char K_REV[] = "stand_rev";
+constexpr char K_AIRSPY[] = "airspy";       // chosen AirSpy name (2026-11-29); hardware, survives a reset
 constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)      // stand revision, free text (2026-11-26)
 constexpr char K_TIMING[] = "run_timing";  // calc::Timing as bytes (2026-11-29)
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
@@ -77,6 +78,7 @@ float   g_uWheel = NAN;
 float   g_jWheel = NAN;
 float   g_armCal = NAN;
 char    g_rev[STAND_REV_LEN + 1] = "";
+char    g_air[AIRSPY_NAME_LEN + 1] = "";
 CalRecord g_calRec = {};
 calc::Timing g_timing;           // learned run times (calc/runtime.h), start values while empty
 RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
@@ -159,6 +161,7 @@ void begin() {
     if (g_nvs.isKey(K_JWHEEL)) g_jWheel = g_nvs.getFloat(K_JWHEEL, NAN);
     if (g_nvs.isKey(K_ARMCAL)) g_armCal = g_nvs.getFloat(K_ARMCAL, NAN);
     if (g_nvs.isKey(K_REV))    g_nvs.getString(K_REV, g_rev, sizeof(g_rev));
+    if (g_nvs.isKey(K_AIRSPY)) g_nvs.getString(K_AIRSPY, g_air, sizeof(g_air));
     if (g_nvs.isKey(K_CALREC)) {
       // The record before 2026-11-28 ended before linPctLoad; read it as far as it goes.
       const size_t len = g_nvs.getBytesLength(K_CALREC);
@@ -297,6 +300,16 @@ bool setStandRev(const char* t) {
   snprintf(g_rev, sizeof(g_rev), "%s", t);
   if (!g_nvs.begin(NS, false)) { nvsFailed("stand revision"); return true; }
   if (g_nvs.putString(K_REV, g_rev) || !g_rev[0]) stamp(K_REV); else nvsFailed("stand revision");
+  g_nvs.end();
+  return true;
+}
+const char* airspyPick() { return g_air; }
+bool setAirspyPick(const char* t) {
+  if (!t || strlen(t) > AIRSPY_NAME_LEN) return false;
+  snprintf(g_air, sizeof(g_air), "%s", t);
+  if (!g_nvs.begin(NS, false)) { nvsFailed("AirSpy choice"); return true; }
+  if (g_air[0]) { if (!g_nvs.putString(K_AIRSPY, g_air)) nvsFailed("AirSpy choice"); }
+  else if (g_nvs.isKey(K_AIRSPY)) g_nvs.remove(K_AIRSPY);
   g_nvs.end();
   return true;
 }
@@ -467,6 +480,7 @@ void reset() {
   if (g_nvs.begin(NS, false)) {
     g_nvs.clear();
     if (g_rev[0]) { g_nvs.putString(K_REV, g_rev); stamp(K_REV); }
+    if (g_air[0]) g_nvs.putString(K_AIRSPY, g_air);
     g_nvs.end();
   }
   g_drum = DRUM_CIRCUMFERENCE_M;

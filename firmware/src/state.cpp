@@ -96,6 +96,10 @@ const char* g_faultReason = "";
 constexpr float SPEED_TOLERANCE_KMH = 0.5f;
 const calc::SettleCfg SETTLE_CFG = {SETTLE_MS, SETTLE_STEADY_MS, SETTLE_MAX_MS, SETTLE_GIVEUP_MS,
                                     SETTLE_TOL_KMH, SPEED_TOLERANCE_KMH * 2, SETTLE_DVDT_KMH_S};
+// The baseline run (wheel lifted) settles and accepts points against BASELINE_DVDT_REL of the
+// limits (2026-11-29, external review): it carries the loss model A0/B0.
+const calc::SettleCfg SETTLE_CFG_BASE = {SETTLE_MS, SETTLE_STEADY_MS, SETTLE_MAX_MS, SETTLE_GIVEUP_MS,
+                                         SETTLE_TOL_KMH, SPEED_TOLERANCE_KMH * 2, SETTLE_DVDT_KMH_S * BASELINE_DVDT_REL};
 // Idle-loss model M_idle(w) = A0 + B0 w^2: during an idle-loss run the measurement
 // points (w^2, M) are collected as regression sums, at the end they are fitted and
 // stored (settings::setBaseline). No point list needed.
@@ -156,7 +160,7 @@ void enterFault(const char* reason, bool coast = false) {
   if (g_run == RUN_BASELINE && g_fit.n >= 3) storeBaselineFit("abort");
   g_faultReason = reason;
   g_phase = FAULT;
-  g_run = RUN_NONE;
+  g_run = RUN_NONE; speedctl::setHoldContext(0);
   endSequence(false);
   if (g_wizard) g_wizardAborted = true;
   if (coast) speedctl::coast(); else speedctl::stop();
@@ -270,8 +274,15 @@ void startRun(RunMode mode) {
 
 // Effective moment of inertia at the drum shaft: drum, and in the measurement run
 // the resting wheel, converted with the square of the radius ratio.
+// Settle and point limits of the current run (config.h SETTLE_DVDT_KMH_S, POINT_DVDT_*, BASELINE_DVDT_REL).
+const calc::SettleCfg& settleCfg() { return g_run == RUN_BASELINE ? SETTLE_CFG_BASE : SETTLE_CFG; }
+bool pointOk(float dvdtNet) {
+  const float lim = POINT_DVDT_NET_MAX_KMH_S * (g_run == RUN_BASELINE ? BASELINE_DVDT_REL : 1.0f);
+  return !isnan(dvdtNet) && fabsf(dvdtNet) < lim;
+}
+
 float effectiveInertia() {
-  float j = DRUM_INERTIA_KGM2;
+  float j = CELL_INERTIA_KGM2;   // as the cell sees it (config.h), not the calculated drum J
   if (g_run == RUN_MEASURE) {
     const float jr = wheel::jWheelKgm2(), uWheel = settings::wheelCircM();
     if (!isnan(jr) && !isnan(uWheel) && uWheel > 0.1f) {
@@ -281,6 +292,9 @@ float effectiveInertia() {
   }
   return j;
 }
+
+const calc::SettleCfg& settleCfg();
+bool pointOk(float dvdtNet);
 
 void finishPoint() {
   const float v = revsrc::kmh();
@@ -312,7 +326,7 @@ void finishPoint() {
                 g_loadN, tirepressure::bar(),
                 g_run == RUN_BASELINE ? "baseline" : "measure");
   if (revsrc::angleReference()) logger::angleBins();
-  if (g_run == RUN_BASELINE && !isnan(mNm)) {
+  if (g_run == RUN_BASELINE && !isnan(mNm) && pointOk(dvdtNet)) {   // only accepted points carry A0/B0
     const double w = revsrc::omega();
     g_fit.add(w * w, mNm);
   }
@@ -338,7 +352,7 @@ void finishPoint() {
     ps.tfet = vesc::values().tempFet;
     ps.tmot = vesc::values().tempMotor;
     ps.revs = g_revs; ps.plateau = g_plateau; ps.k = g_k;
-    ps.ok = !g_rs.fault && !isnan(dvdtNet) && fabsf(dvdtNet) < POINT_DVDT_NET_MAX_KMH_S
+    ps.ok = !g_rs.fault && pointOk(dvdtNet)
             && fabsf(ps.v - g_seq[g_plateau]) < STEADY_TOL_KMH;
     ps.tMs = millis();
     g_onPoint(ps);
@@ -358,7 +372,7 @@ void finishPoint() {
   } else {
     if (g_run == RUN_BASELINE) storeBaselineFit("complete");
     if (g_wizard) g_wizardDone = true;
-    g_run = RUN_NONE;
+    g_run = RUN_NONE; speedctl::setHoldContext(0);
     if (g_coastAtEnd) {
       logger::note("Run finished — drum coasting down");
       speedctl::coast();   // coast down freely, do not brake (docs/05-test-procedure.md §B8)
@@ -374,7 +388,7 @@ void finishPoint() {
 
 void begin() {
   g_phase = IDLE;
-  g_run = RUN_NONE;
+  g_run = RUN_NONE; speedctl::setHoldContext(0);
   g_loadN = settings::loadN();   // default LOAD_DEFAULT_N or the stored value
 }
 
@@ -421,7 +435,7 @@ void service() {
       if (fabsf(revsrc::kmh() - speedctl::rampKmh()) < SPEED_TOLERANCE_KMH) {
         calc::settleBegin(g_settle, millis());
         g_phase = SETTLE;
-      } else if (calc::spinupGiveUp(g_settle, SETTLE_CFG, millis())) {
+      } else if (calc::spinupGiveUp(g_settle, settleCfg(), millis())) {
         // The drum does not follow the ramp (target out of reach): measure anyway, the
         // points are judged by net dv/dt (calc/settle.h).
         logger::note("Settling: target not reached, point judged by dv/dt");
@@ -440,7 +454,7 @@ void service() {
       // with |net dv/dt| < SETTLE_DVDT_KMH_S over that window, at least SETTLE_MS after the change; SETTLE_MAX_MS from the ramp reaching the target,
       // SETTLE_GIVEUP_MS absolute. Decision and the lessons behind it: calc/settle.h
       // (host tests test_settle_*).
-      const calc::SettleOut o = calc::settleStep(g_settle, SETTLE_CFG, millis(), revsrc::kmh(),
+      const calc::SettleOut o = calc::settleStep(g_settle, settleCfg(), millis(), revsrc::kmh(),
                                                  speedctl::rampKmh(), speedctl::targetKmh());
       if (o == calc::SETTLE_POINT || o == calc::SETTLE_POINT_UNSTEADY) {
         if (o == calc::SETTLE_POINT_UNSTEADY) logger::note("Settling: target not reached, point judged by dv/dt");
@@ -581,6 +595,7 @@ bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
   g_onPoint = onPoint;
   g_onDone = onDone;
   g_run = mode;
+  speedctl::setHoldContext(mode == RUN_BASELINE ? 1 : 2);   // hold preset per load (config.h SPEEDCTL_HOLD_*)
   g_fit = Fit();
   logger::note(mode == RUN_BASELINE ? "Idle loss — wheel lifted"
                                     : "Measurement run");
@@ -663,7 +678,7 @@ void startTare() {
 void stopRun() {
   speedctl::stop();
   g_coastBraked = true;
-  g_run = RUN_NONE;
+  g_run = RUN_NONE; speedctl::setHoldContext(0);
   if (g_wizard && !g_wizardDone) g_wizardAborted = true;
   if (g_phase != FAULT) g_phase = COAST;
   endSequence(false);
@@ -672,7 +687,7 @@ void stopRun() {
 void coastRun() {
   speedctl::coast();
   g_coastBraked = false;
-  g_run = RUN_NONE;
+  g_run = RUN_NONE; speedctl::setHoldContext(0);
   if (g_wizard && !g_wizardDone) g_wizardAborted = true;
   if (g_phase != FAULT) g_phase = COAST;
   endSequence(false);

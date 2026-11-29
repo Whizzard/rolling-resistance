@@ -187,6 +187,9 @@ h2 { font-size: 14px; letter-spacing: .16em; text-transform: uppercase;
   min-width: 48px; min-height: 40px; text-transform: none; letter-spacing: 0; }
 .lab .ico:active { background: #2f6f99; color: #fff; }
 .lab .ico.busy { background: #2f6f99; color: #fff; }
+.airList { border-collapse: collapse; font-size: 17px; line-height: 1.5; margin-top: 10px; }
+.airList td { padding: 3px 14px 3px 0; }
+.airList button { font: inherit; padding: 4px 14px; }
 /* Utilization scale with marks 0, overload (2026-11-26), as at the end stop. */
 .uscale { position: relative; margin: 26px 0 18px; }
 /* Live graph of the cell (2026-11-28): utilization in % FS over the last 60 s, with the zones. */
@@ -413,7 +416,7 @@ a.link.fbentry svg.bi.big { width: 36px; height: 36px; margin: 0 10px -10px 0; }
 .wiz .rsteps { display: -webkit-flex; display: flex; gap: 3px; margin: 0 0 5px; }
 .wiz .rsteps i { -webkit-flex: 1 1 0; flex: 1 1 0; height: 9px; border-radius: 3px; background: #d4dbe1; }
 .wiz .rsteps i.done { background: #1f8a5c; } .wiz .rsteps i.done.warn { background: #d98b00; }
-.wiz label.ack { display: block; margin: 12px 0 0; font-weight: 700; }
+.wiz label.ack { display: block; margin: 12px 0 0; font-weight: 700; text-align: right; }   /* right, above Next (builder 2026-11-29) */
 .wiz label.ack input { width: 20px; height: 20px; margin: 0 8px -4px 0; }
 #runOk:disabled { opacity: .4; cursor: default; }
 .wiz .rsteps i.now { background: #2f6f99; } .wiz .rsteps i.bad { background: #c0392b; }
@@ -1453,9 +1456,15 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   var airOpen = false;
   $("bAir").onclick = function () { airOpen = !airOpen; $("airInfo").hidden = !airOpen; if (lastJ) paintAir(lastJ); };
+  $("airInfo").onclick = function (e) { var b = e.target.closest("button[data-q]"); if (b) send("Q" + b.getAttribute("data-q")); };
   /* Details on the pressure sensor (SKS AirSpy via BLE): what the firmware knows about it. */
+  /* Several AirSpys in range (2026-11-29): the firmware connects none until one is chosen;
+     the panel opens by itself and lists them, "use" sends Q<name>, "auto" Q. */
+  var airAuto = false;
   function paintAir(j) {
     $("bAir").className = "ico" + (j.pSrc === "ble" && j.pFresh ? " busy" : "");
+    if (j.pMulti && !airAuto) { airAuto = true; airOpen = true; $("airInfo").hidden = false; }
+    if (!j.pMulti) airAuto = false;
     if (!airOpen) return;
     var rows = [], age = (j.pAge === null || j.pAge === undefined) ? null : j.pAge;
     rows.push(["Sensor", j.pName ? j.pName : "none found, searching"]);
@@ -1464,7 +1473,19 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     rows.push(["Battery", j.pBatt === null ? "—" : (de(j.pBatt, 0) + " %" + (j.pBatt < 25 ? " — replace soon" : ""))]);
     var h = "<table style=\"border-collapse:collapse;font-size:17px;line-height:1.5\">";
     for (var i = 0; i < rows.length; i++) h += "<tr><td style=\"color:#64737f;padding:2px 14px 2px 0\">" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
-    $("airInfo").innerHTML = h + "</table>";
+    h += "</table>";
+    var L = j.pList || [];
+    if (L.length > 1 || j.pPick) {
+      h += "<table class=\"airList\">";
+      for (var k = 0; k < L.length; k++) {
+        var nm = String(L[k][0]), on = nm === j.pPick;   /* the connected one too: fixing it ends the warning */
+        h += "<tr><td>" + esc(nm) + (L[k][3] ? " <b>connected</b>" : "") + "</td><td>" + (L[k][1] === null ? "" : L[k][1] + " dBm") + "</td>"
+          + "<td>" + (on ? "chosen" : "<button type=\"button\" data-q=\"" + esc(nm) + "\">Use</button>") + "</td></tr>";
+      }
+      if (j.pPick) h += "<tr><td colspan=\"2\">Fixed to " + esc(j.pPick) + "</td><td><button type=\"button\" data-q=\"\">Auto</button></td></tr>";
+      h += "</table>";
+    }
+    if ($("airInfo").getAttribute("data-h") !== h) { $("airInfo").innerHTML = h; $("airInfo").setAttribute("data-h", h); }
   }
   $("bCoastWiz").onclick = function () { wizOpen = true; paintWiz(lastJ); };
   /* z was r, e was l: 'r' and 'l' are assigned differently since the variants

@@ -80,6 +80,8 @@ uint32_t baselineAgeMs(); uint32_t wheelModelAgeMs(); uint32_t tareAgeMs();
 // capture (drum surface, cell mounting, modifications), dated by its stamp. Goes into every
 // protocol and raw log. Console B<text>, Setup. Survives reset().
 const char* standRev(); bool setStandRev(const char* t);
+// AirSpy chosen by the operator (2026-11-29, tirepressure.h); "" = take the only one in range.
+const char* airspyPick(); bool setAirspyPick(const char* name);
 // Wheel mass with tire [kg]; gives J_wheel = WHEEL_J_FACTOR m r_wheel^2. NAN = unknown.
 float wheelMassKg(); bool setWheelMassKg(float kg);
 // MEASURED J_wheel [kg m^2] from the bifilar pendulum (docs/09-measurement-theory.md §9.2).

@@ -137,6 +137,10 @@ void build(char* buf, size_t len) {
   calc::jsonStr(sNote, sizeof(sNote), console::lastNote());
   calc::jsonStr(sErr, sizeof(sErr), console::currentError());
   calc::jsonStr(sPName, sizeof(sPName), tirepressure::name());
+  // AirSpys in range and the choice (2026-11-29): the UI warns with pMulti and offers the list.
+  char sPList[AIRSPY_LIST_MAX * (2 * AIRSPY_NAME_LEN + 24) + 8], sPPick[2 * AIRSPY_NAME_LEN + 4];
+  tirepressure::listJson(sPList, sizeof(sPList));
+  calc::jsonStr(sPPick, sizeof(sPPick), tirepressure::pick());
   calc::jsonStr(sFault, sizeof(sFault), state::faultReason());
   num(sKmh, sizeof(sKmh), revsrc::kmh(), 1);
   num(sNDrum, sizeof(sNDrum), nDrum * 60.0f, 1);
@@ -152,7 +156,7 @@ void build(char* buf, size_t len) {
     "\"counts\":%ld,\"raw\":%ld,\"rawNow\":%ld,\"tare\":%ld,\"ripple\":%ld,\"n\":%s,\"pct\":%s,\"kg\":%s,"
     "\"nm\":%s,\"roll\":%s,\"pw\":%s,\"crr\":%s,\"corr\":%s,\"steady\":%s,"
     "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"spindown\":%s,\"spindownN\":%lu,"
-    "\"bar\":%s,\"tTire\":%s,\"pSrc\":\"%s\",\"pName\":%s,\"pBatt\":%s,\"pAge\":%s,\"pFresh\":%s,\"pConn\":%s,\"revSrc\":\"%s\","
+    "\"bar\":%s,\"tTire\":%s,\"pSrc\":\"%s\",\"pName\":%s,\"pBatt\":%s,\"pAge\":%s,\"pFresh\":%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"revSrc\":\"%s\","
     "\"relayBrake\":\"%s\",\"wiz\":%u,\"wizKmh\":%.0f,\"taring\":%s,\"descending\":%s,\"uWheelMem\":%s,"
     "\"err\":%s,"
     "\"cal\":%s,\"saturated\":%s,\"cellOk\":%s,"
@@ -180,7 +184,7 @@ void build(char* buf, size_t len) {
     sA0, sB0, sA1, sB1, sMWheel, sJ, sJMeas, wheel::spindownActive() ? "true" : "false",
     static_cast<unsigned long>(wheel::spindownRevs()),
     sBar, sTTire, tirepressure::sourceName(), sPName, sPBatt, sPAge,
-    tirepressure::fresh() ? "true" : "false", tirepressure::connected() ? "true" : "false", revsrc::sourceName(),
+    tirepressure::fresh() ? "true" : "false", tirepressure::connected() ? "true" : "false", sPList, sPPick, tirepressure::ambiguous() ? "true" : "false", revsrc::sourceName(),
     brake::stateName(), static_cast<unsigned>(state::wizardStep()), WIZ_KMH, torque::tareBusy() ? "true" : "false",
     speedctl::slowingDown() ? "true" : "false", sUWheelMem,
     sErr,

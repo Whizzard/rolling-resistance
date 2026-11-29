@@ -149,9 +149,9 @@ class Stand:
             "crr": crr, "corr": crr, "steady": steady, "a0": self.set["a0"], "b0": self.set["b0"],
             "a1": self.set["a1"], "b1": self.set["b1"], "mWheel": self.set["m_wheel"], "jWheel": 0.098,
             "jMeas": self.set["j_wheel"], "spindown": None, "spindownN": 0, "bar": 5.0, "tTire": 21.5, "pSrc": "ble",
-            "pName": "AirSpy 4C1A", "pBatt": 88, "pAge": 2, "pFresh": True, "pConn": True, "revSrc": "drum",
+            "pName": "AIRSPY-14203", "pBatt": 88, "pAge": 2, "pFresh": True, "pConn": True, "revSrc": "drum", **self.air_list(),
             "relayBrake": False, "wiz": 0, "wizKmh": 40, "taring": False, "descending": False, "uWheelMem": 2105,
-            "err": self.err, "cal": True, "saturated": False, "cellOk": True, "dir": getattr(self, "dir", 1), "learning": False,
+            "err": self.err or ("Several AirSpy: choose one" if self.air_list()["pMulti"] else ""), "cal": True, "saturated": False, "cellOk": True, "dir": getattr(self, "dir", 1), "learning": False,
             "brk": time.time() < getattr(self, "jog_until", 0), "brkDuty": (0.042 if getattr(self, "jog_until", 0) and time.time() >= self.jog_until else 0),
             "brkAmps": 0, **self.dir_json(), "up": self.up_ms(),
             "sensors": [[1200 + int(v * 40), 12, False]] * 4, "mSrc": "hall", "mPpr": 90, "mRes": 0.1, "mMiss": 0,
@@ -242,6 +242,12 @@ class Stand:
         run = bool(u) and time.time() < u
         return {"dirDet": run, "dirRes": getattr(self, "dir_res", -2), "dirDN": 2.4 if not run and u else (0.8 * (3 - (u - time.time())) if run else 0)}
 
+    def air_list(self):
+        """Sensors in range as tirepressure::listJson; with two and no choice pMulti (2026-11-29)."""
+        pick, two = getattr(self, "p_pick", ""), getattr(self, "p_two", False)
+        lst = [["AIRSPY-14203", -58, 1, 1]] + ([["AIRSPY-20871", -71, 2, 0]] if two else [])
+        return {"pList": lst, "pPick": pick, "pMulti": two and not pick}
+
     def cmd(self, c):
         self.note = ""
         arg = None
@@ -250,6 +256,9 @@ class Stand:
             return self.run.cmd(c)
         if c.startswith("C") and len(c) > 1:
             return self.cal_cmd(c[1:])
+        if c.startswith("Q"):   # AirSpy choice (tirepressure.h); "Q" alone = automatic
+            self.p_pick = c[1:]
+            return 200, "ok"
         if m and m.group(2):
             arg = float(m.group(2).replace(",", "."))
         k = c[:1]
@@ -264,6 +273,8 @@ class Stand:
         elif k == "s":
             self.target, self.note = 0.0, "STOP"
             self.run.stop_step("STOP pressed")
+        elif c == "!a":   # a second AirSpy in range (fake only), again: back to one
+            self.p_two = not getattr(self, "p_two", False)
         elif c == "!t":   # drum and wheel turned by hand (fake only)
             self.turned_at = time.time()
         elif c == "!f":   # simulated FAULT (fake only)

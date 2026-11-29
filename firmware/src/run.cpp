@@ -448,7 +448,9 @@ void runChecks() {
     // By the age of the sensor's own value: the pressure entered in step 1 switches source() to
     // manual after AIRSPY_STALE_MS, which must not turn this red (review 2026-11-29).
     const uint32_t ag = tirepressure::ageMs();
-    if (ag < RUN_CHECK_ALIVE_MS)
+    if (tirepressure::ambiguous())   // several sensors, none chosen (2026-11-29): pick one under the AirSpy icon
+      addCheck("AirSpy", -1, "several sensors in range: choose one (AirSpy icon)");
+    else if (ag < RUN_CHECK_ALIVE_MS)
       addCheck("AirSpy", 1, "%s · %.2f bar · %.1f °C · battery %.0f %%", tirepressure::name(), tirepressure::bleBar(), tirepressure::tempC(), tirepressure::battery());
     else if (ag < RUN_CHECK_AIRSPY_MS)
       addCheck("AirSpy", 0, "%.2f bar · %lu s old", tirepressure::bleBar(), static_cast<unsigned long>(ag / 1000));
@@ -561,7 +563,7 @@ void writeMd(Print& o) {
     o.print("calibration of "); o.print(settings::calibEpoch() ? ct : "unknown date");
     o.println(" |"); }
   calib::describe(o);
-  o.print("| J drum | "); o.print(DRUM_INERTIA_KGM2, 3); o.print(" kg·m² ± "); o.print(UNC_J_REL * 100, 0); o.println(" % | config.h, calculated; inertia correction per point |");
+  o.print("| J drum (cell) | "); o.print(CELL_INERTIA_KGM2, 3); o.print(" kg·m² ± "); o.print(UNC_J_REL * 100, 1); o.println(" % | config.h, measured from the ramps; inertia correction per point |");
   o.print("| Tare | "); o.print(torque::tareOffset()); o.print(" counts | "); o.print(g_r.tareTaken ? "step 4 of this run" : "taken before the run (W20)"); o.println(" |");
   o.print("| A0 / B0 | "); pf(o, g_r.a0, 5); o.print(" Nm / "); pf(o, g_r.b0, 7); o.print(" | ");
   o.print(g_r.baseTaken ? "adopted (W02)" : "pre-run of this run");
@@ -672,7 +674,7 @@ void writeCsv(Print& o) {
   if (g_r.wheelUsed) { o.print(" A1="); o.print(settings::wheelA1(), 6); o.print(" B1="); o.print(settings::wheelB1(), 9);
     o.print(" U_wheel="); o.print(settings::wheelCircM(), 4); o.print(" J_wheel="); o.print(wheel::jWheelKgm2(), 5);
     o.print(" J_wheel_src="); o.print(wheel::jWheelMeasured() ? "meas" : "est"); }
-  o.print(" J_drum="); o.print(DRUM_INERTIA_KGM2, 3);
+  o.print(" J_drum="); o.print(CELL_INERTIA_KGM2, 3);
   o.print(" unc_k="); o.print(UNC_K_REL, 4); o.print(" unc_arm="); o.print(UNC_ARM_REL, 4); o.print(" unc_n="); o.print(UNC_N_REL, 4);
   o.print(" unc_p="); o.print(UNC_P_REL, 4); o.print(" unc_bearing="); o.print(UNC_BEARING_REL, 4);
   o.print(" unc_rad="); o.print(g_r.wheelUsed ? (wheel::jWheelMeasured() ? UNC_WHEEL_REL : UNC_WHEEL_EST_REL) : 0.0f, 4);
@@ -716,7 +718,7 @@ bool writePdf(fs::FS* fsp) {
   snprintf(d.fileRaw, sizeof(d.fileRaw), "%s", g_r.rawFile);
   d.barCold = m.bar; d.barWarm = g_r.barWarm; d.loadKg = m.loadKg; d.loadN = g_r.loadN; d.loadMeasured = !isnan(m.loadMeasKg);
   d.tTireWarm = g_r.tTireWarm; d.tAirStart = m.tempC; d.tAirEnd = m.tempEndC; d.durationMin = static_cast<int>((g_r.endMs - g_r.startMs) / 60000);
-  d.refKmh = g_r.anchorKmh; d.rDrum = rDrum(); d.uDrum = settings::drumCircumferenceM(); d.jDrum = DRUM_INERTIA_KGM2; d.uJRel = UNC_J_REL;
+  d.refKmh = g_r.anchorKmh; d.rDrum = rDrum(); d.uDrum = settings::drumCircumferenceM(); d.jDrum = CELL_INERTIA_KGM2; d.uJRel = UNC_J_REL;
   d.arm = settings::torqueArmM(); d.npc = settings::loadcellNPerCount();
   d.a0 = g_r.a0; d.b0 = g_r.b0; d.a0Old = g_r.a0Old; d.b0Old = g_r.b0Old; d.haveBase = !isnan(g_r.a0);
   d.a1 = settings::wheelA1(); d.b1 = settings::wheelB1(); d.uWheel = settings::wheelCircM(); d.wheelUsed = g_r.wheelUsed;

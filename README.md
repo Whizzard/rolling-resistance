@@ -132,4 +132,6 @@ controller or the phase-short relays of the emergency stop. Read
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Code: MIT, see [LICENSE](LICENSE). Measurement data (`data/`) and test reports (PDF,
+protocol, vmrr.de/logs): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), credit
+"vmrr.de" (2026-11-29).

@@ -3,6 +3,7 @@ extern "C" {
 }
 #include "relaytest.h"
 #include "console.h"
+#include "calc/bifilar.h"
 #include "calib.h"
 #include "autozero.h"
 
@@ -72,6 +73,7 @@ const char* currentError() {
   if (!torque::isResponding())       return "HX711 not responding";
   if (v.tempMotor < MOTOR_TEMP_OPEN_C) return "Motor sensor open";
   if (speedctl::stalledUnderDuty())  return "Drum not turning";
+  if (tirepressure::ambiguous())     return "Several AirSpy: choose one";   // list under the pressure tile
   if (g_noteBad && g_note[0] && millis() - g_noteMs < NOTE_SHOW_MS) return g_note;
   return "";
 }
@@ -124,6 +126,8 @@ void printHelp() {
   Serial.println("#   h<kmh>  add measurement speed          h-<kmh>  remove");
   Serial.println("#   t       tare load cell          (calibration: C..., below)");
   Serial.println("#   l<N>    wheel load              p<bar> tire pressure");
+  Serial.println("#   Q<name> use this AirSpy        Q      AirSpy: the only one in range");
+  Serial.println("#   W|tire|etrto|tube|rim|hub|kg|bifilar mm|mm|n|s   new wheel profile");
   Serial.println("#   d<m>    drum circumference      a<m>   cell arm");
   Serial.println("#   z       reset settings");
   Serial.println("#   e       learn direction (turn the drum by hand); e1 / e-1 directly");
@@ -563,6 +567,31 @@ void handleCommand(const String& cmd) {
   }
   if (cmd[0] == 'G') { fileGet(cmd); return; }
   if (cmd[0] == 'X') { relaytest::start(static_cast<uint8_t>(constrain(cmd.substring(1).toInt(), 1, 20))); return; }
+  if (cmd[0] == 'W') {   // wheel profile over USB, as Setup does it (webui pset, 2026-11-29): creates it,
+    // or changes the one with this combination; J from the bifilar readings (calc/bifilar.h).
+    // W|tire|etrto|tube|rim|hub|mass kg|bifilar spacing mm|length mm|n|time s   (empty = unknown)
+    String f[10]; int k = 0, from = 2;
+    while (k < 10 && cmd.length() > 1 && cmd[1] == '|') {
+      const int to = cmd.indexOf('|', from);
+      f[k++] = cmd.substring(from, to < 0 ? cmd.length() : to); f[k - 1].trim();
+      if (to < 0) break;
+      from = to + 1;
+    }
+    auto num = [&](int i) { return f[i].length() ? f[i].toFloat() : NAN; };
+    const char* why = "W|tire|etrto|tube|rim|hub|kg|bd|bl|n|t";
+    const int i = k >= 5 ? profiles::save(profiles::find(f[0].c_str(), f[2].c_str(), f[3].c_str(), f[4].c_str()),
+                                          f[0].c_str(), f[1].c_str(), f[2].c_str(), f[3].c_str(), f[4].c_str(),
+                                          num(5), num(6), num(7), num(8), num(9),
+                                          calc::bifilarJ(num(5), num(6), num(7), num(8), num(9)), &why) : -1;
+    Serial.printf("# Profile: %s\n", i >= 0 ? "saved" : why);
+    if (i >= 0) note("Profile saved"); else fail(why);
+    return;
+  }
+  if (cmd[0] == 'Q') {   // AirSpy choice (tirepressure.h): Q<name>; "Q" alone = the only one in range
+    if (tirepressure::choose(cmd.c_str() + 1)) note("");   // the AirSpy panel shows the choice
+    else fail("AirSpy name too long");
+    return;
+  }
   if (cmd[0] == 'B') {   // stand revision, free text; "B" alone clears it
     if (settings::setStandRev(cmd.c_str() + 1)) note(cmd.length() > 1 ? "Stand revision set" : "Stand revision cleared");
     else fail("Stand revision too long");

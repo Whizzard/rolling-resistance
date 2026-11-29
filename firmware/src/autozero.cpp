@@ -146,7 +146,7 @@ void service() {
         const float dtS = (g_tLast - g_tFirst) / 1000.0f;
         const float alpha = dtS > 0.2f ? (g_vLast - g_vFirst) / 3.6f / DRUM_RADIUS_M / dtS : 0.0f;   // rad/s² in crawl direction
         const float npc = settings::loadcellNPerCount();
-        g_inertia[g_k] = npc > 0 ? dirOf(g_k) * DRUM_INERTIA_KGM2 * alpha / TORQUE_ARM_M / npc : 0.0f;   // counts
+        g_inertia[g_k] = npc > 0 ? dirOf(g_k) * CELL_INERTIA_KGM2 * alpha / TORQUE_ARM_M / npc : 0.0f;   // counts
       }
       g_mean[g_k] = torque::sampleMean() - g_inertia[g_k]; g_sig[g_k] = torque::sampleSigma(); g_n[g_k] = n;
       g_deg[g_k] = (r - g_rev0) * 360.0f; g_spread[g_k] = g_revHi - g_revLo;

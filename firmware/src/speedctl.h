@@ -37,6 +37,9 @@ void service();
 // Returns false if the request was refused: above V_MAX_KMH, or the drum is
 // still noticeably turning in the opposite direction (then wait for standstill first).
 bool setTargetKmh(float kmh);
+// Context of the hold preset (config.h SPEEDCTL_HOLD_*): 0 manual, 1 baseline (wheel lifted),
+// 2 measurement run. Set by state.cpp when a run starts or ends.
+void setHoldContext(uint8_t ctx);
 
 float targetKmh();     // what is requested
 float rampKmh();       // what the controller is aiming at right now, ramped

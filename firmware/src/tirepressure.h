@@ -9,7 +9,11 @@
 // temperature °C (offset 0, tag byte 6 = 0x22) and battery % (offset 7).
 // Constants in config.h (AIRSPY_*).
 //
-// THERE IS EXACTLY ONE SENSOR AT THE STAND: the first "AIRSPY-*" found is taken.
+// SEVERAL SENSORS (2026-11-29, builder): every "AIRSPY-*" heard goes into a list. With one in
+// range it is taken as before; with several and no choice nothing is connected and ambiguous()
+// warns -- the operator picks one (Q<name>, stored in the NVS, settings::airspyPick()); "Q"
+// alone returns to "the only one in range". Scanning goes on while connected, so a second
+// sensor showing up later is noticed too.
 // Scanning, connecting and subscribing run in a TASK OF THEIR OWN on core 0 -- the
 // NimBLE calls block for up to seconds, and the main loop must send the setpoint to
 // the controller every 150 ms (VESC_ALIVE_MS). Values come across as 32-bit floats,
@@ -43,5 +47,11 @@ uint32_t ageMs();           // age of the last pressure value, UINT32_MAX withou
 float bleBar();             // last AirSpy value whatever its age and any manual entry; NAN if none came
 
 void setManual(float bar);  // manual entry; applies as long as no fresh BLE value is there
+
+bool ambiguous();           // no choice made and more than one sensor in range: warn, offer the list
+const char* pick();         // chosen sensor name, "" = automatic
+bool choose(const char* name);   // "" = automatic; false if too long
+// Sensors in range as JSON array [[name, rssi dBm, age s, connected 0/1], ...]
+void listJson(char* buf, size_t len);
 
 }  // namespace tirepressure

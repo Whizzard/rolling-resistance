@@ -158,10 +158,13 @@ inline void header(Doc& c, const Data& d, const char* title, const char* sub, in
   c.text(kMR, H - 69, p, 7.5f, false, MUT, 'r');
   c.strokeColor(INK); c.lineWidth(1.6f); c.line(kML, H - 80, kMR, H - 80);
 }
+// Data and reports are CC BY 4.0, code MIT (builder, 2026-11-29); printed on every page.
+constexpr const char* kLicense = "Data and report: CC BY 4.0, vmrr.de";
 inline void footer(Doc& c, const std::string& l, const std::string& r) {
   c.strokeColor(RULE); c.lineWidth(0.6f); c.line(kML, 34, kMR, 34);
   c.text(kML, 24, l.c_str(), 6.8f, false, MUT);
   c.text(kMR, 24, r.c_str(), 6.8f, false, MUT, 'r');
+  c.text(kML, 15, kLicense, 6.8f, false, MUT);
 }
 // Table: header at y, rows below; widths with the last one 0 = the rest of w. Returns the bottom.
 inline float table(Doc& c, float x, float y, float w, const char* const* cols, const float* widths, int nc,
