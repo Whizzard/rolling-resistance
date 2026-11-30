@@ -370,7 +370,9 @@ void finishPoint() {
   if (g_plateau + 1 < g_seqN) {
     gotoPlateau(g_plateau + 1);
   } else {
-    if (g_run == RUN_BASELINE) storeBaselineFit("complete");
+    // A0 + B0*w^2 needs two speeds: a one-speed sequence (run at the reference speed only) is no
+    // failure, run.cpp takes its mean as idle loss there (W12). 2026-11-30: was a red fail line.
+    if (g_run == RUN_BASELINE && g_seqN >= 2) storeBaselineFit("complete");
     if (g_wizard) g_wizardDone = true;
     g_run = RUN_NONE; speedctl::setHoldContext(0);
     if (g_coastAtEnd) {

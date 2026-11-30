@@ -39,6 +39,7 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <algorithm>
 #include <vector>
 
 #include "config.h"
@@ -299,10 +300,27 @@ int main(int argc, char** argv) {
       const float v = static_cast<float>(sv / k);
       rs[nr++] = {static_cast<float>(st / k), (static_cast<float>(sm / k) - calc::report::lossAt(d, v)) / d.rDrum};
     };
+    // Reference speed only (run.cpp refOnly, since 2026-11-30): no separate references; the one
+    // block's first, middle and last third are the drift samples, as on the stand.
+    bool hasRef = false; for (auto& r : rows) if (r.kind == "anchor_pre" || r.kind == "anchor_post") hasRef = true;
+    if (!hasRef && d.plN == 1 && std::fabs(d.pl[0].vNom - d.refKmh) < RUN_REF_MATCH_KMH) {
+      std::vector<const decltype(rows)::value_type*> b; for (auto& r : rows) if (r.kind == "measure") b.push_back(&r);
+      std::sort(b.begin(), b.end(), [](auto* x, auto* y) { return x->t < y->t; });
+      const size_t t = b.size() / 3;
+      auto part = [&](size_t i0, size_t i1) {
+        double sm = 0, sv = 0, st = 0; int k = 0;
+        for (size_t i = i0; i < i1; i++) if (b[i]->ok && std::isfinite(b[i]->m)) { sm += b[i]->m; sv += b[i]->v; st += b[i]->t; k++; }
+        if (!k || nr >= 16) return;
+        const float v = static_cast<float>(sv / k);
+        rs[nr++] = {static_cast<float>(st / k), (static_cast<float>(sm / k) - calc::report::lossAt(d, v)) / d.rDrum};
+      };
+      if (t) { part(0, t); part(t, b.size() - t); part(b.size() - t, b.size()); }
+    } else {
     group("anchor_pre", -1);
     { int mx = -1; for (auto& r : rows) if (r.kind == "anchor_mid") mx = std::max(mx, r.plateau); for (int k = 0; k <= mx; k++) group("anchor_mid", k); }
     for (int i = 0; i < d.plN; i++) if (std::fabs(d.pl[i].vNom - d.refKmh) < RUN_REF_MATCH_KMH) group("measure", i);
     group("anchor_post", -1);
+    }
     calc::sortSamples(rs, nr);
     for (int i = 0; i < d.plN; i++) {
       auto& p = d.pl[i]; if (!std::isfinite(p.cCorr)) continue;

@@ -528,7 +528,7 @@ class Run:
             while len(self.warm) < minute:
                 n = len(self.warm) + 1
                 c = crr_true(WARMUP_KMH) * (1 + 0.06 * math.exp(-n / 8)) * random.uniform(0.995, 1.005)
-                self.warm.append([n, round(c * LOAD_N * 8, 1), round(c, 5), 5.0])
+                self.warm.append([n, round(c * LOAD_N * 8, 1), round(c, 5), 5.0, round(c * LOAD_N * R_DRUM, 4), round(13.0 + 0.5 * (1 - math.exp(-n / 4)), 1)])   # min, W, Crr, bar, M, tire degC
             nst = int(_cfg("WARMUP_STABLE_MIN"))
             if self.sub_ms >= warm_ms or (minute >= _cfg("WARMUP_MIN_MS") / 60000 and len(self.warm) >= nst
                                           and max(w[1] for w in self.warm[-nst:]) - min(w[1] for w in self.warm[-nst:]) < _cfg("WARMUP_STABLE_NM") * 8):
@@ -923,7 +923,7 @@ class Run:
         return {
             "step": self.step, "sub": self.sub, "id": self.id, "title": self.subtitle(), "txt": txt,
             "ok": ok, "alt": alt, "redo": redo, "back": back, "subMs": getattr(self, "sub_ms", 0), "warmMs": _cfg("WARMUP_MS"),
-            "wMinMs": _cfg("WARMUP_MIN_MS"), "wStMin": _cfg("WARMUP_STABLE_MIN"), "wStNm": _cfg("WARMUP_STABLE_NM"), "spEndKmh": _cfg("SPINDOWN_MIN_KMH"),
+            "wMinMs": _cfg("WARMUP_MIN_MS"), "wStMin": _cfg("WARMUP_STABLE_MIN"), "wStNm": _cfg("WARMUP_STABLE_NM"), "wTtK": _cfg("WARMUP_TTIRE_K_PER_MIN"), "spEndKmh": _cfg("SPINDOWN_MIN_KMH"),
             "arm": [0.81, 0.16, True] if getattr(S, "arm_stop", False) else [0.97, 0.085, False],
             "lvP": round(self.live_crr() * LOAD_N * 8 * random.uniform(0.98, 1.02), 1) if live else None,
             "lvCrr": round(self.live_crr(), 5) if live else None, "lvM": round(self.live_crr() * LOAD_N * 0.4523, 4) if live else None,

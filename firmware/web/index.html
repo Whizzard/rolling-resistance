@@ -428,6 +428,12 @@ a.link.fbentry svg.bi.big { width: 36px; height: 36px; margin: 0 10px -10px 0; }
 .wiz label.ack { display: block; margin: 12px 0 0; font-weight: 700; text-align: right; }   /* right, above Next (builder 2026-11-29) */
 .wiz label.ack input { width: 20px; height: 20px; margin: 0 8px -4px 0; }
 #runOk:disabled { opacity: .4; cursor: default; }
+/* Pressed, answer pending (2026-11-30): a ring after the label, button locked. */
+.wiz button.busy { opacity: 1 !important; cursor: progress; }
+.wiz button.busy::after { content: ""; display: inline-block; width: .9em; height: .9em; margin-left: .5em;
+  vertical-align: -.12em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: btnspin .8s linear infinite; }
+@keyframes btnspin { to { transform: rotate(360deg); } }
 .wiz .rsteps i.now { background: #2f6f99; } .wiz .rsteps i.bad { background: #c0392b; }
 .wiz .rmeta { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between;
   font-size: 15px; color: #51606d; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
@@ -970,6 +976,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       /* 409 (command too old, also before the first poll) and 503 (queue full)
          were silent until 2026-11-25 -- the button simply did nothing. */
       if (x.status >= 400) {
+        btnIdle();
         localErr = (x.responseText || "").trim() || ("Command rejected (" + x.status + ")");
         localErrUntil = Date.now() + 4000;
       }
@@ -1745,6 +1752,17 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
              PLATEAUS: 10, ANCHOR: 11, STOP: 12, POST: 13, REPORT: 14, ABORT: 99 };
   /* STOP bar: hidden only while the newest state is younger than this and says still. */
   var STOP_STALE_MS = 1500, STOP_TICK_MS = 500;
+  /* Run buttons: the ring shows at most this long without the step changing (2026-11-30). */
+  var BTN_BUSY_MAX_MS = 10000;
+  var busyBtn = null, busySig = "", busyAt = 0, runSig = "";
+  function btnBusy(id) { var b = $(id); if (!b) return; b.classList.add("busy"); b.disabled = true; busyBtn = id; busySig = runSig; busyAt = Date.now(); }
+  function btnIdle() { if (!busyBtn) return; var b = $(busyBtn); if (b) { b.classList.remove("busy"); b.disabled = false; } busyBtn = null; }
+  /* After each run poll: the step or sub-step moved on, or it took too long -> ring off; else keep it locked. */
+  function busyCheck(r) {
+    runSig = (r.step || 0) + "." + (r.sub || 0);
+    if (!busyBtn) return;
+    if (runSig !== busySig || Date.now() - busyAt > BTN_BUSY_MAX_MS) btnIdle(); else $(busyBtn).disabled = true;
+  }
   var RUN_PAGES = [[ST.META, "Create run"], [ST.CHECKS, "System check"], [ST.TARE, "Zero, wheel lifted"],
     [ST.BASE, "No-load + wheel coast-down"], [ST.READY, "Wheel down, load"], [ST.WARMUP, "Warm-up"],
     [ST.PLATEAUS, "Reference + plateaus"], [ST.ANCHOR, "Reference after"], [ST.STOP, "Stop"], [ST.POST, "After-run: zero, no-load"]];
@@ -2426,6 +2444,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (lastJ && (lastJ.pList || []).length > 1 && airCon(lastJ) && airOk !== airCon(lastJ)) { airNeed = true; paintAir(lastJ); return; }
     var now = new Date();
     var local = Math.round((now.getTime() - now.getTimezoneOffset() * 60000) / 1000);
+    btnBusy("runOk");
     cmdSeq([
       "Rmq=" + $("rProf").value,
       "Rmb=" + $("rBar").value.replace(",", "."),
@@ -2535,6 +2554,21 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + (kc ? '<text x="' + (W - R + 4) + '" y="12" style="font-weight:700">Crr</text>' : "")
       + '<text x="' + (W - R) + '" y="' + (H - 5) + '" text-anchor="end">min</text></svg>';
     return '<div class="warmg">' + h + '</div>';
+  }
+  /* The three settle conditions as one line (2026-11-30, builder: "how do I see whether it holds?"),
+     the same test as calc/warmup.h on the last wStMin minute values: time, M span, tire warming. */
+  function warmCrit(r) {
+    var w = r.warm || [], n = r.wStMin || 0, seg = w.slice(-n), i, a = Infinity, b = -Infinity, nanM = false;
+    var mark = function (ok) { return ok === null ? "…" : (ok ? "\u2713" : "\u2717"); };
+    var okT = r.subMs >= r.wMinMs;
+    var c = ["\u2265 " + Math.round(r.wMinMs / 60000) + " min " + mark(okT)];
+    if (n && seg.length >= n) {
+      for (i = 0; i < seg.length; i++) { if (seg[i][4] === null || !isFinite(seg[i][4])) nanM = true; else { a = Math.min(a, seg[i][4]); b = Math.max(b, seg[i][4]); } }
+      c.push("span " + (nanM ? "—" : de(b - a, 3)) + " of " + de(r.wStNm, 3) + " Nm " + mark(!nanM && b - a <= r.wStNm));
+      var t0 = seg[0][5], t1 = seg[seg.length - 1][5];
+      if (t0 !== null && t1 !== null && isFinite(t0) && isFinite(t1)) { var k = (t1 - t0) / (n - 1); c.push("tire " + (k >= 0 ? "+" : "") + de(k, 2) + " of " + de(r.wTtK, 2) + " K/min " + mark(k <= r.wTtK)); }
+    } else c.push("span after " + n + " min " + mark(null));
+    return '<div class="txt">Settled when: ' + c.join(" \u00b7 ") + '</div>';
   }
   /* Wheel spin-down (2026-11-29): wheel km/h from the state, kept in the browser; the fit
      dv/dt = -(a + b v^2) over the trace gives the time to the end of the fit and to rest. */
@@ -2708,7 +2742,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           + '<div class="txt">' + min + ' of ' + Math.round(r.warmMs / 60000) + ' min</div>'
           + '<div class="tiles"><div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">P live</div><div class="val">' + fm(r.lvP, 1) + '<small>W</small></div><div class="sub">' + (live ? 'steady speed' : 'waiting for steady speed') + '</div></div></div>'
           + '<div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">Crr live</div><div class="val">' + fm(r.lvCrr, 5) + '</div><div class="sub">' + (last ? 'minute ' + last[0] + ': ' + fm(last[1], 1) + ' W · ' + fm(last[2], 5) : 'first minute point pending') + '</div></div></div></div>'
-          + warmSvg(r);
+          + warmSvg(r) + warmCrit(r);
       }
       if (s === ST.PLATEAUS || s === ST.ANCHOR || s === ST.STOP || s === ST.REPORT || s === ST.ABORT) {
         /* + W / Crr and bar, °C valve / controller / motor per point (builder 2026-11-30), compact. */
@@ -2812,7 +2846,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     x.timeout = 1500;
     x.onload = function () {
       runBusy = false;
-      try { paintRun(JSON.parse(x.responseText)); }
+      try { var rj = JSON.parse(x.responseText); paintRun(rj); busyCheck(rj); }
       catch (e) { $("runErr").innerHTML = "Display error: " + e; $("runErr").hidden = false; }
     };
     x.onerror = x.ontimeout = function () { runBusy = false; };
@@ -2834,13 +2868,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   $("runOk").onclick = function () {
     if (runStep === ST.META) { runSubmitMeta(); return; }
     if (runStep === ST.REPORT || runStep === ST.ABORT) { send("Rk"); runClose(); tab(true); return; }   /* straight to Manual */
-    if (runStep === ST.CHECKS && runRed) { if (runAck) { runAck = false; send("Rs"); setTimeout(pollRun, 300); } return; }
-    send("Rk"); setTimeout(pollRun, 300);
+    if (runStep === ST.CHECKS && runRed) { if (runAck) { runAck = false; btnBusy("runOk"); send("Rs"); setTimeout(pollRun, 300); } return; }
+    btnBusy("runOk"); send("Rk"); setTimeout(pollRun, 300);
   };
   $("runAlt").onclick  = function () {
-    send("Rs"); setTimeout(pollRun, 300); };
-  $("runRedo").onclick = function () { send("Rn"); setTimeout(pollRun, 300); };
-  $("runBack").onclick = function () { send("Rb"); runShown = null; setTimeout(pollRun, 300); };
+    btnBusy("runAlt"); send("Rs"); setTimeout(pollRun, 300); };
+  $("runRedo").onclick = function () { btnBusy("runRedo"); send("Rn"); setTimeout(pollRun, 300); };
+  $("runBack").onclick = function () { btnBusy("runBack"); send("Rb"); runShown = null; setTimeout(pollRun, 300); };
   $("runX").onclick = function () { send("Rk"); runClose(); tab(true); };
   $("runCancel").onclick = function () { send("Rx"); setTimeout(pollRun, 300); };
   setInterval(pollRun, 500);

@@ -10,6 +10,13 @@ Days with only design or documentation work are left out.
 
 ## 2026-11-30
 
+**The stand runs on its own.** Since today it joins the home WLAN and stays there during runs,
+uploads each finished run with raw data to vmrr.de by itself, and sends a push message to the
+builder's iPhone when it needs a hand. Apart from changing the wheel, lifting and lowering it and
+changing the pressure, a run needs nobody at the stand. First run published this way:
+michelin-blue-flange-44-406-2026-11-30-1237 (commits b04d5fb, 4345a8a, 9dcf160, 0832631;
+[10-firmware](10-firmware.md) §11.8).
+
 **Stand unreachable, reboot loop on upload, a run hung; drift criterion raised.** The stand
 fell off the home WLAN and stayed on its access point while a run window was open; then it
 answered nobody although "connected": internal RAM down to 6 kB free, no buffers for replies.

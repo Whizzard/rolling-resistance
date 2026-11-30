@@ -77,7 +77,7 @@ constexpr uint8_t  WARN_N  = 16;
 // and acknowledged checks (W24) repeat with every Repeat and must not push them out.
 constexpr uint8_t  WARN_KEEP_FOR_END = 6;
 constexpr uint8_t  WARM_N  = WARMUP_MS / 60000 + 1;
-constexpr uint8_t  MEAS_N  = PLATEAU_MAX * RUN_POINTS_PER_PLATEAU;
+constexpr uint8_t  MEAS_N  = PLATEAU_MAX * RUN_POINTS_PER_PLATEAU >= RUN_REF_ONLY_POINTS ? PLATEAU_MAX * RUN_POINTS_PER_PLATEAU : RUN_REF_ONLY_POINTS;
 
 struct Record {
   char     id[RUN_ID_LEN] = "";          // tire + date + time (calc/runid.h), since 2026-11-28
@@ -420,7 +420,18 @@ bool startBaselineSeq(state::PointFn fn) {
   return state::startSequence(state::RUN_BASELINE, g_r.plateaus, g_r.plateauN, RUN_BASELINE_POINTS, false, fn, seqDone);
 }
 
+// Reference speed only (builder 2026-11-30): the one plateau IS the reference. No separate
+// reference before and after; one block of RUN_REF_ONLY_POINTS points, its first and last
+// third take the place of the references (drift samples, anchor comparison).
+bool refOnly() { return g_r.plateauN == 1 && fabsf(g_r.plateaus[0] - g_r.anchorKmh) < RUN_REF_MATCH_KMH; }
+uint8_t thirdN() { return g_r.measN / 3; }
+
 void anchorDrift(float& dNm, bool& have) {
+  if (refOnly()) {
+    uint8_t n0 = 0, n1 = 0; const uint8_t t = thirdN();
+    const float m0 = meanM(g_r.meas, t, n0), m1 = meanM(g_r.meas + g_r.measN - t, t, n1);
+    have = t && n0 && n1; dNm = have ? m1 - m0 : NAN; return;
+  }
   uint8_t n0 = 0, n1 = 0;
   const float m0 = meanM(g_r.anchorPre, g_r.anchorPreN, n0), m1 = meanM(g_r.anchor, g_r.anchorN, n1);
   have = n0 && n1; dNm = have ? m1 - m0 : NAN;
@@ -450,12 +461,13 @@ void seqDone(bool completed) {
       state::stopRun(); sub(3);   // brake, then lower the wheel
       break;
     case S_PLATEAUS:
-      startAnchor();
-      break;
+      if (!refOnly()) { startAnchor(); break; }
+      [[fallthrough]];   // reference speed only: the block was the whole measurement
     case S_ANCHOR: {
       float d; bool have; anchorDrift(d, have);
       if (have && fabsf(d) / rDrum() > RUN_ANCHOR_WARN_N)
-        warn("W04", "Anchor drift %.3f N on F_roll between reference point before and after the plateaus", fabsf(d) / rDrum());
+        warn("W04", refOnly() ? "Anchor drift %.3f N on F_roll between first and last third of the reference block"
+                              : "Anchor drift %.3f N on F_roll between reference point before and after the plateaus", fabsf(d) / rDrum());
       go(S_STOP);
       g_r.stopMs = millis();
       state::stopRun();
@@ -708,11 +720,11 @@ void writeMd(Print& o) {
       pf(o, s.kDrift, 4); o.print(" | "); pf(o, s.cNorm, 5); o.print(" | "); pf(o, s.nuEff, 0); o.println(" |"); }
     o.println();
   }
-  if (g_r.anchorPreN || g_r.anchorN) {
+  if (g_r.anchorPreN || g_r.anchorN || refOnly()) {
     o.print("## Anchor "); o.print(g_r.anchorKmh, 1); o.println(" km/h");
     float d; bool have; anchorDrift(d, have);
     if (have) { o.print("ΔM "); pf(o, d, 4); o.print(" Nm · ΔCrr "); pf(o, crrRaw(d), 5); o.print(" · "); pf(o, fabsf(d) / rDrum(), 3);
-      o.print(" N on F_roll (limit "); o.print(RUN_ANCHOR_WARN_N, 2); o.println(" N), after minus before"); }
+      o.print(" N on F_roll (limit "); o.print(RUN_ANCHOR_WARN_N, 2); o.println(refOnly() ? " N), last minus first third of the block" : " N), after minus before"); }
     else o.println("no valid comparison (reference before or after missing)");
     { calc::RefSample rs[SEQ_MAX + 2]; const int nr = refSamples(rs, SEQ_MAX + 2);
       if (nr >= 2) { o.println(); o.println("| t s | F_roll N | k |"); o.println("|---|---|---|");
@@ -935,7 +947,7 @@ void startWarmup() {
 void startPlateaus() {
   g_r.measN = 0; g_r.anchorPreN = 0; g_r.midN = 0;
   go(S_PLATEAUS);
-  if (!state::startSequence(state::RUN_MEASURE, g_r.seq, g_r.seqN, RUN_POINTS_PER_PLATEAU, false, onMeasPoint, seqDone))
+  if (!state::startSequence(state::RUN_MEASURE, g_r.seq, g_r.seqN, refOnly() ? RUN_REF_ONLY_POINTS : RUN_POINTS_PER_PLATEAU, false, onMeasPoint, seqDone))
     stepStop(logger::lastNote());
 }
 void startAnchor() {
@@ -952,6 +964,7 @@ void startAnchor() {
 void buildSeq() {
   g_r.seqN = 0;
   auto atRef = [](float v) { return fabsf(v - g_r.anchorKmh) < RUN_REF_MATCH_KMH; };
+  if (refOnly()) { g_r.seqPl[0] = 0; g_r.seq[0] = g_r.plateaus[0]; g_r.seqN = 1; return; }
   g_r.seqPl[g_r.seqN] = -1; g_r.seq[g_r.seqN++] = g_r.anchorKmh;
   for (uint8_t i = 0; i < g_r.plateauN && g_r.seqN + 2 <= SEQ_MAX; i++) {
     g_r.seqPl[g_r.seqN] = static_cast<int8_t>(i); g_r.seq[g_r.seqN++] = g_r.plateaus[i];
@@ -975,6 +988,12 @@ int refSamples(calc::RefSample* out, int max) {
     const float v = static_cast<float>(sv / k);
     out[n++] = {static_cast<float>(st / k), (static_cast<float>(sm / k) - lossNm(v)) / rDrum()};
   };
+  if (refOnly()) {   // first, middle and last third of the block
+    const uint8_t t = thirdN();
+    if (t) { group(g_r.meas, t, 0, false); group(g_r.meas + t, g_r.measN - 2 * t, 0, false); group(g_r.meas + g_r.measN - t, t, 0, false); }
+    calc::sortSamples(out, n);
+    return n;
+  }
   group(g_r.anchorPre, g_r.anchorPreN, 0, false);
   for (uint8_t s = 1; s < g_r.seqN; s++) if (g_r.seqPl[s] < 0) group(g_r.mid, g_r.midN, s, true);
   for (uint8_t i = 0; i < g_r.plateauN; i++) if (fabsf(g_r.plateaus[i] - g_r.anchorKmh) < RUN_REF_MATCH_KMH) group(g_r.meas, g_r.measN, i, true);
@@ -1593,7 +1612,7 @@ float etaS() {
   const calc::TimeModel m = calc::timeModel(settings::timing(), settings::timingStart(), RT_SAME_KMH);
   auto since = [](uint32_t ms) { return (millis() - ms) / 1000.0f; };
   auto left = [](float est, float el) { return est > el ? est - el : 0.0f; };
-  const uint8_t ppB = RUN_BASELINE_POINTS, ppM = RUN_POINTS_PER_PLATEAU;
+  const uint8_t ppB = RUN_BASELINE_POINTS, ppM = refOnly() ? RUN_REF_ONLY_POINTS : RUN_POINTS_PER_PLATEAU;
   const float last = g_r.plateauN ? g_r.plateaus[g_r.plateauN - 1] : 0.0f;
   const float lastSeq = g_r.seqN ? g_r.seq[g_r.seqN - 1] : g_r.anchorKmh;
   const float vNow = speedctl::kmh();
@@ -1605,7 +1624,7 @@ float etaS() {
   full[ST_BASE]   = g_r.baseTaken ? 0.0f : m.s[calc::TK_WIZUP] + calc::seqRemainS(m, WIZ_KMH, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
   full[ST_WARM]   = m.s[calc::TK_WARMUP];
   full[ST_MEAS]   = calc::seqRemainS(m, g_r.anchorKmh, g_r.seq, g_r.seqN, ppM, true, 0, NAN);
-  full[ST_ANCHOR] = calc::transS(m, lastSeq, g_r.anchorKmh, true) + ppM * calc::pointS(m, g_r.anchorKmh);
+  full[ST_ANCHOR] = refOnly() ? 0.0f : calc::transS(m, lastSeq, g_r.anchorKmh, true) + ppM * calc::pointS(m, g_r.anchorKmh);
   full[ST_STOP]   = calc::stopS(m, g_r.anchorKmh);
   full[ST_POST]   = RUN_ZERO_AVG_MS / 1000.0f + calc::seqRemainS(m, 0.0f, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
   int st; float cur;
@@ -1778,7 +1797,7 @@ void json(char* buf, size_t len) {
   J(",\"stopped\":%s,\"eta\":", g_r.stopped ? "true" : "false"); { const float e = etaS(); JN(e, 0); }
   J(",\"subMs\":%lu,\"warmMs\":%lu", static_cast<unsigned long>(inSubMs()), static_cast<unsigned long>(WARMUP_MS));
   // settle test of the warm-up for the graph (2026-11-29)
-  J(",\"wMinMs\":%lu,\"wStMin\":%u,\"wStNm\":", static_cast<unsigned long>(WARMUP_MIN_MS), static_cast<unsigned>(WARMUP_STABLE_MIN)); JN(WARMUP_STABLE_NM, 3);
+  J(",\"wMinMs\":%lu,\"wStMin\":%u,\"wStNm\":", static_cast<unsigned long>(WARMUP_MIN_MS), static_cast<unsigned>(WARMUP_STABLE_MIN)); JN(WARMUP_STABLE_NM, 3); J(",\"wTtK\":"); JN(WARMUP_TTIRE_K_PER_MIN, 2);
   J(",\"spEndKmh\":"); JN(SPINDOWN_MIN_KMH, 1);   // wheel spin-down ends below this (graph, ETA)
   { const live::Arm a = live::arm(); J(",\"arm\":["); JN(a.ratio, 3); J(","); JN(a.sdNm, 3); J(",%s]", g_r.armBad ? "true" : "false"); }
   { LiveVals lv; const bool ok = g_live && g_live(lv);   // live values for the display, NAN while not steady
@@ -1853,7 +1872,8 @@ void json(char* buf, size_t len) {
   for (uint8_t k = 0; g_r.postN && k < g_r.plateauN; k++) { const Drift d = drift(k); J("%s[", k ? "," : ""); JN(g_r.plateaus[k], 1); J(","); JN(d.post, 4); J(",");
     JN(isnan(d.n) ? NAN : fabsf(d.n), 3); J("]"); }
   J("],\"warm\":[");
-  for (uint8_t i = 0; i < g_r.warmN; i++) { J("%s[%u,", i ? "," : "", g_r.warm[i].min); JN(g_r.warm[i].p, 1); J(","); JN(g_r.warm[i].crr, 5); J(","); JN(g_r.warm[i].bar, 2); J("]"); }
+  for (uint8_t i = 0; i < g_r.warmN; i++) { J("%s[%u,", i ? "," : "", g_r.warm[i].min); JN(g_r.warm[i].p, 1); J(","); JN(g_r.warm[i].crr, 5); J(","); JN(g_r.warm[i].bar, 2);
+    J(","); JN(g_r.warm[i].m, 4); J(","); JN(g_r.warm[i].tTire, 1); J("]"); }   // + M, tire temperature for the settle line (2026-11-30)
   J("],\"anchorPre\":[");
   for (uint8_t i = 0; i < g_r.anchorPreN; i++) { J("%s", i ? "," : ""); jpoint(buf, len, p, g_r.anchorPre[i], true); }
   J("],\"mid\":[");

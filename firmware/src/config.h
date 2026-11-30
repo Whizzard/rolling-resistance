@@ -677,6 +677,7 @@ constexpr uint32_t RELAY_RELEASE_STILL_MS = 1000;   // [est] this long at stands
 // coasting. Nothing in between.
 
 // GUIDED MEASUREMENT RUN (run.h, docs/11-review.md §2 and §3).
+constexpr uint8_t  RUN_REF_ONLY_POINTS = 9;   // [spec] reference speed only: one block instead of reference + plateau + reference (3 x 3), thirds for the drift (2026-11-30)
 constexpr uint8_t  RUN_POINTS_PER_PLATEAU = 3;    // [spec] R4: scatter per plateau from three points of AVG_REVS_PER_POINT each
 // STOP of the load cell (docs/08-stand.md §7.5): the arm is pressed by hand against the
 // stop; the peak must lie ABOVE full scale (otherwise the stop limits within the

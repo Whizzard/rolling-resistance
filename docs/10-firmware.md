@@ -390,6 +390,9 @@ carried over to another combination.
   (default only the reference speed `WARMUP_KMH` = 28.8 km/h since 2026-11-30, the others optional;
   all if no Setup speed is the reference; never none; meta key `Rmv=<bitmask>`). Pre-run idle loss, plateaus and
   post-run use the same list, so the pre/post comparison stays index for index.
+- **Reference speed only (since 2026-11-30):** if the run measures 28.8 km/h alone, there are no
+  separate reference points; one block of `RUN_REF_ONLY_POINTS` points, its thirds serve as
+  drift samples and anchor comparison (also in `tools/report_pdf --uniform`).
 - **Test-wheel phantom pulses (since 2026-11-26):** an edge after less than
   `WHEEL_ECHO_PCT` of the last wheel interval is rejected (bit 7 in the raw log), and a
   spin-down fit is rejected if its residual exceeds `SPINDOWN_RESID_MAX_RADS`; a fit with
