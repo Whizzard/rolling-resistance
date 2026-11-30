@@ -2182,10 +2182,9 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `UPLOAD_CHUNK` | 4096 bytes | est. One SD read; the SD lock is held for one chunk only, the raw log's writer needs it |
 | `UPLOAD_MAX_FILES` | 12 | est. Files per run directory that are sent |
 | `UPLOAD_STACK` | 16384 bytes | est. Upload task stack; the TLS handshake needs about 8 KB |
-| `NTFY_HOST`, `NTFY_PORT` | `ntfy.sh`, 443 | Push messages to the phone (`notify.h`, 2026-11-30); chain ends in ISRG Root X2 of `upload_ca.h`. The topic `NTFY_TOPIC` is in `secrets.h`: its name is the only access control |
+| `NTFY_HOST`, `NTFY_PORT` | `ntfy.sh`, 80 | Push messages to the phone (`notify.h`, 2026-11-30). Plain HTTP: with WLAN and BLE running only about 6 KB of internal RAM are free, a TLS session needs about 40 KB. The topic `NTFY_TOPIC` is in `secrets.h`: its name is the only access control |
 | `NOTIFY_TIMEOUT_MS` | 10000 ms | est. Connect and answer |
-| `NOTIFY_STACK` | 12288 bytes | est. Task stack; TLS handshake about 8 KB |
-| `NOTIFY_MIN_HEAP` | 60000 bytes | est. Free heap needed for a TLS session, otherwise the message is dropped |
+| `NOTIFY_STACK` | 4096 bytes | est. Task stack |
 | `NOTIFY_QUEUE_N` | 6 | est. Messages waiting; more are dropped |
 | `NOTIFY_TITLE_LEN`, `NOTIFY_TEXT_LEN` | 48, 200 | Buffers incl. the zero |
 | `UPLOAD_MAX_BYTES` | 64 MiB | est. Largest file the server takes; `tools/vmrr_api` reads it from `config.h`, nginx has no limit of its own |

@@ -1,12 +1,11 @@
 #include "notify.h"
 
-#include <WiFiClientSecure.h>
+#include <WiFiClient.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
 
 #include "config.h"
-#include "upload_ca.h"
 #include "net.h"
 #include "calc/json.h"
 
@@ -18,7 +17,6 @@ QueueHandle_t g_q = nullptr;
 
 void post(const Msg& m) {
   if (!net::online()) { Serial.printf("# Notify: offline, dropped \"%s\"\n", m.title); return; }
-  if (ESP.getFreeHeap() < NOTIFY_MIN_HEAP) { Serial.println("# Notify: heap low, dropped"); return; }
   static char body[NOTIFY_TEXT_LEN * 2 + NOTIFY_TITLE_LEN * 2 + 160];
   char topic[2 * sizeof(NTFY_TOPIC) + 4], title[2 * NOTIFY_TITLE_LEN + 4], text[2 * NOTIFY_TEXT_LEN + 4], tag[64];
   calc::jsonStr(topic, sizeof(topic), NTFY_TOPIC);
@@ -28,10 +26,8 @@ void post(const Msg& m) {
   const int n = snprintf(body, sizeof(body), "{\"topic\":%s,\"title\":%s,\"message\":%s,\"priority\":%u,\"tags\":[%s]}",
                          topic, title, text, static_cast<unsigned>(m.prio), m.tag[0] ? tag : "");
   if (n <= 0 || static_cast<size_t>(n) >= sizeof(body)) return;
-  WiFiClientSecure c;
-  c.setCACert(UPLOAD_CA_PEM);
+  WiFiClient c;
   c.setTimeout(NOTIFY_TIMEOUT_MS / 1000);
-  c.setHandshakeTimeout(NOTIFY_TIMEOUT_MS / 1000);
   if (!c.connect(NTFY_HOST, NTFY_PORT)) { Serial.println("# Notify: no connection"); return; }
   c.printf("POST / HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n", NTFY_HOST, n);
   c.write(reinterpret_cast<const uint8_t*>(body), n);

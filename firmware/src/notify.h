@@ -10,7 +10,10 @@
 // (net::online()); on the access point there is no internet and messages are dropped.
 //
 // send() only copies into a queue and never blocks; a task on core 0 (like the web server and
-// the upload) does the TLS. ntfy.sh chains to ISRG Root X2, pinned in upload_ca.h.
+// the upload) sends. Plain HTTP, not HTTPS: a TLS session needs about 40 KB of internal RAM
+// (mbedTLS allocates internally in this Arduino core), and with WLAN and BLE running only about
+// 6 KB were free (stand, 2026-11-30). In clear text the topic and the message can be read on the
+// way; acceptable for run notes, the topic is not a credential for anything else.
 //
 #include <Arduino.h>
 
