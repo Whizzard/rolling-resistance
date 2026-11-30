@@ -1,6 +1,8 @@
 #include "upload.h"
 
 #include <WiFiClientSecure.h>
+#include <esp_heap_caps.h>
+#include <mbedtls/platform.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -148,7 +150,9 @@ void uploadRun(storage::Media m, const char* id) {
   c.setTimeout(UPLOAD_TIMEOUT_MS / 1000);
   c.setHandshakeTimeout(UPLOAD_TIMEOUT_MS / 1000);
   if (!c.connect(UPLOAD_HOST, UPLOAD_PORT)) {
-    char e[MSG_LEN]; snprintf(e, sizeof(e), "No connection to server (heap %u)", static_cast<unsigned>(ESP.getFreeHeap())); setErr(e); return; }
+    char t[48] = ""; c.lastError(t, sizeof(t));   // the mbedTLS reason; heap: free / largest block
+    char e[MSG_LEN]; snprintf(e, sizeof(e), "No connection: %.30s (%u/%u)", t, static_cast<unsigned>(ESP.getFreeHeap() / 1024), static_cast<unsigned>(ESP.getMaxAllocHeap() / 1024));
+    Serial.printf("# Upload: connect failed: %s\n", t); setErr(e); return; }
   bool known = false;
   for (uint8_t i = 0; i < nf && !known; i++) {
     const int r = sendFile(c, *f, m, id, names[i]);
@@ -193,9 +197,18 @@ void task(void*) {
   }
 }
 
+// mbedTLS of this Arduino core allocates internally only; its 16 KB record buffers did not fit
+// (stand 2026-11-30: 64 KB internal free, largest block 13 KB, "SSL - Memory allocation
+// failed"). Into the PSRAM instead, internal only as a fallback.
+void* tlsCalloc(size_t n, size_t size) {
+  void* p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+
 }  // namespace
 
 void begin() {
+  mbedtls_platform_set_calloc_free(tlsCalloc, heap_caps_free);   // also for notify.h, should it use TLS again
   if (!UPLOAD_TOKEN[0]) { Serial.println("# Upload: no token in secrets.h, off"); return; }
   xTaskCreatePinnedToCore(task, "upload", UPLOAD_STACK, nullptr, 1, nullptr, 0);
 }

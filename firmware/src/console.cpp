@@ -147,7 +147,7 @@ void printHelp() {
   Serial.println("#   C0 / Cm<kg> / Cz / Ce / Ca / Cx  calibration: zero, load with mass, zero, evaluate, accept, cancel");
   Serial.println("#   X<n>    relay pulse test at standstill: n drop/pull-in cycles, edges and load cell per cycle");
   Serial.println("#   B<text> stand revision (free text into every protocol), B alone clears");
-  Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now, Nt test push message");
+  Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now, Nq<id> queue a run again, Nt test push message");
   Serial.println("#   n<A0> <B0>  set baseline model (m0 fits it itself)");
   Serial.println("#   w<A1> <B1>  set wheel loss model   y<kg>  wheel mass");
   Serial.printf("#   Y<kgm2>  J_wheel MEASURED (bifilar pendulum), Y0 clears -> estimate %.2f m r^2\n", WHEEL_J_FACTOR);
@@ -600,6 +600,10 @@ void handleCommand(const String& cmd) {
   }
   if (cmd[0] == 'N') {   // network (net.h): N0 autark, N1 home WLAN; Nu upload now (upload.h)
     if (cmd == "Nu") { upload::retryNow(); note(""); return; }
+    if (cmd.startsWith("Nq")) {   // queue a run on the SD for the upload again (test; the server answers 409 if it has it)
+      char dir[96]; snprintf(dir, sizeof(dir), "%s/%s", storage::ROOT_DIR, cmd.c_str() + 2);
+      if (cmd.length() < 3 || !storage::fs(storage::SD_CARD) || !storage::fs(storage::SD_CARD)->exists(dir)) { fail("No such run on the SD"); return; }
+      upload::queue(dir, storage::SD_CARD); upload::retryNow(); note(""); return; }
     if (cmd == "Nt") { if (!notify::on()) { fail("No NTFY_TOPIC"); return; }   // test push message (notify.h)
                        notify::send(notify::NORMAL, "test_tube", "Stand", "Test"); note(""); return; }
     const char* why = "";

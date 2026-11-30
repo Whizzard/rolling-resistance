@@ -14,6 +14,8 @@
 // (mbedTLS allocates internally in this Arduino core), and with WLAN and BLE running only about
 // 6 KB were free (stand, 2026-11-30). In clear text the topic and the message can be read on the
 // way; acceptable for run notes, the topic is not a credential for anything else.
+// Since upload.cpp routes mbedTLS into the PSRAM (same day) HTTPS might fit again; not tried
+// with BLE on.
 //
 #include <Arduino.h>
 
