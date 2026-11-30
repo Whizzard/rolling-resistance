@@ -1754,6 +1754,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   var STOP_STALE_MS = 1500, STOP_TICK_MS = 500;
   /* Run buttons: the ring shows at most this long without the step changing (2026-11-30). */
   var BTN_BUSY_MAX_MS = 10000;
+  /* Run poll: a request older than this counts as lost and is replaced. */
+  var RUN_POLL_STUCK_MS = 5000, runBusyAt = 0, runXhr = null;
   var busyBtn = null, busySig = "", busyAt = 0, runSig = "";
   function btnBusy(id) { var b = $(id); if (!b) return; b.classList.add("busy"); b.disabled = true; busyBtn = id; busySig = runSig; busyAt = Date.now(); }
   function btnIdle() { if (!busyBtn) return; var b = $(busyBtn); if (b) { b.classList.remove("busy"); b.disabled = false; } busyBtn = null; }
@@ -2839,9 +2841,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   var runAbortStep = 0, runFitKey = "", runRows = 0;
   function pollRun() {
-    if (!runOpen || runBusy) return;
-    runBusy = true;
-    var x = new XMLHttpRequest();
+    if (!runOpen) return;
+    /* A request that never ends (iPad, iOS 12: one in flight while the stand rebooted fired
+       neither onload nor ontimeout, 2026-11-30) must not stop the polling for good. */
+    if (runBusy && Date.now() - runBusyAt < RUN_POLL_STUCK_MS) return;
+    if (runBusy && runXhr) { try { runXhr.abort(); } catch (e) {} }
+    runBusy = true; runBusyAt = Date.now();
+    var x = new XMLHttpRequest(); runXhr = x;
     x.open("GET", "/api/run", true);
     x.timeout = 1500;
     x.onload = function () {

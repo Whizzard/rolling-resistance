@@ -2,6 +2,7 @@
 #include "config.h"
 #include "settings.h"
 #include "calc/json.h"
+#include "evlog.h"
 #include <NimBLEDevice.h>
 
 namespace tirepressure {
@@ -19,6 +20,19 @@ char              g_name[AIRSPY_NAME_LEN + 1] = "";
 // another one needs a choice (never switch by itself, builder 2026-11-29).
 char              g_auto[AIRSPY_NAME_LEN + 1] = "";
 volatile bool     g_rescan = false;    // rescan(): set by the main loop, done by the BLE task
+volatile bool     g_resetReq = false;  // a clean BLE restart is due (stale client, failed attempts)
+uint8_t           g_fails = 0;         // failed connection attempts in a row
+volatile uint32_t g_discN = 0;         // disconnect callbacks so far (bleDown waits for the next one)
+uint32_t          g_connMs = 0;        // millis() of the last subscribe: silence counts from here at the earliest
+const char*       g_lastWhy = "";      // last reason an attempt ended early, logged once per change
+
+// Every way an attempt can end early leaves one event line (2026-11-30: two silent returns kept
+// the sensor away with nothing in the log); the same reason again only counts.
+bool attemptFailed(const char* why) {
+  if (strcmp(why, g_lastWhy) != 0) { g_lastWhy = why; evlog::add("airspy %s", why); }
+  if (++g_fails >= AIRSPY_RESET_AFTER_FAILS) g_resetReq = true;
+  return false;
+}
 
 float g_manualBar = NAN;
 
@@ -78,8 +92,10 @@ ScanCB g_scanCB;
 class ClientCB : public NimBLEClientCallbacks {
   void onDisconnect(NimBLEClient*, int reason) override {
     g_connected = false;
+    g_discN++;
     g_ringFill = g_ringPos = 0;    // never average across a gap
-    Serial.print("# AirSpy: connection lost, reason "); Serial.println(reason);
+    g_resetReq = true;             // start clean (2026-11-30): no half-dead client left behind
+    evlog::add("airspy lost reason=%d", reason);
   }
 };
 ClientCB g_clientCB;
@@ -103,19 +119,22 @@ void startScan() {
 // its own task.
 bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
   if (!g_client) {
-    g_client = NimBLEDevice::createClient();
-    if (!g_client) return false;
+    g_client = NimBLEDevice::getDisconnectedClient();   // one left over from before a restart
+    if (!g_client) g_client = NimBLEDevice::createClient();
+    if (!g_client) return attemptFailed("no client (NimBLE)");
     g_client->setClientCallbacks(&g_clientCB, false);
     g_client->setConnectTimeout(AIRSPY_CONNECT_TIMEOUT_MS);
   }
-  if (g_client->isConnected()) return true;
+  // The client still thinks it is connected while we are not (2026-11-30: after a tire change
+  // the sensor never came back; this returned true without a word, for good): restart BLE.
+  if (g_client->isConnected()) { g_resetReq = true; return attemptFailed("stale client, BLE restart"); }
   NimBLEDevice::getScan()->stop();
-  Serial.print("# AirSpy: connecting to "); Serial.println(nm);
-  if (!g_client->connect(addr, true)) { Serial.println("# AirSpy: connection failed"); return false; }
+  if (!g_fails) evlog::add("airspy connecting %s", nm);   // retries are counted, not logged
+  if (!g_client->connect(addr, true)) return attemptFailed("connect failed");
   NimBLERemoteService* svc = g_client->getService(NimBLEUUID(AIRSPY_SVC_UUID16));
   NimBLERemoteCharacteristic* chr = svc ? svc->getCharacteristic(NimBLEUUID(AIRSPY_CHR_UUID16)) : nullptr;
   if (!chr || !chr->canNotify() || !chr->subscribe(true, onNotify)) {
-    Serial.println("# AirSpy: cannot subscribe to 0xFFF4");
+    attemptFailed("cannot subscribe to 0xFFF4");
     g_client->disconnect();
     return false;
   }
@@ -125,8 +144,8 @@ bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
   if (strcmp(g_name, nm) != 0) { g_bleLastMs = 0; g_bleBar = g_bleTemp = g_bleBatt = NAN; }
   snprintf(g_name, sizeof(g_name), "%s", nm);
   if (!settings::airspyPick()[0]) snprintf(g_auto, sizeof(g_auto), "%s", nm);
-  g_connected = true;
-  Serial.print("# AirSpy: "); Serial.print(g_name); Serial.println(" subscribed (0xFFF4, 2 Hz)");
+  g_connected = true; g_fails = 0; g_lastWhy = ""; g_connMs = millis();
+  evlog::add("airspy %s subscribed", g_name);
   return true;
 }
 
@@ -140,12 +159,24 @@ void bleUp() {
 }
 
 // BLE off for the upload: drop the connection, then deinit host and controller (frees their RAM).
+// The client must be disconnected AND deleted before deinit: CONFIG_BT_NIMBLE_MAX_CONNECTIONS is 1,
+// and a client deinit finds still DISCONNECTING keeps that one slot for good -- no client could be
+// created any more until a power cycle (found 2026-11-30: "no client (NimBLE)" after every
+// rescan and after every upload pause).
 void bleDown() {
   NimBLEDevice::getScan()->stop();
-  if (g_client && g_client->isConnected()) g_client->disconnect();
+  if (g_client) {
+    if (g_client->isConnected()) {
+      const uint32_t n0 = g_discN, t0 = millis();
+      g_client->disconnect();
+      while (g_discN == n0 && millis() - t0 < AIRSPY_CONNECT_TIMEOUT_MS) vTaskDelay(pdMS_TO_TICKS(AIRSPY_POLL_MS / 10));
+      if (g_discN == n0) evlog::add("airspy disconnect not confirmed");
+    }
+    if (!NimBLEDevice::deleteClient(g_client)) evlog::add("airspy client not deleted");
+    g_client = nullptr;
+  }
   g_connected = false;
-  NimBLEDevice::deinit(true);   // also deletes the client
-  g_client = nullptr;
+  NimBLEDevice::deinit(true);
   Serial.printf("# AirSpy: paused, internal heap %u free\n", static_cast<unsigned>(ESP.getFreeHeap()));
 }
 
@@ -154,10 +185,21 @@ void bleTask(void*) {
   uint32_t nextTry = 0;
   for (;;) {
     if (g_pauseReq != g_paused) {
-      if (g_pauseReq) bleDown(); else { bleUp(); Serial.println("# AirSpy: resumed"); }
+      if (g_pauseReq) bleDown(); else { bleUp(); g_resetReq = false; Serial.println("# AirSpy: resumed"); }   // fresh already
       g_paused = g_pauseReq;
     }
     if (g_paused) { vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS)); continue; }
+    // Clean restart: BLE host and controller down and up, a new client (builder 2026-11-30:
+    // "restart cleanly on a lost connection"). Also what rescan() does.
+    if (g_resetReq) {
+      g_resetReq = false; g_fails = 0;
+      bleDown(); bleUp();
+      g_resetReq = false;   // the disconnect callback of this very restart must not ask for another
+      evlog::add("airspy BLE restarted, heap %u", static_cast<unsigned>(ESP.getFreeHeap()));
+      nextTry = 0;
+      vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS));
+      continue;
+    }
     char pk[AIRSPY_NAME_LEN + 1];
     snprintf(pk, sizeof(pk), "%s", settings::airspyPick());
     const bool released = strcmp(pk, AIRSPY_RELEASED) == 0;
@@ -166,8 +208,8 @@ void bleTask(void*) {
       portENTER_CRITICAL(&g_mux);
       for (Seen& e : g_list) if (!(g_connected && strcmp(e.name, g_name) == 0)) e = Seen{};
       portEXIT_CRITICAL(&g_mux);
-      NimBLEDevice::getScan()->stop();
-      Serial.println("# AirSpy: rescan");
+      g_resetReq = true;   // since 2026-11-30 a full BLE restart, not only a fresh list
+      evlog::add("airspy rescan");
     }
     if (g_connected) {
       // A different sensor was chosen, or released: drop this one; the next pass connects the
@@ -181,9 +223,12 @@ void bleTask(void*) {
       }
       startScan();   // keep listening: a second sensor showing up is reported (ambiguous())
       // Connected but silent: the sensor is asleep or the connection is dead.
-      if (g_bleLastMs && millis() - g_bleLastMs > AIRSPY_MUTE_MS && g_client && g_client->isConnected()) {
-        Serial.println("# AirSpy: silent, disconnecting");
-        g_client->disconnect();
+      // Silence counts from the subscribe at the earliest: the last value may be from the connection
+      // before (2026-11-30: a fresh connection was dropped at once as "silent").
+      const uint32_t heard = (g_bleLastMs && g_bleLastMs - g_connMs < 0x80000000UL) ? g_bleLastMs : g_connMs;
+      if (millis() - heard > AIRSPY_MUTE_MS && g_client && g_client->isConnected()) {
+        evlog::add("airspy silent, BLE restart");
+        g_resetReq = true;
       }
       vTaskDelay(pdMS_TO_TICKS(AIRSPY_POLL_MS));
       continue;
@@ -222,6 +267,7 @@ void bleTask(void*) {
 
 void pause(bool on) { g_pauseReq = on; }
 bool paused() { return g_paused; }
+bool pauseRequested() { return g_pauseReq; }
 
 void begin() {
   // Core 0, below the network task; the main loop runs on core 1.

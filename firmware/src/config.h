@@ -1335,6 +1335,7 @@ constexpr uint32_t AIRSPY_CONNECT_TIMEOUT_MS = 5000;
 constexpr uint32_t AIRSPY_MUTE_MS       = 6 * AIRSPY_STALE_MS;  // [est] connected, but silent this long -> disconnect and search again
 constexpr uint32_t AIRSPY_SEEN_MS       = 3000;   // [est] only connect if the sensor was heard this recently
 constexpr uint32_t AIRSPY_RETRY_MS      = 2000;   // [est] pause after a failed connection attempt
+constexpr uint8_t  AIRSPY_RESET_AFTER_FAILS = 3;  // [est] failed attempts in a row before a clean BLE restart (2026-11-30)
 constexpr uint32_t AIRSPY_POLL_MS       = 500;    // [est] cycle of the BLE task in the connected state
 constexpr uint32_t AIRSPY_TASK_MS       = 200;    // [est] cycle of the BLE task while searching
 constexpr uint32_t AIRSPY_STACK         = 6144;   // [est] BLE task stack

@@ -627,6 +627,7 @@ controller every 150 ms).
 | `AIRSPY_MUTE_MS` | 6 · `AIRSPY_STALE_MS` = 60000 | est | Connected but silent this long: disconnect and scan again (the sensor sleeps, the link is dead). |
 | `AIRSPY_SEEN_MS` | 3000 | est | Connect only if the sensor was heard this recently; then it answers at once. |
 | `AIRSPY_RETRY_MS` | 2000 | est | Pause after a failed connection attempt. |
+| `AIRSPY_RESET_AFTER_FAILS` | 3 | est | Failed connection attempts in a row before a clean BLE restart (host and controller down and up, new client). A lost connection, a silent sensor, a stale client and Rescan restart at once. Since 2026-11-30: after a tire change the AirSpy never came back. |
 | `AIRSPY_POLL_MS` | 500 | est | Period of the BLE task while connected. |
 | `AIRSPY_TASK_MS` | 200 | est | Period of the BLE task while searching. |
 | `AIRSPY_STACK` | 6144 | est | BLE task stack, bytes. |

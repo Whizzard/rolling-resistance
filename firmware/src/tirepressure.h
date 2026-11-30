@@ -66,6 +66,7 @@ void rescan();
 // boot. Only outside a run -- the upload runs only then.
 void pause(bool on);
 bool paused();
+bool pauseRequested();   // what was last asked for (paused() lags while BLE goes down or up)
 // Sensors in range as JSON array [[name, rssi dBm, age s, connected 0/1], ...]
 void listJson(char* buf, size_t len);
 
