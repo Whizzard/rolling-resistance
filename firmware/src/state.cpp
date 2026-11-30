@@ -38,6 +38,7 @@ calc::RunTimes g_times;
 uint32_t g_transMs = 0;          // plateau change: since when, and from which speed
 float    g_transFrom = NAN;
 uint32_t g_pointMs = 0;          // begin of the current point
+const char* g_stopWhy = nullptr; // why the state machine stopped a sequence by itself (stopWhy())
 Phase    g_obsPhase = IDLE; uint32_t g_obsMs = 0; float g_obsKmh = 0;   // phase observer
 bool     g_coastBraked = false;   // COAST entered by stopRun (brake), not by coastRun (free coasting)
 // "event <name> key=value ..." to the console and as a note into the raw log. Not through
@@ -468,14 +469,27 @@ void service() {
       break;
     }
 
-    case POINT:
+    case POINT: {
       g_rs.tick();
       if (indexSeen) {
         g_rs.rev();
         g_revs++;
-        if (g_revs >= AVG_REVS_PER_POINT) finishPoint();
+        if (g_revs >= AVG_REVS_PER_POINT) { finishPoint(); break; }
+      }
+      // A point that never ends (2026-11-30: no revolutions counted, the run hung): stop with
+      // the reason instead of waiting for ever. Expected time from the plateau speed.
+      const float vMs = g_seq[g_plateau] / 3.6f;
+      const float expS = vMs > 0.0f ? AVG_REVS_PER_POINT * settings::drumCircumferenceM() / vMs : 0.0f;
+      if (expS > 0.0f && millis() - g_pointMs > static_cast<uint32_t>(expS * POINT_TIMEOUT_FACTOR * 1000.0f) + POINT_TIMEOUT_MARGIN_MS) {
+        static char why[80];
+        snprintf(why, sizeof(why), "Point timed out: %u of %u revolutions in %lu s", static_cast<unsigned>(g_revs),
+                 static_cast<unsigned>(AVG_REVS_PER_POINT), static_cast<unsigned long>((millis() - g_pointMs) / 1000));
+        logger::fail(why);
+        g_stopWhy = why;
+        stopRun();
       }
       break;
+    }
 
     case HOLD:
       break;   // driving, shutdown criteria run above
@@ -673,6 +687,8 @@ void startTare() {
   torque::tareBegin();
   g_phase = TARE;
 }
+
+const char* stopWhy() { const char* w = g_stopWhy; g_stopWhy = nullptr; return w; }
 
 void stopRun() {
   speedctl::stop();

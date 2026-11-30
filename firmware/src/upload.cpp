@@ -1,4 +1,5 @@
 #include "upload.h"
+#include "evlog.h"
 
 #include <WiFiClientSecure.h>
 #include <esp_heap_caps.h>
@@ -28,7 +29,7 @@ volatile uint32_t g_retryAt = 0;    // millis() before which no new attempt star
 char g_last[RUN_ID_LEN] = "";               // id of the last run published
 char g_err[MSG_LEN]  = "";               // why the last attempt failed, "" = fine
 
-void setErr(const char* e) { snprintf(g_err, sizeof(g_err), "%s", e); Serial.print("# Upload: "); Serial.println(e); }
+void setErr(const char* e) { snprintf(g_err, sizeof(g_err), "%s", e); evlog::add("upload %s", e); }
 
 // No measurement may suffer: checked before every chunk.
 bool mayRun() {
@@ -144,7 +145,7 @@ void uploadRun(storage::Media m, const char* id) {
       if (!e.isDirectory() && strcmp(e.name(), UPLOAD_MARK) != 0 && strlen(e.name()) < sizeof(names[0]))
         snprintf(names[nf++], sizeof(names[0]), "%s", e.name());
   }
-  Serial.printf("# Upload: %s, %u files\n", id, static_cast<unsigned>(nf));
+  evlog::add("upload start %s files=%u", id, static_cast<unsigned>(nf));
   WiFiClientSecure c;
   c.setCACert(UPLOAD_CA_PEM);
   c.setTimeout(UPLOAD_TIMEOUT_MS / 1000);
@@ -152,7 +153,8 @@ void uploadRun(storage::Media m, const char* id) {
   if (!c.connect(UPLOAD_HOST, UPLOAD_PORT)) {
     char t[48] = ""; c.lastError(t, sizeof(t));   // the mbedTLS reason; heap: free / largest block
     char e[MSG_LEN]; snprintf(e, sizeof(e), "No connection: %.30s (%u/%u)", t, static_cast<unsigned>(ESP.getFreeHeap() / 1024), static_cast<unsigned>(ESP.getMaxAllocHeap() / 1024));
-    Serial.printf("# Upload: connect failed: %s\n", t); setErr(e); return; }
+    evlog::add("upload connect failed: %s", t); net::internet(false); setErr(e); return; }
+  net::internet(true);
   bool known = false;
   for (uint8_t i = 0; i < nf && !known; i++) {
     const int r = sendFile(c, *f, m, id, names[i]);
@@ -165,10 +167,10 @@ void uploadRun(storage::Media m, const char* id) {
     const int code = readResponse(c, body, sizeof(body));
     if (code == 409) known = true;
     else if (code / 100 != 2) { char e[MSG_LEN]; snprintf(e, sizeof(e), "Server %d %.40s", code, body); setErr(e); c.stop(); return; }
-    else { Serial.print("# Upload: published "); Serial.println(body); }
+    else evlog::add("upload published %s", body);
   }
   c.stop();
-  if (known) Serial.printf("# Upload: %s is already on the server\n", id);
+  if (known) evlog::add("upload %s already on the server", id);
   clearMark(*f, m, id);
   snprintf(g_last, sizeof(g_last), "%s", id);
   g_err[0] = '\0';
@@ -210,7 +212,7 @@ void* tlsCalloc(size_t n, size_t size) {
 void begin() {
   mbedtls_platform_set_calloc_free(tlsCalloc, heap_caps_free);   // also for notify.h, should it use TLS again
   if (!UPLOAD_TOKEN[0]) { Serial.println("# Upload: no token in secrets.h, off"); return; }
-  xTaskCreatePinnedToCore(task, "upload", UPLOAD_STACK, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(task, "upload", UPLOAD_STACK, nullptr, UPLOAD_TASK_PRIO, nullptr, 0);
 }
 
 void queue(const char* dir, storage::Media m) {

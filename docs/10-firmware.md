@@ -87,8 +87,8 @@ once more; it replaces nothing and nothing depends on it.
 
 | | P | Requirement |
 |---|---|---|
-| L1 | M | The DevKit's RGB LED shows the operator connection and, since 2026-11-26, the raw-data recording. No startup animation: the indicator is up a few milliseconds after start and says more. The board's red LED is the power LED and cannot be switched. |
-| L2 | M | **Blinking slowly** = waiting for an operator computer, the colour is the network (since 2026-11-30, `net.h`): **blue** = own access point, **cyan** = in the home WLAN, **yellow** = looking for the home WLAN or fell back to the access point; **steady green** = one is reporting in; **red, blinking fast** = raw data are recorded; **red/blue alternating** = recording without an operator computer. Written only when the colour changes; `neopixelWrite()` occupies the RMT and takes about 30 µs. |
+| L1 | M | The DevKit's RGB LED shows the network only (since 2026-11-30; before: operator connection and raw-data recording). No startup animation: the indicator is up a few milliseconds after start and says more. The board's red LED is the power LED and cannot be switched. |
+| L2 | M | First match wins (builder, 2026-11-30): **steady green** = a browser checks in; **steady red** = network fault (home WLAN without internet — the last upload, push or NTP connection failed —, fell back to the access point although the home WLAN is wanted, or the access point did not start); **blue blinking** = looking for the home WLAN; **steady blue** = WLAN up (home WLAN or own access point in autark mode). Nothing about the drum or the raw data. Written only when the colour changes; `neopixelWrite()` occupies the RMT and takes about 30 µs. |
 | L3 | M | The animation is **non-blocking** (G1): `statusled::service()` runs from `loop()`, there is no `delay()`. |
 
 Constants in [03-parameters](03-parameters.md) §8; the pin question v1.0/v1.1 is listed
@@ -387,7 +387,8 @@ carried over to another combination.
   wheel models stay in the flash only. Console: `P<T|U|R|H>| name | ... |` adds or
   changes one entry (empty cells keep the old value), `Dwheels.md` prints the file.
 - **Speeds per run (since 2026-11-26):** step 1 ticks which Setup speeds this run measures
-  (default all, never none; meta key `Rmv=<bitmask>`). Pre-run idle loss, plateaus and
+  (default only the reference speed `WARMUP_KMH` = 28.8 km/h since 2026-11-30, the others optional;
+  all if no Setup speed is the reference; never none; meta key `Rmv=<bitmask>`). Pre-run idle loss, plateaus and
   post-run use the same list, so the pre/post comparison stays index for index.
 - **Test-wheel phantom pulses (since 2026-11-26):** an edge after less than
   `WHEEL_ECHO_PCT` of the last wheel interval is rejected (bit 7 in the raw log), and a
@@ -721,7 +722,28 @@ takes the lock per 1.4 kB chunk, so it never stalls the raw log for long. The tw
 variants hold it for the whole file and are therefore refused (409) while a run or a raw
 log is active on that medium. The old pages `/runs` and `/raw` are gone.
 
-### 11.7 Open
+### 11.8 Event log
+
+`evlog.h` (2026-11-30): what the stand does and suffers, readable afterwards without
+anyone watching the console. One line per event in `/vmrr/events.log` on the SD, e.g.
+`2026-11-30 10:41:07 up=612.3 wlan lost reason=200 rssi=-81` (wall clock once set, `-`
+before; `up` = s since boot).
+
+| What | Lines |
+|---|---|
+| Start | `boot reset=<power-on / panic / brownout / task watchdog …> fw=<commit>` |
+| WLAN | `wlan joining`, `wlan home ip= rssi=`, `wlan lost` / `wlan join failed reason=<wifi_err_reason_t> rssi=`, `wlan home not found` / `home gone, access point`, `wlan access point … ok/FAILED` |
+| Internet | `ntp wall clock set`, `upload start / published / connect failed / …`, `push no connection / <HTTP status>` |
+| SD | `sd mounted`, `sd removed`, `sd formatted` |
+| Stand | every `fail …` message, the run's `event …` lines |
+| Heartbeat | every `EVLOG_HEARTBEAT_MS`: `alive heap= min_heap= psram= link= rssi= ip= dropped=`; the last one before a `boot` dates a crash or power loss |
+
+Every line also goes to the console as `# <text>`. `add()` works from any task; the lines
+wait in a RAM ring (`EVLOG_RING_BYTES`, newest kept without a card) and the storage task
+appends them every `EVLOG_FLUSH_MS`. Above `EVLOG_MAX_BYTES` the file becomes
+`events-old.log`. Fetched with the SD mirror (`console.py --get /vmrr/events.log`).
+
+### 11.9 Open
 
 | | Question |
 |---|---|

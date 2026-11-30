@@ -1,4 +1,5 @@
 #include "profiles.h"
+#include "psram.h"
 #include "webui.h"
 #include "run.h"
 #include "wallclock.h"
@@ -165,7 +166,7 @@ void handleState() {
   // Since 2026-11-25 also: storage and raw data (about 200 bytes).
   // static since 2026-11-30: on the stack it overflowed the web task (stack canary, reboot on
   // every /api/state). Only this task builds it, one request at a time.
-  static char buf[7168];   // 2026-11-30: + network and upload (about 300), + UI constants (about 500); 2026-11-26: + calibration procedure (up to about 900), + change timestamps of the settings (about 450 bytes), stand revision and commit (up to 350)
+  static auto& buf = psram<char[7168]>();   // 2026-11-30: + network and upload (about 300), + UI constants (about 500); 2026-11-26: + calibration procedure (up to about 900), + change timestamps of the settings (about 450 bytes), stand revision and commit (up to 350)
   buf[0] = '\0';
   if (g_state) g_state(buf, sizeof(buf));
   if (buf[0] == '\0') snprintf(buf, sizeof(buf), "{}");
@@ -179,7 +180,7 @@ void handleState() {
 void handleRun() {
   touch();
   g_other++;
-  static char buf[12288];
+  static auto& buf = psram<char[16384]>();   // 2026-11-30: + W, bar and temperatures per point
   buf[0] = '\0';
   if (g_runJson) g_runJson(buf, sizeof(buf));
   if (buf[0] == '\0') snprintf(buf, sizeof(buf), "{}");
@@ -435,7 +436,7 @@ void sendRawZip(fs::FS& f, const String& path) {
     zipEnd(z, e[ne++]);
   }
   // Then the metadata and the legend as they are on the card, and the row counts.
-  static char side[calc::rawcsv::HEADER_MAX + 1];
+  static auto& side = psram<char[calc::rawcsv::HEADER_MAX + 1]>();
   for (const char* ext : {".json", ".md"}) {
     const size_t k = readSibling(f, path, ext, side, sizeof(side), false);
     if (!k) continue;
@@ -588,7 +589,7 @@ void sendRawInfo(storage::Media m, const String& path) {
   if (sd) storage::unlockSd();
   if (!in) { g_server.send(404, "text/plain", "not found"); return; }
   // metadata from <stem>.json next to it (shown as tables by the viewer); "" if missing
-  static char hdr[calc::rawcsv::HEADER_MAX + 1];
+  static auto& hdr = psram<char[calc::rawcsv::HEADER_MAX + 1]>();
   readSibling(*f, path, ".json", hdr, sizeof(hdr), sd);
   bool raw = false;
   { LineReader lr0(in, sd); raw = rawStart(lr0); }

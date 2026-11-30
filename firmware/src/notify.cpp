@@ -1,4 +1,5 @@
 #include "notify.h"
+#include "evlog.h"
 
 #include <WiFiClient.h>
 #include <freertos/FreeRTOS.h>
@@ -16,7 +17,7 @@ struct Msg { uint8_t prio; char tag[24]; char title[NOTIFY_TITLE_LEN]; char text
 QueueHandle_t g_q = nullptr;
 
 void post(const Msg& m) {
-  if (!net::online()) { Serial.printf("# Notify: offline, dropped \"%s\"\n", m.title); return; }
+  if (!net::online()) { evlog::add("push offline, dropped \"%s\"", m.title); return; }
   static char body[NOTIFY_TEXT_LEN * 2 + NOTIFY_TITLE_LEN * 2 + 160];
   char topic[2 * sizeof(NTFY_TOPIC) + 4], title[2 * NOTIFY_TITLE_LEN + 4], text[2 * NOTIFY_TEXT_LEN + 4], tag[64];
   calc::jsonStr(topic, sizeof(topic), NTFY_TOPIC);
@@ -28,12 +29,13 @@ void post(const Msg& m) {
   if (n <= 0 || static_cast<size_t>(n) >= sizeof(body)) return;
   WiFiClient c;
   c.setTimeout(NOTIFY_TIMEOUT_MS / 1000);
-  if (!c.connect(NTFY_HOST, NTFY_PORT)) { Serial.println("# Notify: no connection"); return; }
+  if (!c.connect(NTFY_HOST, NTFY_PORT)) { evlog::add("push no connection"); net::internet(false); return; }
+  net::internet(true);
   c.printf("POST / HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n", NTFY_HOST, n);
   c.write(reinterpret_cast<const uint8_t*>(body), n);
   const String line = c.readStringUntil('\n');
   c.stop();
-  if (line.substring(9, 12).toInt() / 100 != 2) Serial.printf("# Notify: %s\n", line.c_str());
+  if (line.substring(9, 12).toInt() / 100 != 2) evlog::add("push %s", line.c_str());
 }
 
 void task(void*) {
@@ -57,7 +59,7 @@ void send(Prio p, const char* tag, const char* title, const char* fmt, ...) {
   snprintf(m.tag, sizeof(m.tag), "%s", tag ? tag : "");
   snprintf(m.title, sizeof(m.title), "%s", title);
   va_list a; va_start(a, fmt); vsnprintf(m.text, sizeof(m.text), fmt, a); va_end(a);
-  if (xQueueSend(g_q, &m, 0) != pdTRUE) Serial.println("# Notify: queue full, dropped");
+  if (xQueueSend(g_q, &m, 0) != pdTRUE) evlog::add("push queue full, dropped");
 }
 
 }  // namespace notify

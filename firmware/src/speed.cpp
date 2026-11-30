@@ -2,6 +2,7 @@
 #include "config.h"
 #include "calc/markspeed.h"
 #include "settings.h"
+#include "evlog.h"
 
 namespace speed {
 namespace {
@@ -21,6 +22,7 @@ volatile uint32_t g_markEchoes = 0;   // rejected double pulses since start
 volatile uint32_t g_revCount = 0;
 volatile bool     g_indexFlag = false;
 volatile bool     g_indexSeen = false;  // dedicated index Hall wired
+volatile uint16_t g_marksSinceIdx = 0;  // marks since the last index pulse (SPEED_INDEX_LOST_REVS)
 volatile bool     g_idxResync = false;  // index came, next mark is mark 0
 
 // Evaluation (service() only):
@@ -121,6 +123,7 @@ void IRAM_ATTR onIndex() {
   portENTER_CRITICAL_ISR(&g_mux);
   g_lastIndexUs = now;
   g_indexSeen = true;
+  g_marksSinceIdx = 0;
   g_idxResync = true;   // index defines the angle zero: next mark is mark 0
   g_revCount++;
   g_indexFlag = true;
@@ -239,6 +242,13 @@ void service() {
     const bool longDt   = classify && dt > MARK_MISSED_RATIO * g_refUs;
     if (longDt) g_missed++;
     if (g_sinceIndex < 0xFFFF) g_sinceIndex++;
+    // Index gone (2026-11-30: ONE spike on the unwired index pin made the index "seen" for
+    // good, the marks stopped counting revolutions and a run hung in its first point):
+    // after SPEED_INDEX_LOST_REVS revolutions of marks without an index pulse the marks count again.
+    if (g_indexSeen && ++g_marksSinceIdx > MARKS_PER_REV * SPEED_INDEX_LOST_REVS) {
+      g_indexSeen = false; g_marksSinceIdx = 0;
+      evlog::add("index hall silent for %u revolutions: marks count the revolutions", static_cast<unsigned>(SPEED_INDEX_LOST_REVS));
+    }
 
     // Two short intervals in a row: pulse n-1 was the intermediate pulse, n is mark 0.
     if (MARK_PATTERN_INDEX && !g_indexSeen && shortDt && g_prevShort) {

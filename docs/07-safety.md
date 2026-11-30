@@ -407,7 +407,7 @@ panel. `q` on the console still acknowledges, likewise only at standstill.
 - Like every other criterion, it holds until the drum stands still. A run that resumes
   by itself after a link loss as soon as the WLAN returns would be the worse property.
 
-The status LED shows the same state: steady green = link up, blinking = waiting (blue, cyan or yellow by network, [10-firmware](10-firmware.md) §4.1).
+The status LED shows steady green while the link is up; otherwise it shows the network state ([10-firmware](10-firmware.md) §4.1).
 
 With direct drive there is no slip; the speed comparison is a plausibility check of the
 two sensors.

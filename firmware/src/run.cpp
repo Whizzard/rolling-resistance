@@ -1,4 +1,6 @@
 #include "run.h"
+#include "psram.h"
+#include "evlog.h"
 #include "build_id.h"
 #include "speed.h"
 #include "calib.h"
@@ -132,7 +134,7 @@ struct Record {
   char     fileMd[112] = "", fileCsv[112] = "", filePdf[112] = "";   // full paths on fileMedia
   uint8_t  fileMedia = 0;                        // storage::Media of the two files
 };
-Record g_r;
+Record& g_r = psram<Record>();   // 19 kB, PSRAM (psram.h)
 
 // ------------------------------------------------------------- Helpers
 void warn(const char* code, const char* fmt, ...) {
@@ -427,7 +429,8 @@ void anchorDrift(float& dNm, bool& have) {
 void seqDone(bool completed) {
   if (!completed) {
     if (g_step == S_BASE || g_step == S_PLATEAUS || g_step == S_ANCHOR || g_step == S_POST)
-      stepStop(state::phase() == state::FAULT ? state::faultReason() : "STOP pressed");
+    { const char* w = state::stopWhy();
+      stepStop(state::phase() == state::FAULT ? state::faultReason() : w ? w : "STOP pressed"); }
     return;
   }
   switch (g_step) {
@@ -999,8 +1002,15 @@ void startRun() {
   state::runTimesReset();
   state::tireWatchNewRun();
   g_r.readsStart = torque::readsTotal();
-  g_r.plateauN = settings::plateauCount();
-  for (uint8_t i = 0; i < g_r.plateauN; i++) g_r.plateaus[i] = settings::plateauKmh(i);
+  // Preselected: only the reference speed (WARMUP_KMH, builder 2026-11-30); the other Setup
+  // speeds are offered in step 1 as options. Without a Setup speed there: all of them.
+  g_r.plateauN = 0;
+  for (uint8_t i = 0; i < settings::plateauCount(); i++)
+    if (fabsf(settings::plateauKmh(i) - WARMUP_KMH) < RUN_REF_MATCH_KMH) g_r.plateaus[g_r.plateauN++] = settings::plateauKmh(i);
+  if (!g_r.plateauN) {
+    g_r.plateauN = settings::plateauCount();
+    for (uint8_t i = 0; i < g_r.plateauN; i++) g_r.plateaus[i] = settings::plateauKmh(i);
+  }
   g_r.loadN = state::loadN();
   g_r.meta.loadKg = isnan(g_r.loadN) ? NAN : g_r.loadN / GRAVITY_MS2;
   // Prefill the header data of the last run (NVS): after an abort or restart, don't start from scratch.
@@ -1063,8 +1073,10 @@ void setMeta(char key, const char* val) {
       if (!isnan(n) && isnan(m.loadMeasKg)) { m.loadKg = m.loadCalcKg; g_r.loadN = n; state::setLoadN(n); }
       break; }
     case 'v': if (g_step == S_META) selectPlateaus(static_cast<uint32_t>(strtoul(val, nullptr, 10))); break;   // speeds
-    case 'd': m.epoch = static_cast<uint32_t>(strtoul(val, nullptr, 10)); m.epochMs = millis();
-              fmtTime(m.epoch, g_r.id, sizeof(g_r.id), false); break;
+    // Browser time: only the time base. The id is fixed when step 1 is committed (tire +
+    // time, calc/runid.h); overwriting it here later split run and raw log into two
+    // directories (run 2026-11-30-1101: raw data in /vmrr/2026-11-30-110025, not uploaded).
+    case 'd': m.epoch = static_cast<uint32_t>(strtoul(val, nullptr, 10)); m.epochMs = millis(); break;
     default: break;
   }
   if (key == 't' || key == 'w' || key == 'h' || key == 'n' || key == 'r' || key == 's' || key == 'b' || key == 'l' || key == 'p') {
@@ -1149,7 +1161,7 @@ void wheelModelOrPage() {
       snprintf(t, sizeof(t), "wheel_model fresh m_cmp_nm=%.4f previous_nm=%.4f change_pct=%+.1f j=%s", mNew, mOld, (mNew / mOld - 1.0f) * 100.0f, wheel::jWheelMeasured() ? "measured" : "estimated");
     else snprintf(t, sizeof(t), "wheel_model fresh j=%s", wheel::jWheelMeasured() ? "measured" : "estimated");
   } else snprintf(t, sizeof(t), "wheel_model stored j=%s", wheel::jWheelMeasured() ? "measured" : "estimated");
-  Serial.print("# event "); Serial.println(t);
+  evlog::add("event %s", t);
   rawNote("event %s", t);
   g_r.wheelUsed = true;
   go(S_READY);
@@ -1200,6 +1212,8 @@ void onOk() {
         settings::setWheelJKgm2(isnan(p.jWheel) ? 0.0f : p.jWheel); }
       // Run id from tire type, date and time (builder 2026-11-28); the raw log starts in
       // step 2, so its directory already carries this name.
+      // No browser time yet: the stand's own clock (NTP at home, 2026-11-30).
+      if (!g_r.meta.epoch && wallclock::now()) { g_r.meta.epoch = wallclock::now(); g_r.meta.epochMs = millis(); }
       if (g_r.meta.epoch) calc::runId(g_r.id, sizeof(g_r.id), g_r.meta.tire, g_r.meta.etrto, g_r.meta.epoch);
       // Uncommitted firmware (review 2026-11-30): the source of this run cannot be recovered.
       if (strstr(FW_COMMIT, "-dirty")) warn("W26", "Firmware %s not committed: source of this run not reproducible", FW_COMMIT);
@@ -1341,7 +1355,7 @@ void repeatStep() {
   if (!torque::isResponding() || torque::isSaturated()) { logger::fail("Load cell not ready"); return; }
   g_r.stopped = false; g_r.stopWhy[0] = '\0';
   rawNote("event step_repeat step=%u", static_cast<unsigned>(g_step));
-  Serial.printf("# event step_repeat step=%u\n", static_cast<unsigned>(g_step));
+  evlog::add("event step_repeat step=%u", static_cast<unsigned>(g_step));
   switch (g_step) {
     case S_TARE:     go(S_TARE, 0); break;
     case S_BASE:     g_r.preN = 0; go(S_BASE, 1); break;    // "wheel resting?" -> spin up again
@@ -1632,7 +1646,11 @@ float etaS() {
 void jpoint(char* buf, size_t len, size_t& p, const Point& x, bool withCrr) {
   J("["); JN(x.v, 1); J(",%u,", x.k + 1); JN(x.m, 4); J(","); JN(x.sd, 4); J(",");
   if (withCrr) { JN(crrRaw(x.m), 5); J(","); JN(crrKor(x.v, x.m), 5); J(","); }
-  J("%s,", x.ok ? "true" : "false"); JN(x.mInert, 4); J(","); JN(x.dvdtNet, 3); J("]");
+  J("%s,", x.ok ? "true" : "false"); JN(x.mInert, 4); J(","); JN(x.dvdtNet, 3);
+  // Since 2026-11-30 (builder): power at the tire, pressure, valve, controller and motor
+  // temperature per point, shown compactly in the run window. Indices 9..13.
+  if (withCrr) { J(","); JN(crrKor(x.v, x.m) * g_r.loadN * x.v / 3.6f, 1); J(","); JN(x.bar, 2); J(","); JN(x.tTire, 1); J(","); JN(x.tfet, 0); J(","); JN(x.tmot, 0); }
+  J("]");
 }
 }  // namespace
 

@@ -1,4 +1,5 @@
 #include "logger.h"
+#include "evlog.h"
 #include "config.h"
 #include "settings.h"
 #include "torque.h"
@@ -68,7 +69,7 @@ void note(const char* text) {
 }
 
 const char* lastNote() { return g_last; }
-void fail(const char* text) { note(text); g_lastBad = true; }
+void fail(const char* text) { note(text); g_lastBad = true; evlog::add("fail %s", text); }
 bool lastNoteBad() { return g_lastBad; }
 
 }  // namespace logger

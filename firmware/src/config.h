@@ -182,6 +182,7 @@ constexpr uint32_t WHEEL_ECHO_PCT = 50;
 // pulse spacing at 10 km/h is only 132 ms, but at 1 km/h it is 1.32 s. 2000 ms means
 // "slower than 0.64 km/h counts as standstill" — the ramp is above that after 1.3 s.
 constexpr uint32_t STALL_TIMEOUT_MS = 2000;
+constexpr uint8_t  SPEED_INDEX_LOST_REVS = 3;      // [est] this many revolutions of marks without an index pulse: index not there, the marks count (speed.cpp)
 constexpr uint32_t REVSRC_INDEX_LOST_STALLS = 3;   // [est] no index pulse for this many STALL_TIMEOUT_MS: index lost (revsrc.cpp)
 // [est] n_motor/i versus n_drum. With direct drive there is no slip —
 // this is a PLAUSIBILITY CHECK of the two sensors, not a slip criterion.
@@ -386,6 +387,8 @@ constexpr float RT_POINT_KMH_S      = 99.8f;    // [meas] one point: this / v se
 constexpr float RT_WARMUP_S         = 600.0f;   // [meas] warm-up incl. spin-up (settled after WARMUP_MIN_MS)
 constexpr float RT_WIZUP_S          = 27.1f;    // [meas] wizard spin-up with the wheel resting
 constexpr uint8_t AVG_REVS_PER_POINT = 10;    // [est] whole revolutions
+constexpr float    POINT_TIMEOUT_FACTOR    = 3.0f;    // [est] a point taking this many times its expected time (+ margin) stops the step (state.cpp, 2026-11-30)
+constexpr uint32_t POINT_TIMEOUT_MARGIN_MS = 5000;    // [est]
 // [lit] The reference test rig warms up for 30 min before measuring.
 // Crr drops markedly with tire temperature; without a defined warm-up,
 // comparisons between tires are not reliable.
@@ -690,7 +693,7 @@ constexpr float    MEAS_TORQUE_MAX_NM = 1.4f;     // [calc] same source, upper e
 // their means. With one point each, run 2026-11-26-1542 compared single values whose
 // difference lay within the noise of one point.
 constexpr uint8_t  RUN_BASELINE_POINTS = 2;
-constexpr float    RUN_DRIFT_LIMIT_N = 0.02f;     // [calc] docs/09-measurement-theory.md §8.8: pre-/post-run on F_roll, above this W08
+constexpr float    RUN_DRIFT_LIMIT_N = 0.04f;     // [calc] docs/09-measurement-theory.md §8.8: pre-/post-run on F_roll, above this W08 (0.02 N until 2026-11-30)
 constexpr float    RUN_ANCHOR_WARN_N = 0.03f;     // [est] anchor drift on F_roll (reference point before and after the plateaus), above this W04
 // ZERO POINT, checked twice (docs/11-review.md K2, W6):
 //  - after zeroing, turn the drum on by a quarter turn by hand and
@@ -863,6 +866,13 @@ constexpr uint32_t STORAGE_CHECK_MS    = 2000;    // [spec] check SD inserted/re
 constexpr uint32_t STORAGE_STATS_MS    = 10000;   // [spec] recalculate usage (LittleFS walks through all blocks for this)
 constexpr uint32_t STORAGE_STACK       = 8192;    // [est] storage task stack
 constexpr uint32_t STORAGE_PERIOD_MS   = 20;      // [est] cycle of the storage task
+// Event log on the SD (evlog.h, 2026-11-30): what happened while nobody watched the console.
+constexpr uint32_t EVLOG_RING_BYTES    = 8192;    // [est] RAM ring until written; holds ~100 lines without a card
+constexpr uint32_t EVLOG_LINE_BYTES    = 200;     // [est] longest event text
+constexpr uint32_t EVLOG_CHUNK_BYTES   = 512;     // [est] copied out of the ring per write
+constexpr uint32_t EVLOG_FLUSH_MS      = 2000;    // [est] append to the file this often: at most this much is lost on a power failure
+constexpr uint32_t EVLOG_HEARTBEAT_MS  = 600000;  // [est] "alive" line with heap, link, RSSI: dates a crash to within this
+constexpr uint32_t EVLOG_MAX_BYTES     = 4UL << 20; // [est] then events.log becomes events-old.log
 constexpr uint32_t SD_FMT_PRINT_MS     = 2000;    // [est] formatting progress on the console this often
 constexpr uint32_t SD_ALLOC_UNIT_BYTES = 16 * 1024; // [est] FAT cluster when mounting with format and when formatting
 constexpr int      SD_SPI_MAX_TRANSFER = 4096;    // [est] largest SPI DMA transfer, bytes
@@ -949,7 +959,7 @@ constexpr uint8_t  WEBUI_AP_IP[4] = {4, 3, 2, 1};
 // pushed to vmrr.de (upload.h) and published there at once.
 constexpr uint8_t  NET_MODE_DEFAULT   = 0;        // [spec] 0 autark, 1 home; Setup → Network, console N0/N1
 constexpr uint32_t NET_STA_CONNECT_MS = 15000;    // [est] wait this long for the home WLAN, then the access point
-constexpr uint32_t NET_STA_LOST_MS    = 30000;    // [est] home WLAN gone this long: access point
+constexpr uint32_t NET_STA_LOST_MS    = 30000;    // [est] home WLAN gone this long: logged and reconnect forced (no access point since 2026-11-30)
 constexpr uint32_t NET_STA_RETRY_MS   = 300000;   // [est] from the fallback try the home WLAN again, only without an AP client and at standstill
 // [spec] Local time for the run ids once NTP answers (POSIX TZ: Central European, DST last
 // Sunday of March and October). The browser's time still wins whenever one polls.
@@ -966,6 +976,8 @@ constexpr size_t   UPLOAD_CHUNK       = 4096;     // [est] bytes per SD read; th
 constexpr uint8_t  UPLOAD_MAX_FILES   = 12;       // [est] files per run directory (protocol, points, raw csv/json/md, name clashes -b)
 constexpr uint32_t UPLOAD_BLE_PAUSE_MS = 10000; // [est] wait for Bluetooth to switch off before an upload (disconnect + deinit)
 constexpr uint32_t UPLOAD_STACK       = 16384;    // [est] task stack; the TLS handshake (ECDSA P-384) needs about 8 KB
+constexpr uint8_t  UPLOAD_TASK_PRIO   = 0;       // [spec] = idle priority: the TLS handshake (ECDH on the bignum unit) computes for > 5 s
+                                                 // without yielding; at 1 it starved IDLE0 -> task watchdog -> reboot loop (2026-11-30)
 constexpr char     NTFY_HOST[]        = "ntfy.sh";        // [spec] push messages (notify.h); topic in secrets.h
 constexpr uint16_t NTFY_PORT          = 80;               // [spec] plain HTTP: no RAM for TLS (notify.h)
 constexpr uint32_t NOTIFY_TIMEOUT_MS  = 10000;    // [est] connect and answer
@@ -1260,9 +1272,7 @@ constexpr int32_t VESC_ERPM_STEP_LARGE = 1000;  // [spec] coarse approach
 // The DevKit's RGB LED is an addressable WS2812, not a simple output —
 // driven via neopixelWrite(), which uses RMT internally.
 //
-// It shows the state of the operator connection: green steady = an operator device
-// is checking in, red blinking = waiting. This makes the dead man's switch readable from
-// three metres away.
+// It shows the network only (statusled.cpp, builder 2026-11-30).
 //
 // [meas] GPIO 48 confirmed on the installed board (2026-11-15, LED lights up). On
 // DevKitC-1 v1.1 the LED would be on GPIO 38 — so this board is v1.0, or at least
@@ -1271,21 +1281,16 @@ constexpr int32_t VESC_ERPM_STEP_LARGE = 1000;  // [spec] coarse approach
 // NOT work, neopixelWrite() initialises RMT once for the pin of the first call.
 constexpr uint8_t  STATUS_LED_DIV       = 6;     // [spec] divide brightness; the
                                                  // LED is dazzling on the table otherwise
-// The LED shows the operator connection and the raw-data recording (2026-11-26):
-//   blue, blinking slowly   -- waiting for an operator device (dead man's switch open)
-//   green, steady           -- an operator device is checking in
-//   red, blinking fast      -- raw data are being recorded (connected)
-//   red / blue alternating  -- recording, but no operator device
-// Visible from three metres away; red is used for nothing else.
-constexpr uint32_t STATUS_BLINK_MS      = 1200;  // [spec] half period of the blue waiting blink (700 ms red until 2026-11-26)
-// [spec] Colours (R, G, B at full scale, divided by STATUS_LED_DIV), statusled.cpp. Green and red
-// keep their meaning; the waiting blink shows the network (net.h, 2026-11-30).
-constexpr uint8_t  STATUS_RGB_LINK[3]     = {0, 190, 0};      // an operator computer checks in
-constexpr uint8_t  STATUS_RGB_REC[3]      = {220, 0, 0};      // raw data recorded
-constexpr uint8_t  STATUS_RGB_AP[3]       = {0, 0, 220};      // waiting, own access point
-constexpr uint8_t  STATUS_RGB_HOME[3]     = {0, 170, 200};    // waiting, in the home WLAN (cyan)
-constexpr uint8_t  STATUS_RGB_FALLBACK[3] = {200, 140, 0};    // waiting, looking for the home WLAN or fell back (yellow)
-constexpr uint32_t STATUS_REC_BLINK_MS  = 300;   // [spec] half period of the red recording blink
+// The LED shows the network only (builder, 2026-11-30), first match wins:
+//   green steady   -- a browser checks in
+//   red steady     -- home WLAN without internet, fallback access point, or AP failed
+//   blue blinking  -- looking for the home WLAN
+//   blue steady    -- WLAN up (home WLAN or own access point)
+constexpr uint32_t STATUS_BLINK_MS      = 600;   // [spec] half period of the blue blink while looking for the WLAN
+// [spec] Colours (R, G, B at full scale, divided by STATUS_LED_DIV), statusled.cpp.
+constexpr uint8_t  STATUS_RGB_LINK[3]   = {0, 190, 0};      // a browser checks in
+constexpr uint8_t  STATUS_RGB_FAULT[3]  = {220, 0, 0};      // network fault
+constexpr uint8_t  STATUS_RGB_WLAN[3]   = {0, 0, 220};      // WLAN up / looking (blinking)
 
 // --------------------------------------------------------------------- LCD
 

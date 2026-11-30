@@ -34,6 +34,7 @@
 //     raw_<session>.csv/.json/.md  raw log: stream, metadata, legend (SD only);
 //                               raw_<session>-b.* ... after a name clash
 //     protocol.md, points.csv   report and averaged points of a run
+//   /vmrr/events.log            event log, SD only (evlog.h, 2026-11-30); events-old.log
 // Older files in /raw and /runs (before 2026-11-26) stay where they are.
 // Flash only at standstill (config.h RAWLOG_FLASH_IDLE_MS: erasing locks the ISRs).
 //

@@ -1,0 +1,55 @@
+- up=0.4 boot reset=unknown fw=9dcf1608-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=4.1 wlan home ip=10.0.1.33 rssi=-54
+2026-11-30 10:44:58 up=4.1 ntp wall clock set
+- up=0.4 boot reset=unknown fw=9dcf1608-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=4.5 wlan home ip=10.0.1.33 rssi=-77
+2026-11-30 10:49:51 up=4.5 ntp wall clock set
+- up=0.4 boot reset=unknown fw=9dcf1608-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=16.0 wlan home not found, access point
+- up=16.0 wlan join failed reason=8 rssi=-52
+- up=17.4 wlan access point "Pruefstand" channel 6 WPA2 ok ip=4.3.2.1 mac=E2:72:A1:F6:3A:94
+- up=57.4 wlan joining "CC1"
+- up=59.8 wlan join failed reason=202 rssi=-71
+- up=60.5 wlan home ip=10.0.1.33 rssi=-52
+2026-11-30 10:56:28 up=60.6 ntp wall clock set
+2026-11-30 11:01:06 up=339.1 fail Red: tick Acknowledge to go on
+2026-11-30 11:05:28 up=600.0 alive heap=84644 min_heap=63908 psram=7223067 link=home rssi=-58 ip=10.0.1.33 dropped=0
+2026-11-30 11:05:58 up=629.1 event wheel_model fresh m_cmp_nm=0.0347 previous_nm=0.0341 change_pct=+1.9 j=measured
+2026-11-30 11:15:28 up=1200.0 alive heap=79404 min_heap=62204 psram=7223067 link=home rssi=-51 ip=10.0.1.33 dropped=0
+2026-11-30 11:25:28 up=1800.0 alive heap=82780 min_heap=56424 psram=7223067 link=home rssi=-52 ip=10.0.1.33 dropped=0
+2026-11-30 11:25:58 up=1829.3 upload start 2026-11-30-1101 files=2
+- up=0.4 boot reset=task watchdog fw=9dcf1608-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=3.3 wlan join failed reason=202 rssi=-57
+- up=4.0 wlan home ip=10.0.1.33 rssi=-52
+2026-11-30 11:25:57 up=4.0 ntp wall clock set
+2026-11-30 11:26:15 up=12.3 upload start 2026-11-30-1101 files=2
+- up=0.4 boot reset=task watchdog fw=9dcf1608-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=3.3 wlan join failed reason=202 rssi=-56
+- up=4.0 wlan home ip=10.0.1.33 rssi=-52
+2026-11-30 11:26:24 up=4.0 ntp wall clock set
+2026-11-30 11:26:39 up=18.9 upload start 2026-11-30-1101 files=2
+- up=0.4 boot reset=task watchdog fw=9dcf1608-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=3.3 wlan join failed reason=202 rssi=-52
+- up=4.0 wlan home ip=10.0.1.33 rssi=-57
+2026-11-30 11:26:49 up=4.1 ntp wall clock set
+2026-11-30 11:26:57 up=12.1 upload start 2026-11-30-1101 files=2
+2026-11-30 11:27:03 up=17.6 upload published https://vmrr.de/logs/2026-11-30-1101
+
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=9dcf1608-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=3.3 wlan join failed reason=202 rssi=-53
+- up=4.0 wlan home ip=10.0.1.33 rssi=-52
+2026-11-30 11:34:05 up=4.0 ntp wall clock set

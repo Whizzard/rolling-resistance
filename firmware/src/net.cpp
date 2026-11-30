@@ -1,12 +1,13 @@
 #include "net.h"
+#include "evlog.h"
 
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <ESPmDNS.h>
 #include <time.h>
 
 #include "config.h"
 #include "settings.h"
-#include "run.h"
 #include "state.h"
 #include "wallclock.h"
 #include "calc/json.h"
@@ -23,6 +24,8 @@ uint32_t g_lastTry = 0;          // last attempt at the home WLAN (0 = none yet)
 uint32_t g_ntpAt = 0;
 bool     g_ntpOn = false;
 volatile bool g_joinFailed = false;
+volatile bool g_apFailed = false;
+volatile bool g_netBad = false;    // in the home WLAN, but the last connection to the internet failed
 
 void announce() {
   MDNS.end();
@@ -38,18 +41,15 @@ void startAp() {
   WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0));
   const char* pw = (sizeof(WEBUI_PASSWORD) > 8) ? WEBUI_PASSWORD : nullptr;  // <8 → open
   const bool ok = WiFi.softAP(WEBUI_SSID, pw, WEBUI_CHANNEL, 0, WEBUI_MAX_CLIENTS);
-  Serial.print("# softAP(\""); Serial.print(WEBUI_SSID);
-  Serial.print("\", channel "); Serial.print(WEBUI_CHANNEL);
-  Serial.print(pw ? ", WPA2" : ", OPEN");
-  Serial.print(") = "); Serial.print(ok ? "ok" : "FAILED");
-  Serial.print("  IP "); Serial.print(WiFi.softAPIP());
-  Serial.print("  MAC "); Serial.println(WiFi.softAPmacAddress());
+  evlog::add("wlan access point \"%s\" channel %u %s %s ip=%s mac=%s", WEBUI_SSID, static_cast<unsigned>(WEBUI_CHANNEL),
+             pw ? "WPA2" : "OPEN", ok ? "ok" : "FAILED", WiFi.softAPIP().toString().c_str(), WiFi.softAPmacAddress().c_str());
+  g_apFailed = !ok;
   g_link = AP;
   announce();
 }
 
 void startJoin() {
-  Serial.print("# WLAN: joining \""); Serial.print(HOME_SSID); Serial.println("\"");
+  evlog::add("wlan joining \"%s\"", HOME_SSID);
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(WEBUI_HOSTNAME);
@@ -83,12 +83,13 @@ void ntp() {
   struct tm lt; localtime_r(&now, &lt);
   wallclock::set(localEpoch(lt));
   g_ntpAt = millis(); if (!g_ntpAt) g_ntpAt = 1;
-  Serial.println("# NTP: wall clock set");
+  g_netBad = false;
+  evlog::add("ntp wall clock set");
 }
 
 bool homeWanted() { return settings::netMode() == HOME && homeConfigured(); }
 
-void onEvent(arduino_event_id_t ev, arduino_event_info_t) {
+void onEvent(arduino_event_id_t ev, arduino_event_info_t info) {
   switch (ev) {
     case ARDUINO_EVENT_WIFI_AP_STACONNECTED:
       Serial.print("# WLAN: client connected, now "); Serial.println(WiFi.softAPgetStationNum()); break;
@@ -97,10 +98,16 @@ void onEvent(arduino_event_id_t ev, arduino_event_info_t) {
     case ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED:
       Serial.println("# WLAN: address assigned via DHCP"); break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
-      Serial.print("# WLAN: home, IP "); Serial.println(WiFi.localIP()); break;
-    case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
-      if (g_link == STA) Serial.println("# WLAN: home link lost");
-      break;
+      evlog::add("wlan home ip=%s rssi=%d", WiFi.localIP().toString().c_str(), static_cast<int>(WiFi.RSSI())); break;
+    case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
+      // Every disconnect with the driver's reason (wifi_err_reason_t: 2 auth expired, 15 4-way
+      // handshake timeout = wrong password, 200 beacon timeout = out of range, 201 no AP found).
+      // While joining the driver retries on its own and repeats it: only the first one counts.
+      const uint8_t r = info.wifi_sta_disconnected.reason;
+      static uint8_t lastR = 0; static uint32_t lastMs = 0;
+      if (r != lastR || millis() - lastMs > NET_STA_CONNECT_MS) evlog::add("wlan %s reason=%u rssi=%d", g_link == STA ? "lost" : "join failed", static_cast<unsigned>(r), static_cast<int>(info.wifi_sta_disconnected.rssi));
+      lastR = r; lastMs = millis();
+      break; }
     default: break;
   }
 }
@@ -125,21 +132,30 @@ void service() {
   const bool up = WiFi.status() == WL_CONNECTED;
   switch (g_link) {
     case JOINING:
-      if (up) { g_link = STA; g_since = 0; g_joinFailed = false; announce(); ntp(); }
+      if (up) { g_link = STA; g_since = 0; g_joinFailed = false; g_netBad = false; announce(); ntp(); }
       else if (now - g_since > NET_STA_CONNECT_MS) {
-        Serial.println("# WLAN: home not found, access point");
+        evlog::add("wlan home not found, access point");
         g_joinFailed = true;
         startAp();
       }
       break;
     case STA:
       if (up) { g_since = 0; ntp(); }
+      // Lost: stay in the home WLAN, the driver reconnects by itself (setAutoReconnect); no
+      // access point, which would only cut the stand off from home (builder, 2026-11-30).
+      // A long gap is logged once; the disconnect reasons come from onEvent().
       else if (!g_since) g_since = now ? now : 1;
-      else if (now - g_since > NET_STA_LOST_MS) { Serial.println("# WLAN: home gone, access point"); startAp(); }
+      else if (now - g_since > NET_STA_LOST_MS && g_since != 0xFFFFFFFFu) {
+        evlog::add("wlan home gone for %lu s, still trying", static_cast<unsigned long>(NET_STA_LOST_MS / 1000));
+        WiFi.reconnect();
+        g_since = 0xFFFFFFFFu;   // logged; up again resets it
+      }
       break;
     case AP:
+      // Drum at standstill is enough: an open run wizard waits for the builder, who sits at home
+      // and cannot reach the access point anyway (stuck on the AP after a link loss, 2026-11-30).
       if (homeWanted() && (!g_lastTry || now - g_lastTry > NET_STA_RETRY_MS) && WiFi.softAPgetStationNum() == 0
-          && !run::busy() && state::phase() == state::IDLE)
+          && state::phase() == state::IDLE)
         startJoin();
       break;
   }
@@ -148,7 +164,7 @@ void service() {
 bool requestMode(uint8_t m, const char** why) {
   if (m > HOME) { *why = "N0 autark, N1 home"; return false; }
   if (m == HOME && !homeConfigured()) { *why = "No home WLAN in secrets.h"; return false; }
-  if (run::busy() || state::phase() != state::IDLE) { *why = "Not during a run"; return false; }
+  if (state::phase() != state::IDLE) { *why = "Not while turning"; return false; }
   settings::setNetMode(m);
   g_req = m;
   return true;
@@ -158,6 +174,26 @@ Mode mode() { return static_cast<Mode>(settings::netMode()); }
 Link link() { return g_link; }
 bool online() { return g_link == STA && WiFi.status() == WL_CONNECTED; }
 bool homeConfigured() { return HOME_SSID[0] != '\0'; }
+void internet(bool ok) { g_netBad = !ok; }
+void printDiag() {
+  wifi_ps_type_t ps = WIFI_PS_NONE; esp_wifi_get_ps(&ps);
+  Serial.printf("# Net      link %s | status %d | ip %s | bssid %s | channel %ld | rssi %d | sleep %s | internet %s\n",
+                linkName(), static_cast<int>(WiFi.status()), ip().toString().c_str(), WiFi.BSSIDstr().c_str(),
+                static_cast<long>(WiFi.channel()), static_cast<int>(WiFi.RSSI()),
+                ps == WIFI_PS_NONE ? "off" : ps == WIFI_PS_MIN_MODEM ? "min-modem" : "max-modem", g_netBad ? "FAILED" : "ok");
+  Serial.printf("#          heap %u free, %u min, %u largest | psram %u free\n",
+                static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMinFreeHeap()),
+                static_cast<unsigned>(ESP.getMaxAllocHeap()), static_cast<unsigned>(ESP.getFreePsram()));
+}
+bool setSleep(bool on) {
+  const esp_err_t e = esp_wifi_set_ps(on ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
+  evlog::add("wlan sleep %s: %s", on ? "on" : "off", esp_err_to_name(e));
+  return e == ESP_OK;
+}
+bool fault() {
+  if (g_link == AP) return g_apFailed || mode() == HOME;   // home WLAN wanted, but on the fallback
+  return g_link == STA && g_netBad && WiFi.status() == WL_CONNECTED;
+}
 
 size_t json(char* out, size_t n) {
   char ssid[2 * sizeof(HOME_SSID) + 4];

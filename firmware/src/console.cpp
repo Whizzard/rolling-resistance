@@ -2,6 +2,7 @@ extern "C" {
 #include "heatshrink_encoder.h"
 }
 #include "relaytest.h"
+#include "psram.h"
 #include "net.h"
 #include "upload.h"
 #include "notify.h"
@@ -147,7 +148,7 @@ void printHelp() {
   Serial.println("#   C0 / Cm<kg> / Cz / Ce / Ca / Cx  calibration: zero, load with mass, zero, evaluate, accept, cancel");
   Serial.println("#   X<n>    relay pulse test at standstill: n drop/pull-in cycles, edges and load cell per cycle");
   Serial.println("#   B<text> stand revision (free text into every protocol), B alone clears");
-  Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now, Nq<id> queue a run again, Nt test push message");
+  Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now, Nq<id> queue a run again, Nt test push message, Ns0/Ns1 Wi-Fi sleep off/on (test, Qp first)");
   Serial.println("#   n<A0> <B0>  set baseline model (m0 fits it itself)");
   Serial.println("#   w<A1> <B1>  set wheel loss model   y<kg>  wheel mass");
   Serial.printf("#   Y<kgm2>  J_wheel MEASURED (bifilar pendulum), Y0 clears -> estimate %.2f m r^2\n", WHEEL_J_FACTOR);
@@ -402,16 +403,16 @@ void printStatus() {
   Serial.println(" ms since last query");
   g_loopMaxMs = 0; g_vescAgeMax = 0; g_sectMaxMs = 0; g_sectMaxName = "-";
 
+  net::printDiag();
   Serial.print("# UI       ");
-  Serial.print(webui::linkAlive() ? "browser connected" : "no browser");
-  Serial.print(" | WLAN \""); Serial.print(WEBUI_SSID);
-  Serial.print("\" | http://"); Serial.print(WEBUI_HOSTNAME);
-  Serial.print(".local/ or http://");
-  for (uint8_t i = 0; i < 4; ++i) {
-    Serial.print(WEBUI_AP_IP[i]);
-    if (i < 3) Serial.print('.');
-  }
-  Serial.println("/");
+  if (webui::clientSeen()) { Serial.print("last request "); Serial.print(webui::msSinceClient()); Serial.print(" ms ago"); }
+  else Serial.print("no browser yet");
+  Serial.print(" | WLAN "); Serial.print(net::mode() == net::HOME ? "home" : "autark");
+  Serial.print(", link "); Serial.print(net::linkName());
+  if (net::link() == net::AP) { Serial.print(" \""); Serial.print(WEBUI_SSID); Serial.print('"'); }
+  if (net::link() == net::STA) { Serial.print(' '); Serial.print(net::rssi()); Serial.print(" dBm"); }
+  Serial.print(" | http://"); Serial.print(WEBUI_HOSTNAME);
+  Serial.print(".local/ or http://"); Serial.print(net::ip()); Serial.println("/");
 
   if (speedctl::breakawayDuty() > 0.0f) {
     Serial.print("# Breakaway at duty ");
@@ -460,7 +461,7 @@ void b64(const uint8_t* p, size_t n, char* out) {
   out[o] = '\0';
 }
 // Compressed variant: raw range -> heatshrink -> lines of up to GET_LINE compressed bytes.
-heatshrink_encoder g_hse;
+heatshrink_encoder& g_hse = psram<heatshrink_encoder>();
 uint8_t g_zLine[GET_LINE];
 size_t g_zN = 0, g_zIdx = 0;
 void zFlush() {
@@ -525,7 +526,7 @@ void fileGet(const String& cmd) {
   h.seek(off);
   // Read in blocks. The card delivers about 48 kB/s over SPI at 10 MHz whatever the block
   // size (384 B, 8 kB and 32 kB measured on 2026-11-26): the SD limits the transfer.
-  static uint8_t buf[GET_READ]; static char ln[GET_LINE / 3 * 4 + 40];
+  static auto& buf = psram<uint8_t[GET_READ]>(); static auto& ln = psram<char[GET_LINE / 3 * 4 + 40]>();
   size_t done = 0;
   uint32_t tRead = 0; const uint32_t t0 = micros();
   if (z) { heatshrink_encoder_reset(&g_hse); g_zN = 0; g_zIdx = 0; }
@@ -604,6 +605,10 @@ void handleCommand(const String& cmd) {
       char dir[96]; snprintf(dir, sizeof(dir), "%s/%s", storage::ROOT_DIR, cmd.c_str() + 2);
       if (cmd.length() < 3 || !storage::fs(storage::SD_CARD) || !storage::fs(storage::SD_CARD)->exists(dir)) { fail("No such run on the SD"); return; }
       upload::queue(dir, storage::SD_CARD); upload::retryNow(); note(""); return; }
+    if (cmd == "Ns0" || cmd == "Ns1") {   // test: Wi-Fi modem sleep; off needs Bluetooth paused (Qp), else the driver aborts
+      if (cmd[2] == '0' && !tirepressure::paused()) { fail("Pause Bluetooth first (Qp)"); return; }
+      if (net::setSleep(cmd[2] == '1')) note(""); else fail("Sleep not set");
+      return; }
     if (cmd == "Nt") { if (!notify::on()) { fail("No NTFY_TOPIC"); return; }   // test push message (notify.h)
                        notify::send(notify::NORMAL, "test_tube", "Stand", "Test"); note(""); return; }
     const char* why = "";

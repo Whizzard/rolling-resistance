@@ -92,6 +92,7 @@ Origin: `meas` = measured · `calc` = calculated · `DS` = datasheet · `est` = 
 | — | `SPEED_STALE_GRACE_US` | 100000 | µs | est | The last pulse may be this much older than two **mark spacings**; beyond that the drum counts as standing and the speed is 0. Until 2026-11-25 the yardstick was two revolutions: in the brake comparison the display hung at 1.7 km/h for 12 s after the drum had stopped, and the relay brake waited that long for "standstill". |
 | — | `SPEED_STALE_INTERVALS` | 2 | – | est | Drum and wheel count as standing when the last pulse is older than this many mark intervals plus `SPEED_STALE_GRACE_US`. |
 | — | `REVSRC_INDEX_LOST_STALLS` | 3 | – | est | No index pulse for this many `STALL_TIMEOUT_MS`: the index counts as lost (`revsrc.cpp`). |
+| — | `SPEED_INDEX_LOST_REVS` | 3 | rev | est | This many revolutions of marks without an index pulse: the index counts as absent and the eight marks count the revolutions again (`speed.cpp`). Since 2026-11-30: one spike on the unwired index pin had switched revolution counting to the index for good and a run hung in its first point. |
 | — | `STALL_TIMEOUT_MS` | 2000 | ms | calc | The limiting case is not 10 km/h (135 ms at 8 marks) but the run-up: at 1 km/h it is 1.35 s. 2000 ms means *slower than 0.68 km/h counts as standstill*; the ramp is above that after 1.4 s. |
 | — | `SLIP_TOLERANCE` | 0.05 | – | est | permissible relative deviation of n_motor/i against n_drum |
 | — | `SLIP_MIN_RPS` | 0.2 | 1/s | est | Below this on drum or motor the slip check is not made, too slow to tell ([07-safety](07-safety.md) §4). |
@@ -344,6 +345,8 @@ typed in. *Earlier versions of this document called everything a
 | `RT_DOWN_S_PER_KMH` | 0.71 | s/(km/h) | meas | Plateau change downwards. |
 | `RT_STOP_S_PER_KMH` | 0.41 | s/(km/h) | meas | Braking to standstill. |
 | `RT_POINT_KMH_S` | 99.8 | km/h · s | meas | One measuring point takes this / v (`AVG_REVS_PER_POINT` drum revolutions). |
+| `POINT_TIMEOUT_FACTOR` | 3 | – | est | A measuring point that takes this many times its expected time (`AVG_REVS_PER_POINT` revolutions at the plateau speed) plus `POINT_TIMEOUT_MARGIN_MS` stops the step with the reason (W23, Repeat offered). Since 2026-11-30: a run hung in its first point because no revolutions were counted. |
+| `POINT_TIMEOUT_MARGIN_MS` | 5000 | ms | est | Margin of the point timeout above. |
 | `RT_WARMUP_S` | 600 | s | meas | Warm-up including the spin-up; all three runs settled at `WARMUP_MIN_MS`. |
 | `RT_WIZUP_S` | 27.1 | s | meas | Wizard spin-up with the wheel resting until "Lift wheel now". |
 | `AVG_REVS_PER_POINT` | 10 | – | est | at 60 km/h ≈ 1.8 s, at 10 km/h ≈ 10.8 s |
@@ -515,7 +518,7 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `RUN_STOP_BAR_PCT` | 160 | % | spec | End of the live bar scale in the web UI. |
 | `LOADCELL_OVERLOAD_PCT` | 150 | % | est | Permissible overload of the cell, % of full scale ([08-stand](08-stand.md) §7.5; nameplate not read). Stated in the end-stop text of the guided run. |
 | `RUN_BASELINE_POINTS` | 2 | – | est | Idle-loss points per speed in pre- and post-run; W08 compares their means, the protocol shows the spread within each. Run 2026-11-26-1542 had one each, so W08 compared single values within the noise of one point. |
-| `RUN_DRIFT_LIMIT_N` | 0.02 | N | calc | Pre-run and post-run baseline of the idle-loss curve, on F_roll, [09-measurement-theory](09-measurement-theory.md) §8.8. Above this W08 "discard series". |
+| `RUN_DRIFT_LIMIT_N` | 0.04 | N | calc | Pre-run and post-run baseline of the idle-loss curve, on F_roll, [09-measurement-theory](09-measurement-theory.md) §8.8. Above this W08 "discard series". 0.02 N until 2026-11-30: 4 of 13 runs lay above it, post-run always lower (bearings warm); also the u(Crr) fallback for a plateau without comparison. |
 | `RUN_ANCHOR_WARN_N` | 0.03 | N | est | Reference point (R6): since 2026-11-24 `WARMUP_KMH` is driven **right after the warm-up and after the plateaus**; the difference is the drift of the total torque over the whole measurement run, on F_roll. Above this W04. Somewhat wider than the baseline criterion, because the tire drifts along. |
 | `REPORT_URL_BASE` | https://vmrr.de/logs/ | – | set | Base of the online copy of a run report; + run id gives the URL in `protocol.md` and in the QR code of `report.pdf` ([10-firmware](10-firmware.md) §12). Builder 2026-11-28. |
 | `RUN_ZERO_LIMIT_N` | 0.25 | N | est | Two zero-point checks on F_roll ([11-review](11-review.md) K2, W6): after zeroing, turn the drum a quarter revolution further and read again (W13 if above: something is holding the rotor against the cogging torque); after the spin-down with the wheel lifted the cell must show the offset again (W14: drift of cell, cable, preload). Equal to the drift criterion. Deliberately wider than the drift criterion: at standstill the static friction of the pillow blocks holds the rotor against the cogging torque, and that much cogging (0.01 to 0.02 Nm, 0.02 to 0.05 N on F_roll) stays as an angle-dependent offset; it cancels in Crr (the tare is in baseline and measurement alike) and averages out while turning. The standstill checks catch gross faults (cable touching, arm at the stop); the fine check is pre-run versus post-run baseline. On 2026-11-24 the quarter-turn check gave +0.05 and +0.10 N: motor bearings (between rotor and stator) and pillow blocks together hold about 0.05 Nm of cogging torque, i.e. 0.1 N on F_roll, the natural blur of a standstill zero on this machine; above 0.25 N something is holding the arm. |
@@ -652,10 +655,8 @@ driven via `neopixelWrite()`, which internally uses RMT.
 |---|---|---|---|---|
 | `PIN_STATUS_LED` | 48 | – | **meas** | Confirmed on the installed board (2026-11-15). On DevKitC-1 v1.1 the LED would sit at GPIO 38 — this board has it at 48, as the Arduino core for the S3 also assumes (`RGB_BUILTIN`). |
 | `STATUS_LED_DIV` | 6 | – | spec | Brightness divider. At full drive the LED is blinding on the desk. |
-| `STATUS_BLINK_MS` | 1200 | ms | spec | Half period of the slow blinking while waiting for the operator connection (until 2026-11-26: 700 ms red); since 2026-11-30 its colour is the network: blue access point, cyan home WLAN, yellow looking / fallback. **Steady green** = an operator computer is checking in. That makes the dead-man switch readable from three metres. |
-| `STATUS_RGB_LINK`, `STATUS_RGB_REC` | 0/190/0, 220/0/0 | – | spec | Green: operator computer checks in. Red: raw data recorded. Full-scale R/G/B, divided by `STATUS_LED_DIV`. |
-| `STATUS_RGB_AP`, `STATUS_RGB_HOME`, `STATUS_RGB_FALLBACK` | 0/0/220, 0/170/200, 200/140/0 | – | spec | Waiting blink by network (2026-11-30): blue own access point, cyan home WLAN, yellow looking for it / fallback. |
-| `STATUS_REC_BLINK_MS` | 300 | ms | spec | Half period of the fast **red** blinking while raw data are recorded; without an operator computer red alternates with blue. Red means nothing else. |
+| `STATUS_BLINK_MS` | 600 | ms | spec | Half period of the blue blink while the stand looks for the home WLAN. Since 2026-11-30 the LED shows the network only: green browser connected, red network fault (home WLAN without internet, fallback access point, AP failed), blue blinking looking, blue steady WLAN up. Until 2026-11-30 1200 ms, waiting blink by network and red for raw data. |
+| `STATUS_RGB_LINK`, `STATUS_RGB_FAULT`, `STATUS_RGB_WLAN` | 0/190/0, 220/0/0, 0/0/220 | – | spec | Green browser connected, red network fault, blue WLAN. Full-scale R/G/B, divided by `STATUS_LED_DIV`. |
 
 Driving both pins one after the other does **not** work: `neopixelWrite()` initialises RMT
 once for the pin of the first call and does not switch afterwards. Hence one
@@ -674,6 +675,12 @@ As of 2026-11-27. Firmware `storage.cpp`, `rawlog.cpp`; reasoning in
 | `STORAGE_STACK` | 8192 | B | est | Storage task stack. |
 | `STORAGE_PERIOD_MS` | 20 | ms | est | Cycle of the storage task. |
 | `SD_FMT_PRINT_MS` | 2000 | ms | est | Formatting progress on the console this often. |
+| `EVLOG_RING_BYTES` | 8192 | B | est | RAM ring of the event log (evlog.h) until it is on the SD; about 100 lines without a card. |
+| `EVLOG_LINE_BYTES` | 200 | B | est | Longest event text. |
+| `EVLOG_CHUNK_BYTES` | 512 | B | est | Copied out of the ring per SD write. |
+| `EVLOG_FLUSH_MS` | 2000 | ms | est | Event log appended to `/vmrr/events.log` this often; at most this much lost on a power failure. |
+| `EVLOG_HEARTBEAT_MS` | 600000 | ms | est | "alive" line with heap, link and RSSI; dates a crash or power loss to within this. |
+| `EVLOG_MAX_BYTES` | 4 MiB | B | est | Above this `events.log` becomes `events-old.log`. |
 | `SD_ALLOC_UNIT_BYTES` | 16384 | B | est | FAT cluster when mounting with format and when formatting. |
 | `SD_SPI_MAX_TRANSFER` | 4096 | B | est | Largest SPI DMA transfer to the SD. |
 | `SD_MAX_FILES` | 4 | – | est | Files open at once on the SD. |

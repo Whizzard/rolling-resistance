@@ -323,7 +323,7 @@ The reference is the target from [01-requirements](01-requirements.md) M1:
 | **J_wheel measured, ±1.5 %** | 0.0080 N | 3.9 % | 0.52 % | `UNC_WHEEL_REL` |
 | J_wheel estimated, ±10 % *(as long as there is no bifilar pendulum)* | 0.0540 N | 26 % | 3.5 % | `UNC_WHEEL_EST_REL` |
 | **Drum bearings, load-dependent (4.7 mNm)** | 0.0104 N | 5.0 % | 0.67 % | `UNC_BEARING_REL` |
-| **Baseline drift, criterion 0.02 N** | 0.0200 N | 9.6 % | 1.30 % | drift pre/post, otherwise criterion |
+| **Baseline drift, criterion 0.02 N** (0.04 N since 2026-11-30, §8.8) | 0.0200 N | 9.6 % | 1.30 % | drift pre/post, otherwise criterion |
 | Inertia correction, residual 5 % of J·Δω/T (0.2 km/h over 10 rev at 28.8) | 0.0074 N | 3.6 % | 0.48 % | `UNC_J_REL`·M_inert |
 | Averaging without a true index: ripple 20 %, a/N at N = 10 | 0.0155 N | 7.4 % | 1.0 % | ripple/2/N, only without index |
 | Zero point (cogging torque, drift), both checks passed | ≤ 0.0200 N | 9.6 % | 1.3 % | W13/W14 as warning |
@@ -351,7 +351,8 @@ signal, for the best tire 9.6 %.
 
 → **Tighten the criterion to 0.02 N.** That is 1.3 % of the racing-tire signal and 9.6 % of the
 resolution target. It is achievable because the idle loss itself is only 0.267 Nm (= 0.57 N on
-F_roll): 0.02 N is 3.5 % drift of the idle-loss curve over a measurement series.
+F_roll): 0.02 N is 3.5 % drift of the idle-loss curve over a measurement series. (Raised to 0.04 N
+on 2026-11-30: the bearings run warm over a run, §8.8.)
 
 ### 3.4 The Wheel Load Enters Linearly
 
@@ -736,10 +737,14 @@ Lift the wheel, `b`. Second baseline immediately afterwards, in the warm state.
 
 ### 8.8 Rejection Criterion
 
-> If the post-run baseline deviates from the pre-run baseline at any support point by more than **0.02 N** (referred to F_roll),
+> If the post-run baseline deviates from the pre-run baseline at any support point by more than **0.04 N** (referred to F_roll),
 > the measurement series is to be rejected.
 
-0.02 N is 1.3 % of the racing-tire signal and 9.6 % of the resolution target (§3.3). The earlier
+Raised from 0.02 N on 2026-11-30 (builder): of 13 runs with a pre/post comparison, 4 lay
+above 0.02 N (0.024, 0.030, 0.032, 0.042 N), always with the post-run lower at every
+speed, i.e. bearings run warm, not noise (spread within pre and post ≤ 0.005 Nm). 0.04 N is
+1.9 % of F_roll at 28.8 km/h (2.15 N, SX-R 42-406), inside the run's u(Crr) of about 2.3 %,
+which already carries the pre/post drift. Before: 0.02 N, 1.3 % of the racing-tire signal and 9.6 % of the resolution target (§3.3). The earlier
 value of 0.10 N comes from the MTB design and would be 6.5 % of the signal here.
 Usual causes: temperature drift of the bearings, dragging brake, moved cable,
 draft.

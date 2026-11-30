@@ -1,4 +1,5 @@
 #include "build_id.h"
+#include "psram.h"
 #include "rawlog.h"
 #include "run.h"
 #include "config.h"
@@ -42,10 +43,10 @@ std::atomic<const char*> g_err{nullptr};   // set by the task, reported by servi
 storage::Media g_media = storage::SD_CARD;
 char     g_file[152] = "";    // <base>.csv, the stream
 char     g_base[144] = "";    // /vmrr/<session>/raw_<session>[-b...] without extension
-char     g_hdr[calc::rawcsv::HEADER_MAX];   // metadata JSON without the file keys (<base>.json)
+auto&    g_hdr = psram<char[calc::rawcsv::HEADER_MAX]>();   // metadata JSON without the file keys (<base>.json)
 size_t   g_hdrLen = 0;
 char     g_origin[112] = "";  // first sentence of the legend
-char     g_leg[calc::rawcsv::LEGEND_MAX];   // task only: legend Markdown (<base>.md)
+auto&    g_leg = psram<char[calc::rawcsv::LEGEND_MAX]>();   // task only: legend Markdown (<base>.md)
 std::atomic<uint32_t> g_written{0};
 
 // Main loop only:

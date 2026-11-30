@@ -26,6 +26,7 @@
 #include "profiles.h"
 #include <Arduino.h>
 #include "config.h"
+#include "evlog.h"
 #include "settings.h"
 #include "webui.h"
 #include "webui_html.h"
@@ -65,6 +66,7 @@ void setup() {
   // and timeout 0. With a reader the buffer never fills, without one data is discarded.
   Serial.setTxBufferSize(CONSOLE_TX_BUF_BYTES);
   Serial.begin(CONSOLE_BAUD);
+  evlog::begin();
   Serial.setTxTimeoutMs(0);
   delay(BOOT_SERIAL_WAIT_MS);
   Serial.println();

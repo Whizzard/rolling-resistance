@@ -2170,7 +2170,7 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 |---|---|---|
 | `NET_MODE_DEFAULT` | 0 | 0 autark (access point as above), 1 home WLAN. Setup → Network or console `N0`/`N1`, kept in NVS. `HOME_SSID`, `HOME_PASSWORD` and `UPLOAD_TOKEN` are in `secrets.h` (git-ignored) |
 | `NET_STA_CONNECT_MS` | 15000 ms | est. Home WLAN not joined within this: access point |
-| `NET_STA_LOST_MS` | 30000 ms | est. Home WLAN lost this long: access point |
+| `NET_STA_LOST_MS` | 30000 ms | est. Home WLAN lost this long: logged and reconnect forced; since 2026-11-30 no access point, the stand stays in the home WLAN, also during a run |
 | `NET_STA_RETRY_MS` | 300000 ms | est. From the fallback the home WLAN is tried again, only with nobody on the access point and the stand idle (trying takes the access point down) |
 | `NET_TZ` | `CET-1CEST,M3.5.0,M10.5.0/3` | POSIX time zone for the NTP time; the browser's time still wins |
 | `NET_NTP_SERVER` | `pool.ntp.org` | |
@@ -2183,6 +2183,7 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `UPLOAD_MAX_FILES` | 12 | est. Files per run directory that are sent |
 | `UPLOAD_BLE_PAUSE_MS` | 10000 ms | est. Bluetooth is switched off for an upload (only outside a run): with it on only about 6 KB of internal RAM are free, TLS needs about 40 KB. Wait this long for it; console `Qp` toggles it by hand |
 | `UPLOAD_STACK` | 16384 bytes | est. Upload task stack; the TLS handshake needs about 8 KB |
+| `UPLOAD_TASK_PRIO` | 0 | spec. Idle priority: the TLS handshake computes for more than 5 s without yielding; at priority 1 it starved the idle task of core 0, the task watchdog rebooted the stand, and the upload restarted after every boot (2026-11-30) |
 | `NTFY_HOST`, `NTFY_PORT` | `ntfy.sh`, 80 | Push messages to the phone (`notify.h`, 2026-11-30). Plain HTTP: with WLAN and BLE running only about 6 KB of internal RAM are free, a TLS session needs about 40 KB. The topic `NTFY_TOPIC` is in `secrets.h`: its name is the only access control |
 | `NOTIFY_TIMEOUT_MS` | 10000 ms | est. Connect and answer |
 | `NOTIFY_STACK` | 4096 bytes | est. Task stack |

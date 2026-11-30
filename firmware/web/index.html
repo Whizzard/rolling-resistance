@@ -2711,8 +2711,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           + warmSvg(r);
       }
       if (s === ST.PLATEAUS || s === ST.ANCHOR || s === ST.STOP || s === ST.REPORT || s === ST.ABORT) {
-        var prow = function (q) { return [fm(q[0], 1), q[1], fm(q[2], 4), fm(q[7], 4), fm(q[3], 4), fm(q[4], 5), fm(q[5], 5), { t: q[6] ? "yes" : "no", c: q[6] ? "ok" : "miss" }]; };
-        var hd = ["km/h", "#", "M Nm", "J·dω/dt", "σ", "Crr raw", "Crr corr.", "valid"];
+        /* + W / Crr and bar, °C valve / controller / motor per point (builder 2026-11-30), compact. */
+        var prow = function (q) { return [fm(q[0], 1), q[1], fm(q[2], 4), fm(q[7], 4), fm(q[3], 4), fm(q[4], 5), fm(q[9], 1) + " / " + fm(q[5], 5), fm(q[10], 2),
+          fm(q[11], 0) + "/" + fm(q[12], 0) + "/" + fm(q[13], 0), { t: q[6] ? "yes" : "no", c: q[6] ? "ok" : "miss" }]; };
+        var hd = ["km/h", "#", "M Nm", "J·dω/dt", "σ", "Crr raw", "W / Crr", "bar", "°C v/c/m", "valid"];
         var ap = r.anchorPre || [], rap = [];
         for (i = 0; i < ap.length; i++) rap.push(prow(ap[i]));
         if (rap.length && s < ST.REPORT) body = "<h2>Reference before</h2>" + tbl(hd, rap);

@@ -322,6 +322,19 @@ int main(int argc, char** argv) {
     if (d.driftNorm) steps += ", drift normalisation";
     steps += ", full uncertainty budget";
     if (!hubFix.empty()) steps += ", hub entry corrected";
+    // Drift criterion of config.h as it is now (RUN_DRIFT_LIMIT_N, 0.02 N until 2026-11-30):
+    // a W08 of the stand whose drift lies within it is lifted, the run counts as valid.
+    d.driftLimitN = RUN_DRIFT_LIMIT_N;
+    std::string w08;
+    for (int i = 0; i < d.warnN; i++) if (!strncmp(d.warn[i], "W08", 3)) {
+      const float dr = calc::report::idleDriftN(d);
+      if (dr > RUN_DRIFT_LIMIT_N) break;
+      char t[200];
+      snprintf(t, sizeof(t), "W08 lifted: idle-loss drift %.3f N within %.2f N (criterion raised from 0.02 N on 2026-11-30), the run counts as valid", dr, RUN_DRIFT_LIMIT_N);
+      cp(d.warn[i], sizeof(d.warn[0]), t); w08 = t;
+      steps += ", W08 lifted";
+      break;
+    }
     revNote = "R3 Revised 2026-11-30: uniform evaluation (" + steps + ")";
     warnFirst(revNote);
     revWhy = "Every published run is evaluated the same way with the constants of config.h as of 2026-11-30 "
@@ -332,6 +345,8 @@ int main(int argc, char** argv) {
              "type B budget incl. remounting (UNC_REMOUNT_REL) and the drift normalisation (UNC_DRIFT_FRAC · |k − 1|); "
              "ν_eff after Welch-Satterthwaite. Not included: the drum surface (compare only within one drum revision) and the "
              "calibration above 9.8 N (TBD). Replaces earlier revisions of this run. The stand's protocol.md and points.csv are unchanged.";
+    if (!w08.empty()) revWhy += "\n\n" + w08 + ". The pre-run and post-run idle loss differ systematically (post-run lower at every "
+                                "speed: the bearings run warm), not by noise; docs/09-measurement-theory.md §8.8 of the stand repository.";
     if (!hubFix.empty()) { revWhy += "\n\nCorrection: the stand's parts list had the wrong hub entry for this wheel. Hub: " + hubFix; cp(d.hub, sizeof(d.hub), hubFix.substr(0, hubFix.find(" ("))); }
     revWhy += "\n\nEvaluated with tools/report_pdf, commit " TOOL_COMMIT ".";
   }

@@ -1,4 +1,5 @@
 #include "storage.h"
+#include "evlog.h"
 #include "config.h"
 #include "rawlog.h"
 #include "run.h"
@@ -166,13 +167,13 @@ void sdCheck() {
     const esp_err_t e = sdmmc_get_status(g_card);
     xSemaphoreGive(g_sdLock);
     if (e == ESP_OK) return;
-    Serial.println("# SD: removed");
+    evlog::add("sd removed");
     sdUnmount();
     setState(SD_CARD, ABSENT);
     return;
   }
   const esp_err_t e = sdMount(false);
-  if (e == ESP_OK) { Serial.println("# SD: mounted"); sdAfterMount(); }
+  if (e == ESP_OK) { evlog::add("sd mounted"); sdAfterMount(); }
   else if (e == ESP_FAIL) setState(SD_CARD, UNREADABLE);
   else setState(SD_CARD, ABSENT);
 }
@@ -271,7 +272,7 @@ void sdFormat() {
   if (fr != FR_OK) Serial.printf("# SD: f_mkfs result %d\n", static_cast<int>(fr));
   const esp_err_t e = fr == FR_OK ? sdMount(false) : ESP_FAIL;
   g_fmtResult[SD_CARD] = fr == FR_OK ? (e == ESP_OK ? "ok" : "formatted, but does not mount") : "format failed";
-  if (e == ESP_OK) { Serial.println("# SD: formatted"); sdAfterMount(); }
+  if (e == ESP_OK) { evlog::add("sd formatted"); sdAfterMount(); }
   else { Serial.println("# SD: formatting failed"); setState(SD_CARD, ABSENT); }
   if (g_sdLock) xSemaphoreGive(g_sdLock);
 }
@@ -327,6 +328,7 @@ void task(void*) {
     }
     if (now - lastCheck >= STORAGE_CHECK_MS) { lastCheck = now; sdCheck(); }
     rawlog::writerService();
+    evlog::service();
     if (now - lastStats >= STORAGE_STATS_MS) {
       lastStats = now;
       sdStats();

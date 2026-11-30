@@ -86,6 +86,7 @@ void startBaseline();   // wheel LIFTED — idle-loss curve
 void startMeasure();    // wheel resting — measurement
 void startTare();       // only at standstill
 void stopRun();         // end and BRAKE (relay; without RELAY_BRAKE_WIRED controller 20 A)
+const char* stopWhy();   // reason when the state machine stopped a sequence itself (point timeout), else nullptr; read once
 void coastRun();        // end and release — drum coasts down freely
 void clearFault();      // only at standstill
 

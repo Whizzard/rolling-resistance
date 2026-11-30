@@ -6,7 +6,7 @@ Every published run is evaluated the same way with the constants of config.h as 
 
 Correction: the stand's parts list had the wrong hub entry for this wheel. Hub: Sturmey Archer 90/36 (36 spokes, 15 mm thru-axle, brake drum without cooling fins, no drive, silver)
 
-Evaluated with tools/report_pdf, commit 30d5f3f1.
+Evaluated with tools/report_pdf, commit 9dcf1608-dirty.
 
 ## Result per plateau
 u(Crr) with k = 1; Crr norm. = Crr corr. · k drift, u of the normalised value = u · k; ν_eff after Welch-Satterthwaite.

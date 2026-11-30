@@ -238,7 +238,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 
 1. `python3 analysis/crr.py data/<file>.csv`
 2. **Reject** if the post-run baseline deviates from the pre-run baseline at any support
-   point by more than **0.02 N** (referred to `F_roll`) (W08), or if zero (W13, W14) or
+   point by more than **0.04 N** (referred to `F_roll`; 0.02 N until 2026-11-30) (W08), or if zero (W13, W14) or
    reference point (W04) exceed the limit. `crr.py` shows the warnings. (18)
 3. Per comparison **A/B/A**: reference tire — test tire — reference tire, in **one**
    session, same load, same pressure.

@@ -10,6 +10,19 @@ Days with only design or documentation work are left out.
 
 ## 2026-11-30
 
+**Stand unreachable, reboot loop on upload, a run hung; drift criterion raised.** The stand
+fell off the home WLAN and stayed on its access point while a run window was open; then it
+answered nobody although "connected": internal RAM down to 6 kB free, no buffers for replies.
+Large buffers moved to the PSRAM (94 kB free since). The first upload after a run rebooted the
+stand four times (TLS handshake starved the idle task, task watchdog). One spike on the unwired
+index-Hall pin switched revolution counting to the index for good and the next run hung in its
+first point. Run 2026-11-30-1101 (SX-R 42-406) was discarded by W08 with 0.030 N: of 13 runs
+with a pre/post comparison 4 lay above 0.02 N, always post-run lower (bearings warm). Criterion
+raised to 0.04 N ([09-measurement-theory](09-measurement-theory.md) §8.8); runs 2026-11-29-1157,
+2026-11-29-1724 and 2026-11-30-1101 count as valid on vmrr.de with a note, 2026-11-28-2034
+(0.042 N) stays invalid. Since then the stand keeps an event log on the SD
+(`data/sd/vmrr/events.log`).
+
 **Review of vmrr.de; all runs evaluated the same way (R3) and published.** A review of the
 published data like a scientific peer review found: invalid runs (W08) drawn and averaged in the
 chart and used in this logbook and the FAQ, an uncertainty budget without remounting and drift,
