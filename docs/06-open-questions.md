@@ -301,8 +301,13 @@ an assumption without a measured uncertainty.
 
 Review of vmrr.de (2026-11-30): every run so far carries the same 49.8 kg from the lever
 measurement of 2026-11-26 with the SX-R wheel, and the sliding-weight position is not in the
-protocols ("weight at —"), although the wheels differ (1.245 to 1.835 kg). Measure the load per
-wheel until the axle cells are in.
+protocols ("weight at —"), although the wheels differ (1.245 to 1.835 kg).
+
+**Interim (builder, 2026-11-30):** the load at the axle **without** the wheel is measured once with
+the hanging scale (Setup → Load without wheel, console `An<kg>`); every run adds the weighed wheel
+of its profile. The protocol writes "Wheel load: … = … kg without wheel, measured <date> + wheel …
+kg, weighed". Valid as long as the lever setting stays; a changed sliding weight needs a new
+measurement. Typing another load in step 1 overrides it ("entered").
 
 ## D — Minor items
 

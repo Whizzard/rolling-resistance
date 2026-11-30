@@ -474,6 +474,7 @@ constexpr float WHEEL_A1_MAX_NM   = 5.0f;     // |A1|
 constexpr float WHEEL_B1_MAX      = 0.1f;     // |B1|, Nm/(rad/s)^2
 constexpr float WHEEL_MASS_MIN_KG = 0.3f;
 constexpr float WHEEL_MASS_MAX_KG = 10.0f;
+constexpr float LOAD_ENTRY_TOL_KG = 0.05f;    // [spec] a load sent back unchanged by step 1 (one decimal shown) stays load without wheel + wheel
 constexpr float LOAD_MASS_MAX_KG  = 100.0f;   // empty weight and sliding weight of the lever balance
 constexpr float LOAD_ARM_MIN_M    = 0.02f;
 constexpr float LOAD_ARM_MAX_M    = 2.0f;

@@ -781,6 +781,17 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <button type="button" class="plain" id="xLoad">Cancel</button>
       </div>
     </div>
+    <div class="field">
+      <label>Load without wheel</label>
+      <div class="view"><span id="vLoad0">—</span><small>kg</small>
+        <button type="button" id="eLoad0">Edit</button></div>
+      <div class="editor" id="edLoad0" hidden>
+        <input type="text" id="fLoad0" inputmode="decimal">
+        <button type="button" id="bLoad0">OK</button>
+        <button type="button" class="plain" id="xLoad0">Cancel</button>
+      </div>
+      <div class="hint">At the axle, wheel off. A run adds its weighed wheel.</div>
+    </div>
 
     <h2>Loss models</h2>
     <div class="field">
@@ -1092,6 +1103,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   editor("Drum", "d", 1000);
   editor("Arm",  "a", 1000);
   editor("Load", "l", function () { return lastJ ? 1 / lastJ.g : NaN; });   /* shown in kg, the command takes N */
+  editor("Load0", "An", 1);   /* load without wheel, kg (2026-11-30) */
   function view(key, v, d) { if (!editing[key]) $("v" + key).innerHTML = de(v, d); }
   /* Stand revision: free text, not a number (console B<text>). */
   $("eRev").onclick = function () {
@@ -2385,6 +2397,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   function profInfo() {
     var v = $("rProf").value, p = v === "" ? null : profData.prof[+v];
+    /* wheel load = load without wheel (Setup) + this wheel, weighed (2026-11-30) */
+    if (p && p.m !== null && lastJ && lastJ.ld0 !== null && lastJ.ld0 !== undefined) $("rLoad").value = de(lastJ.ld0 + p.m, 1);
     var ps = (profData && profData.prof) || [], any = false, i;
     for (i = 0; i < ps.length; i++) if (!ps[i].miss) any = true;
     $("profInfo").innerHTML = !p ? (any ? "Tap a wheel." : "No complete profile yet: create one in Setup \u2192 Wheels.")
@@ -2951,6 +2965,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
     /* Setup */
     if (j.load !== null && j.load !== undefined) view("Load", j.load / j.g, 1);
+    if (j.ld0 !== undefined && !editing.Load0) $("vLoad0").innerHTML = j.ld0 === null ? "—" : de(j.ld0, 2);
     if (!editing.Rev && j.rev !== undefined) $("vRev").innerHTML = j.rev ? esc(j.rev) : "not entered";
     if (j.commit) $("vCommit").innerHTML = esc(j.commit);
     paintNet(j.net);

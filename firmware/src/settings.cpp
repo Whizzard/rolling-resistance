@@ -28,6 +28,7 @@ constexpr char K_A1[] = "a1"; constexpr char K_B1[] = "b1";
 constexpr char K_MWHEEL[] = "m_wheel";
 constexpr char K_UWHEEL[] = "u_wheel";
 constexpr char K_JWHEEL[] = "j_wheel";   // measured J_wheel, bifilar pendulum
+constexpr char K_LD0[] = "ld_nowheel";   // wheel load at the axle WITHOUT the wheel, measured (2026-11-30)
 constexpr char K_LD_EMPTY[] = "ld_empty"; constexpr char K_LD_WEIGHT[] = "ld_weight"; constexpr char K_LD_ARM[] = "ld_arm";
 constexpr char K_RM_TIRE[] = "rm_tire"; constexpr char K_RM_WHEEL[] = "rm_wheel";   // holds the rim
 constexpr char K_RM_HUB[] = "rm_hub"; constexpr char K_RM_NOTE[] = "rm_note";
@@ -50,7 +51,7 @@ constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a differen
 // the direct calibration; old NVS entries under these keys are simply no longer read.
 const char* const STAMPED[] = {K_DRUM, K_ARM, K_NPC, K_DIR, K_PLAT, K_TARE, K_LOAD,
                                K_A0, K_A1, K_MWHEEL, K_UWHEEL, K_JWHEEL, K_ARMCAL,
-                               K_LD_EMPTY, K_LD_WEIGHT, K_LD_ARM, K_REV};
+                               K_LD_EMPTY, K_LD_WEIGHT, K_LD_ARM, K_REV, K_LD0};
 constexpr size_t STAMP_N = sizeof(STAMPED) / sizeof(STAMPED[0]);
 uint32_t g_stamp[STAMP_N];
 
@@ -87,6 +88,7 @@ calc::Timing g_timing;           // learned run times (calc/runtime.h), start va
 RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
 WheelOrigin g_wo = {};
 float   g_ldEmpty = LOAD_EMPTY_KG, g_ldWeight = LOAD_WEIGHT_KG, g_ldArm = LOAD_ARM_A_M;
+float   g_ld0 = NAN;   // load without wheel, measured (loadNoWheelKg)
 float   g_plat[PLATEAU_MAX];
 uint8_t g_platN = 0;
 
@@ -176,6 +178,7 @@ void begin() {
       }
     }
     if (g_nvs.isKey(K_LD_EMPTY))  g_ldEmpty  = g_nvs.getFloat(K_LD_EMPTY,  LOAD_EMPTY_KG);
+    if (g_nvs.isKey(K_LD0))       g_ld0      = g_nvs.getFloat(K_LD0, NAN);
     if (g_nvs.isKey(K_LD_WEIGHT)) g_ldWeight = g_nvs.getFloat(K_LD_WEIGHT, LOAD_WEIGHT_KG);
     if (g_nvs.isKey(K_LD_ARM))    g_ldArm    = g_nvs.getFloat(K_LD_ARM,    LOAD_ARM_A_M);
     if (g_nvs.isKey(K_RM_TIRE))  g_nvs.getString(K_RM_TIRE, g_rm.tire, sizeof(g_rm.tire));
@@ -351,6 +354,21 @@ bool  setWheelJKgm2(float j) {
 }
 float armAtCalM() { return g_armCal; }
 
+// Load at the axle without the wheel (builder 2026-11-30): measured once with the hanging scale;
+// the run adds the weighed wheel of its profile. NAN = not measured, the entered load applies.
+float loadNoWheelKg() { return g_ld0; }
+uint32_t loadNoWheelEpoch() { const int i = stampIndex(K_LD0); return i < 0 ? UINT32_MAX : g_stamp[i]; }
+bool setLoadNoWheelKg(float kg) {
+  if (kg == 0.0f) {   // clear
+    g_ld0 = NAN;
+    if (!g_nvs.begin(NS, false)) return false;
+    char tk[16]; snprintf(tk, sizeof(tk), "t_%s", K_LD0);
+    g_nvs.remove(K_LD0); g_nvs.remove(tk); g_nvs.end(); g_stamp[stampIndex(K_LD0)] = UINT32_MAX;
+    return true;
+  }
+  if (!(kg > 0.0f && kg < LOAD_MASS_MAX_KG)) return false;
+  g_ld0 = kg; return store1(K_LD0, kg);
+}
 float loadEmptyKg()  { return g_ldEmpty; }
 float loadWeightKg() { return g_ldWeight; }
 float loadArmM()     { return g_ldArm; }
@@ -511,7 +529,7 @@ void reset() {
   g_armCal = NAN;
   g_rm = RunMeta{"", "", "", "", "", "", NAN, NAN, NAN, 0};
   g_wo = WheelOrigin{};
-  g_ldEmpty = LOAD_EMPTY_KG; g_ldWeight = LOAD_WEIGHT_KG; g_ldArm = LOAD_ARM_A_M;
+  g_ldEmpty = LOAD_EMPTY_KG; g_ldWeight = LOAD_WEIGHT_KG; g_ldArm = LOAD_ARM_A_M; g_ld0 = NAN;
   defaultPlateaus();
   for (size_t i = 0; i < STAMP_N; i++) g_stamp[i] = UINT32_MAX;
 }

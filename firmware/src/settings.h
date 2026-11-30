@@ -61,6 +61,9 @@ bool  setLoadN(float n);
 // Lever scale (config.h LOAD_*): empty weight at the axle, sliding weight, wheel arm a.
 // loadFromPosN computes the load from the position b of the sliding weight (commands Ae/Aw/Aa/Ap).
 float loadEmptyKg();  bool setLoadEmptyKg(float kg);
+// Load at the axle without the wheel, measured once (2026-11-30); the run adds the profile's wheel
+// mass. NAN = not measured. 0 clears. Epoch: local time of the entry (UINT32_MAX = never).
+float loadNoWheelKg(); bool setLoadNoWheelKg(float kg); uint32_t loadNoWheelEpoch();
 float loadWeightKg(); bool setLoadWeightKg(float kg);
 float loadArmM();     bool setLoadArmM(float m);
 float loadFromPosN(float posM);   // (m_empty + m_weight * b / a) * g; NAN for a nonsensical position

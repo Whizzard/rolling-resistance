@@ -201,7 +201,7 @@ class Stand:
             "brk": time.time() < getattr(self, "jog_until", 0), "brkDuty": (0.042 if getattr(self, "jog_until", 0) and time.time() >= self.jog_until else 0),
             "brkAmps": 0, **self.dir_json(), "up": self.up_ms(),
             "sensors": [[1200 + int(v * 40), 12, False]] * 4, "mSrc": "hall", "mPpr": 90, "mRes": 0.1, "mMiss": 0,
-            "mGl": 0, "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "nDrum": 8, "uWheel": 2105,
+            "mGl": 0, "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "ld0": getattr(self, "ld0", None), "nDrum": 8, "uWheel": 2105,
             "uWheelN": 10, "uWheelMin": 10, "plateaus": self.set["plateaus"], "phase": "SETTLE" if v > 0.5 and not steady else ("POINT" if steady else "IDLE"),
             "run": 0, "plateau": 0, "sfault": "", "load": self.set["load_n"], "motorOpen": False, "estop": False,
             "drumU": self.set["drum_u"], "arm": self.set["arm"], "npc": self.set["npc"],
@@ -317,6 +317,11 @@ class Stand:
             self.net_mode = int(c[1])
             return 200, "ok"
         if c == "Nu":
+            return 200, "ok"
+        if c.startswith("An"):   # load without wheel, measured (settings.h loadNoWheelKg); An0 clears
+            try: v = float(c[2:].replace(",", "."))
+            except ValueError: return 400, "bad"
+            self.ld0 = v if v > 0 else None
             return 200, "ok"
         if c.startswith("Q"):   # AirSpy choice (tirepressure.h); "Q" alone = automatic, Qx release, Qr rescan
             if c == "Qr":

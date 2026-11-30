@@ -53,6 +53,7 @@ struct Meta {
   char etrto[16] = "", tube[32] = "";   // ETRTO size and inner tube: since 2026-11-25, the tube accounts for up to 14 %
   float bar = NAN, tempC = NAN, tempEndC = NAN, loadKg = NAN;
   float loadCalcKg = NAN, loadMeasKg = NAN;   // calculated from the position / measured with the hanging scale
+  float load0Kg = NAN, wheelKg = NAN;          // load without wheel (measured once) + weighed wheel of the profile (2026-11-30)
   int posMm = 0;
   int8_t tireNew = -1;                 // 1 new, 0 already ridden, -1 not stated (since 2026-11-26)
   float treadMm = NAN;                 // measured thickness of the tire (casing + tread), mm, optional
@@ -563,7 +564,12 @@ void writeMd(Print& o) {
   if (wheel::jWheelMeasured()) { pf(o, settings::wheelJKgm2(), 4); o.print(" kg·m² (bifilar)"); } else o.print("estimated");
   o.print(" · Pressure cold: "); pf(o, g_r.meta.bar, 2); o.print(" bar · after warm-up: "); pf(o, g_r.barWarm, 2); o.print(" bar");
   o.print(" · Wheel load: "); pf(o, g_r.meta.loadKg, 1);
-  o.print(" kg ("); pf(o, g_r.loadN, 1); o.print(" N), entered");
+  o.print(" kg ("); pf(o, g_r.loadN, 1); o.print(" N)");
+  if (!isnan(g_r.meta.load0Kg) && !isnan(g_r.meta.wheelKg)) {
+    char t[24]; const uint32_t e = settings::loadNoWheelEpoch(); fmtTime(e == UINT32_MAX ? 0 : e, t, sizeof(t), false);
+    o.print(" = "); pf(o, g_r.meta.load0Kg, 2); o.print(" kg without wheel, measured "); o.print(t);
+    o.print(" + wheel "); pf(o, g_r.meta.wheelKg, 3); o.print(" kg, weighed");
+  } else o.print(", entered");
   if (g_r.meta.posMm) { o.print(" · sliding weight at "); o.print(g_r.meta.posMm); o.print(" mm"); }
   o.println("  ");
   if (isnan(g_r.meta.tempEndC)) g_r.meta.tempEndC = tirepressure::tempC();
@@ -999,6 +1005,11 @@ void setMeta(char key, const char* val) {
       snprintf(m.tire, sizeof(m.tire), "%s", p.tire.c_str()); snprintf(m.tube, sizeof(m.tube), "%s", p.tube.c_str());
       snprintf(m.rim, sizeof(m.rim), "%s", p.rim.c_str()); snprintf(m.hub, sizeof(m.hub), "%s", p.hub.c_str());
       snprintf(m.etrto, sizeof(m.etrto), "%s", profiles::etrto(p.tire.c_str()).c_str());
+      // Wheel load = load without wheel (measured once) + this wheel, weighed (builder 2026-11-30).
+      m.load0Kg = settings::loadNoWheelKg(); m.wheelKg = p.mWheel;
+      if (!isnan(m.load0Kg) && !isnan(m.wheelKg)) {
+        m.loadMeasKg = NAN; m.loadKg = m.load0Kg + m.wheelKg; g_r.loadN = m.loadKg * GRAVITY_MS2; state::setLoadN(g_r.loadN);
+      }
       key = 't';   // saved as the last run's header below
       break; }
     case 'n': strncpy(m.note, val, sizeof(m.note) - 1); break;
@@ -1008,6 +1019,9 @@ void setMeta(char key, const char* val) {
     case 's': strncpy(m.tube, val, sizeof(m.tube) - 1); break;
     case 'b': m.bar = f > 0 ? f : NAN; if (f > 0) tirepressure::setManual(f); break;
     case 'l':   // measured (hanging scale): overrides the calculation; empty clears
+      // The form sends the load it shows; unchanged from load without wheel + wheel it stays that.
+      if (!isnan(m.load0Kg) && !isnan(m.wheelKg) && fabsf(f - (m.load0Kg + m.wheelKg)) <= LOAD_ENTRY_TOL_KG) break;
+      m.load0Kg = NAN;   // typed over: an entered load
       m.loadMeasKg = f > 0 ? f : NAN;
       if (f > 0) { m.loadKg = f; g_r.loadN = f * GRAVITY_MS2; state::setLoadN(g_r.loadN); }
       else if (!isnan(m.loadCalcKg)) { m.loadKg = m.loadCalcKg; g_r.loadN = m.loadKg * GRAVITY_MS2; state::setLoadN(g_r.loadN); }

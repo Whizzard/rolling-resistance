@@ -66,6 +66,10 @@ As of 2026-11-28: **directly at the cell**, Setup → Calibration (console `C…
 
 ### A4 Set up wheel load
 
+Since 2026-11-30: with the wheel removed, measure the load at the axle once with the hanging
+scale and enter it in Setup → *Load without wheel* (console `An<kg>`). Every run adds the
+weighed wheel of its profile; measure again after moving the sliding weight.
+
 1. Measure distance `a` horizontally, ±0.5 mm (current value 0.202 m).
 2. Stick a tape measure onto the beam, zero **on the pivot axis**. Punch an index mark on
    the sliding weight. (8)

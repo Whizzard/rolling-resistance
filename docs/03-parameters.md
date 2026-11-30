@@ -384,7 +384,8 @@ typed in. *Earlier versions of this document called everything a
 | | `WHEEL_B1_MAX` | 0.1 | Nm/(rad/s)² | est | \|B1\|. |
 | Plausibility, wheel mass | `WHEEL_MASS_MIN_KG` | 0.3 | kg | est | |
 | | `WHEEL_MASS_MAX_KG` | 10 | kg | est | |
-| Plausibility, lever balance | `LOAD_MASS_MAX_KG` | 100 | kg | est | Empty weight and sliding weight. |
+| Plausibility, lever balance | `LOAD_MASS_MAX_KG` | 100 | kg | est | Empty weight and sliding weight; also the load without wheel. |
+| Load sent back unchanged | `LOAD_ENTRY_TOL_KG` | 0.05 | kg | spec | Step 1 shows the wheel load with one decimal and sends it back; within this of load without wheel + wheel it stays the computed load, otherwise it counts as entered. |
 | | `LOAD_ARM_MIN_M` | 0.02 | m | est | Wheel arm a. |
 | | `LOAD_ARM_MAX_M` | 2.0 | m | est | |
 | | `LOAD_POS_MAX_M` | 3.0 | m | est | Position b of the sliding weight. |

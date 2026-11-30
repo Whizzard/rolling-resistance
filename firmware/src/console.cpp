@@ -763,6 +763,7 @@ void handleCommand(const String& cmd) {
       bool ok = false;
       switch (cmd.length() > 1 ? cmd[1] : '?') {
         case 'e': ok = settings::setLoadEmptyKg(v);  break;
+        case 'n': ok = settings::setLoadNoWheelKg(v); break;   // An<kg>: load without wheel, measured; An0 clears
         case 'w': ok = settings::setLoadWeightKg(v); break;
         case 'a': ok = settings::setLoadArmM(v);     break;
         case 'p': { const float n = settings::loadFromPosN(v);

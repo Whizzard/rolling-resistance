@@ -115,8 +115,9 @@ void build(char* buf, size_t len) {
   else snprintf(sPAge, sizeof(sPAge), "%lu", static_cast<unsigned long>(tirepressure::ageMs()));
   char sJMeas[16];
   num(sJMeas, sizeof(sJMeas), settings::wheelJKgm2(), 4);
-  char sLd[96];
-  snprintf(sLd, sizeof(sLd), "\"ldEmpty\":%.3f,\"ldWeight\":%.3f,\"ldArm\":%.4f", settings::loadEmptyKg(), settings::loadWeightKg(), settings::loadArmM());
+  char sLd[128], sLd0[16];
+  num(sLd0, sizeof(sLd0), settings::loadNoWheelKg(), 2);
+  snprintf(sLd, sizeof(sLd), "\"ldEmpty\":%.3f,\"ldWeight\":%.3f,\"ldArm\":%.4f,\"ld0\":%s", settings::loadEmptyKg(), settings::loadWeightKg(), settings::loadArmM(), sLd0);
   // Drum marks: where the revolution comes from (speed.h RevSource) and counters of the evaluation.
   char sMark[80];
   snprintf(sMark, sizeof(sMark), "\"mSrc\":%u,\"mPpr\":%u,\"mRes\":%lu,\"mMiss\":%lu,\"mGl\":%lu",
