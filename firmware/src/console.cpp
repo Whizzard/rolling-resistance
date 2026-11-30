@@ -2,6 +2,8 @@ extern "C" {
 #include "heatshrink_encoder.h"
 }
 #include "relaytest.h"
+#include "net.h"
+#include "upload.h"
 #include "console.h"
 #include "calc/bifilar.h"
 #include "calib.h"
@@ -127,6 +129,7 @@ void printHelp() {
   Serial.println("#   t       tare load cell          (calibration: C..., below)");
   Serial.println("#   l<N>    wheel load              p<bar> tire pressure");
   Serial.println("#   Q<name> use this AirSpy        Q      AirSpy: the only one in range");
+  Serial.println("#   Qx      AirSpy: release (none) Qr     AirSpy: rescan");
   Serial.println("#   W|tire|etrto|tube|rim|hub|kg|bifilar mm|mm|n|s   new wheel profile");
   Serial.println("#   d<m>    drum circumference      a<m>   cell arm");
   Serial.println("#   z       reset settings");
@@ -135,7 +138,7 @@ void printHelp() {
   Serial.println("#   ed      detect drive direction (slow start, load cell must count positive)");
   Serial.println("#   i       status: controller, load cell, sensors, UI link");
   Serial.println("#   g       reset sensor counters (wiring test)");
-  Serial.println("#   j<s>    live telemetry, every 200 ms, s seconds (default 5)");
+  Serial.printf("#   j<s>    live telemetry, every %lu ms, s seconds (default %g)\n", static_cast<unsigned long>(CONSOLE_LIVE_PERIOD_MS), CONSOLE_LIVE_DEFAULT_S);
   Serial.println("#   L1 / L0 raw data on / off (SD only; automatic in a measurement run)");
   Serial.println("#   Fs / Ff format SD (also readable) / flash (only if unreadable) -- erases everything on it\n"
   "#   D       list /vmrr on the SD (sessions and their files); D<file> prints a text file below /vmrr");
@@ -143,9 +146,10 @@ void printHelp() {
   Serial.println("#   C0 / Cm<kg> / Cz / Ce / Ca / Cx  calibration: zero, load with mass, zero, evaluate, accept, cancel");
   Serial.println("#   X<n>    relay pulse test at standstill: n drop/pull-in cycles, edges and load cell per cycle");
   Serial.println("#   B<text> stand revision (free text into every protocol), B alone clears");
+  Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now");
   Serial.println("#   n<A0> <B0>  set baseline model (m0 fits it itself)");
   Serial.println("#   w<A1> <B1>  set wheel loss model   y<kg>  wheel mass");
-  Serial.println("#   Y<kgm2>  J_wheel MEASURED (bifilar pendulum), Y0 clears -> estimate 0.85 m r^2");
+  Serial.printf("#   Y<kgm2>  J_wheel MEASURED (bifilar pendulum), Y0 clears -> estimate %.2f m r^2\n", WHEEL_J_FACTOR);
   Serial.println("#   P<T/U/R/H>| name | ... |  tire/tube/rim/hub entry as a row of /vmrr/wheels.md");
   Serial.println("#   Ae<kg> Aw<kg> Aa<m>  lever balance: empty weight, sliding weight, wheel arm   Ap<m>  position -> wheel load");
   Serial.println("#   u       assistant spin-down + baseline (drum up, wheel lifted); uq acknowledges");
@@ -439,12 +443,10 @@ void printStatus() {
 // and outside a measurement run; the client asks chunk by chunk and repeats a chunk
 // whose CRC does not match.
 namespace {
-// 2026-11-26: 16 kB per request and 384 bytes per line instead of 3 kB / 48 bytes; the
-// first version ran at 8 kB/s, mostly per-request and per-line overhead.
-constexpr size_t GET_CHUNK_MAX = 16384;
+// 2026-11-26: 16 kB per request (GET_CHUNK_MAX, config.h) and 384 bytes per line instead of
+// 3 kB / 48 bytes; the first version ran at 8 kB/s, mostly per-request and per-line overhead.
 constexpr size_t GET_LINE = 384;
 constexpr size_t GET_READ = 8192;   // SD read block; larger blocks were not faster (2026-11-26)
-constexpr size_t GET_ZCHUNK_MAX = 32768;   // raw bytes per compressed request (about 9 kB on the line)
 const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 void b64(const uint8_t* p, size_t n, char* out) {
   size_t o = 0;
@@ -492,7 +494,7 @@ void zEnd() {
 }
 
 void fileGet(const String& cmd) {
-  if (run::busy() || state::phase() != state::IDLE || revsrc::kmh() > 0.5f) { Serial.println("=X busy: only at standstill, outside a run"); return; }
+  if (run::busy() || state::phase() != state::IDLE || revsrc::kmh() > STILL_STRICT_KMH) { Serial.println("=X busy: only at standstill, outside a run"); return; }
   const bool list = cmd.length() > 1 && cmd[1] == '?';
   const bool z = cmd.length() > 1 && cmd[1] == 'z';
   String rest = cmd.substring(list || z ? 2 : 1); rest.trim();
@@ -566,7 +568,7 @@ void handleCommand(const String& cmd) {
     return;
   }
   if (cmd[0] == 'G') { fileGet(cmd); return; }
-  if (cmd[0] == 'X') { relaytest::start(static_cast<uint8_t>(constrain(cmd.substring(1).toInt(), 1, 20))); return; }
+  if (cmd[0] == 'X') { relaytest::start(static_cast<uint8_t>(constrain(cmd.substring(1).toInt(), 1, static_cast<int>(RELAYTEST_MAX_CYCLES)))); return; }
   if (cmd[0] == 'W') {   // wheel profile over USB, as Setup does it (webui pset, 2026-11-29): creates it,
     // or changes the one with this combination; J from the bifilar readings (calc/bifilar.h).
     // W|tire|etrto|tube|rim|hub|mass kg|bifilar spacing mm|length mm|n|time s   (empty = unknown)
@@ -588,8 +590,17 @@ void handleCommand(const String& cmd) {
     return;
   }
   if (cmd[0] == 'Q') {   // AirSpy choice (tirepressure.h): Q<name>; "Q" alone = the only one in range
+    if (cmd == "Qx") { tirepressure::release(); note(""); return; }   // drop, connect none
+    if (cmd == "Qr") { tirepressure::rescan(); note(""); return; }    // forget the list, listen afresh
     if (tirepressure::choose(cmd.c_str() + 1)) note("");   // the AirSpy panel shows the choice
     else fail("AirSpy name too long");
+    return;
+  }
+  if (cmd[0] == 'N') {   // network (net.h): N0 autark, N1 home WLAN; Nu upload now (upload.h)
+    if (cmd == "Nu") { upload::retryNow(); note(""); return; }
+    const char* why = "";
+    if (cmd.length() == 2 && net::requestMode(static_cast<uint8_t>(cmd[1] - '0'), &why)) note("");
+    else fail(why[0] ? why : "N0 autark, N1 home");
     return;
   }
   if (cmd[0] == 'B') {   // stand revision, free text; "B" alone clears it
@@ -721,8 +732,8 @@ void handleCommand(const String& cmd) {
       if (speedctl::running()) { note("Stop first"); break; }
       speedctl::breakaway();
       note("Slow test, keep clear");
-      Serial.println("# Breakaway measurement: duty cycle rises at 0.01/s,"
-                     " stops at 0.15 or as soon as the drum moves.");
+      Serial.printf("# Breakaway measurement: duty cycle rises at %g/s,"
+                    " stops at %g or as soon as the drum moves.\n", BREAKAWAY_RATE_PER_S, BREAKAWAY_DUTY_MAX);
       break;
     // --- Loss models and test wheel (docs/10-firmware.md §8)
     case 'n': case 'w': {
@@ -745,7 +756,7 @@ void handleCommand(const String& cmd) {
       break; }
     case 'Y':
       if (settings::setWheelJKgm2(arg)) note(arg == 0.0f ? "J_wheel cleared, estimate used" : "J_wheel set");
-      else                               fail("J_wheel implausible (0.01 to 2 kg m^2)");
+      else { char t[64]; snprintf(t, sizeof(t), "J_wheel implausible (%g to %g kg m^2)", WHEEL_J_MIN_KGM2, WHEEL_J_MAX_KGM2); fail(t); }
       break;
     case 'A': {   // lever balance: Ae<kg> empty weight, Aw<kg> sliding weight, Aa<m> wheel arm, Ap<m> position -> wheel load
       const float v = cmd.length() > 2 ? cmd.substring(2).toFloat() : 0.0f;
@@ -755,7 +766,7 @@ void handleCommand(const String& cmd) {
         case 'w': ok = settings::setLoadWeightKg(v); break;
         case 'a': ok = settings::setLoadArmM(v);     break;
         case 'p': { const float n = settings::loadFromPosN(v);
-          if (!isnan(n)) { state::setLoadN(n); snprintf(g_note, sizeof(g_note), "Wheel load at %.0f mm: %.1f N (%.1f kg)", v * 1000.0f, n, n / 9.80665f); return; }
+          if (!isnan(n)) { state::setLoadN(n); snprintf(g_note, sizeof(g_note), "Wheel load at %.0f mm: %.1f N (%.1f kg)", v * 1000.0f, n, n / GRAVITY_MS2); return; }
           break; }
         default: break;
       }
@@ -779,10 +790,10 @@ void handleCommand(const String& cmd) {
       fs::FS* f = storage::fs(storage::SD_CARD);
       File root = f ? f->open(storage::ROOT_DIR) : File();
       if (!root || !root.isDirectory()) { storage::unlockSd(); fail("No /vmrr on the SD"); break; }
-      if (cmd.length() > 1) {   // D<name>: print a text file below /vmrr, at most 16 kB
+      if (cmd.length() > 1) {   // D<name>: print a text file below /vmrr, at most TEXT_VIEW_MAX_BYTES
         String path = String(storage::ROOT_DIR) + "/" + cmd.substring(1);
         File t = f->open(path, "r");
-        if (!t || t.isDirectory() || t.size() > 16384) { if (t) t.close(); storage::unlockSd(); fail("No such text file"); break; }
+        if (!t || t.isDirectory() || t.size() > TEXT_VIEW_MAX_BYTES) { if (t) t.close(); storage::unlockSd(); fail("No such text file"); break; }
         while (t.available()) { String ln = t.readStringUntil('\n'); Serial.print("# | "); Serial.println(ln); }
         t.close(); storage::unlockSd(); break;
       }

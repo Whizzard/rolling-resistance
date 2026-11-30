@@ -5,6 +5,7 @@
 #include "calc/linfit.h"
 #include "calc/loss.h"
 #include "calc/json.h"
+#include "calc/armcheck.h"
 #include "settings.h"
 #include "webui.h"
 #include "statusled.h"
@@ -37,6 +38,27 @@ bool     g_steady = false;
 
 void liveReset() { g_liveCount = 0; g_liveHead = 0; }
 
+// Load arm on its stop (calc/armcheck.h): raw cell torque against kt·I over ARM_WINDOW_MS.
+calc::ArmBlock g_arm;
+uint32_t g_armT0 = 0;
+Arm      g_armRes = {NAN, NAN, false, 0};
+uint8_t  g_armBadN = 0;
+void armSample() {
+  const uint32_t now = millis();
+  if (!g_armT0) { g_arm.reset(); g_armT0 = now; }
+  if (!settings::calibrated()) return;
+  const float m = (static_cast<float>(torque::lastRaw()) - static_cast<float>(torque::tareOffset()))
+                  * settings::loadcellNPerCount() * settings::torqueArmM();
+  g_arm.add(m, vesc::values().currentMotor);
+  if (now - g_armT0 < ARM_WINDOW_MS) return;
+  const float r = g_arm.ratio(MOTOR_KT_NM_PER_A, ARM_MIN_A);
+  if (!isnan(r)) {
+    g_armBadN = calc::armRatioOk(r, ARM_RATIO_MIN, ARM_RATIO_MAX) ? 0 : (g_armBadN < 255 ? g_armBadN + 1 : 255);
+    g_armRes = {r, g_arm.sd(), g_armBadN >= ARM_BAD_WINDOWS, g_armRes.seq + 1};
+  }
+  g_armT0 = 0;
+}
+
 
 }  // namespace
 
@@ -46,12 +68,13 @@ void liveReset() { g_liveCount = 0; g_liveHead = 0; }
 void service(bool newSample) {
   const bool steadyNow = speedctl::running()
       && fabsf(revsrc::kmh() - speedctl::targetKmh()) < STEADY_TOL_KMH
-      && speedctl::rampKmh() >= speedctl::targetKmh() - 0.01f;   // ramp arrived
+      && speedctl::rampKmh() >= speedctl::targetKmh() - RAMP_AT_TARGET_KMH;   // ramp arrived
   const uint32_t now = millis();
-  if (!steadyNow) { g_steadySince = 0; g_steady = false; liveReset(); return; }
+  if (!steadyNow) { g_steadySince = 0; g_steady = false; liveReset(); g_armT0 = 0; return; }
   if (g_steadySince == 0) g_steadySince = now;
   g_steady = (now - g_steadySince) >= STEADY_HOLD_MS;
-  if (!g_steady) { liveReset(); return; }
+  if (!g_steady) { liveReset(); g_armT0 = 0; return; }
+  if (newSample) armSample();
   if (newSample) {
     g_liveRaw[g_liveHead] = torque::lastRaw();
     g_liveW[g_liveHead]   = revsrc::omega();
@@ -63,6 +86,8 @@ void service(bool newSample) {
 
 
 bool steady() { return g_steady; }
+Arm arm() { return g_armRes; }
+void armClear() { g_armRes = {NAN, NAN, false, g_armRes.seq}; g_armBadN = 0; g_armT0 = 0; }
 
 // Result: all NAN while not steady, not calibrated or window empty.
 // Corrected for idle and wheel losses as far as the models exist.
@@ -79,10 +104,10 @@ Result result() {
     if (g_liveT[i] > tMax) tMax = g_liveT[i];
   }
   r.n = n;
-  if (n < 3 || tMax - tMin < LIVE_MIN_MS) return r;
+  if (n < LIVE_MIN_N || tMax - tMin < LIVE_MIN_MS) return r;
   // Net acceleration over the window: slope of the regression line omega(t), in km/h/s.
-  const double b = wt.slope(3, 0.0);
-  if (!isnan(b)) r.dvdtNet = static_cast<float>(b) * settings::drumRadiusM() * 3.6f;
+  const double b = wt.slope(LIVE_MIN_N, 0.0);
+  if (!isnan(b)) r.dvdtNet = static_cast<float>(b) * settings::drumRadiusM() * MS_TO_KMH;
   if (isnan(r.dvdtNet) || fabsf(r.dvdtNet) >= STEADY_DVDT_KMH_S) return r;
   const float raw = static_cast<float>(sraw / n);
   const float w   = static_cast<float>(sw / n);

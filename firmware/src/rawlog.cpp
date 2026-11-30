@@ -150,7 +150,7 @@ bool runWantsRaw() { return run::busy() && run::step() >= 2; }
 
 char g_dir[88] = "";
 void buildName() {
-  char sess[64];   // run id: tire + date + time since 2026-11-28 (calc/runid.h)
+  char sess[RUN_ID_LEN];   // run id: tire + date + time since 2026-11-28 (calc/runid.h)
   if (run::active() && run::id()[0]) strncpy(sess, run::id(), sizeof(sess) - 1), sess[sizeof(sess) - 1] = '\0';
   else storage::sessionName(sess, sizeof(sess));
   snprintf(g_dir, sizeof(g_dir), "%s/%s", storage::ROOT_DIR, sess);
@@ -263,7 +263,7 @@ void begin() {
   g_size = RAWLOG_BUF_BYTES;
   g_buf = static_cast<uint8_t*>(heap_caps_malloc(g_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (!g_buf) {   // without PSRAM: small in internal RAM, only enough for the SD
-    g_size = 32 * 1024;
+    g_size = RAWLOG_BUF_NOPSRAM_BYTES;
     g_buf = static_cast<uint8_t*>(malloc(g_size));
   }
   Serial.print("# Raw data: ring "); Serial.print(g_buf ? g_size / 1024 : 0); Serial.println(" kB");

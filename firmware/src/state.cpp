@@ -83,7 +83,7 @@ struct RevStats {
   // Slope of the regression line, km/h/s. NAN below 0.5 s of data.
   float dvdtNet() const {
     // Time span below ~0.5 s (variance T^2/12) -> NAN, that is what the degeneracy limit is for.
-    return static_cast<float>(vt.slope(10, 0.02 * vt.n * vt.n));
+    return static_cast<float>(vt.slope(POINT_DVDT_MIN_N, POINT_DVDT_VAR_MIN_S2 * vt.n * vt.n));
   }
 };
 RevStats g_rs;
@@ -93,13 +93,12 @@ uint32_t g_faultStandstillMs = 0;   // since when the drum has been still in FAU
 float g_loadN = NAN;
 const char* g_faultReason = "";
 
-constexpr float SPEED_TOLERANCE_KMH = 0.5f;
 const calc::SettleCfg SETTLE_CFG = {SETTLE_MS, SETTLE_STEADY_MS, SETTLE_MAX_MS, SETTLE_GIVEUP_MS,
-                                    SETTLE_TOL_KMH, SPEED_TOLERANCE_KMH * 2, SETTLE_DVDT_KMH_S};
+                                    SETTLE_TOL_KMH, SPEED_TOLERANCE_KMH * SETTLE_RESPIN_FACTOR, SETTLE_DVDT_KMH_S};
 // The baseline run (wheel lifted) settles and accepts points against BASELINE_DVDT_REL of the
 // limits (2026-11-29, external review): it carries the loss model A0/B0.
 const calc::SettleCfg SETTLE_CFG_BASE = {SETTLE_MS, SETTLE_STEADY_MS, SETTLE_MAX_MS, SETTLE_GIVEUP_MS,
-                                         SETTLE_TOL_KMH, SPEED_TOLERANCE_KMH * 2, SETTLE_DVDT_KMH_S * BASELINE_DVDT_REL};
+                                         SETTLE_TOL_KMH, SPEED_TOLERANCE_KMH * SETTLE_RESPIN_FACTOR, SETTLE_DVDT_KMH_S * BASELINE_DVDT_REL};
 // Idle-loss model M_idle(w) = A0 + B0 w^2: during an idle-loss run the measurement
 // points (w^2, M) are collected as regression sums, at the end they are fitted and
 // stored (settings::setBaseline). No point list needed.
@@ -172,7 +171,7 @@ void enterFault(const char* reason, bool coast = false) {
 const char* tireCheck() {
   if (!g_tireOn) return nullptr;
   static const calc::TireCfg cfg = {TIRE_DROP_BAR, TIRE_CIRC_REL, TIRE_MIN_KMH, TIRE_HOLD_MS, TIRE_STILL_MS};
-  const bool steady = fabsf(speedctl::rampKmh() - speedctl::targetKmh()) < 0.05f
+  const bool steady = fabsf(speedctl::rampKmh() - speedctl::targetKmh()) < RAMP_AT_TARGET_KMH
                       && fabsf(revsrc::dvdtKmhS()) < STEADY_DVDT_KMH_S;
   const float bar = (tirepressure::source() == tirepressure::SRC_BLE && tirepressure::fresh()) ? tirepressure::bar() : NAN;
   switch (calc::tireStep(g_tire, cfg, millis(), bar, wheel::revCount(), wheel::revCircM(),
@@ -285,7 +284,7 @@ float effectiveInertia() {
   float j = CELL_INERTIA_KGM2;   // as the cell sees it (config.h), not the calculated drum J
   if (g_run == RUN_MEASURE) {
     const float jr = wheel::jWheelKgm2(), uWheel = settings::wheelCircM();
-    if (!isnan(jr) && !isnan(uWheel) && uWheel > 0.1f) {
+    if (!isnan(jr) && !isnan(uWheel) && uWheel > WHEEL_CIRC_MIN_M) {
       const float q = settings::drumRadiusM() / (uWheel / (2.0f * PI));
       j += jr * q * q;
     }
@@ -306,7 +305,7 @@ void finishPoint() {
   // the point only if the residual (UNC_J_REL of it) would be above 1 %.
   const float dvdtNet = g_rs.dvdtNet();
   const float mInert = isnan(dvdtNet) ? 0.0f
-      : effectiveInertia() * (dvdtNet / 3.6f / settings::drumRadiusM());
+      : effectiveInertia() * (dvdtNet * KMH_TO_MS / settings::drumRadiusM());
   const float mNm = isnan(mRawNm) ? NAN : mRawNm - mInert;
   const float pW = isnan(mNm) ? NAN : mNm * revsrc::omega();
   const float fRoll = isnan(mNm) ? NAN : mNm / settings::drumRadiusM();
@@ -510,7 +509,7 @@ void service() {
 
     case WIZ_LIFT: {
       // Wheel turns slower than it would via the drum -> lifted.
-      const float ratio = (revsrc::revPerSec() > 0.5f)
+      const float ratio = (revsrc::revPerSec() > WIZ_DRUM_MIN_RPS)
           ? speed::wheelRevPerSec() / revsrc::revPerSec() / g_wizRatioRef : 1.0f;
       if (ratio < WIZ_SLIP_RATIO) {
         if (g_wizSlipMs == 0) g_wizSlipMs = millis();
@@ -657,12 +656,12 @@ void startWizard(PointFn onPoint, SeqDoneFn onDone, const float* kmh, uint8_t n)
 }
 
 uint8_t wizardStep() {
-  if (!g_wizard) return 0;
-  if (g_wizardAborted) return 9;
-  if (g_phase == WIZ_SPINUP) return 1;
-  if (g_phase == WIZ_LIFT) return 2;
-  if (g_wizardDone && !wheel::spindownActive()) return 4;
-  return 3;
+  if (!g_wizard) return WS_OFF;
+  if (g_wizardAborted) return WS_ABORTED;
+  if (g_phase == WIZ_SPINUP) return WS_SPINUP;
+  if (g_phase == WIZ_LIFT) return WS_LIFT;
+  if (g_wizardDone && !wheel::spindownActive()) return WS_DONE;
+  return WS_COAST;
 }
 
 void wizardAck() { g_wizard = false; g_wizardDone = false; g_wizardAborted = false; g_wizOnPoint = nullptr; g_wizOnDone = nullptr; }

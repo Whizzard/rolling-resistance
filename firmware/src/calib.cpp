@@ -13,8 +13,6 @@
 namespace calib {
 namespace {
 
-constexpr float G = 9.80665f;
-
 struct Pt { float kg, counts, sigma; uint32_t n; };
 St       g_st = OFF;
 Pt       g_pt[CAL_MAX_POINTS]; uint8_t g_n = 0;
@@ -28,7 +26,7 @@ float    g_resLoad[CAL_MAX_POINTS];     // residual per load, % of that load (NA
 // The arm is lifted, so neither the drum nor a run matters -- except that a run must not
 // lose its zero to a calibration in between.
 bool allowed() { return !run::busy() && torque::isResponding(); }
-float forceN(float kg) { return kg * G; }
+float forceN(float kg) { return kg * GRAVITY_MS2; }
 
 void beginReading(float kg) {
   g_pendingKg = kg; g_t0 = millis(); g_reads0 = torque::readsTotal();
@@ -64,7 +62,7 @@ bool evaluate() {
   g_hyst = NAN;
   for (uint8_t i = 0; i < g_n; i++)
     for (uint8_t j = i + 1; j < g_n; j++)
-      if (fabsf(g_pt[i].kg - g_pt[j].kg) < 1e-4f) {
+      if (fabsf(g_pt[i].kg - g_pt[j].kg) < CAL_SAME_KG) {
         const float h = fabsf(g_pt[i].counts - g_pt[j].counts) / fs * 100.0f;
         if (isnan(g_hyst) || h > g_hyst) g_hyst = h;
       }
@@ -309,7 +307,7 @@ size_t json(char* out, size_t n) {
   if (p < n && g_st == RESULT)
     p += snprintf(out + p, n - p, ",\"npc\":%.10f,\"old\":%.10f,\"a\":%.2f,\"b\":%.4f,\"lin\":%.3f,\"linLoad\":%.3f,\"hyst\":%s,\"zero\":%s",
                   g_npc, settings::loadcellNPerCount(), g_a, g_b, g_lin, g_linLoad, num(g_hyst, 3).c_str(), num(g_zero, 3).c_str());
-  if (p < n) p += snprintf(out + p, n - p, ",\"g\":%.5f,\"fs\":%.2f,\"masses\":[", G, LOADCELL_CAPACITY_N);
+  if (p < n) p += snprintf(out + p, n - p, ",\"g\":%.5f,\"fs\":%.2f,\"masses\":[", GRAVITY_MS2, LOADCELL_CAPACITY_N);
   for (uint8_t i = 0; i < sizeof(CAL_MASSES_G) / sizeof(CAL_MASSES_G[0]) && p < n; i++) p += snprintf(out + p, n - p, "%s%u", i ? "," : "", (unsigned)CAL_MASSES_G[i]);
   if (p < n) p += snprintf(out + p, n - p, "]}");
   return p < n ? p : 0;

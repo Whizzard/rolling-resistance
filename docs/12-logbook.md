@@ -8,7 +8,99 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-11-30
+
+**Review of vmrr.de; all runs evaluated the same way (R3) and published.** A review of the
+published data like a scientific peer review found: invalid runs (W08) drawn and averaged in the
+chart and used in this logbook and the FAQ, an uncertainty budget without remounting and drift,
+runs evaluated in different ways, "-dirty" firmware and unpushed data, one entered wheel load for
+every wheel, the AirSpy temperature called tire temperature, aborted runs unpublished
+([11-review](11-review.md) §8). Since then every run is evaluated with `tools/report_pdf --uniform`
+(measured drum inertia, idle loss at one speed, drift normalisation, full budget, ν_eff); u(Crr)
+is about 2 % (k = 1). All 21 runs are on vmrr.de, aborted and invalid ones marked and left out of
+the chart. Drum 0.1 against 0.2 with valid runs only, Crr norm. at 28.8 km/h:
+
+| Tire | Drum 0.1 | Drum 0.2 | Change |
+|---|---|---|---|
+| Michelin Blue Flange, 4 bar | 0.00459 (2026-11-28-2011) | 0.00385 (2026-11-29-1830) | −16 % |
+| Schwalbe Pro One, 6 bar | 0.00549 (2026-11-28-2119) | 0.00486 (2026-11-29-1803) | −11 % |
+| Schwalbe SX-R, 5 bar | 0.00487 (2026-11-28-1806, 5.07 bar) | 0.00415 (2026-11-29-1911, 4.95 bar) | −15 % |
+| Michelin Radial, 7 bar | — (1157 invalid) | 0.00419 (2026-11-29-1615) | — |
+
+Sources: `data/reports/*-revision.md` (R3).
+
+**Hub of the MD25 wheel: 32 spokes** (builder). The stand's parts list had the one hub entry
+changed to 36 spokes on 2026-11-28 21:11; every run on the MD25 wheel from then on carries 36 in
+its protocol. Corrected in the revisions; the entry on the stand is still to be fixed in Setup.
+
+**AirSpy temperature is the air's** (builder). The sensor sits on the valve outside the tire;
+protocol, PDF and vmrr.de call it air temperature since.
+
 ## 2026-11-29
+
+**Drum revision 0.2** (builder). After the run at noon (1157) and before 1615 the chequer plate
+was screwed again with more screws; the surface is smoother. Runs from 1615 on count as drum
+0.2, the ones before as 0.1; the stand writes it into every protocol since ("Stand revision:
+Drum 0.2 …", set in the evening), vmrr.de filters by it. The circumference was not measured
+again after the rebuild (`DRUM_CIRCUMFERENCE_M`, [03-parameters](03-parameters.md) §1).
+
+**Drum 0.2: much quieter, less vibration, lower power** (builder, evening). The stand runs
+audibly quieter and with far less vibration since the plate was screwed densely. Same tires,
+same pressure, 28.8 km/h, Crr corrected (drum 0.2 re-evaluated, see the next entry):
+
+| Tire | Drum 0.1 | Drum 0.2 | Change |
+|---|---|---|---|
+| Michelin Blue Flange, 4 bar | 0.00460 (2026-11-28-2011) | 0.00385 (1830) | −16 % |
+| Schwalbe Pro One, 6 bar | 0.00554 (2026-11-28-2119) | 0.00486 (1803) | −12 % |
+| Schwalbe SX-R, 5 bar | 0.00468 (2026-11-28-1806) | 0.00415 (1911) | −11 % |
+| Michelin Radial, 7 bar | 0.00528 (1157, tire not seated cleanly) | 0.00418 (1724) | −21 % |
+
+*Corrected 2026-11-30: 1157 and 1724 are invalid (W08), and the SX-R value of 1806 is the one with the estimated J_wheel; see 2026-11-30.*
+
+The order of the tires stays. Sources: `data/reports/*-2026-11-29-*-revision.md`, protocols under
+`data/sd/vmrr/`.
+
+**W12 on every drum-0.2 run: no idle loss subtracted.** All runs since the rebuild had only the
+28.8 km/h plateau (builder's choice: quicker, and less noise on a Sunday), so the pre-run had one speed, the A0/B0 fit failed (W12) and the evaluation
+subtracted no idle loss at all (0.09–0.14 Nm, Crr 0.0004–0.0006 too high). Firmware now takes the
+pre-run mean as the idle loss at that speed (`IDLE_ONE_SPEED_TOL_KMH`, calc/loss.h); runs 1615,
+1724, 1803, 1830, 1911 re-evaluated on the host (`tools/report_pdf --idle-one-speed`, revision R2),
+the stand's files unchanged.
+
+**Drum Hall misses marks; 9th magnet removed** (run `schwalbe-sx-r-42-406-2026-11-29-1857`,
+Once per revolution the Hall missed the intermediate magnet and the mark before it; the
+drum read 16.5 instead of 28.8 km/h (motor ERPM constant), the wheel watch tripped "circumference
+jump" four times. Since run 1911 the stand counts 8 pulses per revolution (intermediate magnet off); firmware made robust against
+missed pulses (`MARK_ECHO_GROWTH_PCT`, `MARK_SPAN_TOL_REL`). Run 1911 with 8 magnets still had 7
+missed marks: the Hall gap is to be checked.
+
+**Load arm on its stop in the warm-up** (run `michelin-radial-40-406-2026-11-29-1615`, builder).
+The arm sat on the stop for the first ~4.5 min of the warm-up; the builder corrected the stop
+during the warm-up. Raw log, 20 s windows: cell torque / (kt · motor current) 0.81 on the stop,
+0.96–0.98 after; cell scatter σ 0.15–0.17 Nm on the stop, 0.085 Nm after. In the protocol the
+warm-up M jumps from 0.65 to 0.80 Nm at minute 6. The measuring points came after the
+correction. Detection planned from both signs
+(`data/sd/vmrr/michelin-radial-40-406-2026-11-29-1615/`). Checked 2026-11-30: the run is valid.
+All 9 measuring points have cell / (kt · current) 0.975–0.980 without drift, and the net torque
+(loaded minus idle) is 0.988 Nm against 0.989 Nm in run 1724 with the same tire and pressure;
+the 0.04 Nm by which 1724 reads higher sits in its idle points too, a zero offset, not the arm
+(`data/sd/vmrr/*/points.csv`, `data/reports/michelin-radial-40-406-2026-11-29-1615-note.md`).
+
+**Drum plate waves, the wheel does not run cleanly** (finding of 2026-11-28 and today, builder).
+The aluminium chequer plate shows slight waves. Short term: plate off and screwed again with two
+to three times as many screws; long term: a new drum, stiffer and more massive
+([06-open-questions](06-open-questions.md) E2).
+
+**Idea: calibrate at the drum circumference.** A weight at the circumference with the motor
+blocked: calibrated where the load acts, no lever in between. For later
+([06-open-questions](06-open-questions.md) C7).
+
+**Michelin Radial 40-406, first run.** Latex tube, Alexrims MD25 (same wheel as the SX-R),
+7.02 bar cold, 49.8 kg, tire 12 °C: Crr norm. 0.00514 at 28.8 km/h (0.00439 / 0.00551 / 0.00580
+at 15 / 40 / 60 km/h), all plateaus 3/3 valid; W08 idle-loss drift 0.032 N. **The tire did not
+sit cleanly on the rim: about 1 mm radial runout, estimated by the builder** — the result is to
+be read with that. First run with the measured J, one dv/dt limit and the hold preset; 25 min
+instead of 21 to 22. Run `michelin-radial-40-406-2026-11-29-1157` under `data/sd/vmrr/`.
 
 **External review of the plateau measurement.** A plot of the 28.8 km/h plateau of run
 michelin-blue-flange-44-406-2026-11-28-2011 showed the drum still accelerating in the
@@ -80,7 +172,8 @@ linearity in % of load with a graphic. Calibrated 13:18: 23.696 µN/count, linea
 load, cell arm 85.0 mm. Since the rotor and its bearings are no longer in the calibration
 path, the cogging of the motor no longer enters it. The check weight left the run, the lever
 calibration over the 330 mm mark and the automatic zero by the motor of the day before were
-dropped. Sources: [../data/sd/vmrr/calibration.md](../data/sd/vmrr/calibration.md),
+dropped. The price: the geometry gets more critical, the dimensions have to be right to a
+tenth of a millimetre (builder, 2026-11-29). Sources: [../data/sd/vmrr/calibration.md](../data/sd/vmrr/calibration.md),
 [09-measurement-theory](09-measurement-theory.md) §5.1.
 
 ## 2026-11-27
@@ -237,6 +330,11 @@ Domain vmrr.de registered.
 
 ## 2026-11-23
 
+**Drum bearing blocks replaced** (about this day, builder, 2026-11-29) by self-aligning
+pillow-block bearings UCP202 for the 15 mm shaft
+(https://www.ebay.de/itm/235351348912?var=535395754682): the rigid blocks were strained, the
+frame too flexible for them.
+
 **Hall sensors and load cell put into operation**, first calibration, first torques
 measured. Details (commits `f5ce3df`, `31cabb4`, `9801500`; [07-safety](07-safety.md) §10):
 
@@ -244,13 +342,16 @@ measured. Details (commits `f5ce3df`, `31cabb4`, `9801500`; [07-safety](07-safet
   the controller re-detected.
 - **Drum circumference measured with a tape: 2842 mm.** Load cell **calibrated** with the
   certified 1 kg at 330 mm on the 84 mm cell arm: 0.00002668 N/count.
+- Calibration on the arm with 1000, 500 and 200 g: zeroing and calibrating scattered more than
+  they should, from the cogging of the motor and the bearing friction in that path; many tries
+  to get rid of it failed (builder, 2026-11-29). Led to the calibration at the cell on 2026-11-28.
 - Running down by duty cycle fed back into the supply: 43.8 V, fault 1 at 40 → 15 km/h.
   Changed to braking; speed control tuned (0.8 / 1.0 km/h overshoot at 15 / 40 km/h, then
   ±0.2 km/h).
 
 ## 2026-11-21
 
-Stand moved to the basement. **Drum bearing blocks replaced.** Aluminium sheet on the
+Stand moved to the basement. Aluminium sheet on the
 drum re-tensioned to smooth it (washers, tension band).
 
 ## 2026-11-18
@@ -260,7 +361,7 @@ the first web UI on the iPad. Load cell (HX711) and controller both answer the E
 8.2 V on the bus the controller answers but cannot drive — "answers" is not "can drive"
 (commit `ee99cab`).
 
-- **Problem:** drum bearings too soft — they tilt and creak. New bearing blocks ordered.
+- **Problem:** drum bearings strained — they tilt and creak; the frame is too flexible for rigid bearing blocks. Pillow-block bearings ordered.
 
 ## 2026-11-17
 
@@ -287,7 +388,7 @@ console comes up as intended. Status LED confirmed on GPIO 48.
 
 ## 2026-11-11
 
-Torque balance begun. Drum planked with chequer plate.
+Torque balance begun. Drum planked with chequer plate, the last step of the drum build.
 
 ## 2026-11-01
 
@@ -311,9 +412,16 @@ bearing blocks. VESC arrived. Motor flange made.
 
 ## 2026-10-29
 
-First raw drum turns on trestles. Made narrower; a second multiplex board instead of
-blockboard. Aluminium saw blade arrived. First drum bearing blocks made.
+First raw drum turns on trestles. The cheap board (blockboard) discarded for another
+multiplex board; the drum narrowed from 20 to 10 cm. Aluminium saw blade arrived. First drum
+bearing blocks made. Source: builder, 2026-11-29.
 
 ## 2026-10-28
 
-Motor arrived. Raw build of the first drum.
+Motor arrived. Raw build of the first drum: a second disc of multiplex added to the first.
+Source: builder, 2026-11-29.
+
+## 2026-10-23
+
+First drum disc cut; the drum was first thought of as a single disc. Source: builder,
+2026-11-29, photos of the day (vmrr.de build log).

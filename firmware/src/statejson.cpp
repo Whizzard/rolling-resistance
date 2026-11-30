@@ -1,3 +1,5 @@
+#include "net.h"
+#include "upload.h"
 #include "calib.h"
 #include "build_id.h"
 #include "statejson.h"
@@ -49,7 +51,7 @@ void build(char* buf, size_t len) {
 
   const float fN   = torque::newtons();
   const float pct  = isnan(fN) ? NAN : fabsf(fN) / LOADCELL_CAPACITY_N * 100.0f;
-  const float kg   = isnan(fN) ? NAN : fN / 9.80665f;
+  const float kg   = isnan(fN) ? NAN : fN / GRAVITY_MS2;
   const float mNm  = torque::momentNm();
   const float roll = torque::rollForceN();
 
@@ -210,7 +212,8 @@ void build(char* buf, size_t len) {
     static_cast<unsigned>(run::step()));
 
   // Storage and raw data (storage.h, rawlog.h), since 2026-11-25. Appended instead of in
-  // the big call above: there every argument counts, here not.
+  // the big call above: there every argument counts, here not. With it the constants the UI
+  // needs (2026-11-30): g, J_wheel and bifilar-period plausibility, J estimate uncertainty.
   // sd/fl: 0 missing, 1 ready, 2 read-only, 3 unreadable; Pct null = unknown.
   const size_t used = strlen(buf);
   if (used < 2 || buf[used - 1] != '}') return;
@@ -219,15 +222,35 @@ void build(char* buf, size_t len) {
   if (sd.pct >= 0) snprintf(sdPct, sizeof(sdPct), "%d", sd.pct); else snprintf(sdPct, sizeof(sdPct), "null");
   if (fl.pct >= 0) snprintf(flPct, sizeof(flPct), "%d", fl.pct); else snprintf(flPct, sizeof(flPct), "null");
   snprintf(buf + used - 1, len - used + 1,
-    ",\"preN\":%.2f,\"tared\":%s,\"sto\":{\"sd\":%u,\"sdPct\":%s,\"sdMB\":%lu,\"sdFmt\":%s,\"sdFs\":\"%s\",\"sdFmtRes\":\"%s\",\"sdFmtN\":%u,\"sdFmtPct\":%u,\"sdFmtSec\":%lu,\"fl\":%u,\"flPct\":%s,\"flMB\":%lu,\"flFmt\":%s,\"flFs\":\"%s\","
+    ",\"preN\":%.2f,\"g\":%.5f,\"jMin\":%g,\"jMax\":%g,\"bifTMin\":%g,\"bifTMax\":%g,\"uncWEst\":%g,\"tared\":%s,\"sto\":{\"sd\":%u,\"sdPct\":%s,\"sdMB\":%lu,\"sdFmt\":%s,\"sdFs\":\"%s\",\"sdFmtRes\":\"%s\",\"sdFmtN\":%u,\"sdFmtPct\":%u,\"sdFmtSec\":%lu,\"fl\":%u,\"flPct\":%s,\"flMB\":%lu,\"flFmt\":%s,\"flFs\":\"%s\","
     "\"rec\":%s,\"recMan\":%s,\"recOn\":\"%s\",\"recKB\":%lu,\"recPend\":%lu,\"recDrop\":%lu}}",
-    CELL_PRELOAD_N, isnan(torque::tareSigma()) ? "false" : "true", static_cast<unsigned>(sd.state), sdPct, static_cast<unsigned long>(sd.total >> 20), sd.formatting ? "true" : "false", sd.fsType, storage::formatResult(storage::SD_CARD), static_cast<unsigned>(storage::formatsDone(storage::SD_CARD)),
+    CELL_PRELOAD_N, GRAVITY_MS2, WHEEL_J_MIN_KGM2, WHEEL_J_MAX_KGM2, BIFILAR_T_MIN_S, BIFILAR_T_MAX_S, UNC_WHEEL_EST_REL,
+    isnan(torque::tareSigma()) ? "false" : "true", static_cast<unsigned>(sd.state), sdPct, static_cast<unsigned long>(sd.total >> 20), sd.formatting ? "true" : "false", sd.fsType, storage::formatResult(storage::SD_CARD), static_cast<unsigned>(storage::formatsDone(storage::SD_CARD)),
     static_cast<unsigned>(storage::formatPct()), static_cast<unsigned long>(storage::formatSec()),
     static_cast<unsigned>(fl.state), flPct, static_cast<unsigned long>(fl.total >> 20), fl.formatting ? "true" : "false", fl.fsType,
     rawlog::active() ? "true" : "false", rawlog::manual() ? "true" : "false",
     rawlog::active() ? storage::name(rawlog::media()) : "",
     static_cast<unsigned long>(rawlog::bytesWritten() / 1024), static_cast<unsigned long>(rawlog::bytesPending() / 1024),
     static_cast<unsigned long>(rawlog::bytesDropped()));
+
+  // Constants the web UI needs (2026-11-30): config.h is the only place, the page has no copy.
+  {
+    constexpr size_t NM = sizeof(CAL_MASSES_G) / sizeof(CAL_MASSES_G[0]);
+    char ms[NM * 7 + 1] = ""; size_t mp = 0;
+    for (size_t i = 0; i < NM; i++) mp += snprintf(ms + mp, sizeof(ms) - mp, "%s%u", i ? "," : "", static_cast<unsigned>(CAL_MASSES_G[i]));
+    const size_t u = strlen(buf);
+    if (u < 2 || buf[u - 1] != '}') return;
+    const int w = snprintf(buf + u - 1, len - u + 1,
+      ",\"ui\":{\"linkMs\":%lu,\"pollMs\":%lu,\"battLow\":%g,\"tmotWarn\":%g,\"tfetWarn\":%g,\"sensMs\":%lu,\"pendKB\":%lu,\"bifN\":%u,"
+      "\"calMasses\":[%s],\"calMax\":%u,\"calWaitMs\":%lu,"
+      "\"spin\":{\"dt\":%g,\"n\":%u,\"s\":%g,\"half\":%g,\"loc\":%u,\"fit\":%u}}}",
+      static_cast<unsigned long>(LINK_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_POLL_MS), AIRSPY_BATT_LOW_PCT, MOTOR_TEMP_WARN_C, FET_TEMP_WARN_C,
+      static_cast<unsigned long>(SENSOR_ACTIVE_MS), static_cast<unsigned long>(RAWLOG_PEND_WARN_KB), static_cast<unsigned>(BIFILAR_N_DEFAULT),
+      ms, static_cast<unsigned>(CAL_MAX_POINTS), static_cast<unsigned long>(CAL_READ_TIMEOUT_MS),
+      SPIN_ETA_SAMPLE_S, static_cast<unsigned>(SPIN_ETA_MIN_PTS), SPIN_ETA_MIN_S, SPIN_ETA_HALF_S,
+      static_cast<unsigned>(SPIN_ETA_LOCAL_N), static_cast<unsigned>(SPIN_ETA_FIT_N));
+    if (w <= 0 || static_cast<size_t>(w) >= len - u + 1) { buf[u - 1] = '}'; buf[u] = '\0'; return; }
+  }
 
   // Time of the last change per setting (settings::stampsJson), since 2026-11-26.
   const size_t u2 = strlen(buf);
@@ -257,7 +280,15 @@ void build(char* buf, size_t len) {
   const size_t u5 = strlen(buf);
   const size_t c = calib::json(buf + u5 - 1, len - u5 - 1);
   if (c > 0 && u5 - 1 + c + 2 <= len) { buf[u5 - 1 + c] = '}'; buf[u5 + c] = '\0'; }
-  else { buf[u5 - 1] = '}'; buf[u5] = '\0'; }
+  else { buf[u5 - 1] = '}'; buf[u5] = '\0'; }   // no calibration open: nothing to add
+
+  // Network and upload (net.h, upload.h), since 2026-11-30: "net":{..., "up":{...}}.
+  static char nj[900], up[200];   // static: the web task's stack is tight (2026-11-30)
+  const size_t nn = net::json(nj, sizeof(nj));
+  if (!nn || !upload::json(up, sizeof(up))) return;
+  const size_t u6 = strlen(buf);
+  const int w6 = snprintf(buf + u6 - 1, len - u6 + 1, ",\"net\":%.*s,\"up\":%s}}", static_cast<int>(nn - 1), nj, up);
+  if (w6 <= 0 || static_cast<size_t>(w6) >= len - u6 + 1) { buf[u6 - 1] = '}'; buf[u6] = '\0'; }
 }
 
 }  // namespace statejson

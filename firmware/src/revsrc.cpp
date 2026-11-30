@@ -25,8 +25,6 @@ uint32_t g_lastIntegMs = 0;
 // Speed history for dv/dt. Eight samples over DVDT_WINDOW_MS, slope from the
 // regression line -- a difference of only two samples is too noisy, and exactly
 // this number decides whether a measurement point is valid (L9/L10).
-constexpr uint8_t DVDT_N = 8;
-constexpr uint8_t DVDT_MIN_N = 3;   // fewer samples are no line
 float    g_vHist[DVDT_N];
 uint32_t g_tHist[DVDT_N];
 uint8_t  g_dvdtCount = 0;
@@ -85,7 +83,7 @@ void service() {
   // Real index pulses? Then the revolutions are real, even without the eight marks.
   const uint32_t ic = speed::revCount();
   if (ic != g_lastIdxCount) { g_lastIdxCount = ic; g_lastIdxMs = now; g_indexLive = true; }
-  else if (g_indexLive && (now - g_lastIdxMs) > STALL_TIMEOUT_MS * 3) g_indexLive = false;
+  else if (g_indexLive && (now - g_lastIdxMs) > STALL_TIMEOUT_MS * REVSRC_INDEX_LOST_STALLS) g_indexLive = false;
   if (g_src == SRC_VESC && g_indexLive) g_src = SRC_VESC_INDEX;
   if (g_src == SRC_VESC_INDEX && !g_indexLive) g_src = SRC_VESC;
 
@@ -166,7 +164,7 @@ float dvdtKmhS() {
     const uint8_t k = (g_dvdtHead + DVDT_N - g_dvdtCount + i) % DVDT_N;
     fit.add(static_cast<double>(g_tHist[k] - t0) / 1000.0, g_vHist[k]);
   }
-  return static_cast<float>(fit.slope(3, 1e-9));
+  return static_cast<float>(fit.slope(DVDT_MIN_N, 1e-9));
 }
 
 }  // namespace revsrc

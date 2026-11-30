@@ -189,9 +189,18 @@ h2 { font-size: 14px; letter-spacing: .16em; text-transform: uppercase;
 .lab .ico.busy { background: #2f6f99; color: #fff; }
 .airList { border-collapse: collapse; font-size: 17px; line-height: 1.5; margin-top: 10px; }
 .airList td { padding: 3px 14px 3px 0; }
-.airList button { font: inherit; padding: 4px 14px; }
+.airList tr.on td { font-weight: 700; }
+.airList td { vertical-align: middle; }
+.airList button { -webkit-appearance: none; border: 0; cursor: pointer; font-family: inherit; font-size: 17px; font-weight: 700;
+  background: #c3ccd4; color: #16202a; border-radius: 6px; padding: 10px 22px; margin: 2px 0; }
+.airList button.go { background: #2f6f99; color: #fff; } .airList button:active { background: #16202a; color: #fff; }
+.airList, .wiz .airList { width: auto; } .airList td, .wiz .airList td { padding: 3px 18px 3px 0; text-align: left; }
+#airInfo .row, .airbox .row { margin-top: 8px; }
 /* Utilization scale with marks 0, overload (2026-11-26), as at the end stop. */
 .uscale { position: relative; margin: 26px 0 18px; }
+/* Warm-up graph (2026-11-29): W / Crr over the elapsed warm-up time. */
+.warmg svg { display: block; width: 100%; height: auto; margin-top: 10px; }
+.warmg text { font-size: 12px; fill: #64737f; }
 /* Live graph of the cell (2026-11-28): utilization in % FS over the last 60 s, with the zones. */
 .cellg svg { display: block; width: 100%; height: 130px; }
 .cellg text { font-size: 11px; fill: #64737f; }
@@ -702,6 +711,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="hint">In every protocol. Firmware <span id="vCommit">—</span></div>
     </div>
 
+    <h2>Network</h2>
+    <div class="field">
+      <div class="seg"><button type="button" id="bNet0">Autark</button><button type="button" id="bNet1">Home WLAN</button></div>
+      <div class="hint" id="netInfo">—</div>
+    </div>
+
     <h2>Drum</h2>
     <div class="field">
       <label>Drum circumference</label>
@@ -878,15 +893,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
    functions -- Safari 9 can do none of that. This page is served only by the device. */
 (function () {
   "use strict";
-  var UI_HZ = 5, LINK_TIMEOUT_MS = 10000;   /* = config.h LINK_TIMEOUT_MS; was 2000 until 2026-11-25 */
-  var lastOk = 0, busy = false, tgt = 0, vmax = 60, vmin = 10, step = 5;
+  /* Poll period, link timeout and the other limits come from the stand (/api/state "ui", config.h). */
+  var lastOk = 0, busy = false, tgt = 0, pollTimer = null;
   var lastUp = 0;   /* device uptime from the last poll */
   var gridKey = ""; /* list the grid was last built from */
   var PHASE_TXT = { IDLE: "ready", TARE: "tare", SPINUP: "spin-up",
                     SETTLE: "settling", POINT: "measuring",
                     COAST: "coasting", FAULT: "FAULT",
                     WIZ_SPINUP: "spin-up, wheel down", WIZ_LIFT: "lift wheel", HOLD: "holding" };
-  var MOTOR_KT_NM_PER_A = 0.389;   /* = config.h MOTOR_KT_NM_PER_A (1.5 · 15 · 17.287 mWb) */
 
   function $(id) { return document.getElementById(id); }
   /* Number display with a decimal point (until 2026-11-26 a German decimal comma).
@@ -1070,14 +1084,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     /* Edit hidden while the editor is open (2026-11-26) */
     $("x" + key).onclick = function () { editing[key] = false; $("ed" + key).hidden = true; $("e" + key).hidden = false; };
     $("b" + key).onclick = function () {
-      var v = numOf("f" + key);
-      if (!isNaN(v)) send(prefix + (v / scale));
+      var v = numOf("f" + key), sc = typeof scale === "function" ? scale() : scale;
+      if (!isNaN(v) && isFinite(sc)) send(prefix + (v / sc));
       editing[key] = false; $("ed" + key).hidden = true; $("e" + key).hidden = false;
     };
   }
   editor("Drum", "d", 1000);
   editor("Arm",  "a", 1000);
-  editor("Load", "l", 1 / 9.80665);   /* shown in kg, the command takes N */
+  editor("Load", "l", function () { return lastJ ? 1 / lastJ.g : NaN; });   /* shown in kg, the command takes N */
   function view(key, v, d) { if (!editing[key]) $("v" + key).innerHTML = de(v, d); }
   /* Stand revision: free text, not a number (console B<text>). */
   $("eRev").onclick = function () {
@@ -1123,7 +1137,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
        B: m g (R + d/2) / Δc [Nm/count];  a_eff = B / k = the cell arm B implies
      The firmware ignores the cmp= argument of /api/cmd; tools/fake_stand.py uses it. */
   var cmpOpen = false, cmpM = "A", cmpSide = "+", cmpBusy = null, cmpData = [], CMPKEY = "vmrr-cmp-v1";
-  var CMPMASS = { A: [200, 500, 1000, 2000], B: [200, 500] };
+  /* Masses per method: A all of config.h CAL_MASSES_G, B the two lightest. */
+  function cmpMasses(m) { var a = lastJ ? lastJ.ui.calMasses : []; return m === "B" ? a.slice(0, 2) : a; }
   try { cmpData = JSON.parse(localStorage.getItem(CMPKEY) || "[]") || []; } catch (e) { cmpData = []; }
   var cmpIn = { dstr: "" };   /* arm and drum circumference come from the stand settings (j.arm, j.drumU) */
   try { var ci = JSON.parse(localStorage.getItem(CMPKEY + "-in") || "{}"); for (var ck in cmpIn) if (ci[ck]) cmpIn[ck] = ci[ck]; } catch (e) {}
@@ -1149,7 +1164,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (cmpBusy) return;
     if (cmpM === "B" && g > 0 && !(cmpNum("dstr") > 0)) { cmpMsg = "String Ø first"; cmpPaint(true); return; }
     var k = lastJ && lastJ.calib, n0 = k && k.pts ? k.pts.length : 0;
-    var fresh = !k || n0 >= 16 || k.st === 3;          /* no session, full or evaluated: start anew */
+    var fresh = !k || n0 >= lastJ.ui.calMax || k.st === 3;          /* no session, full or evaluated: start anew */
     cmpBusy = { g: g, seen: false, n0: fresh ? 0 : n0, t0: Date.now(), m: cmpM, side: cmpM === "B" ? cmpSide : "" };
     cmpMsg = "";
     cmpSend(fresh ? "C0" : g > 0 ? "Cm" + (g / 1000) : "Cz");
@@ -1164,7 +1179,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       cmpData.push({ t: new Date().toISOString(), method: cmpBusy.m, side: cmpBusy.side, g: cmpBusy.g, counts: q[1], sigma: q[2], n: q[5] });
       cmpBusy = null; cmpSave(); cmpPaint(true); return;
     }
-    if (cmpBusy.seen || Date.now() - cmpBusy.t0 > 15000) { cmpBusy = null; cmpMsg = "No reading"; cmpPaint(true); }
+    if (cmpBusy.seen || Date.now() - cmpBusy.t0 > j.ui.calWaitMs) { cmpBusy = null; cmpMsg = "No reading"; cmpPaint(true); }
   }
   function cmpDeltas() {
     var out = [], i, j;
@@ -1190,11 +1205,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var gs = {}, key;
     ds.forEach(function (d) { key = d.method + d.side + "|" + (10000 + d.g);
       (gs[key] = gs[key] || { method: d.method, side: d.side, g: d.g, dc: [], zd: [] }).dc.push(d.dc); if (isFinite(d.zd)) gs[key].zd.push(d.zd); });
-    var U = lastJ && lastJ.drumU > 0 ? lastJ.drumU : NaN, arm = lastJ && lastJ.arm > 0 ? lastJ.arm : NaN;
+    var U = lastJ && lastJ.drumU > 0 ? lastJ.drumU : NaN, arm = lastJ && lastJ.arm > 0 ? lastJ.arm : NaN, gN = lastJ ? lastJ.g : NaN;
     var R = U / (2 * Math.PI), rs = R + (cmpNum("dstr") || 0) / 2000;
     var rows = [], sx = 0, sxx = 0, B = [], relA = [], relB = [];
     Object.keys(gs).sort().forEach(function (k2) {
-      var g = gs[k2], s = cmpMsd(g.dc), z = g.zd.length ? cmpMsd(g.zd) : null, F = g.g / 1000 * 9.80665, sem = s.sd / Math.sqrt(s.n);
+      var g = gs[k2], s = cmpMsd(g.dc), z = g.zd.length ? cmpMsd(g.zd) : null, F = g.g / 1000 * gN, sem = s.sd / Math.sqrt(s.n);
       var per = g.method === "A" ? F / s.m : F * rs / s.m;
       rows.push([g.method + (g.side ? " " + g.side : ""), g.g + " g", s.n, cmpF(s.m, 0), cmpF(s.sd / s.m * 100, 3), cmpF(sem / s.m * 100, 3), z ? cmpF(z.m, 0) : "—"]);
       (g.method === "A" ? relA : relB).push(s.sd / s.m);
@@ -1232,7 +1247,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     h += '<div class="act">' + (cmpBusy ? "Hands off" + (cmpBusy.seen ? " · " + cmpBusy.left + " s" : "")
       : cmpMsg ? esc(cmpMsg) : cmpM === "A" ? "Arm lifted · re-hang each time" : "Arm locked · tap drum each time") + "</div>";
     h += '<div class="row"><button type="button" data-g="0"' + (cmpBusy ? " disabled" : "") + ">Zero</button>";
-    CMPMASS[cmpM].forEach(function (g) { h += '<button type="button" data-g="' + g + '"' + (cmpBusy ? " disabled" : "") + ">" + (g >= 1000 ? g / 1000 + " kg" : g + " g") + "</button>"; });
+    cmpMasses(cmpM).forEach(function (g) { h += '<button type="button" data-g="' + g + '"' + (cmpBusy ? " disabled" : "") + ">" + (g >= 1000 ? g / 1000 + " kg" : g + " g") + "</button>"; });
     h += "</div>";
     h += '<div class="cmpin"><label>String Ø mm<input data-i="dstr" inputmode="decimal" placeholder="measure" value="' + esc(cmpIn.dstr) + '"></label>'
       + "<span>arm " + (lastJ && lastJ.arm ? de(lastJ.arm * 1000, 1) : "—") + " mm · drum U " + (lastJ && lastJ.drumU ? de(lastJ.drumU * 1000, 1) : "—") + " mm (settings)</span></div>";
@@ -1328,7 +1343,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      (the reading's own noise). Points: [kg, counts, σ, res % FS, res % load, n]. */
   function calSvg(k) {
     var W = 320, L = 44, R = 14, H1 = 150, H2 = 110, G = 26, i, q, x, y, h = "";
-    var g = k.g || 9.80665, mx = 0, loads = [];
+    var g = k.g, mx = 0, loads = [];
     for (i = 0; i < k.pts.length; i++) { mx = Math.max(mx, k.pts[i][0]); if (k.pts[i][0] > 0) loads.push(k.pts[i]); }
     if (!(mx > 0)) return "";
     var fx = function (kg) { return L + (W - L - R) * kg / mx; };
@@ -1456,36 +1471,73 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   var airOpen = false;
   $("bAir").onclick = function () { airOpen = !airOpen; $("airInfo").hidden = !airOpen; if (lastJ) paintAir(lastJ); };
-  $("airInfo").onclick = function (e) { var b = e.target.closest("button[data-q]"); if (b) send("Q" + b.getAttribute("data-q")); };
-  /* Details on the pressure sensor (SKS AirSpy via BLE): what the firmware knows about it. */
-  /* Several AirSpys in range (2026-11-29): the firmware connects none until one is chosen;
-     the panel opens by itself and lists them, "use" sends Q<name>, "auto" Q. */
-  var airAuto = false;
+  /* Several AirSpys (2026-11-29, builder): every sensor heard is listed with its serial and
+     signal; the pressure only of the connected one (pressure is not in the advertisement).
+     Nothing switches by itself: "Use" asks first (inline, no browser dialog), Disconnect
+     releases (Qx: none connects until one is chosen), Rescan forgets the list (Qr). The same
+     box in Manual (under the i of Pressure) and in run step 1. */
+  var airAsk = null, airOk = "", airNeed = false;
+  function airClick(e) {
+    var b = e.target.closest("button[data-a]"); if (!b) return;
+    var a = b.getAttribute("data-a"), n = b.getAttribute("data-n") || "";
+    if (a === "use") airAsk = n;
+    else if (a === "no") airAsk = null;
+    else if (a === "yes") { send("Q" + airAsk); airAsk = null; }
+    else if (a === "rel") send("Qx");
+    else if (a === "scan") send("Qr");
+    else if (a === "ok") { airOk = n; airNeed = false; }
+    if (lastJ) paintAir(lastJ);
+  }
+  $("airInfo").onclick = airClick;
+  var serial = function (n) { return String(n).replace(/^AIRSPY-/, ""); };
+  function airCon(j) { var L = j.pList || [], k; for (k = 0; k < L.length; k++) if (L[k][3]) return String(L[k][0]); return ""; }
+  /* run: in step 1 nothing is switched (builder 2026-11-29): with a second sensor heard only
+     "this is the right one" is confirmed; choosing stays in Manual. */
+  function airHtml(j, run) {
+    var L = j.pList || [], rel = j.pPick === "-", con = airCon(j), h = "", k;
+    var age = (j.pAge === null || j.pAge === undefined) ? null : j.pAge;
+    if (L.length > 1) h += '<div class="txt warn">' + mark("warn") + L.length + ' sensors in range — check serial</div>';
+    else if (rel) h += '<div class="txt warn">' + mark("warn") + 'released — choose one' + (run ? ' in Manual' : '') + '</div>';
+    else if (!L.length) h += '<div class="txt">none heard — spin wheel</div>';
+    if (L.length) {
+      h += '<table class="airList">';
+      for (k = 0; k < L.length; k++) {
+        var nm = String(L[k][0]), on = !!L[k][3];
+        h += '<tr' + (on ? ' class="on"' : '') + '><td>' + esc(serial(nm)) + '</td><td>'
+          + (on ? (j.bar !== null && j.bar !== undefined && j.pFresh ? de(j.bar, 2) + ' bar' : 'connected') : (nm === j.pPick ? 'waiting — spin wheel' : '—')) + '</td>'
+          + '<td>' + (L[k][1] === null ? '' : L[k][1] + ' dBm') + '</td><td>' + airAct(j, nm, on, run) + '</td></tr>';
+      }
+      h += '</table>';
+    }
+    if (con && !run) h += '<div class="sub">' + (j.pBatt === null ? '' : 'battery ' + de(j.pBatt, 0) + ' %' + (j.pBatt < j.ui.battLow ? ' — replace soon' : '') + ' · ')
+      + (age === null ? 'no value yet' : 'value ' + (age < 60000 ? de(age / 1000, 0) + ' s' : de(age / 60000, 0) + ' min') + ' old') + '</div>';
+    var row = "";
+    if (run) {
+      if (con && L.length > 1) row = airOk === con ? '<div class="txt good">' + mark("good") + esc(serial(con)) + ' confirmed</div>'
+        : (airNeed ? '<div class="txt bad">' + mark("bad") + 'confirm the sensor first</div>' : '') + '<div class="row">' + airBt("Right sensor: " + esc(serial(con)), "ok", con, "go") + '</div>';
+      return h + row;
+    }
+    return h + '<div class="row">' + airBt("Rescan", "scan") + '</div>';
+  }
+  function airBt(lab, a, n, cls) { return '<button type="button" data-a="' + a + '"' + (n ? ' data-n="' + esc(n) + '"' : '') + (cls ? ' class="' + cls + '"' : '') + '>' + lab + '</button>'; }
+  /* Last cell of a sensor row (builder 2026-11-29): the connected one "current", every other one
+     "Use" (Manual only, asks first); a chosen one not yet connected waits for its next advertisement. */
+  function airAct(j, nm, on, run) {
+    if (on) return 'current';
+    if (run) return '';
+    if (nm === j.pPick) return '';
+    if (airAsk === nm) return airBt("Use " + esc(serial(nm)), "yes", "", "go") + " " + airBt("No", "no");
+    return airBt("Use", "use", nm);
+  }
   function paintAir(j) {
     $("bAir").className = "ico" + (j.pSrc === "ble" && j.pFresh ? " busy" : "");
-    if (j.pMulti && !airAuto) { airAuto = true; airOpen = true; $("airInfo").hidden = false; }
-    if (!j.pMulti) airAuto = false;
-    if (!airOpen) return;
-    var rows = [], age = (j.pAge === null || j.pAge === undefined) ? null : j.pAge;
-    rows.push(["Sensor", j.pName ? j.pName : "none found, searching"]);
-    rows.push(["Link", j.pConn ? "connected" : "disconnected — spin wheel, sensor sleeps after ~10 min idle"]);
-    rows.push(["Last value", age === null ? "none yet" : ((age < 60000 ? de(age / 1000, 0) + " s" : de(age / 60000, 0) + " min") + " ago" + (age >= 60000 ? " — <b>too old</b>" : ""))]);
-    rows.push(["Battery", j.pBatt === null ? "—" : (de(j.pBatt, 0) + " %" + (j.pBatt < 25 ? " — replace soon" : ""))]);
-    var h = "<table style=\"border-collapse:collapse;font-size:17px;line-height:1.5\">";
-    for (var i = 0; i < rows.length; i++) h += "<tr><td style=\"color:#64737f;padding:2px 14px 2px 0\">" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
-    h += "</table>";
     var L = j.pList || [];
-    if (L.length > 1 || j.pPick) {
-      h += "<table class=\"airList\">";
-      for (var k = 0; k < L.length; k++) {
-        var nm = String(L[k][0]), on = nm === j.pPick;   /* the connected one too: fixing it ends the warning */
-        h += "<tr><td>" + esc(nm) + (L[k][3] ? " <b>connected</b>" : "") + "</td><td>" + (L[k][1] === null ? "" : L[k][1] + " dBm") + "</td>"
-          + "<td>" + (on ? "chosen" : "<button type=\"button\" data-q=\"" + esc(nm) + "\">Use</button>") + "</td></tr>";
-      }
-      if (j.pPick) h += "<tr><td colspan=\"2\">Fixed to " + esc(j.pPick) + "</td><td><button type=\"button\" data-q=\"\">Auto</button></td></tr>";
-      h += "</table>";
-    }
-    if ($("airInfo").getAttribute("data-h") !== h) { $("airInfo").innerHTML = h; $("airInfo").setAttribute("data-h", h); }
+    /* opens by itself when more than one is heard or none is connected after a release */
+    if ((L.length > 1 || j.pPick === "-") && !airOpen) { airOpen = true; $("airInfo").hidden = false; }
+    var h = airHtml(j, false);
+    if (airOpen && $("airInfo").getAttribute("data-h") !== h) { $("airInfo").innerHTML = h; $("airInfo").setAttribute("data-h", h); }
+    var r = $("rAir"), hr = airHtml(j, true);
+    if (r && r.getAttribute("data-h") !== hr) { r.innerHTML = hr; r.setAttribute("data-h", hr); r.onclick = airClick; }
   }
   $("bCoastWiz").onclick = function () { wizOpen = true; paintWiz(lastJ); };
   /* z was r, e was l: 'r' and 'l' are assigned differently since the variants
@@ -1493,19 +1545,42 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Drive direction (2026-11-26): detected, not chosen -- slow start, the load cell must
      count positive (speedctl::detectDirection). Only state and result are shown. */
   $("bDirDet").onclick = function () { send("ed"); };
+  /* Network (net.h, 2026-11-30): autark = own access point, home = home WLAN with fallback.
+     Online every completed run goes to vmrr.de (upload.h). */
+  $("bNet0").onclick = function () { send("N0"); };
+  $("bNet1").onclick = function () { send("N1"); };
+  function paintNet(n) {
+    if (!n) return;
+    $("bNet0").className = n.mode === 0 ? "on" : "";
+    $("bNet1").className = n.mode === 1 ? "on" : "";
+    $("bNet1").disabled = !n.home;
+    var l = n.link === "home" ? esc(n.ssid) + " · " + esc(n.ip) + " · " + n.rssi + " dBm"
+          : n.link === "joining" ? "Joining " + esc(n.ssid)
+          : "Access point · " + esc(n.ip);
+    if (n.link === "ap" && n.mode === 1 && n.fail) l += '<br><span class="bad">' + esc(n.ssid) + " not joined</span>";
+    l += " · " + esc(n.host) + ".local";
+    var u = n.up;
+    if (u && u.on) {
+      if (u.busy) l += "<br>Upload running";
+      else if (u.err) l += '<br><span class="bad">Upload: ' + esc(u.err) + "</span>";
+      else if (u.pend) l += "<br>Upload: " + u.pend + " pending";
+      else if (u.last) l += '<br>Last upload <a class="link" href="https://vmrr.de/logs/' + encodeURIComponent(u.last) + '">' + esc(u.last) + "</a>";
+    }
+    $("netInfo").innerHTML = l;
+  }
   $("bSensReset").onclick = function () { send("g"); };
 
   /* ---------- Sensors: wiring test ----------
      Per channel [pulses, ms since the last one, level low]. "detected" only
      means: at least one pulse since the last reset. */
   var SENSORS = ["Drum marks", "Index mark", "Wheel", "Motor Hall"];
-  function paintSensors(g) {
+  function paintSensors(g, activeMs) {
     if (!g || g.length !== SENSORS.length) return;
     var html = "", i, c, ms, low, st, cls;
     for (i = 0; i < SENSORS.length; i++) {
       c = g[i][0]; ms = g[i][1]; low = g[i][2];
       if (c === 0)         { cls = "no";   st = "no pulses"; }
-      else if (ms < 1500)  { cls = "ok";   st = "detected · running"; }
+      else if (ms < activeMs) { cls = "ok";   st = "detected · running"; }
       else                 { cls = "idle"; st = "detected · " + de(ms / 1000, 0) + " s ago"; }
       html += "<tr class=\"" + cls + "\"><td>" + SENSORS[i] + "</td>"
             + "<td class=\"n\">" + c + "</td>"
@@ -1559,7 +1634,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     return '<tr class="' + cls + '"><td>' + name + (st === 3 && !fmt ? " · unreadable" : "")
          + '</td><td class="bar">' + bar + '</td><td class="s">' + txt + "</td></tr>";
   }
-  function paintSto(s) {
+  function paintSto(s, ui) {
     if (!s) return;
     stoState = s;
     $("sto").innerHTML = stoRow("SD", s.sd, s.sdPct, s.sdFmt, "s", s.sdFs) + stoRow("Flash", s.fl, s.flPct, s.flFmt, "f", s.flFs);
@@ -1576,7 +1651,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     b.disabled = (s.rec && !s.recMan) || (!s.rec && s.sd !== 1);   /* a run's own recording is ended by the run */
     b.innerHTML = "<i></i>" + (s.rec ? "Stop recording" : "Turn recording on");
     $("recHint").innerHTML = s.rec
-        ? s.recKB + " kB" + (s.recPend > 64 ? " · buffer " + s.recPend + " kB" : "")
+        ? s.recKB + " kB" + (s.recPend > ui.pendKB ? " · buffer " + s.recPend + " kB" : "")
           + (s.recDrop ? ' · <span style="color:#c0392b">' + s.recDrop + " B lost</span>" : "")
           + (s.recMan ? "" : " · recorded by the open measurement run; ends with it (Cancel run)")
         : (s.sd !== 1 ? "no SD card" : "");
@@ -1598,13 +1673,15 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* ---------- Wizard coast-down + no-load ----------
      The firmware leads (wiz 1..4), the page only shows the step. */
   var wizOpen = false, lastJ = null, wizFitStep = -1;
+  /* Wizard steps (JSON wiz): mirror of enum WizStep in firmware/src/state.h (the only copy here). */
+  var WIZ = { OFF: 0, SPINUP: 1, LIFT: 2, COAST: 3, DONE: 4, ABORTED: 9 };
   function paintWiz(j) {
     if (!j) return;
-    var w = j.wiz || 0;
+    var w = j.wiz;
     /* The guided run (step 6) drives the wizard itself and shows it on its own page: the
        wizard window must not open underneath and stay there after the run (2026-11-29). */
     if (j.rs > 0) { if (wizOpen) wizClose(); return; }
-    if (w > 0) wizOpen = true;
+    if (w !== WIZ.OFF) wizOpen = true;
     $("wiz").hidden = !wizOpen;
     if (!wizOpen) return;
     $("wizTgt").innerHTML = $("tgt").innerHTML;
@@ -1621,20 +1698,20 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       ["Coast-down and no-load", "wheel coasts freely, drum runs the plateaus · " + fmt(j.spindownN) + " wheel revs"],
       ["Result", "No-load A0 " + fm(j.a0, 5) + " · B0 " + fm(j.b0, 7) + "<br>Wheel A1 " + fm(j.a1, 5) + " · B1 " + fm(j.b1, 7)]
     ];
-    /* Index of the running step: wiz 0 -> 0, 1 -> 1, 2 -> 2, 3 -> 3, 4 -> 4, 9 -> abort */
-    var now = (w === 9) ? -1 : w, html = "", i;
-    if (w === 9) now = (lastGood === null) ? 1 : lastGood;
+    /* Index of the running step: the WIZ code itself, abort -> the last good one */
+    var now = (w === WIZ.ABORTED) ? -1 : w, html = "", i;
+    if (w === WIZ.ABORTED) now = (lastGood === null) ? WIZ.SPINUP : lastGood;
     else lastGood = w;
     for (i = 0; i < steps.length; i++) {
-      var cls = (i < now) ? "done" : (i === now ? (w === 9 ? "bad" : "now") : "");
+      var cls = (i < now) ? "done" : (i === now ? (w === WIZ.ABORTED ? "bad" : "now") : "");
       html += '<li class="' + cls + '">' + (i + 1) + " · " + steps[i][0]
-            + "<small>" + ((i === now && w === 9) ? ("aborted: " + (j.err || "error")) : steps[i][1]) + "</small></li>";
+            + "<small>" + ((i === now && w === WIZ.ABORTED) ? ("aborted: " + (j.err || "error")) : steps[i][1]) + "</small></li>";
     }
     $("wizList").innerHTML = html;
     if (w !== wizFitStep) { wizFitStep = w; fitIn(document.querySelector("#wizList li.now") || document.querySelector("#wizList li.bad"), $("wiz"), false); }
-    $("wizGo").hidden = (w !== 0); $("wizCancel").hidden = (w === 0 || w === 4 || w === 9);
-    $("wizOk").hidden = (w !== 4 && w !== 0 && w !== 9);
-    $("wizOk").innerHTML = (w === 0) ? "Back" : "Close";
+    $("wizGo").hidden = (w !== WIZ.OFF); $("wizCancel").hidden = (w === WIZ.OFF || w === WIZ.DONE || w === WIZ.ABORTED);
+    $("wizOk").hidden = (w !== WIZ.DONE && w !== WIZ.OFF && w !== WIZ.ABORTED);
+    $("wizOk").innerHTML = (w === WIZ.OFF) ? "Back" : "Close";
   }
   var lastGood = null;
   $("wizGo").onclick = function () { send("u"); };
@@ -2124,21 +2201,21 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + '</div><h3>J_wheel · bifilar pendulum (optional)</h3><div class="cols">'
       + '<div class="field"><label>Thread spacing 2·b mm</label><input id="pBD" inputmode="decimal" value="' + (p.bd !== null && p.bd !== undefined ? p.bd : "") + '"></div>'
       + '<div class="field"><label>Thread length L mm</label><input id="pBL" inputmode="decimal" value="' + (p.bl !== null && p.bl !== undefined ? p.bl : "") + '"></div>'
-      + '<div class="field"><label>Oscillations n</label><input id="pBN" inputmode="numeric" value="' + (p.bn !== null && p.bn !== undefined ? p.bn : "20") + '"></div>'
+      + '<div class="field"><label>Oscillations n</label><input id="pBN" inputmode="numeric" value="' + (p.bn !== null && p.bn !== undefined ? p.bn : (lastJ ? lastJ.ui.bifN : "")) + '"></div>'
       + '<div class="field"><label>Time for n s</label><input id="pBT" inputmode="decimal" value="' + (p.bt !== null && p.bt !== undefined ? p.bt : "") + '"></div>'
       + '</div><div class="hint" id="pBJ"></div>'
       + '<div class="hint">Wheel horizontal on two threads of equal length, suspension points opposite each other on the rim, '
       + 'same spacing at top and bottom. Twist about the vertical axis by less than 10°, release, time n full oscillations. '
-      + 'Without pendulum J is estimated from the mass (±3.5 %). Changing a part drops the stored wheel model.</div>'
+      + 'Without pendulum J is estimated from the mass (±' + (lastJ ? de(lastJ.uncWEst * 100, 1) : "—") + ' %). Changing a part drops the stored wheel model.</div>'
       + '<div class="pbar"><button type="button" class="plain" id="pCancel">' + IC.cross + 'Cancel</button><button type="button" id="pSave">' + IC.check + 'Save profile</button></div></div>';
   }
   /* J from the bifilar readings (docs/09-measurement-theory.md §9.2); null if incomplete. */
   function bifJ() {
     var m = fnum("pM") / 1000, d = fnum("pBD") / 1000, L = fnum("pBL") / 1000, n = fnum("pBN"), t = fnum("pBT");
-    var b = d / 2, T = t / n, J = m * 9.80665 * b * b * T * T / (4 * Math.PI * Math.PI * L);
-    var good = m > 0 && d > 0 && L > 0 && n >= 1 && t > 0 && J > 0.01 && J < 2;
+    var k = lastJ || {}, b = d / 2, T = t / n, J = m * k.g * b * b * T * T / (4 * Math.PI * Math.PI * L);
+    var good = m > 0 && d > 0 && L > 0 && n >= 1 && t > 0 && J > k.jMin && J < k.jMax;   /* config.h WHEEL_J_*, BIFILAR_T_* */
     $("pBJ").innerHTML = !(d > 0 && L > 0 && t > 0) ? "" : (good ? "T = " + de(T, 3) + " s · b = " + de(b * 1000, 1) + " mm → <b>J = " + de(J, 4) + " kg·m²</b>"
-      + (T < 0.5 || T > 10 ? " — unusual period, check time and n" : "") : "J outside 0.01 to 2 kg·m² — check inputs and mass");
+      + (T < k.bifTMin || T > k.bifTMax ? " — unusual period, check time and n" : "") : "J outside " + k.jMin + " to " + k.jMax + " kg·m² — check inputs and mass");
     return good ? J : null;
   }
   function profFormBind() {
@@ -2278,6 +2355,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + '<option value="1"' + (m.u === 1 ? ' selected' : '') + '>new</option>'
       + '<option value="0"' + (m.u === 0 ? ' selected' : '') + '>ridden</option></select></div>'
       + '</div>'
+      + '<div class="field"><label>AirSpy</label><div id="rAir" class="airbox"></div></div>'
       + '<div class="field"><label>Speeds km/h</label><div class="spdsel">' + spdChoice(r) + '</div></div>'
       + '<div class="field"><label>Note</label><input id="rNote" value="' + esc(m.n) + '"></div>'
       + '<div class="sub">Everything about the wheel comes from its profile; missing values are entered in Setup → Wheels.</div>';
@@ -2330,6 +2408,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Send the fields one after another, then Next. Time as local time in seconds.
      Decimal comma or point accepted; the firmware gets a point. */
   function runSubmitMeta() {
+    /* a second AirSpy heard: the connected one must be confirmed as the right one first */
+    if (lastJ && (lastJ.pList || []).length > 1 && airCon(lastJ) && airOk !== airCon(lastJ)) { airNeed = true; paintAir(lastJ); return; }
     var now = new Date();
     var local = Math.round((now.getTime() - now.getTimezoneOffset() * 60000) / 1000);
     cmdSeq([
@@ -2386,6 +2466,138 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + '<div class="tracelab">' + lab + '</div></div>'
       + '<div class="sub">last 2 s around the mean ' + r.trMean + ' counts \u00b7 scale \u00b1' + de(R, 0) + ' counts' + inN(R, 3) + ' on F_roll</div>';
   }
+  /* Warm-up graph (2026-11-29): W and Crr over the elapsed warm-up time. Dots = minute means of
+     the stand (survive a reload), thin line = live values this page collected (one per 2 s),
+     open dot = now. Crr is M/(R·N), P is M·ω: at the warm-up speed one curve, Crr on the right
+     axis from the points' Crr/W ratio. Band = settle test: the last wStMin minute values of M
+     within wStNm (as W with ω = lvP/lvM); green once it holds and the minimum time is over. */
+  var warmTr = [], warmTrId = null, warmTrMs = -1;
+  function warmTrack(r) {
+    if (r.id !== warmTrId || r.subMs < warmTrMs) { warmTr = []; warmTrId = r.id; }
+    warmTrMs = r.subMs;
+    var t = r.subMs / 1000;
+    if (r.lvP !== null && r.lvP !== undefined && isFinite(r.lvP) && (!warmTr.length || t - warmTr[warmTr.length - 1][0] >= 2))
+      warmTr.push([t, r.lvP, r.lvCrr]);
+  }
+  function warmSvg(r) {
+    var w = r.warm || [], i, k, pts = [], tNow = r.subMs / 1000;
+    for (i = 0; i < w.length; i++) if (w[i][1] !== null && isFinite(w[i][1])) pts.push([w[i][0] * 60, w[i][1], w[i][2]]);
+    var all = pts.concat(warmTr), live = r.lvP !== null && r.lvP !== undefined && isFinite(r.lvP);
+    if (live) all.push([tNow, r.lvP, r.lvCrr]);
+    if (!all.length) return "";
+    var lo = Infinity, hi = -Infinity, cr = [];
+    for (i = 0; i < all.length; i++) { lo = Math.min(lo, all[i][1]); hi = Math.max(hi, all[i][1]); if (all[i][2] > 0 && all[i][1] > 0) cr.push(all[i][2] / all[i][1]); }
+    cr.sort(function (a, b) { return a - b; });
+    var kc = cr.length ? cr[cr.length >> 1] : null;   /* Crr per W, median */
+    var span = Math.max(hi - lo, 1), st = niceRange(span / 4);
+    lo = Math.floor((lo - span * 0.15) / st) * st; hi = Math.ceil((hi + span * 0.15) / st) * st;
+    var tMax = Math.max(tNow, r.wMinMs / 1000);
+    var W = 600, H = 204, L = 42, R = 62, T = 22, B = 20;
+    var fx = function (t) { return L + (W - L - R) * t / tMax; }, fy = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
+    var h = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Warm-up: power and Crr over time">'
+      + '<rect x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="#eef2f5"/>';
+    /* settle band over the last wStMin minute points */
+    var n = r.wStMin || 0, om = (live && r.lvM) ? r.lvP / r.lvM : null;
+    if (n && om && w.length >= n) {
+      var seg = pts.slice(-n), a = Infinity, b = -Infinity, sum = 0;
+      for (k = 0; k < seg.length; k++) { a = Math.min(a, seg[k][1]); b = Math.max(b, seg[k][1]); sum += seg[k][1]; }
+      var lim = r.wStNm * om, mid = sum / seg.length, ok = (b - a) <= lim && r.subMs >= r.wMinMs;
+      h += '<rect x="' + fx(seg[0][0]) + '" width="' + (fx(seg[seg.length - 1][0]) - fx(seg[0][0])) + '" y="' + fy(mid + lim / 2) + '" height="' + (fy(mid - lim / 2) - fy(mid + lim / 2)) + '" fill="' + (ok ? "#cfe6d2" : "#f1dfa3") + '"/>';
+    }
+    for (var v = lo; v <= hi + st / 2; v += st) { var y = fy(v);
+      h += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#d4dbe1"/>'
+        + '<text x="' + (L - 4) + '" y="' + (y + 4) + '" text-anchor="end">' + de(v, st < 1 ? 1 : 0) + '</text>'
+        + (kc ? '<text x="' + (W - R + 4) + '" y="' + (y + 4) + '">' + de(v * kc, 5) + '</text>' : ""); }
+    for (var m = 0; m <= tMax / 60; m += tMax > 1500 ? 5 : 2) if (fx(m * 60) < W - R - 24)
+      h += '<text x="' + fx(m * 60) + '" y="' + (H - 5) + '" text-anchor="middle">' + m + '</text>';
+    if (r.wMinMs) h += '<line x1="' + fx(r.wMinMs / 1000) + '" x2="' + fx(r.wMinMs / 1000) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#7d8a95" stroke-dasharray="4 3"/>';
+    var pl = ""; for (i = 0; i < warmTr.length; i++) pl += (i ? " " : "") + fx(warmTr[i][0]).toFixed(1) + "," + fy(warmTr[i][1]).toFixed(1);
+    if (pl) h += '<polyline points="' + pl + '" fill="none" stroke="#9db8cc" stroke-width="1.2"/>';
+    pl = ""; for (i = 0; i < pts.length; i++) pl += (i ? " " : "") + fx(pts[i][0]).toFixed(1) + "," + fy(pts[i][1]).toFixed(1);
+    if (pts.length > 1) h += '<polyline points="' + pl + '" fill="none" stroke="#2f6f99" stroke-width="2"/>';
+    for (i = 0; i < pts.length; i++) h += '<circle cx="' + fx(pts[i][0]) + '" cy="' + fy(pts[i][1]) + '" r="3.5" fill="#2f6f99"/>';
+    if (live) h += '<circle cx="' + fx(tNow) + '" cy="' + fy(r.lvP) + '" r="4.5" fill="#fff" stroke="#2f6f99" stroke-width="2"/>';
+    h += '<text x="' + (L - 4) + '" y="12" text-anchor="end" style="font-weight:700">W</text>'
+      + (kc ? '<text x="' + (W - R + 4) + '" y="12" style="font-weight:700">Crr</text>' : "")
+      + '<text x="' + (W - R) + '" y="' + (H - 5) + '" text-anchor="end">min</text></svg>';
+    return '<div class="warmg">' + h + '</div>';
+  }
+  /* Wheel spin-down (2026-11-29): wheel km/h from the state, kept in the browser; the fit
+     dv/dt = -(a + b v^2) over the trace gives the time to the end of the fit and to rest. */
+  var spinTr = [], spinOn = false;
+  function wheelKmh(j) {
+    var u = j.uWheelMem || j.uWheel;
+    return (j.nWheel === null || j.nWheel === undefined || !u) ? null : j.nWheel / 60 * u / 1000 * 3.6;
+  }
+  function spinTrack(j) {
+    if (!j) return;
+    if (j.spindown && !spinOn) spinTr = [];
+    spinOn = !!j.spindown;
+    var v = wheelKmh(j), t = Date.now() / 1000;
+    if (spinOn && v !== null && (!spinTr.length || t - spinTr[spinTr.length - 1][0] >= j.ui.spin.dt)) spinTr.push([t, v]);
+  }
+  function spinFit() {   /* -> {a, b}: dv/dt = -(a + b v^2), v in m/s; null while too short */
+    var n = spinTr.length, D = [], i, k, P = lastJ.ui.spin;   /* config.h SPIN_ETA_* */
+    if (n < P.n || spinTr[n - 1][0] - spinTr[0][0] < P.s) return null;
+    for (i = 0; i < n; i++) {   /* slope over +-P.half s around each point */
+      var sx = 0, sy = 0, sxx = 0, sxy = 0, c = 0;
+      for (k = 0; k < n; k++) if (Math.abs(spinTr[k][0] - spinTr[i][0]) <= P.half) {
+        var x = spinTr[k][0] - spinTr[i][0], y = spinTr[k][1] / 3.6; sx += x; sy += y; sxx += x * x; sxy += x * y; c++; }
+      var d = c * sxx - sx * sx; if (c >= P.loc && d > 0) D.push([Math.pow(spinTr[i][1] / 3.6, 2), -(c * sxy - sx * sy) / d]);
+    }
+    if (D.length < P.fit) return null;
+    var X = 0, Y = 0, XX = 0, XY = 0, m = D.length;
+    for (i = 0; i < m; i++) { X += D[i][0]; Y += D[i][1]; XX += D[i][0] * D[i][0]; XY += D[i][0] * D[i][1]; }
+    var dd = m * XX - X * X, b = dd > 0 ? (m * XY - X * Y) / dd : 0, a = (Y - b * X) / m;
+    if (!(b > 0) || !(a > 0)) { b = 0; a = Y / m; }
+    return a > 0 ? { a: a, b: b } : null;
+  }
+  function spinEta(f, vKmh, toKmh) {   /* seconds from vKmh down to toKmh */
+    var v = vKmh / 3.6, w = toKmh / 3.6;
+    if (v <= w) return 0;
+    if (!f.b) return (v - w) / f.a;
+    var q = Math.sqrt(f.b / f.a);
+    return (Math.atan(v * q) - Math.atan(w * q)) / Math.sqrt(f.a * f.b);
+  }
+  function spinAt(f, vKmh, t) {   /* km/h after t seconds */
+    var v = vKmh / 3.6, r;
+    if (!f.b) r = v - f.a * t;
+    else { var q = Math.sqrt(f.b / f.a), k = Math.sqrt(f.a * f.b), ph = Math.atan(v * q) - k * t; r = ph > 0 ? Math.tan(ph) / q : 0; }
+    return Math.max(0, r * 3.6);
+  }
+  function mmss(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function spinHtml(r) {
+    var j = lastJ, v = j ? wheelKmh(j) : null;
+    if (!j || !j.spindown || v === null) return "";
+    var f = spinFit(), end = r.spEndKmh || 0;
+    var h = '<div class="tiles"><div class="tile half"><div><div class="lab">Wheel</div><div class="val">' + de(v, 1) + '<small>km/h</small></div>'
+      + '<div class="sub">' + de(j.spindownN || 0, 0) + ' revs</div></div></div>'
+      + '<div class="tile half"><div><div class="lab">Wheel at rest in</div><div class="val">' + (f ? mmss(spinEta(f, v, 0)) : "—") + '<small>min</small></div>'
+      + '<div class="sub">' + (f ? 'fit ends (' + de(end, 0) + ' km/h) in ' + mmss(spinEta(f, v, end)) : 'estimate after ' + de(j.ui.spin.s, 0) + ' s') + '</div></div></div></div>';
+    if (spinTr.length < 2) return h;
+    var t0 = spinTr[0][0], tN = spinTr[spinTr.length - 1][0], vMax = 0, i;
+    for (i = 0; i < spinTr.length; i++) vMax = Math.max(vMax, spinTr[i][1]);
+    var tMax = Math.max(tN - t0 + (f ? spinEta(f, v, 0) : 0), 60), st = niceRange(Math.max(vMax, 1) / 4), hi = Math.ceil(vMax / st) * st;
+    var W = 600, H = 204, L = 42, R = 20, T = 22, B = 20;
+    var fx = function (t) { return L + (W - L - R) * t / tMax; }, fy = function (x) { return T + (H - T - B) * (1 - x / hi); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Wheel spin-down: km/h over time">'
+      + '<rect x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="#eef2f5"/>';
+    if (end) s += '<rect x="' + L + '" y="' + fy(Math.min(end, hi)) + '" width="' + (W - L - R) + '" height="' + (fy(0) - fy(Math.min(end, hi))) + '" fill="#e0e6eb"/>';
+    for (var y = 0; y <= hi + st / 2; y += st) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + fy(y) + '" y2="' + fy(y) + '" stroke="#d4dbe1"/>'
+      + '<text x="' + (L - 4) + '" y="' + (fy(y) + 4) + '" text-anchor="end">' + de(y, 0) + '</text>';
+    var mst = tMax > 600 ? 120 : (tMax > 240 ? 60 : 30);
+    for (var m = 0; m <= tMax; m += mst) if (fx(m) < W - R - 30) s += '<text x="' + fx(m) + '" y="' + (H - 5) + '" text-anchor="middle">' + mmss(m) + '</text>';
+    if (f) {   /* forecast to rest, dashed */
+      var pl = "", tt, vv;
+      for (tt = 0; tt <= 3600; tt += 2) { vv = spinAt(f, v, tt); pl += fx(tN - t0 + tt).toFixed(1) + "," + fy(vv).toFixed(1) + " "; if (vv <= 0) break; }
+      s += '<polyline points="' + pl + '" fill="none" stroke="#9db8cc" stroke-width="1.5" stroke-dasharray="5 4"/>';
+    }
+    var p = ""; for (i = 0; i < spinTr.length; i++) p += fx(spinTr[i][0] - t0).toFixed(1) + "," + fy(spinTr[i][1]).toFixed(1) + " ";
+    s += '<polyline points="' + p + '" fill="none" stroke="#2f6f99" stroke-width="2"/>'
+      + '<text x="' + (L - 4) + '" y="12" text-anchor="end" style="font-weight:700">km/h</text>'
+      + '<text x="' + (W - R) + '" y="' + (H - 5) + '" text-anchor="end">min</text></svg>';
+    return h + '<div class="warmg">' + s + '</div>';
+  }
   function paintRun(r) {
     var s = r.step || 0, i;
     /* The run ended while open (Cancel run goes straight to OFF since 2026-11-29): close to Manual,
@@ -2406,7 +2618,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (rt.indexOf("; ") >= 0) rt = '<ul class="checklist"><li>' + rt.split("; ").join("</li><li>") + "</li></ul>";
     /* Drum turning under power: "Keep clear" with the warning sign ahead of the hint,
        always (2026-11-26). Not in step 4: there the drum is nudged and turned by hand. */
-    var spin = s !== ST.TARE && lastJ && lastJ.link && (lastJ.driving || (lastJ.kmh !== null && lastJ.kmh > 0.3));
+    var spin = s !== ST.TARE && lastJ && lastJ.link && (lastJ.driving || (lastJ.kmh !== null && lastJ.kmh >= lastJ.still));
     if (spin) rt = WARN_SIGN + "<b>Keep clear.</b>" + (rt ? " " + rt.replace(WARN_SIGN, "") : "");
     $("runTxt").innerHTML = (s === ST.VISUAL || spin) ? rt : handsOff(rt); $("runTxt").hidden = !rt;
     $("runTxt").className = r.stopped ? "txt bad" : "txt";   /* STOP or FAULT ended the step */
@@ -2454,7 +2666,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       if (s === ST.POST && r.sub >= 1 && r.zeroEnd !== null) body = '<div class="tiles"><div class="tile half ' + lvl(r.zeroEnd, r.zeroLim, null) + '"><div><div class="lab">Zero after run</div><div class="val" style="white-space:nowrap">' + ((r.zeroEnd >= 0 ? "+" : "") + de(r.zeroEnd, 2)) + '<small>N</small></div><div class="sub">on F_roll · limit ' + de(r.zeroLim, 2) + ' N</div></div></div></div>';
       if (s === ST.CTRL && r.sub === 0) {
         /* End stop: live force as a bar in % of full scale with target band, peak held. */
-        var sc = r.stopBar || 160, lv = r.stopLive === null ? 0 : r.stopLive, pk = r.stopPeak === null ? 0 : r.stopPeak;
+        var sc = r.stopBar, lv = r.stopLive === null ? 0 : r.stopLive, pk = r.stopPeak === null ? 0 : r.stopPeak;
         var pct = function (v) { return Math.max(0, Math.min(100, v / sc * 100)); };
         var zone = pk < r.stopMin ? "below full scale" : (pk <= r.stopMax ? "in target band" : "TOO FAR, cell at risk");
         var zl = pk < r.stopMin ? (r.stopPeak === null ? "" : "warn") : (pk <= r.stopMax ? "good" : "bad");
@@ -2473,26 +2685,29 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         if (rr.length) body += tbl(s === ST.BASE ? ["km/h", "M Nm", "σ", "J·dω/dt"] : ["km/h", "M Nm", "Δ F_roll"], rr);
         if (s === ST.BASE && r.a0 !== null && r.sub >= 3) body += '<div class="txt">A₀ ' + fm(r.a0, 4) + ' · B₀ ' + (r.b0 === null ? "—" : de(r.b0, 7)) + '</div>';
       }
+      if (s === ST.BASE) { spinTrack(lastJ); body += spinHtml(r); }
       if (s === ST.WARMUP) {
+        warmTrack(r);
         var min = Math.floor(r.subMs / 60000), w = r.warm || [], last = w.length ? w[w.length - 1] : null;
         var live = (r.lvP !== null && r.lvP !== undefined);
         body = '<div class="bar"><div style="width:' + Math.min(100, r.subMs / r.warmMs * 100) + '%"></div></div>'
           + '<div class="txt">' + min + ' of ' + Math.round(r.warmMs / 60000) + ' min</div>'
           + '<div class="tiles"><div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">P live</div><div class="val">' + fm(r.lvP, 1) + '<small>W</small></div><div class="sub">' + (live ? 'steady speed' : 'waiting for steady speed') + '</div></div></div>'
-          + '<div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">Crr live</div><div class="val">' + fm(r.lvCrr, 5) + '</div><div class="sub">' + (last ? 'minute ' + last[0] + ': ' + fm(last[1], 1) + ' W · ' + fm(last[2], 5) : 'first minute point pending') + '</div></div></div></div>';
+          + '<div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">Crr live</div><div class="val">' + fm(r.lvCrr, 5) + '</div><div class="sub">' + (last ? 'minute ' + last[0] + ': ' + fm(last[1], 1) + ' W · ' + fm(last[2], 5) : 'first minute point pending') + '</div></div></div></div>'
+          + warmSvg(r);
       }
       if (s === ST.PLATEAUS || s === ST.ANCHOR || s === ST.STOP || s === ST.REPORT || s === ST.ABORT) {
         var prow = function (q) { return [fm(q[0], 1), q[1], fm(q[2], 4), fm(q[7], 4), fm(q[3], 4), fm(q[4], 5), fm(q[5], 5), { t: q[6] ? "yes" : "no", c: q[6] ? "ok" : "miss" }]; };
         var hd = ["km/h", "#", "M Nm", "J·dω/dt", "σ", "Crr raw", "Crr corr.", "valid"];
         var ap = r.anchorPre || [], rap = [];
         for (i = 0; i < ap.length; i++) rap.push(prow(ap[i]));
-        if (rap.length && s < 14) body = "<h2>Reference before</h2>" + tbl(hd, rap);
+        if (rap.length && s < ST.REPORT) body = "<h2>Reference before</h2>" + tbl(hd, rap);
         var p = r.pts || [], rows2 = [];
         for (i = 0; i < p.length; i++) rows2.push(prow(p[i]));
-        if (rows2.length && s < 14) body += "<h2>Plateaus</h2>" + tbl(hd, rows2);
+        if (rows2.length && s < ST.REPORT) body += "<h2>Plateaus</h2>" + tbl(hd, rows2);
         var mi = r.mid || [], rm = [];   /* reference points between the plateaus (2026-11-28) */
         for (i = 0; i < mi.length; i++) rm.push(prow(mi[i]));
-        if (rm.length && s < 14) body += "<h2>Reference between</h2>" + tbl(hd, rm);
+        if (rm.length && s < ST.REPORT) body += "<h2>Reference between</h2>" + tbl(hd, rm);
         if (s === ST.ANCHOR || s === ST.STOP) { var a = r.anchor || [], ra = [];
           for (i = 0; i < a.length; i++) ra.push(prow(a[i]));
           if (ra.length) body += "<h2>Reference after</h2>" + tbl(hd, ra);
@@ -2523,11 +2738,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       /* Live raw values while zeroing (2026-11-26): what is being judged, as tiles and
          as a curve of the last 2 s with a scale fine enough to see flutter. */
       /* Quarter turn by hand (step 4, sub 2): the drum as a dial, live (2026-11-26). */
-      if (s === ST.TARE && r.sub === 2 && r.turnDeg !== null && r.turnDeg !== undefined) body = turnDial(r.turnDeg, r.turnTarget || 90, r.turnMin || r.turnTarget || 90) + body;
+      if (s === ST.TARE && r.sub === 2 && r.turnDeg !== null && r.turnDeg !== undefined) body = turnDial(r.turnDeg, r.turnTarget, r.turnMin) + body;
       if (r.trace && r.trace.length) body = traceHtml(r) + body;
       if (r.prog !== null && r.prog !== undefined)
         body = '<div class="bar"><div style="width:' + (r.prog * 100) + '%"></div></div><div class="txt" style="margin-bottom:10px">' + (r.progTxt || '') + '</div>' + body;
-      if (runShown !== key || s >= 3) { $("runBody").innerHTML = body; runShown = key; }
+      /* Load arm on its stop (W25, 2026-11-29): the cell sees less than the motor drives. */
+      if ((s === ST.WARMUP || s === ST.PLATEAUS || s === ST.ANCHOR) && r.arm && r.arm[2])
+        body = '<div class="txt bad">' + mark("bad") + '<b>Load arm on its stop?</b> Cell/motor ' + fm(r.arm[0], 2) + '</div>' + body;
+      if (runShown !== key || s >= ST.CHECKS) { $("runBody").innerHTML = body; runShown = key; }
       if ($("runAck")) $("runAck").onchange = function () { runAck = this.checked; $("runOk").disabled = runRed && (runHard || !runAck); };
       $("runOk").disabled = runRed && (runHard || !runAck);
     }
@@ -2543,7 +2761,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("runBack").hidden = !r.back;
     $("runCancel").hidden = (s === ST.REPORT || s === ST.ABORT || s === ST.OFF);
     /* Page head: title, the steps of the run as segments, "Step k of N" and the time left. */
-    var WSTEP = { W24: ST.CHECKS, W07: 1, W20: 4, W13: 4, W02: 6, W12: 6, W08: 13, W19: 6, W11: 9, W03: 10, W04: 11, W05: 13, W14: 13 };
+    var WSTEP = { W24: ST.CHECKS, W07: ST.META, W20: ST.TARE, W13: ST.TARE, W02: ST.BASE, W12: ST.BASE, W08: ST.POST, W19: ST.BASE, W11: ST.WARMUP,
+                  W03: ST.PLATEAUS, W04: ST.ANCHOR, W05: ST.POST, W14: ST.POST };
     var wsteps = {}, wl = r.warn || [];
     for (i = 0; i < wl.length; i++) { var ws = WSTEP[wl[i].substr(0, 3)]; if (ws) wsteps[ws] = true; }
     var N = RUN_PAGES.length, pg = (s === ST.REPORT) ? N : (s === ST.ABORT ? runPageOf(runAbortStep) : runPageOf(s)), segs = "";
@@ -2618,7 +2837,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       if (build === null) build = j.build;
       else if (build !== j.build) { location.reload(); return; }
     }
-    vmax = j.vmax; vmin = j.vmin; step = j.step; tgt = j.target;
+    tgt = j.target;
     var list = j.plateaus || [], key = list.join(",");
     if (key !== gridKey) { buildGrid(list); buildChips(list); gridKey = key; }
 
@@ -2641,7 +2860,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     /* Trend: = within 0.3 km/h of the target while driving, otherwise towards it;
        slowing whenever the drive is off and the drum still turns. */
     var tr = "";
-    if (j.link && j.kmh > 0.3) {
+    if (j.link && j.kmh >= j.still) {
       if (!j.driving || j.braking) tr = "\u2193";
       else if (Math.abs(j.target - j.kmh) < 0.3) tr = "=";
       else tr = j.target > j.kmh ? "\u2191" : "\u2193";
@@ -2665,15 +2884,15 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     else {   /* smoothed for reading (cellSmooth), absolute incl. arm preload; the graph keeps the raw values */
       var kgS = cellSmooth(j.kg);
       show("kg", kgS, 3);
-      show("pct", kgS === null ? null : kgS * 9.80665 / j.fsN * 100 + (j.preN > 0 && j.fsN > 0 ? j.preN / j.fsN * 100 : 0), 1);
+      show("pct", kgS === null ? null : kgS * j.g / j.fsN * 100 + (j.preN > 0 && j.fsN > 0 ? j.preN / j.fsN * 100 : 0), 1);
     }
     /* Peak-to-peak in the same 0.5 s window that is averaged. Tells how calm the
        mean really is -- a clean value and a mean over wild jitter would
        otherwise look the same. */
     $("ppSub").innerHTML = calOk
-      ? ("± " + de(j.ripple * j.npc / 9.80665 * 1000 / 2, 0) + " g · mean 0.5 s")
+      ? ("± " + de(j.ripple * j.npc / j.g * 1000 / 2, 0) + " g · mean 0.5 s")
       : (j.counts + " counts raw");
-    $("pctSub").innerHTML = calOk ? ("of " + de(j.fsN / 9.80665, 2) + " kg" + (j.preN > 0 ? " · incl. arm " + de(j.preN / 9.80665, 1) + " kg" : ""))
+    $("pctSub").innerHTML = calOk ? ("of " + de(j.fsN / j.g, 2) + " kg" + (j.preN > 0 ? " · incl. arm " + de(j.preN / j.g, 1) + " kg" : ""))
                                 : "not calibrated";
     /* Scale 0 ... end-stop bar end (2026-11-26), zones as at the end stop:
        green  measuring range of the torque signal (config.h MEAS_TORQUE_*)
@@ -2682,7 +2901,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
        red    no-go above it; with the reading there the whole bar turns red. */
     var pc = function (n) { return j.fsN > 0 ? n / j.fsN * 100 : 0; };
     var ovP = j.maxN > 0 ? pc(j.maxN) : 100;
-    var sMin = j.stopMin || 100, sMax = j.stopMax || 140, usc = j.stopBar || 160;
+    var sMin = j.stopMin, sMax = j.stopMax, usc = j.stopBar;
     var mg0 = j.arm > 0 && j.mMin ? pc(j.mMin / j.arm) : 0, mg1 = j.arm > 0 && j.mMax ? pc(j.mMax / j.arm) : 0;
     /* Absolute cell load (2026-11-28): the zero hides the arm's preload (j.preN, 1 kg), the
        limits act on the real load. The measuring range sits on top of the preload. */
@@ -2699,12 +2918,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     show("vin",  j.link ? j.vin  : null, 1);
     show("tmot", j.link ? j.tmot : null, 1);
     show("tfet", j.link ? j.tfet : null, 1);
-    $("tileMot").className = "tile half" + (j.tmot > 80 ? " warn" : "");
-    $("tileFet").className = "tile half" + (j.tfet > 80 ? " warn" : "");
+    $("tileMot").className = "tile half" + (j.tmot > j.ui.tmotWarn ? " warn" : "");
+    $("tileFet").className = "tile half" + (j.tfet > j.ui.tfetWarn ? " warn" : "");
 
     if (typeof j.up === "number") lastUp = j.up;
-    paintSensors(j.sensors);
-    paintSto(j.sto);
+    paintSensors(j.sensors, j.ui.sensMs);
+    paintSto(j.sto, j.ui);
     paintChg(j.chg);
     /* Where the revolution comes from: 0 every 8th edge, 1 intermediate magnet, 2 index Hall. */
     $("markHint").innerHTML = (j.mSrc === 2) ? "Revolution from <b>index Hall</b>"
@@ -2731,28 +2950,30 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       : "Starts slowly; in measuring direction the load cell counts positive, otherwise the sign is reversed. <b>Keep clear.</b>";
 
     /* Setup */
-    if (j.load !== null && j.load !== undefined) view("Load", j.load / 9.80665, 1);
+    if (j.load !== null && j.load !== undefined) view("Load", j.load / j.g, 1);
     if (!editing.Rev && j.rev !== undefined) $("vRev").innerHTML = j.rev ? esc(j.rev) : "not entered";
     if (j.commit) $("vCommit").innerHTML = esc(j.commit);
+    paintNet(j.net);
     view("Drum", j.drumU * 1000, 1);
     view("Arm",  j.arm * 1000,   1);
     $("dia").innerHTML = de(j.drumU / Math.PI * 1000, 1);
-    $("bTare").className = "ico" + (j.taring ? " busy" : "") + (j.taring || !j.driving && !(j.link && j.kmh > 0.3) ? "" : " away");
+    $("bTare").className = "ico" + (j.taring ? " busy" : "") + (j.taring || !j.driving && !(j.link && j.kmh >= j.still) ? "" : " away");
     $("a0").innerHTML = fm(j.a0, 5);
     $("b0").innerHTML = fm(j.b0, 7);   /* fixed decimals, never exponent notation (builder 2026-11-29) */
 
     /* Tire pressure and temperature: AirSpy via BLE, otherwise manual entry.
-       Found without data: dash. Data older than one minute: warning. */
+       Found without data: dash. Data no longer fresh (AIRSPY_STALE_MS): warning. */
     var found = !!j.pName, noData = found && (j.pAge === null || j.pAge === undefined);
-    var stale = found && !noData && j.pAge >= 60000;
+    var stale = found && !noData && !j.pFresh;
+    var ageTxt = function (ms) { return ms < 60000 ? de(ms / 1000, 0) + " s" : de(ms / 60000, 0) + " min"; };
     show("bar", noData ? null : j.bar, 2);
     show("tTire", noData ? null : j.tTire, 1);
     $("tileBar").className = "tile half" + (stale ? " warn" : "");
-    $("barSub").innerHTML = stale ? ("<b>Sensor silent for " + de(j.pAge / 60000, 0) + " min</b> — spin wheel")
+    $("barSub").innerHTML = stale ? ("<b>Sensor silent for " + ageTxt(j.pAge) + "</b> — spin wheel")
       : noData ? ((j.pName) + " · waiting for data")
       : found ? ((j.pName) + (j.pBatt !== null ? " · battery " + de(j.pBatt, 0) + " %" : ""))
       : (j.pSrc === "manual" ? "manual entry" : "no sensor — spin wheel");
-    $("tTireSub").innerHTML = (found && !noData) ? ((j.pAge < 60000 ? de(j.pAge / 1000, 0) + " s" : de(j.pAge / 60000, 0) + " min") + " ago") : "—";
+    $("tTireSub").innerHTML = (found && !noData) ? (ageTxt(j.pAge) + " ago") : "—";
     paintAir(j);
     paintCalib(j);
     lastJ = j;
@@ -2795,6 +3016,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var nw = new Date();
     x.open("GET", "/api/state?now=" + Math.round((nw.getTime() - nw.getTimezoneOffset() * 60000) / 1000), true);
     x.timeout = 900;
+    var t0 = Date.now();
+    /* Next poll one period after this one started (config.h WEBUI_POLL_MS); before the first
+       answer right after this one ends. */
+    var next = function () { clearTimeout(pollTimer); pollTimer = setTimeout(poll, lastJ ? Math.max(0, lastJ.ui.pollMs - (Date.now() - t0)) : 0); };
     x.onload = function () {
       busy = false;
       try { paint(JSON.parse(x.responseText)); lastOk = Date.now(); }
@@ -2805,22 +3030,23 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         $("note").className = "note bad";
         $("note").hidden = false;
       }
+      next();
     };
     x.onerror = x.ontimeout = function () {
       busy = false;
       /* Single dropouts are normal; the link counts as lost only after the
-         same limit at which the firmware releases the drive. */
-      if (Date.now() - lastOk > LINK_TIMEOUT_MS) {
+         same limit at which the firmware releases the drive (LINK_TIMEOUT_MS). */
+      if (!lastJ || Date.now() - lastOk > lastJ.ui.linkMs) {
         $("st").className = "dot";
         $("st").title = "Link lost";
       }
+      next();
     };
     x.send();
   }
 
   layoutPin();
   poll();
-  setInterval(poll, 1000 / UI_HZ);
 })();
 </script>
 </body>

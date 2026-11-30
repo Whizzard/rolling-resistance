@@ -227,6 +227,28 @@ real measurements based on the scatter.
 Drum aerodynamics dominate the idle losses at high speed. How strongly do they react to
 doors, ventilation, position in the room? Try it out deliberately once.
 
+### C8 Calibration over the measuring range — **open (review 2026-11-30)**
+The direct calibration reaches 1 kg (9.8 N), the cell sees 14 to 23 N in a run, so the factor is
+extrapolated by up to 2.3 times. Not in the uncertainty budget until a calibration with the 2 kg
+weight (ordered) shows the linearity up there ([11-review](11-review.md) §8).
+
+### C9 Repeatability after remounting — **open (review 2026-11-30)**
+`UNC_REMOUNT_REL` rests on one valid repeat pair (1 degree of freedom), so ν_eff is only 7 to 32.
+Plan: the same tire three times on one drum revision, remounted between the runs; then the pooled s.
+A daily reference run with one tire would also show drift of the stand between days (C2).
+
+### C10 Tread temperature — **open (review 2026-11-30)**
+The AirSpy sits on the valve outside the tire and reads about the air temperature (builder,
+2026-11-30). The warm-up criterion `WARMUP_TTIRE_K_PER_MIN` therefore says little about the
+tire; the warm-up settles on the torque. An IR sensor on the tread would measure the tire itself.
+
+### C7 Calibration at the drum circumference — **for later**
+Idea (builder, 2026-11-29): a weight hanging at the drum circumference with the motor blocked.
+Calibrates right where the load acts, without the cell arm and its length, and without any lever.
+Today the cell is calibrated directly on its cable, which makes the geometry critical: the
+dimensions have to be right to a tenth of a millimetre ([12-logbook](12-logbook.md) 2026-11-28).
+Same setup as comparison B of C6 (Done), there as a check, here as the calibration itself.
+
 ## E — Mechanical defects of the stand
 
 As of **2026-11-25**, reported by the operator after the first complete run
@@ -256,6 +278,12 @@ Options:
 
 Decision open. Whatever is chosen, the surface goes into the run report.
 
+**Update 2026-11-29** (builder, from 2026-11-28 and 2026-11-29): the plate still waves slightly
+and the wheel does not run cleanly. Short term: plate off, screwed again with screws two to three
+times as dense, to get rid of the waves or reduce them. Long term: a new, stiffer, more massive
+drum. **Short term done 2026-11-29** (drum revision 0.2, between runs 1157 and 1615): plate
+screwed again with more screws, smoother surface.
+
 ### E3 Vibrations
 There are vibrations on the stand, source not yet identified (E1, E2, motor cogging,
 resonance of the balance, see [A7](#a7-natural-frequency-of-the-balance--measure-dont-weigh)).
@@ -270,6 +298,11 @@ or a hanging scale) and is **not measured during the run** (run 2026-11-25-1830:
 goes 1:1 into Crr. **Plan:** load cells at the wheel axle with their own calibration,
 read during the run, the measured load per point into the CSV. Until then the load stays
 an assumption without a measured uncertainty.
+
+Review of vmrr.de (2026-11-30): every run so far carries the same 49.8 kg from the lever
+measurement of 2026-11-26 with the SX-R wheel, and the sliding-weight position is not in the
+protocols ("weight at —"), although the wheels differ (1.245 to 1.835 kg). Measure the load per
+wheel until the axle cells are in.
 
 ## D — Minor items
 

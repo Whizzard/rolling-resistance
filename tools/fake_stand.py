@@ -16,6 +16,7 @@ Cancel); "!f" through /api/cmd simulates a FAULT the same way (tire pressure dro
 The page is re-read on every request: edit index.html, reload the browser.
 """
 import argparse
+import functools
 import json
 import math
 import pathlib
@@ -33,20 +34,49 @@ STATEJSON = ROOT / "firmware" / "src" / "statejson.cpp"
 SD_STATES = {"absent": 0, "ready": 1, "readonly": 2, "unreadable": 3}
 
 
+@functools.lru_cache(maxsize=None)
 def _cfg(name):
-    """A constant from firmware/src/config.h, so the fake does not carry its own numbers."""
+    """A constant from firmware/src/config.h, so the fake does not carry its own numbers.
+    A constexpr written as an expression of other constants (LOAD_DEFAULT_N) is evaluated."""
     src = (pathlib.Path(__file__).resolve().parent.parent / "firmware" / "src" / "config.h").read_text()
-    return float(re.search(r"\b" + name + r"\s*=\s*([0-9.]+)", src).group(1))
+    m = re.search(r"constexpr[^;=]*?\b" + name + r"\s*=\s*([^;]+);", src)
+    if not m:
+        return float(re.search(r"\b" + name + r"\s*=\s*([0-9.]+)", src).group(1))
+    expr = re.sub(r"(\d)[fFuUlL]+\b", r"\1", m.group(1))
+    expr = re.sub(r"\b[A-Z_][A-Z0-9_]*\b", lambda k: repr(_cfg(k.group(0))), expr)
+    return float(eval(expr, {"__builtins__": {}}))
+
+
+def _cfg_text(name):
+    """A string or brace list from config.h, as written there (WEBUI_HOSTNAME, WEBUI_AP_IP)."""
+    src = (pathlib.Path(__file__).resolve().parent.parent / "firmware" / "src" / "config.h").read_text()
+    return re.search(r"\b" + name + r"\s*(?:\[\w*\])?\s*=\s*(\"[^\"]*\"|\{[^}]*\})", src).group(1)[1:-1]
+
+
+def _cfg_list(name):
+    """A brace list of numbers from config.h (PLATEAUS_KMH, CAL_MASSES_G)."""
+    return [float(x) for x in re.findall(r"[0-9.]+", _cfg_text(name))]
 
 
 STANDSTILL_KMH = _cfg("STANDSTILL_KMH")
+WIZ_KMH = _cfg("WIZ_KMH")
+# /api/state "ui": the constants the web UI takes from the stand (statejson.cpp)
+UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battLow": _cfg("AIRSPY_BATT_LOW_PCT"),
+      "tmotWarn": _cfg("MOTOR_TEMP_WARN_C"), "tfetWarn": _cfg("FET_TEMP_WARN_C"), "sensMs": _cfg("SENSOR_ACTIVE_MS"),
+      "pendKB": _cfg("RAWLOG_PEND_WARN_KB"), "bifN": _cfg("BIFILAR_N_DEFAULT"), "calMasses": [int(m) for m in _cfg_list("CAL_MASSES_G")],
+      "calMax": _cfg("CAL_MAX_POINTS"), "calWaitMs": _cfg("CAL_READ_TIMEOUT_MS"),
+      "spin": {"dt": _cfg("SPIN_ETA_SAMPLE_S"), "n": _cfg("SPIN_ETA_MIN_PTS"), "s": _cfg("SPIN_ETA_MIN_S"),
+               "half": _cfg("SPIN_ETA_HALF_S"), "loc": _cfg("SPIN_ETA_LOCAL_N"), "fit": _cfg("SPIN_ETA_FIT_N")}}
 CHECK_ALIVE_S = _cfg("RUN_CHECK_ALIVE_MS") / 1000
 CHECK_AIRSPY_S = _cfg("RUN_CHECK_AIRSPY_MS") / 1000
-PLATEAUS = [15.0, 28.8, 40.0, 50.0, 60.0]
-LOAD_N = 494.3
-DRUM_U = 2.842
+PLATEAUS = _cfg_list("PLATEAUS_KMH")
+LOAD_N = _cfg("LOAD_DEFAULT_N")
+G = _cfg("GRAVITY_MS2")
+DRUM_U = _cfg("DRUM_CIRCUMFERENCE_M")
 R_DRUM = DRUM_U / (2 * math.pi)
-ARM = 0.084
+ARM = _cfg("TORQUE_ARM_M")
+FS_N = _cfg("LOADCELL_CAPACITY_N")
+WARMUP_KMH = _cfg("WARMUP_KMH")
 LOCK = threading.Lock()
 
 
@@ -74,10 +104,12 @@ class Stand:
         self.fl = 1
         self.rec = False
         self.rec_man = False
+        self.net_mode = int(_cfg("NET_MODE_DEFAULT"))   # net.h: 0 autark, 1 home
+        self.net_ssid = "FAKE-Home"
         self.rec_kb = 0.0
         self.note = ""
         self.err = ""
-        self.set = {"drum_u": DRUM_U, "arm": ARM, "npc": 0.00002668, "load_n": LOAD_N,
+        self.set = {"drum_u": DRUM_U, "arm": ARM, "npc": _cfg("LOADCELL_N_PER_COUNT"), "load_n": LOAD_N,
                     "m_wheel": 0.95, "j_wheel": None, "a0": 0.05, "b0": 1.1e-5,
                     "a1": 0.004, "b1": 2.0e-6, "plateaus": list(PLATEAUS), "tare": 81234}
         day = 86400
@@ -111,11 +143,11 @@ class Stand:
         # HX711 at standstill: white noise plus a slow wobble (air, cable)
         now = time.time()
         while self.trace_t < now:
-            self.trace_t += 1 / 80
+            self.trace_t += 1 / _cfg("HX711_RATE_SPS")
             wob = 25 * math.sin(2 * math.pi * 0.6 * self.trace_t)
             self.trace.append(int(81234 + wob + random.gauss(0, 12) + (300 * math.sin(self.trace_t * 9) if self.kmh > 0.5 else 0)
                                   + self.run.load_counts()))
-        del self.trace[:-160]
+        del self.trace[:-int(_cfg("TRACE_N"))]
         if getattr(self, "fault_until", 0) and time.time() > self.fault_until and self.kmh < STANDSTILL_KMH:
             self.fault_until, self.err = 0, ""
         self.run.tick()
@@ -127,14 +159,28 @@ class Stand:
         f = (m_idle(v) / R_DRUM) + (crr_true(v) * LOAD_N if self.loaded else 0)
         return f + random.gauss(0, 0.03)
 
+    def spin_json(self):
+        """Wheel spin-down (fake): dv/dt = -(a + b v^2) from 40 km/h, ends below SPINDOWN_MIN_KMH."""
+        t0 = getattr(self, "spin_t0", 0)
+        if not t0:
+            return {"spindown": False, "spindownN": 0, "nWheel": 1}
+        a, b, v0, t = 0.012, 0.0009, WIZ_KMH / 3.6, time.time() - t0
+        q, k = (b / a) ** 0.5, (a * b) ** 0.5
+        ph = math.atan(v0 * q) - k * t
+        v = math.tan(ph) / q if ph > 0 else 0.0
+        on = v * 3.6 >= _cfg("SPINDOWN_MIN_KMH")
+        if not on:
+            self.spin_t0 = 0
+        return {"spindown": on, "spindownN": int(t * 3), "nWheel": round(v / 2.105 * 60, 1)}
+
     def state(self, keys):
         v = self.kmh
         f = self.force()
         nm = f * R_DRUM
         pw = f * v / 3.6
         crr = (crr_true(v) + random.gauss(0, 0.00003)) if (self.loaded and v > 5) else None
-        steady = abs(self.target - v) < 0.3 and v > 5
-        erpm = v / 3.6 / DRUM_U * 60 * 15
+        steady = abs(self.target - v) < _cfg("SETTLE_TOL_KMH") and v > 5
+        erpm = v / 3.6 / DRUM_U * 60 * _cfg("MOTOR_POLE_PAIRS")
         sd_pct = {1: 37, 2: 81}.get(self.sd)
         d = {k: 0 for k in keys}
         d.update({
@@ -144,26 +190,33 @@ class Stand:
             "vin": 36.4, "imot": round(0.4 + pw / 36, 2), "iin": round(pw / 36 * 0.6, 2), "watt": round(pw * 1.6, 1),
             "tfet": 31.2, "tmot": 27.5, "tmotOpen": False, "counts": round(f / self.set["npc"] * R_DRUM / ARM),
             "raw": 81234 + round(f / self.set["npc"]), "rawNow": True, "tare": self.set["tare"], "ripple": 0.04,
-            "n": round(f, 3), "pct": round(abs(nm / ARM) / 49.03 * 100, 1), "kg": round(nm / ARM / 9.81, 3),
+            "n": round(f, 3), "pct": round(abs(nm / ARM) / FS_N * 100, 1), "kg": round(nm / ARM / G, 3),
             "nm": round(nm, 4), "roll": round(f, 3) if self.loaded else None, "pw": round(pw, 2),
             "crr": crr, "corr": crr, "steady": steady, "a0": self.set["a0"], "b0": self.set["b0"],
             "a1": self.set["a1"], "b1": self.set["b1"], "mWheel": self.set["m_wheel"], "jWheel": 0.098,
-            "jMeas": self.set["j_wheel"], "spindown": None, "spindownN": 0, "bar": 5.0, "tTire": 21.5, "pSrc": "ble",
-            "pName": "AIRSPY-14203", "pBatt": 88, "pAge": 2, "pFresh": True, "pConn": True, "revSrc": "drum", **self.air_list(),
-            "relayBrake": False, "wiz": 0, "wizKmh": 40, "taring": False, "descending": False, "uWheelMem": 2105,
+            "jMeas": self.set["j_wheel"], **self.spin_json(), "tTire": 21.5, "pSrc": "ble",
+            "pBatt": 88, "pAge": 2, "revSrc": "drum", **self.air_list(),
+            "relayBrake": False, "wiz": 0, "wizKmh": WIZ_KMH, "taring": False, "descending": False, "uWheelMem": 2105,
             "err": self.err or ("Several AirSpy: choose one" if self.air_list()["pMulti"] else ""), "cal": True, "saturated": False, "cellOk": True, "dir": getattr(self, "dir", 1), "learning": False,
             "brk": time.time() < getattr(self, "jog_until", 0), "brkDuty": (0.042 if getattr(self, "jog_until", 0) and time.time() >= self.jog_until else 0),
             "brkAmps": 0, **self.dir_json(), "up": self.up_ms(),
             "sensors": [[1200 + int(v * 40), 12, False]] * 4, "mSrc": "hall", "mPpr": 90, "mRes": 0.1, "mMiss": 0,
-            "mGl": 0, "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "nDrum": 8, "nWheel": 1, "uWheel": 2105,
+            "mGl": 0, "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "nDrum": 8, "uWheel": 2105,
             "uWheelN": 10, "uWheelMin": 10, "plateaus": self.set["plateaus"], "phase": "SETTLE" if v > 0.5 and not steady else ("POINT" if steady else "IDLE"),
             "run": 0, "plateau": 0, "sfault": "", "load": self.set["load_n"], "motorOpen": False, "estop": False,
             "drumU": self.set["drum_u"], "arm": self.set["arm"], "npc": self.set["npc"],
-            "vmax": 100, "vmin": 10, "still": STANDSTILL_KMH, "step": 5, "fsN": 49.03, "preN": 9.81, "tared": True, "maxN": 45, "mMin": 0.5, "mMax": 1.4, "stopMin": 100, "stopMax": 140, "stopBar": 160,
+            "vmax": _cfg("V_MAX_KMH"), "vmin": _cfg("V_MIN_KMH"), "still": STANDSTILL_KMH, "step": _cfg("SPEED_STEP_KMH"), "fsN": FS_N, "preN": _cfg("CELL_PRELOAD_N"), "g": G, "jMin": _cfg("WHEEL_J_MIN_KGM2"), "jMax": _cfg("WHEEL_J_MAX_KGM2"),
+            "bifTMin": _cfg("BIFILAR_T_MIN_S"), "bifTMax": _cfg("BIFILAR_T_MAX_S"), "uncWEst": _cfg("UNC_WHEEL_EST_REL"), "tared": True, "maxN": _cfg("MAX_FORCE_N"), "mMin": _cfg("MEAS_TORQUE_MIN_NM"), "mMax": _cfg("MEAS_TORQUE_MAX_NM"),
+            "stopMin": _cfg("RUN_STOP_MIN_PCT"), "stopMax": _cfg("RUN_STOP_MAX_PCT"), "stopBar": _cfg("RUN_STOP_BAR_PCT"), "ui": UI,
             "rs": self.run.step if self.run.step else 0, "build": "fake", "mRad": self.set["m_wheel"],
             "sto": {"sd": self.sd, "sdPct": sd_pct, "sdMB": 30436, "sdFmt": bool(self.sd_fmt_until), "sdFmtRes": "" if self.sd_fmt_until else self.sd_fmt_res, "sdFmtN": self.sd_fmt_n, "sdFs": "FAT32" if self.sd in (1, 2) else "", "flFs": "LittleFS", "fl": self.fl,
                     "flPct": 2, "flMB": 3, "flFmt": False, "rec": self.rec, "recMan": self.rec_man,
                     "recOn": "sd", "recKB": int(self.rec_kb), "recPend": 3, "recDrop": 0},
+            "net": {"mode": self.net_mode, "link": "home" if self.net_mode else "ap",
+                    "ip": "192.168.178.40" if self.net_mode else _cfg_text("WEBUI_AP_IP").replace(" ", "").replace(",", "."),
+                    "home": True, "ssid": self.net_ssid, "fail": False,
+                    "rssi": -61 if self.net_mode else 0, "host": _cfg_text("WEBUI_HOSTNAME"),
+                    "up": {"on": True, "pend": 0, "busy": False, "last": "schwalbe-sx-r-42-406-2026-11-29-1911", "err": ""}},
             "chg": self.chg,
             "calV": 1, "calWhy": f"{self.set['npc'] * 1e6:.3f} \u00b5N/count \u00b7 direct (FAKE)",
         })
@@ -185,9 +238,9 @@ class Stand:
             pre = 81234 + 20.0 / k                                   # arm preload 20 N (FAKE)
             if kg <= 0:
                 return pre + random.gauss(0, 30)
-            t = kg * 9.80665 * (R_DRUM + 0.00025) - random.uniform(0.002, 0.012)
+            t = kg * G * (R_DRUM + 0.00025) - random.uniform(0.002, 0.012)
             return pre + (1 if mode == "B+" else -1) * t / ARM / k + random.gauss(0, 30)
-        f = kg * 9.80665
+        f = kg * G
         return 81234 + f / k * (1 - 0.0002 * kg) * (1 + random.gauss(0, 0.0001)) + random.gauss(0, 1.5)
 
     def cal_json(self):
@@ -197,18 +250,18 @@ class Stand:
         if k["st"] == 1 and time.time() - k["t0"] >= 5 / self.fast:
             k["pts"].append([k["reading"], round(self.cal_counts(k["reading"]), 1), 12.0, None, None, 400])
             k["st"], k["reading"] = 2, None
-        d = {"st": k["st"], "ms": int((time.time() - k["t0"]) * 1000 * self.fast) if k["st"] == 1 else 0, "avgMs": 5000,
-             "pts": k["pts"], "reading": k["reading"], "g": 9.80665, "fs": 49.03, "masses": [200, 500, 1000, 2000]}
+        d = {"st": k["st"], "ms": int((time.time() - k["t0"]) * 1000 * self.fast) if k["st"] == 1 else 0, "avgMs": _cfg("CAL_AVG_MS"),
+             "pts": k["pts"], "reading": k["reading"], "g": G, "fs": FS_N, "masses": [int(m) for m in _cfg_list("CAL_MASSES_G")]}
         if k["st"] == 3:
             d.update(k["res"])
         return d
 
     def cal_eval(self):
         k = self.cal; P = k["pts"]; n = len(P)
-        xs = [p[0] * 9.80665 for p in P]; ys = [p[1] for p in P]
+        xs = [p[0] * G for p in P]; ys = [p[1] for p in P]
         sx, sy = sum(xs), sum(ys); sxx = sum(x * x for x in xs); sxy = sum(x * y for x, y in zip(xs, ys))
         b = (n * sxy - sx * sy) / (n * sxx - sx * sx); a = (sy - b * sx) / n
-        fs = abs(b) * 49.03; lin = linl = 0
+        fs = abs(b) * FS_N; lin = linl = 0
         for p, x in zip(P, xs):
             r = p[1] - (a + b * x)
             p[3] = round(r / fs * 100, 3)
@@ -245,8 +298,12 @@ class Stand:
     def air_list(self):
         """Sensors in range as tirepressure::listJson; with two and no choice pMulti (2026-11-29)."""
         pick, two = getattr(self, "p_pick", ""), getattr(self, "p_two", False)
-        lst = [["AIRSPY-14203", -58, 1, 1]] + ([["AIRSPY-20871", -71, 2, 0]] if two else [])
-        return {"pList": lst, "pPick": pick, "pMulti": two and not pick}
+        # connected: the chosen one, in automatic mode the first one; released ("-"): none
+        con = "" if pick == "-" else (pick or getattr(self, "p_con", "AIRSPY-14203"))
+        names = ["AIRSPY-14203"] + (["AIRSPY-20871"] if two else [])
+        lst = [[n, -58 if n.endswith("203") else -71, 1, 1 if n == con else 0] for n in names]
+        return {"pList": lst, "pPick": pick, "pMulti": two and not pick and not con,
+                "pName": con, "pConn": bool(con), "pFresh": bool(con), "bar": (5.0 if con.endswith("203") else 6.1) if con else None}
 
     def cmd(self, c):
         self.note = ""
@@ -256,8 +313,17 @@ class Stand:
             return self.run.cmd(c)
         if c.startswith("C") and len(c) > 1:
             return self.cal_cmd(c[1:])
-        if c.startswith("Q"):   # AirSpy choice (tirepressure.h); "Q" alone = automatic
-            self.p_pick = c[1:]
+        if c in ("N0", "N1"):   # network mode (net.h)
+            self.net_mode = int(c[1])
+            return 200, "ok"
+        if c == "Nu":
+            return 200, "ok"
+        if c.startswith("Q"):   # AirSpy choice (tirepressure.h); "Q" alone = automatic, Qx release, Qr rescan
+            if c == "Qr":
+                return 200, "ok"
+            self.p_pick = "-" if c == "Qx" else c[1:]
+            if self.p_pick not in ("", "-"):
+                self.p_con = self.p_pick
             return 200, "ok"
         if m and m.group(2):
             arg = float(m.group(2).replace(",", "."))
@@ -269,12 +335,19 @@ class Stand:
         elif k == "x":
             self.jog_until, self.note = time.time() + 3, "Slow test, keep clear"
         elif k == "v" and arg is not None:
-            self.target = max(0.0, min(100.0, arg))
+            self.target = max(0.0, min(_cfg("V_MAX_KMH"), arg))
         elif k == "s":
             self.target, self.note = 0.0, "STOP"
             self.run.stop_step("STOP pressed")
         elif c == "!a":   # a second AirSpy in range (fake only), again: back to one
             self.p_two = not getattr(self, "p_two", False)
+        elif c == "!w":   # jump straight into the warm-up of a run (fake only, UI tests)
+            self.run.reset(); self.run.id = "fake-warmup"; self.run.warm = []; self.run.go(9)
+        elif c == "!d":   # wheel spin-down from 40 km/h (fake only)
+            self.spin_t0 = time.time()
+            self.run.reset(); self.run.id = "fake-spindown"; self.run.go(6); self.run.sub = 3
+        elif c == "!s":   # load arm on its stop (fake only), again: freed
+            self.arm_stop = not getattr(self, "arm_stop", False)
         elif c == "!t":   # drum and wheel turned by hand (fake only)
             self.turned_at = time.time()
         elif c == "!f":   # simulated FAULT (fake only)
@@ -350,6 +423,10 @@ class Run:
     def el(self):
         return (time.time() - self.t_sub) * self.s.fast
 
+    def live_crr(self):
+        """Crr of the warming tire at this moment of the warm-up (same curve as the minute points)."""
+        return crr_true(WARMUP_KMH) * (1 + 0.06 * math.exp(-getattr(self, "sub_ms", 0) / 60000 / 8))
+
     def go(self, step, sub=0):
         self.step, self.sub, self.t_sub, self.k = step, sub, time.time(), 0
         self.prog = None
@@ -378,10 +455,10 @@ class Run:
             # hand turn: 0..90 degrees in 3 s, then still after 4.5 s -> Measure button
             self.turn_deg = min(97.0, e * 25)
             self.turn_ready = e > 4.5
-            self.prog = min(1, self.turn_deg / 90)
+            self.prog = min(1, self.turn_deg / _cfg("RUN_TURN_DEG"))
             self.prog_txt = (f"{self.turn_deg:.0f} degrees, still" if self.turn_ready else
-                             f"{self.turn_deg:.0f} degrees, still moving" if self.turn_deg >= 90 else
-                             f"{self.turn_deg:.0f} of 90 degrees turned")
+                             f"{self.turn_deg:.0f} degrees, still moving" if self.turn_deg >= _cfg("RUN_TURN_DEG") else
+                             f"{self.turn_deg:.0f} of {_cfg('RUN_TURN_DEG'):.0f} degrees turned")
         elif st == 4 and sub in (1, 3):
             self.prog, self.prog_txt = min(1, e / 4), "Taring" if sub == 1 else "Rotor turned, reading"
             if e >= 4:
@@ -409,13 +486,13 @@ class Run:
             plat = S.set["plateaus"]
             if e < 5:
                 self.wiz = 1
-                S.target, S.loaded = 40.0, True
-                self.prog, self.prog_txt = None, "Drum running up to 40 km/h with wheel"
+                S.target, S.loaded = WIZ_KMH, True
+                self.prog, self.prog_txt = None, f"Drum running up to {WIZ_KMH:.0f} km/h with wheel"
                 return
             if e < 8:
                 self.wiz = 2
                 S.loaded = False
-                self.prog, self.prog_txt = None, "Lift wheel now (40 km/h)"
+                self.prog, self.prog_txt = None, f"Lift wheel now ({WIZ_KMH:.0f} km/h)"
                 return
             self.wiz = 3
             e -= 8
@@ -437,26 +514,29 @@ class Run:
             if S.kmh < STANDSTILL_KMH and e > 3:   # drum still and the wheel coasted out
                 self.next_sub()
         elif st == 9:
-            warm_ms = 60000
-            S.target = 28.8
+            warm_ms = _cfg("WARMUP_MS")
+            S.target = WARMUP_KMH
             S.loaded = True
-            self.sub_ms = min(warm_ms, e * 1000 * 4)
-            minute = int(self.sub_ms / 2000)
+            # fast: one warm-up minute per 6 s of real time
+            self.sub_ms = min(warm_ms, e * 1000 * 10)
+            minute = int(self.sub_ms / 60000)
             while len(self.warm) < minute:
                 n = len(self.warm) + 1
-                c = crr_true(28.8) * (1 + 0.06 * math.exp(-n / 8))
+                c = crr_true(WARMUP_KMH) * (1 + 0.06 * math.exp(-n / 8)) * random.uniform(0.995, 1.005)
                 self.warm.append([n, round(c * LOAD_N * 8, 1), round(c, 5), 5.0])
-            if self.sub_ms >= warm_ms:
+            nst = int(_cfg("WARMUP_STABLE_MIN"))
+            if self.sub_ms >= warm_ms or (minute >= _cfg("WARMUP_MIN_MS") / 60000 and len(self.warm) >= nst
+                                          and max(w[1] for w in self.warm[-nst:]) - min(w[1] for w in self.warm[-nst:]) < _cfg("WARMUP_STABLE_NM") * 8):
                 self.go(10)
         elif st == 10:
             S.loaded = True
             # as run.cpp buildSeq (2026-11-28): reference, plateaus with the reference between two
             # of them, not next to the plateau at the reference speed; role -1 = reference
-            plat, ref = S.set["plateaus"], 28.8
+            plat, ref = S.set["plateaus"], WARMUP_KMH
             seq = [(ref, -1)]
             for j, v in enumerate(plat):
                 seq.append((v, j))
-                if j + 1 < len(plat) and abs(v - ref) > 0.5 and abs(plat[j + 1] - ref) > 0.5:
+                if j + 1 < len(plat) and abs(v - ref) > _cfg("RUN_REF_MATCH_KMH") and abs(plat[j + 1] - ref) > _cfg("RUN_REF_MATCH_KMH"):
                     seq.append((ref, -1))
             i = int(e // 3)
             if i < len(seq):
@@ -473,10 +553,10 @@ class Run:
             else:
                 self.go(11)
         elif st == 11:
-            S.target = 28.8
+            S.target = WARMUP_KMH
             self.prog, self.prog_txt = min(1, e / 4), "Reference after"
             if e >= 4 and not self.anchor:
-                self.anchor.append(self.point(28.8, 0))
+                self.anchor.append(self.point(WARMUP_KMH, 0))
                 self.anchor_dn = round(self.anchor[0][2] / R_DRUM - self.anchor_pre[0][2] / R_DRUM, 3)
                 self.go(12)
         elif st == 12:
@@ -534,7 +614,7 @@ class Run:
         self.stat = []
         for p in self.pts:
             self.stat.append([p[0], 3, 3, p[2], p[3], p[4], p[5], 0.00008, 8, round(p[5] * random.uniform(1.0, 1.015), 5)])
-        if self.anchor_dn is not None and abs(self.anchor_dn) > 0.05:
+        if self.anchor_dn is not None and abs(self.anchor_dn) > _cfg("RUN_ANCHOR_WARN_N"):
             self.warns.append(f"W04 Reference drift {self.anchor_dn:+.3f} N")
         if self.s.rec:
             self.s.rec = False
@@ -714,7 +794,7 @@ class Run:
             ok, txt = "Next", ("Fix what is marked red." if hard else "Fix what is marked red, or acknowledge." if red else "")
         elif st == 4:
             ready = getattr(self, "turn_ready", False)
-            turned = getattr(self, "turn_deg", 0) >= 90
+            turned = getattr(self, "turn_deg", 0) >= _cfg("RUN_TURN_DEG")
             txt = {0: "Lift the wheel off the drum, rotor free.", 1: "Hands off.",
                    2: "Quarter turn reached, drum still. Hands off, then measure." if ready
                    else "Quarter turn reached. Wait until the drum is still." if turned
@@ -735,18 +815,18 @@ class Run:
                 txt, ok = "Zero unchanged: the overload left no bias.", "Next"
         elif st == 6:
             if sub == 0:
-                txt, ok, alt = ("Spin up with the wheel resting, lift at 40 km/h: idle loss and wheel model in one. Same wheel as the stored model "
+                txt, ok, alt = (f"Spin up with the wheel resting, lift at {WIZ_KMH:.0f} km/h: idle loss and wheel model in one. Same wheel as the stored model "
                                 "(Schwalbe SX-R \u00b7 Vittoria Latex \u00b7 test wheel, 4.50 bar, run 2026-11-25-183012): stored allowed in a pressure series.",
                                 "Measure new", "Use stored")
             elif sub == 1:
-                txt, ok = "Wheel rests on the drum, sliding weight in position. The drum runs up to 40 km/h, then the wheel is lifted.", "Spin up"
+                txt, ok = f"Wheel rests on the drum, sliding weight in position. The drum runs up to {WIZ_KMH:.0f} km/h, then the wheel is lifted.", "Spin up"
             elif sub == 2:
                 w = getattr(self, "wiz", 1)
-                txt = ("The wheel stays down until the drum has run steadily at 40 km/h for 3 s." if w == 1 else
+                txt = (f"The wheel stays down until the drum has run steadily at {WIZ_KMH:.0f} km/h for {_cfg('WIZ_STEADY_MS') / 1000:g} s." if w == 1 else
                        "Lift with the eccentric. Detected from the wheel/drum speed ratio." if w == 2 else
                        "Wheel coasts freely (wheel model), drum runs the plateaus (idle-loss model). Do not touch the wheel.")
             elif sub == 3:
-                txt = "Wheel still coasting, do not touch -- the fit only ends below 5 km/h at the wheel."
+                txt = f"Wheel still coasting, do not touch -- the fit only ends below {_cfg('SPINDOWN_MIN_KMH'):.0f} km/h at the wheel."
             else:
                 txt, ok = "Drum still, wheel still. Wheel onto the drum.", "Wheel lowered"
         elif st == 7:
@@ -797,11 +877,11 @@ class Run:
                 (13, 1): "Zero point", (13, 3): "Stopping"}.get((st, sub), "Reference point" if st == 10 and self.seq_role() < 0 else "")
 
     def seq_role(self):
-        plat, ref = self.s.set["plateaus"], 28.8
+        plat, ref = self.s.set["plateaus"], WARMUP_KMH
         roles = [-1]
         for j, v in enumerate(plat):
             roles.append(j)
-            if j + 1 < len(plat) and abs(v - ref) > 0.5 and abs(plat[j + 1] - ref) > 0.5:
+            if j + 1 < len(plat) and abs(v - ref) > _cfg("RUN_REF_MATCH_KMH") and abs(plat[j + 1] - ref) > _cfg("RUN_REF_MATCH_KMH"):
                 roles.append(-1)
         i = int(self.el() // 3)
         return roles[i] if i < len(roles) else 0
@@ -831,27 +911,29 @@ class Run:
             ok, alt, redo, back = None, None, "Repeat" if idle else None, idle and self.step <= 10
             act = "" if idle else "Keep clear"
             cue = "down" if idle and self.step in (9, 10, 11) else ""
-        live = self.step == 9 and S.kmh > 25
+        live = self.step == 9 and abs(S.kmh - WARMUP_KMH) < _cfg("WARMUP_TOL_KMH")
         md = f"/fs/sd/vmrr/{self.id}/protocol.md" if self.step in (14, 99) else None
         if md:
             FILES.write_run(self.id)
         return {
             "step": self.step, "sub": self.sub, "id": self.id, "title": self.subtitle(), "txt": txt,
-            "ok": ok, "alt": alt, "redo": redo, "back": back, "subMs": getattr(self, "sub_ms", 0), "warmMs": 60000,
-            "lvP": round(crr_true(28.8) * LOAD_N * 8, 1) if live else None,
-            "lvCrr": round(crr_true(28.8), 5) if live else None, "lvM": None,
+            "ok": ok, "alt": alt, "redo": redo, "back": back, "subMs": getattr(self, "sub_ms", 0), "warmMs": _cfg("WARMUP_MS"),
+            "wMinMs": _cfg("WARMUP_MIN_MS"), "wStMin": _cfg("WARMUP_STABLE_MIN"), "wStNm": _cfg("WARMUP_STABLE_NM"), "spEndKmh": _cfg("SPINDOWN_MIN_KMH"),
+            "arm": [0.81, 0.16, True] if getattr(S, "arm_stop", False) else [0.97, 0.085, False],
+            "lvP": round(self.live_crr() * LOAD_N * 8 * random.uniform(0.98, 1.02), 1) if live else None,
+            "lvCrr": round(self.live_crr(), 5) if live else None, "lvM": round(self.live_crr() * LOAD_N * 0.4523, 4) if live else None,
             "prog": self.prog, "progTxt": self.prog_txt, "tareSigma": self.tare_sigma,
-            "tareSigmaN": self.tare_sigma, "tareChk": self.tare_chk, "zeroEnd": self.zero_end, "zeroLim": 0.25,
+            "tareSigmaN": self.tare_sigma, "tareChk": self.tare_chk, "zeroEnd": self.zero_end, "zeroLim": _cfg("RUN_ZERO_LIMIT_N"),
             "stopZero": getattr(self, "stop_zero", None),
             "turnDeg": getattr(self, "turn_deg", None) if (self.step == 4 and self.sub == 2) else None,
             "tareAgeS": (time.time() - S.chg["tare"]) if S.chg.get("tare") else None,
             "calEpoch": S.chg.get("n_per_count", 0), "nowEpoch": S.wall or int(time.time()),
-            "stopLive": self.stop_live, "stopPeak": self.stop_peak, "stopMin": 100, "stopMax": 140, "stopBar": 160,
+            "stopLive": self.stop_live, "stopPeak": self.stop_peak, "stopMin": _cfg("RUN_STOP_MIN_PCT"), "stopMax": _cfg("RUN_STOP_MAX_PCT"), "stopBar": _cfg("RUN_STOP_BAR_PCT"),
             "bar": 5.0, "barWarm": 5.0, "tTire": 21.5, "meta": self.meta, "checks": self.checks,
             "pre": self.pre, "a0": self.a0, "b0": self.b0, "a0Old": 0.05, "post": self.post, "warm": self.warm,
             "anchorPre": self.anchor_pre, "mid": self.mid, "pts": self.pts, "wheel": cue, "act": act,
             "stopped": bool(self.stopped), "eta": self.eta(), "anchor": self.anchor, "stat": self.stat,
-            "anchorKmh": 28.8, "anchorDN": self.anchor_dn, "warn": self.warns, "md": md,
+            "anchorKmh": WARMUP_KMH, "anchorDN": self.anchor_dn, "warn": self.warns, "md": md,
             "csv": f"/fs/sd/vmrr/{self.id}/points.csv" if md else None, "dir": f"/fs/sd/vmrr/{self.id}" if md else None,
             "plateaus": S.set["plateaus"], "plAll": S.set["plateaus"],
             **self.trace_json(),
@@ -952,8 +1034,8 @@ class Files:
         return json.dumps({"file": name + ".csv", "legend": name + ".md", "format": "vmrr-raw", "version": 3,
                            "firmware": "FAKE", "commit": "FAKE", "stand_rev": "FAKE stand (tools/fake_stand.py)",
                            "start_local": "FAKE", "unix_start_local": unix, "run_id": None,
-                           "setup": {"marks_per_rev": 8, "wheel_marks_per_rev": 1, "motor_pole_pairs": 15,
-                                     "drum_circumference_m": None, "torque_arm_m": None, "hx711_rate_sps": 80,
+                           "setup": {"marks_per_rev": int(_cfg("MARKS_PER_REV")), "wheel_marks_per_rev": int(_cfg("WHEEL_MARKS_PER_REV")), "motor_pole_pairs": int(_cfg("MOTOR_POLE_PAIRS")),
+                                     "drum_circumference_m": None, "torque_arm_m": None, "hx711_rate_sps": int(_cfg("HX711_RATE_SPS")),
                                      "wheel_circumference_m": None},
                            "calibration": {"loadcell_n_per_count": None, "tare_offset_counts": 0, "validity": -1,
                                            "validity_text": "not calibrated (FAKE)", "record": None}}, indent=2)

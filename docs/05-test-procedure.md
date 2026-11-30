@@ -153,7 +153,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 - [ ] Nothing loose in the test area, no loose clothing, safety glasses
 - [ ] Time budgeted for the spin-down (12)
 - [ ] Ambient temperature noted (start; once more at the end, step 13 asks)
-- [ ] AirSpy awake: turn the wheel once, pressure appears on the Manual page
+- [ ] AirSpy awake: turn the wheel once, pressure appears on the Manual page; with several in range check the serial of the connected one against the tire (step 1 lists them)
 
 ### B1 Insert wheel and set geometry
 
@@ -219,7 +219,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 
 ### B7 Zero and post-run baseline
 
-1. Lift the wheel. (Since 2026-11-25 there is no room temperature entry; start and end temperature come from the AirSpy, which sits in the room at the valve.)
+1. Lift the wheel. (Since 2026-11-25 there is no room temperature entry; start and end temperature come from the AirSpy, which sits in the room at the valve. It reads about the air temperature, not the tread's (builder 2026-11-30); the protocol and vmrr.de call it air temperature since then, and the warm-up effectively settles on the torque.)
 2. The firmware reads the zero (drum stationary, wheel free): deviation from the offset
    > 0.25 N on F_roll is drift of the cell, cable or preload (W14); the fine check is the post-run baseline.
 3. `b`, immediately afterwards, in the warm state.
@@ -238,8 +238,14 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
    reference point (W04) exceed the limit. `crr.py` shows the warnings. (18)
 3. Per comparison **A/B/A**: reference tire — test tire — reference tire, in **one**
    session, same load, same pressure.
-4. At least three repetitions per tire, state the scatter.
+4. At least three repetitions per tire, state the scatter. Repeats with remounting the
+   wheel feed `UNC_REMOUNT_REL` ([03-parameters](03-parameters.md)).
 5. Once, run a tire with a published value, 42.5 kg and 28.8 km/h. (19)
+6. **Publication** (builder, 2026-11-30): every run goes to vmrr.de/logs, also aborted
+   (W06, no result) and invalid ones (W08); the list marks them, the chart leaves them out.
+   Every result is evaluated the same way, `tools/report_pdf --uniform` (revision R3, run by
+   `tools/sync_runs.py`); the stand's protocol.md and points.csv stay as written. Measure only
+   with committed firmware: a "-dirty" build writes W26, its source cannot be recovered.
 
 ### B10 What a change entails
 
@@ -309,7 +315,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
     ±0.5 °C cannot be achieved in the workshop — which is why the A/B/A protocol carries
     the weight.
 18. 0.02 N is 1.3 % of the racing-tire signal. Usual causes for a divergence: temperature
-    drift of the bearings, a rubbing brake, a changed cable, draught.
+    drift of the bearings, a changed cable, draught.
     [09-measurement-theory](09-measurement-theory.md) §8.8.
 19. The absolute values will not match exactly
     ([09-measurement-theory](09-measurement-theory.md) §10), but the order of magnitude

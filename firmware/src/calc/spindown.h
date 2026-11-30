@@ -33,7 +33,7 @@ struct SpindownSums {
     return true;
   }
   // As solve(), but with A >= 0 and B >= 0 (2026-11-26): a loss is never negative. A
-  // wheel whose losses rise about linearly with w (bearings, a rubbing drum brake) gave
+  // wheel whose losses rise about linearly with w (bearings, seals) gave
   // A < 0 with the free fit; then the fit is repeated with A = 0 (w0 and B only), or with
   // B = 0 if B came out negative. constrained = which one was forced, 0 none.
   bool solvePositive(double J, float& a1, float& b1, double& w0, float& residRms, int& constrained) const {

@@ -15,6 +15,10 @@ volatile float    g_bleBatt = NAN;
 volatile uint32_t g_bleLastMs = 0;     // millis() of the last pressure value, 0 = never
 volatile bool     g_connected = false;
 char              g_name[AIRSPY_NAME_LEN + 1] = "";
+// Automatic mode: the sensor connected first this session. Lost, it is the only one taken back;
+// another one needs a choice (never switch by itself, builder 2026-11-29).
+char              g_auto[AIRSPY_NAME_LEN + 1] = "";
+volatile bool     g_rescan = false;    // rescan(): set by the main loop, done by the BLE task
 
 float g_manualBar = NAN;
 
@@ -37,7 +41,7 @@ void onNotify(NimBLERemoteCharacteristic*, uint8_t* d, size_t len, bool) {
   if (len != 15) return;
   if (d[14] == AIRSPY_TAG_PRESSURE) {
     const float kPa = readF32(d + 8);
-    if (kPa > -50.0f && kPa < 1500.0f) {
+    if (kPa > AIRSPY_KPA_MIN && kPa < AIRSPY_KPA_MAX) {
       g_ring[g_ringPos] = kPa / 100.0f;
       g_ringPos = (g_ringPos + 1) % AIRSPY_AVG_N;
       if (g_ringFill < AIRSPY_AVG_N) g_ringFill++;
@@ -86,9 +90,12 @@ void startScan() {
   NimBLEScan* scan = NimBLEDevice::getScan();
   if (scan->isScanning()) return;
   scan->setActiveScan(true);           // the name is in the scan response
-  scan->setInterval(100);
-  scan->setWindow(30);
+  scan->setInterval(AIRSPY_SCAN_ITVL_MS);
+  scan->setWindow(AIRSPY_SCAN_WIN_MS);
   scan->setMaxResults(0);
+  // Every advertisement, not only the first per device: "heard" and the signal must stay current,
+  // otherwise a sensor chosen later is never seen as just heard and never connected (2026-11-29).
+  scan->setDuplicateFilter(0);
   scan->start(0, false, true);
 }
 
@@ -113,8 +120,11 @@ bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
     return false;
   }
   // Request a slow connection interval, otherwise the coin cell is empty within a day.
-  g_client->updateConnParams(AIRSPY_CONN_ITVL_MIN, AIRSPY_CONN_ITVL_MAX, 4, 600);
+  g_client->updateConnParams(AIRSPY_CONN_ITVL_MIN, AIRSPY_CONN_ITVL_MAX, AIRSPY_CONN_LATENCY, AIRSPY_CONN_SUP_10MS);
+  // A value of the sensor before must not pass for this one.
+  if (strcmp(g_name, nm) != 0) { g_bleLastMs = 0; g_bleBar = g_bleTemp = g_bleBatt = NAN; }
   snprintf(g_name, sizeof(g_name), "%s", nm);
+  if (!settings::airspyPick()[0]) snprintf(g_auto, sizeof(g_auto), "%s", nm);
   g_connected = true;
   Serial.print("# AirSpy: "); Serial.print(g_name); Serial.println(" subscribed (0xFFF4, 2 Hz)");
   return true;
@@ -122,16 +132,32 @@ bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
 
 void bleTask(void*) {
   NimBLEDevice::init("");
-  NimBLEDevice::setPower(3);
+  NimBLEDevice::setPower(AIRSPY_TX_POWER_DBM);
   NimBLEDevice::getScan()->setScanCallbacks(&g_scanCB, false);
   startScan();
   uint32_t nextTry = 0;
   for (;;) {
     char pk[AIRSPY_NAME_LEN + 1];
     snprintf(pk, sizeof(pk), "%s", settings::airspyPick());
+    const bool released = strcmp(pk, AIRSPY_RELEASED) == 0;
+    if (g_rescan) {   // forget everything heard except the connected one, listen afresh
+      g_rescan = false;
+      portENTER_CRITICAL(&g_mux);
+      for (Seen& e : g_list) if (!(g_connected && strcmp(e.name, g_name) == 0)) e = Seen{};
+      portEXIT_CRITICAL(&g_mux);
+      NimBLEDevice::getScan()->stop();
+      Serial.println("# AirSpy: rescan");
+    }
     if (g_connected) {
-      // A different sensor was chosen: drop this one, the next pass connects the chosen one.
-      if (pk[0] && strcmp(pk, g_name) != 0 && g_client) { Serial.println("# AirSpy: other sensor chosen"); g_client->disconnect(); }
+      // A different sensor was chosen, or released: drop this one; the next pass connects the
+      // chosen one (released: none).
+      static uint32_t dropMs = 0;   // the disconnect takes a few seconds: ask (and log) once
+      if (pk[0] && strcmp(pk, g_name) != 0 && g_client && millis() - dropMs > AIRSPY_CONNECT_TIMEOUT_MS) {
+        dropMs = millis();
+        Serial.println(released ? "# AirSpy: released" : "# AirSpy: other sensor chosen");
+        g_client->disconnect();
+        g_bleLastMs = 0; g_bleBar = g_bleTemp = g_bleBatt = NAN;
+      }
       startScan();   // keep listening: a second sensor showing up is reported (ambiguous())
       // Connected but silent: the sensor is asleep or the connection is dead.
       if (g_bleLastMs && millis() - g_bleLastMs > AIRSPY_MUTE_MS && g_client && g_client->isConnected()) {
@@ -143,20 +169,31 @@ void bleTask(void*) {
     }
     // Which one: the chosen one, or the only one in range. Only connect if it was just heard
     // -- then it answers at once.
+    // Automatic: the one connected before this session, else the only one in range.
     const uint32_t now = millis();
+    const char* want = pk[0] ? pk : g_auto;
     Seen t = {}; int inR = 0; bool found = false;
     portENTER_CRITICAL(&g_mux);
     for (const Seen& e : g_list) {
       if (!inRange(e, now)) continue;
       inR++;
-      if (pk[0] ? strcmp(e.name, pk) == 0 : true) { t = e; found = true; }
+      if (want[0] ? strcmp(e.name, want) == 0 : true) { t = e; found = true; }
     }
     portEXIT_CRITICAL(&g_mux);
-    if (found && (pk[0] || inR == 1) && now - t.ms < AIRSPY_SEEN_MS && now >= nextTry) {
+    if (!released && found && (want[0] || inR == 1) && now - t.ms < AIRSPY_SEEN_MS && now >= nextTry) {
       if (!connectAndSubscribe(t.addr, t.name)) nextTry = millis() + AIRSPY_RETRY_MS;
     }
+    // Chosen but not connected: say why, every AIRSPY_LIST_MS (it connects only right after an
+    // advertisement; an AirSpy at rest sends none).
+    static uint32_t waitLogMs = 0;
+    if (!g_connected && want[0] && !released && now - waitLogMs >= AIRSPY_LIST_MS) {
+      waitLogMs = now;
+      Serial.printf("# AirSpy: waiting for %s, %s, scan %s\n", want,
+                    found ? (now - t.ms < AIRSPY_SEEN_MS ? "heard just now" : "not heard for a while") : "not heard",
+                    NimBLEDevice::getScan()->isScanning() ? "on" : "OFF");
+    }
     if (!g_connected) startScan();
-    vTaskDelay(pdMS_TO_TICKS(200));
+    vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS));
   }
 }
 
@@ -164,7 +201,7 @@ void bleTask(void*) {
 
 void begin() {
   // Core 0, below the network task; the main loop runs on core 1.
-  xTaskCreatePinnedToCore(bleTask, "airspy", 6144, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(bleTask, "airspy", AIRSPY_STACK, nullptr, 1, nullptr, 0);
 }
 
 void service() {}
@@ -200,7 +237,23 @@ const char* sourceName() {
 void setManual(float b) { g_manualBar = b; }
 
 const char* pick() { return settings::airspyPick(); }
-bool choose(const char* n) { return settings::setAirspyPick(n ? n : ""); }
+bool choose(const char* n) {
+  if (n && !n[0]) g_auto[0] = 0;   // back to automatic: the only one in range, chosen afresh
+  return settings::setAirspyPick(n ? n : "");
+}
+bool released() { return strcmp(pick(), AIRSPY_RELEASED) == 0; }
+void release() { g_auto[0] = 0; settings::setAirspyPick(AIRSPY_RELEASED); }
+void rescan() { g_rescan = true; }
+
+int others() {
+  const uint32_t now = millis();
+  const char* mine = g_connected ? g_name : (released() ? "" : pick());
+  int n = 0;
+  portENTER_CRITICAL(&g_mux);
+  for (const Seen& e : g_list) if (inRange(e, now) && strcmp(e.name, mine) != 0) n++;
+  portEXIT_CRITICAL(&g_mux);
+  return n;
+}
 
 bool ambiguous() {
   if (pick()[0]) return false;

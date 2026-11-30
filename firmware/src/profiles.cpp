@@ -13,7 +13,6 @@ namespace {
 
 constexpr char FILE_NAME[] = "/profiles.tsv";
 constexpr char FILE_TMP[]  = "/profiles.tmp";
-constexpr size_t NAME_MAX_LEN = 40;   // longer names are cut (display, run header)
 
 struct Item { String name, etrto; Hub hub; Attr at; uint32_t epoch = 0; };   // etrto: tires, hub: hubs, at: tubes/rims
 uint8_t attrCount(List l) { return l == TUBE ? 3 : l == RIM ? 4 : 0; }
@@ -30,12 +29,12 @@ struct Lock {
 
 const char LIST_TAG[LIST_N] = {'T', 'U', 'R', 'H'};
 
-// Name as stored: no TAB/line breaks, trimmed, at most NAME_MAX_LEN characters.
+// Name as stored: no TAB/line breaks, trimmed, at most PROFILE_NAME_MAX_LEN characters.
 String clean(const char* s) {
   String o = s ? s : "";
   o.replace('\t', ' '); o.replace('\n', ' '); o.replace('\r', ' ');
   o.trim();
-  if (o.length() > NAME_MAX_LEN) o = o.substring(0, NAME_MAX_LEN);
+  if (o.length() > PROFILE_NAME_MAX_LEN) o = o.substring(0, PROFILE_NAME_MAX_LEN);
   return o;
 }
 bool same(const String& a, const char* b) { String c = clean(b); return a.equalsIgnoreCase(c); }
@@ -157,7 +156,7 @@ bool save() {
 }
 
 void jstr(String& o, const String& s) {
-  char b[2 * NAME_MAX_LEN + 8];
+  char b[2 * PROFILE_NAME_MAX_LEN + 8];
   calc::jsonStr(b, sizeof(b), s.c_str());
   o += b;
 }
@@ -209,7 +208,6 @@ String missingLocked(int i) {
 constexpr char MD_NAME[] = "/vmrr/wheels.md";
 constexpr char MD_TMP[]  = "/vmrr/wheels.tmp";
 constexpr char MD_STAMP[] = "<!-- parts crc ";
-constexpr size_t MD_MAX = 32768;            // larger files are not read
 bool g_mdDirty = true;                      // write once after boot (after the import)
 bool g_sdSeen  = false;                     // card handled since it was mounted
 uint16_t g_sdMountSeen = 0;                 // storage::sdMounts() handled: a format remounts
@@ -261,7 +259,7 @@ String mdText() {
   // Wheels (2026-11-28): the assembled wheels, i.e. the profiles, with what belongs to the wheel
   // and not to a part: mass, bifilar pendulum, J_wheel, wheel-loss model and its origin.
   o += "\n## Wheels\n\nCopy of the profiles (read only). J_wheel only when measured with the bifilar "
-       "pendulum, otherwise the stand estimates 0.85 m r^2.\n\n"
+       "pendulum, otherwise the stand estimates " + String(WHEEL_J_FACTOR, 2) + " m r^2.\n\n"
        "| Tire | Tube | Rim | Hub | Mass kg | Bifilar spacing mm · length mm · n · time s | J_wheel kg·m² | A1 Nm | B1 Nm/(rad/s)² | Circumference m | Model from |\n"
        "|---|---|---|---|---|---|---|---|---|---|---|\n";
   auto nf = [](float v, int d) { return isnan(v) ? String("—") : String(v, d); };
@@ -345,7 +343,7 @@ void importMd() {
   if (!f->exists(MD_NAME)) { g_mdDirty = true; return; }   // new or empty card: write the copy from the flash
   File in = f->open(MD_NAME, "r");
   if (!in) return;
-  if (in.size() > MD_MAX) { in.close(); Serial.println("# Parts: wheels.md too large, ignored"); return; }
+  if (in.size() > PROFILE_MD_MAX) { in.close(); Serial.println("# Parts: wheels.md too large, ignored"); return; }
   String text = in.readString();
   in.close();
   text.replace("\r", "");

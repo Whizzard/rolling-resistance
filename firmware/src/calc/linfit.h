@@ -40,3 +40,16 @@ inline float sdFromSums(double s, double ss, uint32_t n) {
 }
 
 }  // namespace calc
+
+namespace calc {
+// Effective degrees of freedom of a combined relative uncertainty uRel (Welch-Satterthwaite,
+// GUM G.4) from the parts with finite degrees of freedom: type A uA (nu) and the remounting
+// share uR (nuR); every other type B part counts as exactly known. NAN without any. 2026-11-30.
+inline float nuEff(float uRel, float uARel, unsigned nu, float uRRel = 0.0f, unsigned nuR = 0) {
+  double den = 0;
+  if (nu && uARel > 0) den += std::pow(static_cast<double>(uARel), 4) / nu;
+  if (nuR && uRRel > 0) den += std::pow(static_cast<double>(uRRel), 4) / nuR;
+  if (!(den > 0) || !(uRel > 0)) return NAN;
+  return static_cast<float>(std::pow(static_cast<double>(uRel), 4) / den);
+}
+}  // namespace calc

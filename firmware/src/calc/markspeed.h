@@ -1,0 +1,30 @@
+#pragma once
+// Drum marks, robust against missed pulses (2026-11-29, run schwalbe-sx-r-42-406-2026-11-29-1857:
+// the Hall missed the intermediate magnet and the mark before it once per revolution; the speed
+// read 16.5 instead of 28.8 km/h and the wheel watch tripped "circumference jump" four times).
+#include <stdint.h>
+
+namespace calc {
+
+// Echo filter reference: the last accepted spacing, but growing by at most growthPct % per
+// spacing. A gap from a missed pulse (3 spacings) used to become the reference, and the next
+// real mark (1/3 of it) was thrown away as an echo. Inline for the ISR.
+__attribute__((always_inline)) inline uint32_t markEchoRef(uint32_t prevRef, uint32_t dt, uint32_t growthPct) {
+  if (prevRef == 0) return dt;
+  const uint32_t cap = prevRef / 100UL * growthPct;
+  return dt > cap ? cap : dt;
+}
+
+// One drum revolution in us. spanUs: time over the last pulsesPerRev pulses (exact when every
+// pulse came); medianUs: median of the recent spacings, always a regular one (at most 2 of 9 are
+// halves, a missed intermediate pulse leaves a regular spacing, a missed mark one long one).
+// If the span disagrees with marksPerRev regular spacings by more than tolRel, pulses are
+// missing (or the pattern is not locked yet): the median gives the revolution instead.
+inline float markRevUs(float spanUs, float medianUs, uint8_t marksPerRev, float tolRel) {
+  if (!(medianUs > 0.0f)) return spanUs;
+  const float expect = medianUs * marksPerRev;
+  const float d = spanUs - expect;
+  return (d > tolRel * expect || -d > tolRel * expect) ? expect : spanUs;
+}
+
+}  // namespace calc

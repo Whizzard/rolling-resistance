@@ -82,6 +82,9 @@ uint32_t baselineAgeMs(); uint32_t wheelModelAgeMs(); uint32_t tareAgeMs();
 const char* standRev(); bool setStandRev(const char* t);
 // AirSpy chosen by the operator (2026-11-29, tirepressure.h); "" = take the only one in range.
 const char* airspyPick(); bool setAirspyPick(const char* name);
+// Network mode (net.h, 2026-11-30): 0 autark (own access point), 1 home WLAN with fallback.
+// Hardware choice like the AirSpy: survives reset().
+uint8_t netMode(); bool setNetMode(uint8_t m);
 // Wheel mass with tire [kg]; gives J_wheel = WHEEL_J_FACTOR m r_wheel^2. NAN = unknown.
 float wheelMassKg(); bool setWheelMassKg(float kg);
 // MEASURED J_wheel [kg m^2] from the bifilar pendulum (docs/09-measurement-theory.md §9.2).
@@ -144,7 +147,7 @@ void setRunMeta(const RunMeta& m);
 // known = false: model from before 2026-11-26 or from the console, origin unknown.
 struct WheelOrigin {
   RunMeta  m;
-  char     run[64];   // run id, "" = spin-down wizard under Setup (64 since 2026-11-28: tire + date + time)
+  char     run[RUN_ID_LEN];   // run id, "" = spin-down wizard under Setup (64 since 2026-11-28: tire + date + time)
   uint32_t epoch;     // local time of the fit (wallclock), 0 = unknown
   bool     known;
 };

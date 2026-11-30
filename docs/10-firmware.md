@@ -88,7 +88,7 @@ once more; it replaces nothing and nothing depends on it.
 | | P | Requirement |
 |---|---|---|
 | L1 | M | The DevKit's RGB LED shows the operator connection and, since 2026-11-26, the raw-data recording. No startup animation: the indicator is up a few milliseconds after start and says more. The board's red LED is the power LED and cannot be switched. |
-| L2 | M | **Blue, blinking slowly** = waiting for an operator computer; **steady green** = one is reporting in; **red, blinking fast** = raw data are recorded; **red/blue alternating** = recording without an operator computer. Written only when the colour changes; `neopixelWrite()` occupies the RMT and takes about 30 µs. |
+| L2 | M | **Blinking slowly** = waiting for an operator computer, the colour is the network (since 2026-11-30, `net.h`): **blue** = own access point, **cyan** = in the home WLAN, **yellow** = looking for the home WLAN or fell back to the access point; **steady green** = one is reporting in; **red, blinking fast** = raw data are recorded; **red/blue alternating** = recording without an operator computer. Written only when the colour changes; `neopixelWrite()` occupies the RMT and takes about 30 µs. |
 | L3 | M | The animation is **non-blocking** (G1): `statusled::service()` runs from `loop()`, there is no `delay()`. |
 
 Constants in [03-parameters](03-parameters.md) §8; the pin question v1.0/v1.1 is listed
@@ -310,7 +310,7 @@ only when the model is missing, the visual check is gone.
 **Remaining time** (`calc/runtime.h`, `run.cpp` `etaS`): machine time only, no waiting for
 buttons. state.cpp records per run the plateau changes (seconds from the end of the last point to
 the first point at the new speed, with Δv and whether the wheel is on the drum), the duration of
-every point (as km/h · s), braking to rest and the wizard spin-up; run.cpp the warm-up. At the end
+every point (as km/h · s), braking to rest and the wizard spin-up; run.cpp the warm-up. Warm-up page (2026-11-29): graph of W and Crr over the elapsed time — minute means of the stand, live trace of the browser, the settle band. Load arm on its stop (2026-11-29, `live.cpp`, `calc/armcheck.h`): at steady speed the raw cell torque is compared with kt·I_motor in `ARM_WINDOW_MS` windows; outside `ARM_RATIO_MIN`…`ARM_RATIO_MAX` → W25 and a red line in warm-up and plateaus, measuring points outside the band invalid; the run goes on (the arm can be freed while it runs). Every window as `event arm` in the raw log. At the end
 of a completed run the per-key means go into a window of the last three runs (NVS key
 `run_timing`, one write per run, drum still) and to `/vmrr/timing.md` on the SD. Start values
 `RT_*` in config.h, measured from the console logs of 2026-11-28 (`analysis/run_timing.py`).
@@ -339,6 +339,7 @@ Via the serial console, single-line, and included in the CSV header.
 | `n<A₀> <B₀>` | Idle-loss model by hand | `n0.004 0.000209` | the idle run `m0` fits and stores it itself since 2026-11-23; from the baseline run |
 | `t` | static tare | | offset |
 | `R` | **Guided measurement run** | `R`, then `Rk`/`Rs`/`Rn`/`Rx`, `Rm<k>=<v>` | Steps ([11-review](11-review.md) §3; since 2026-11-29 without the visual check and with the wheel-model page only when the model is missing, §7.2): create run, system check, zeroing, end stop and zero after it (check weight dropped 2026-11-28), idle-loss model (adopt, or since 2026-11-25 the spin-down wizard inside the run: wheel resting to 40 km/h, lift, wheel spin-down and idle pre-run together), wheel model, wheel resting; then on its own warm-up (`WARMUP_MS` at `WARMUP_KMH`, live point every minute), plateaus with `RUN_POINTS_PER_PLATEAU` points, anchor point, stop; optional idle post-run; report `protocol.md` and data `points.csv` in the session directory `/vmrr/<id>/` (SD, else flash), retrievable in the file browser (§11.7). Numbered warnings in the report ([11-review](11-review.md) R10). In the web UI *Start measurement* on the Manual page (§7.2). Since 2026-11-23 |
+| `Q` | AirSpy choice (tirepressure.h) | `Q<name>`, `Q`, `Qx`, `Qr` | Several sensors (2026-11-29): every `AIRSPY-*` heard is listed with serial and signal, the pressure only of the connected one (it is not in the advertisement). `Q<name>` uses that one, `Q` automatic (the only one in range), `Qx` releases (none connects until one is chosen), `Qr` forgets the list and listens afresh. **Never switches by itself**: in automatic mode only the sensor connected first is taken back. Web UI: Manual, under the i of Pressure: the connected sensor in bold with *current*, every other one with *Use* in its row (asks first), *Rescan* below; no automatic or disconnect button (`Qx` stays on the console). Run step 1 switches nothing: with a second sensor heard the connected one must be confirmed (*Right sensor*) before Next. System check: red with several and none chosen or released, orange when chosen but others are heard. |
 
 ### 8.1 Wheel profiles (since 2026-11-26)
 
@@ -747,8 +748,27 @@ filled from the run record in `run.cpp` `writePdf()`.
   run copied off the card (`tools/report_pdf/build.sh`), for runs from before this firmware and
   to check the layout without flashing. It has no sync residual (not in `points.csv`) and
   recomputes u from the parts.
+- **Uniform evaluation R3** (2026-11-30, review of vmrr.de, [11-review](11-review.md) §8):
+  `report_pdf --uniform` evaluates a run with the constants of `config.h` as they are now —
+  inertia correction with `CELL_INERTIA_KGM2`, idle loss at one speed where the pre-run had one
+  (W12), drift normalisation from the reference points of `points.csv` (also `anchor_mid`),
+  the full type B budget with `UNC_REMOUNT_REL` and `UNC_DRIFT_FRAC`, ν_eff — and writes
+  revision.md in the protocol's column layout (k drift, Crr norm., ν_eff) with the tool's commit.
+  `--hub <text>` corrects a wrong hub entry. `tools/sync_runs.py` runs it for every completed
+  run; aborted runs are published without a PDF. On 1157 it reproduces the stand's k 0.9736
+  and Crr norm. 0.00514.
+- **Protocol since 2026-11-30:** column ν_eff in "Result per plateau", the plateau result in the
+  stand's PDF normalised as on vmrr.de, "Stand build" shows the measured drum inertia, the AirSpy
+  temperature is called what it is ("AirSpy temperature start · end · after warm-up", column
+  "T AirSpy"), W26 when the firmware is not committed.
 - **Online:** `REPORT_URL_BASE` + id, i.e. `https://vmrr.de/logs/<id>`; the line `Online:` in
   `protocol.md`. `tools/publish_run.sh <run dir> [<id>]` uploads `protocol.md`, `points.csv`
   and `report.pdf` (no raw data). The site (hosts repo, `sites/vmrr.de/logs.html`) renders
   the overview `/logs/` and each run from the uploaded `protocol.md` in the browser.
+- **Automatic upload** (2026-11-30, `net.h`, `upload.h`): in the home WLAN the stand pushes
+  every completed run by itself over HTTPS to `vmrr.de/api/runs/<id>` (Bearer token from
+  `secrets.h`); `tools/vmrr_api` on the server builds `report.pdf` and the zip with
+  `tools/build_run.sh`, the same script `publish_run.sh` uses, and publishes at once. Deployed
+  with `tools/vmrr_api/deploy.sh`. Constants and rules in
+  [04-hardware](04-hardware.md) §13.1.
 

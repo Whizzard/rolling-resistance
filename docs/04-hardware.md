@@ -2154,9 +2154,45 @@ cannot go stale. No LittleFS, no second flash operation.
 | `WEBUI_AP_IP` | **4.3.2.1** | **not** 192.168.x.x, reasoning §13.3 |
 | `WEBUI_CHANNEL` | 6 | |
 | `WEBUI_MAX_CLIENTS` | 4 | the default of `softAP()` is also 4 |
+| `WEBUI_STACK` | 12288 bytes | est. Web server task stack. The /api/state buffer is static: on the stack it overflowed the task (reboot on every poll, 2026-11-30) |
+| `WEBUI_CMD_QUEUE_N` | 8 | est. Commands queued between web task and main loop; more: 503 "queue full". |
+| `WEBUI_LIST_JSON_MAX` | 24000 bytes | est. A file list answer ends after this (a few hundred entries). |
+| `WEBUI_TOUCH_BLOCKS` | 64 | est. A long file pass checks in as web link every this many read blocks. |
+| `WEBUI_ZIP_MAX_FILES` | 32 | est. Files per run ZIP. |
+| `WEBUI_POLL_MS` | 200 ms | spec. The page polls /api/state this often, 5 Hz, the display rate ([10-firmware](10-firmware.md) W5); sent in its `ui` field. |
 | `WEBUI_PORT` | 80 | 443 stays **closed**: the HTTPS checks of iOS and Android cannot be answered anyway, and a refused connection is faster than a timeout |
 | `WEBUI_HOSTNAME` | `tire` | mDNS → `tire.local`. **Short, because it is typed** — on a phone every character is one too many. Convenience, not a reliable path: Android cannot do mDNS in the browser (§13.5). |
 | `LINK_TIMEOUT_MS` | 2000 ms | **safety limit**, see [07-safety](07-safety.md) §4 |
+
+Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
+
+| Constant | Value | Note |
+|---|---|---|
+| `NET_MODE_DEFAULT` | 0 | 0 autark (access point as above), 1 home WLAN. Setup → Network or console `N0`/`N1`, kept in NVS. `HOME_SSID`, `HOME_PASSWORD` and `UPLOAD_TOKEN` are in `secrets.h` (git-ignored) |
+| `NET_STA_CONNECT_MS` | 15000 ms | est. Home WLAN not joined within this: access point |
+| `NET_STA_LOST_MS` | 30000 ms | est. Home WLAN lost this long: access point |
+| `NET_STA_RETRY_MS` | 300000 ms | est. From the fallback the home WLAN is tried again, only with nobody on the access point and the stand idle (trying takes the access point down) |
+| `NET_TZ` | `CET-1CEST,M3.5.0,M10.5.0/3` | POSIX time zone for the NTP time; the browser's time still wins |
+| `NET_NTP_SERVER` | `pool.ntp.org` | |
+| `NET_NTP_RESYNC_MS` | 3600000 ms | est. NTP time handed to the wall clock this often |
+| `UPLOAD_HOST`, `UPLOAD_PORT` | `vmrr.de`, 443 | HTTPS, Let's Encrypt roots ISRG X1 and X2 pinned in `upload_ca.h`; server side `tools/vmrr_api` |
+| `UPLOAD_CHECK_MS` | 10000 ms | est. Looks for a pending run this often |
+| `UPLOAD_RETRY_MS` | 120000 ms | est. Wait after a failed attempt |
+| `UPLOAD_TIMEOUT_MS` | 30000 ms | est. Socket timeout |
+| `UPLOAD_CHUNK` | 4096 bytes | est. One SD read; the SD lock is held for one chunk only, the raw log's writer needs it |
+| `UPLOAD_MAX_FILES` | 12 | est. Files per run directory that are sent |
+| `UPLOAD_STACK` | 16384 bytes | est. Upload task stack; the TLS handshake needs about 8 KB |
+| `UPLOAD_MAX_BYTES` | 64 MiB | est. Largest file the server takes; `tools/vmrr_api` reads it from `config.h`, nginx has no limit of its own |
+| `RUN_ID_LEN` | 64 | Run id buffer incl. the terminating zero (`calc/runid.h`), so ids have at most 63 characters; the server's id check reads it from `config.h` |
+| `WALLCLOCK_MIN_EPOCH` | 1577836800 s | 2020-01-01: an earlier browser or NTP time counts as not set |
+
+Only one network at a time: at home the access point is off, otherwise the iPad could pick it
+and lose the internet (iOS has no priority list for WLANs). `tire.local` answers in both.
+Every completed run gets the mark `upload.pending` in its directory; online, idle and without
+an open raw log the stand sends its files and the server publishes it at once under
+`vmrr.de/logs/<id>` (report.pdf and zip built there by `tools/build_run.sh`). A run the server
+already has (409) counts as done, so a hand-published re-evaluation is never overwritten.
+Aborted runs and runs from before this firmware are not uploaded.
 
 ### 13.2 No captive portal — and why
 

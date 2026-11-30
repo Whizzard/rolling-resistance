@@ -317,15 +317,24 @@ keeps driving" it is effective, against "drum is still turning" it is not.
 | Criterion | Limit | Reaction |
 |---|---|---|
 | No speed pulses despite setpoint > 0 | `STALL_TIMEOUT_MS` = 2000 ms | FAULT, drive off |
-| n_motor vs n_drum implausible | `SLIP_TOLERANCE` = 5 % | FAULT, drive off |
+| n_motor vs n_drum implausible | `SLIP_TOLERANCE` = 5 %; judged only above `SLIP_MIN_RPS` = 0.2 1/s on both, the motor Hall counts as standing after `MOTOR_HALL_STALE_US` = 0.5 s without an edge | FAULT, drive off |
 | Force at the load cell | `MAX_FORCE_N` = 45 N, absolute: tared force + arm preload `CELL_PRELOAD_N` 9.81 N (since 2026-11-28; before only the tared force, the cell could reach about 110 % FS) | FAULT, drive off |
 | Load cell saturated or HX711 not responding | — | FAULT, drive off |
 | Drum speed above limit | `MAX_DRUM_RPM` = 370 rpm (63 km/h) | FAULT, drive off |
 | Motor temperature | **TBD**, see A5 | FAULT, drive off |
 | **Control link lost** | `LINK_TIMEOUT_MS` = 10 s (2 s until 2026-11-23; iOS holds the single-client web server for up to 5 s with empty preconnections while the page's requests wait) | FAULT, drive **released, the drum coasts** — no brake. Until 2026-11-25 the fault was reported as "Regelung hat abgeschaltet" and braked with 20 A, because the main loop had already released the drive before the criterion ran; the link check now comes first |
-| **No motor on the controller** (emergency stop triggered or motor disconnected): duty cycle > `ESTOP_DUTY_MIN` = 0.05 (until the evening of 2026-11-23 `STALL_DUTY_MIN` = 0.20, hence blind below 30 km/h), motor current < `ESTOP_IMOT_MAX_A` = 0.3 A **and** (speed < `ESTOP_SPEED_RATIO` = 0.6 × no-load speed for the duty cycle **or** drum decelerates faster than `ESTOP_DECEL_KMH_S` = 0.5 km/h/s without the setpoint decreasing). Current alone gave a false alarm at no load (0.2 A at 28 km/h); standstill alone came 25 s too late because the Hall sensors report the coasting drum (both 2026-11-23). A connected motor cannot lag behind its voltage without drawing current | `ESTOP_DETECT_MS` = 1000 ms | Drive released, message in UI and console; FAULT during a run. Since 2026-11-23. **Must be muted while the firmware itself has dropped the relays** ([04-hardware](04-hardware.md) §9.4, proposal) |
+| **No motor on the controller** (emergency stop triggered or motor disconnected): duty cycle > `ESTOP_DUTY_MIN` = 0.05 (until the evening of 2026-11-23 `STALL_DUTY_MIN` = 0.20, hence blind below 30 km/h), motor current < `ESTOP_IMOT_MAX_A` = 0.3 A **and** (speed < `ESTOP_SPEED_RATIO` = 0.6 × no-load speed for the duty cycle **or** drum decelerates faster than `ESTOP_DECEL_KMH_S` = 0.5 km/h/s without the setpoint decreasing, i.e. the ramp not more than `ESTOP_RAMPDOWN_HYST_KMH` = 0.1 km/h above the target). Current alone gave a false alarm at no load (0.2 A at 28 km/h); standstill alone came 25 s too late because the Hall sensors report the coasting drum (both 2026-11-23). A connected motor cannot lag behind its voltage without drawing current | `ESTOP_DETECT_MS` = 1000 ms | Drive released, message in UI and console; FAULT during a run. Since 2026-11-23. **Must be muted while the firmware itself has dropped the relays** ([04-hardware](04-hardware.md) §9.4, proposal) |
 | **Emergency stop auxiliary contact** on `PIN_ESTOP_FB` | only if `ESTOP_FB_WIRED` | FAULT; **not yet wired (TBD)**. Option without an extra wire in [04-hardware](04-hardware.md) §9.1, meaningful only while the relays are dropped |
-| **Control loop switched itself off** while the state machine is still in a driving phase (dropout: no controller values for 1 s, breakaway failed) | immediate, debounced by `FAULT_SETTLE_MS` | FAULT, sequence ends, the guided run stops the current step (§4.y; until 2026-11-29 it aborted). Since 2026-11-24: before that the state machine stayed in POINT with the drum at rest and the run waited forever |
+| **Control loop switched itself off** while the state machine is still in a driving phase (dropout: no controller values for `VESC_DATA_TIMEOUT_MS` = 1 s, breakaway failed) | immediate, debounced by `FAULT_SETTLE_MS` | FAULT, sequence ends, the guided run stops the current step (§4.y; until 2026-11-29 it aborted). Since 2026-11-24: before that the state machine stayed in POINT with the drum at rest and the run waited forever |
+
+Limits that hold the drive back without a FAULT (named in `config.h` 2026-11-30, values unchanged):
+
+| Limit | Value | Effect |
+|---|---|---|
+| Acceleration, power supply | `SPEEDCTL_ACCEL_IIN_A` = 4 A input current, soft from `SPEEDCTL_ACCEL_SOFT_REL` = 80 % of it | the ramp slows linearly and holds at the limit |
+| Acceleration, load cell | `SPEEDCTL_ACCEL_FORCE_N` = 41.7 N absolute, soft from `SPEEDCTL_FORCE_SOFT_REL` = 90 % of it | the same; stays below `MAX_FORCE_N` |
+| Drum does not follow the ramp | `SPEED_TOLERANCE_KMH` = 0.5 km/h ends SPINUP; × `SETTLE_RESPIN_FACTOR` = 2 in SETTLE | back to SPINUP, no point taken |
+| Strict standstill | `STILL_STRICT_KMH` = 0.5 km/h | relay pulse test (`X<n>`, at most `RELAYTEST_MAX_CYCLES` = 20 cycles) and console file transfer refused or aborted above it |
 
 FAULT holds as long as the drum turns and clears itself two seconds after standstill
 (since 2026-11-23; previously latching with acknowledgement, which was only a nuisance at
@@ -398,7 +407,7 @@ panel. `q` on the console still acknowledges, likewise only at standstill.
 - Like every other criterion, it holds until the drum stands still. A run that resumes
   by itself after a link loss as soon as the WLAN returns would be the worse property.
 
-The status LED shows the same state: steady green = link up, blinking red = waiting.
+The status LED shows the same state: steady green = link up, blinking = waiting (blue, cyan or yellow by network, [10-firmware](10-firmware.md) §4.1).
 
 With direct drive there is no slip; the speed comparison is a plausibility check of the
 two sensors.

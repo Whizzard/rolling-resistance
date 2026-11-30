@@ -1,6 +1,6 @@
 #pragma once
 // Settling after a plateau change (2026-11-28), Arduino-free so the host tests cover it.
-// Used by state.cpp in the phase SETTLE; constants from config.h are passed in.
+// Used by state.cpp in the phase SETTLE; tuning constants from config.h are passed in (SettleCfg).
 //
 // Lessons from the runs, each one a host test (test_calc.cpp, test_settle_*):
 //  - run 2026-11-28-1709: "steady" was judged against the RAMP. The drum followed the
@@ -20,6 +20,8 @@
 //    window starts again. SETTLE_MAX_MS still ends it (point judged by dv/dt).
 #include <cmath>
 #include <cstdint>
+
+#include "../config.h"
 
 namespace calc {
 
@@ -56,7 +58,7 @@ inline void settleBegin(Settle& s, uint32_t now) {
 inline bool spinupGiveUp(const Settle& s, const SettleCfg& c, uint32_t now) { return now - s.plateauMs >= c.giveUpMs; }
 
 inline SettleOut settleStep(Settle& s, const SettleCfg& c, uint32_t now, float kmh, float rampKmh, float targetKmh) {
-  const bool rampAt = std::fabs(rampKmh - targetKmh) < 0.05f;
+  const bool rampAt = std::fabs(rampKmh - targetKmh) < RAMP_AT_TARGET_KMH;
   if (!rampAt) s.rampDone = false;
   else if (!s.rampDone) { s.rampDone = true; s.rampDoneMs = now; }
   const bool inBand = rampAt && !std::isnan(kmh) && std::fabs(kmh - targetKmh) < c.tolKmh;

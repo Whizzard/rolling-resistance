@@ -57,7 +57,7 @@ uint32_t g_sdFitN = 0;
 
 void spindownFinish() {
   g_sdActive = false;
-  if (g_sdRevs < SPINDOWN_MIN_REVS || g_sd.n < 4) {
+  if (g_sdRevs < SPINDOWN_MIN_REVS || g_sd.n < SPINDOWN_MIN_FIT_N) {
     Serial.print("# Spin-down rejected: "); Serial.print(g_sdRevs);
     Serial.println(" revolutions, too few for a fit");
     return;
@@ -128,12 +128,12 @@ void service() {
     g_sdLastPulseMs = millis();
     if (prevPulseUs) {
       const double dt = (lastUs - prevPulseUs) * 1e-6;
-      if (dt > 1e-3) {
+      if (dt > SPINDOWN_MIN_DT_S) {
         const double w = 2.0 * PI / WHEEL_MARKS_PER_REV / dt;   // mean w of this interval
         // Below SPINDOWN_MIN_KMH at the wheel it ends -- reaching standstill takes
         // minutes, and the slow revolutions hardly contribute.
         const double uWheel = isnan(g_circ) ? settings::wheelCircM() : g_circ;
-        if (!isnan(uWheel) && w * uWheel / (2.0 * PI) * 3.6 < SPINDOWN_MIN_KMH) {
+        if (!isnan(uWheel) && w * uWheel / (2.0 * PI) * MS_TO_KMH < SPINDOWN_MIN_KMH) {
           spindownFinish();
           g_sdPrevUs = lastUs;
           g_head = (g_head + 1) % (N + 1); g_hist[g_head] = g_drumInt;
@@ -168,10 +168,10 @@ void service() {
   }
   g_circ = settings::drumCircumferenceM()
          * static_cast<float>(drumRevs / static_cast<double>(WHEEL_CIRC_WINDOW_REVS));
-  // Plausible as in settings::setWheelCircM: 0.5 to 3 m. Turning the wheel by hand with
-  // the drum standing gives 0 m -- and 0 as radius divides by zero later (2026-11-25).
+  // Plausible as in settings::setWheelCircM (calc::wheelCircPlausible). Turning the wheel by hand
+  // with the drum standing gives 0 m -- and 0 as radius divides by zero later (2026-11-25).
   g_circRaw = g_circ;
-  if (!(g_circ > 0.5f && g_circ < 3.0f)) { g_circ = NAN; return; }
+  if (!calc::wheelCircPlausible(g_circ)) { g_circ = NAN; return; }
   // Store, at most every 10 s and only on a change of more than 1 mm -- the NVS
   // should not be written on every revolution.
   // ... and only at steady speed: during the ramp the drum integral lags the
@@ -183,8 +183,8 @@ void service() {
   const state::Phase ph = state::phase();
   const bool driven = ph == state::SPINUP || ph == state::SETTLE || ph == state::POINT || ph == state::HOLD || ph == state::WIZ_SPINUP;
   if (calc::wheelCircStorable(driven, g_sdActive, dvdt, STEADY_DVDT_KMH_S, g_circ, settings::wheelCircM(), WHEEL_CIRC_MAX_CHANGE_REL)
-      && millis() - lastStoreMs > 10000 &&
-      (isnan(settings::wheelCircM()) || fabsf(settings::wheelCircM() - g_circ) > 0.001f)) {
+      && millis() - lastStoreMs > WHEEL_CIRC_STORE_MS &&
+      (isnan(settings::wheelCircM()) || fabsf(settings::wheelCircM() - g_circ) > WHEEL_CIRC_STORE_MIN_M)) {
     settings::setWheelCircM(g_circ);
     lastStoreMs = millis();
   }

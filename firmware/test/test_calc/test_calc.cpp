@@ -27,6 +27,8 @@
 #include "calc/drift.h"
 #include "calc/runtime.h"
 #include "calc/report_pdf.h"
+#include "calc/armcheck.h"
+#include "calc/markspeed.h"
 #include <string>
 
 void setUp() {}
@@ -614,7 +616,6 @@ void test_drift_factor_interpolates() {
 }
 // Remaining-time model (calc/runtime.h, 2026-11-29).
 static const float RT_START[calc::TK_N] = {15.0f, 0.60f, 1.13f, 0.71f, 0.41f, 99.8f, 600.0f, 27.1f};
-static const float RT_SAME_KMH = 1.0f;   // test input; the firmware passes config.h RT_SAME_KMH (config.h needs Arduino)
 void test_runtime_window_keeps_last_three() {
   calc::TimeWin w;
   TEST_ASSERT_EQUAL_FLOAT(7.0f, calc::timeMean(w, 7.0f));          // empty: start value
@@ -765,6 +766,69 @@ void test_pdf_all_nan_does_not_crash() {
   checkPdf(s);
 }
 
+// Load arm on its stop (calc/armcheck.h, 2026-11-29): numbers of run 2026-11-29-1615.
+void test_arm_ratio_free_and_on_stop() {
+  calc::ArmBlock b;
+  for (int k = 0; k < 100; k++) b.add(1.07f + (k % 2 ? 0.08f : -0.08f), 2.85f);   // freed: M 1.07, kt*I 1.109
+  const float r = b.ratio(0.389f, 2.0f);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.965f, r);
+  TEST_ASSERT_TRUE(calc::armRatioOk(r, 0.90f, 1.25f));
+  TEST_ASSERT_FLOAT_WITHIN(0.005f, 0.0804f, b.sd());
+  b.reset();
+  for (int k = 0; k < 100; k++) b.add(0.92f, 2.93f);                              // on the stop: 0.81
+  TEST_ASSERT_FALSE(calc::armRatioOk(b.ratio(0.389f, 2.0f), 0.90f, 1.25f));
+}
+void test_arm_ratio_low_current_not_judged() {
+  calc::ArmBlock b;
+  for (int k = 0; k < 10; k++) b.add(0.10f, 0.5f);                                // no-load: too little current
+  TEST_ASSERT_TRUE(std::isnan(b.ratio(0.389f, 2.0f)));
+  TEST_ASSERT_TRUE(calc::armRatioOk(b.ratio(0.389f, 2.0f), 0.90f, 1.25f));
+  calc::ArmBlock e;
+  TEST_ASSERT_TRUE(std::isnan(e.ratio(0.389f, 2.0f)));
+}
+
+// Drum marks with missed pulses (calc/markspeed.h): spacings of run 2026-11-29-1857, 28.8 km/h.
+void test_mark_rev_missed_pulses() {
+  // all 9 pulses: span = one revolution 355 ms, median regular 44.2 ms -> span kept
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 355000.0f, calc::markRevUs(355000.0f, 44200.0f, 8, 0.05f));
+  // intermediate pulse missing: 9 spacings cover 1 rev + 1 sector (399 ms) -> median * 8
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 353600.0f, calc::markRevUs(399400.0f, 44200.0f, 8, 0.05f));
+  // pattern not locked yet (8 of 9 pulses): span short by one spacing -> median * 8
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 353600.0f, calc::markRevUs(310800.0f, 44200.0f, 8, 0.05f));
+  // no median yet: span as it is
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 310800.0f, calc::markRevUs(310800.0f, 0.0f, 8, 0.05f));
+}
+void test_mark_echo_ref_capped() {
+  TEST_ASSERT_EQUAL_UINT32(44000, calc::markEchoRef(0, 44000, 150));
+  // a 132 ms gap after 44 ms spacings: reference 66 ms, so the next real mark (45 ms > 35 % of 66) passes
+  const uint32_t r = calc::markEchoRef(44000, 132000, 150);
+  TEST_ASSERT_EQUAL_UINT32(66000, r);
+  TEST_ASSERT_TRUE(45000 >= r / 100 * 35);
+  TEST_ASSERT_EQUAL_UINT32(22000, calc::markEchoRef(44000, 22000, 150));   // shrinking: follows at once
+}
+
+// One-speed idle-loss pre-run (calc/loss.h): run schwalbe-sx-r-42-406-2026-11-29-1911, two points at 28.86 km/h.
+void test_idle_one_speed() {
+  const float v[] = {28.86f, 28.87f, NAN}, m[] = {0.13432f, 0.1360f, 0.5f};
+  float a0 = NAN, kmh = NAN;
+  TEST_ASSERT_TRUE(calc::idleOneSpeed(v, m, 3, 1.0f, a0, kmh));
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.13516f, a0);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 28.865f, kmh);
+  const float v2[] = {15.0f, 28.8f}, m2[] = {0.08f, 0.13f};
+  TEST_ASSERT_FALSE(calc::idleOneSpeed(v2, m2, 2, 1.0f, a0, kmh));   // two speeds: the A0/B0 fit's job
+  TEST_ASSERT_FALSE(calc::idleOneSpeed(v2, m2, 0, 1.0f, a0, kmh));
+}
+
+// Welch-Satterthwaite (calc/linfit.h nuEff, 2026-11-30): with only type A, nu_eff = nu (u/uA)^4;
+// a remounting share with one degree of freedom pulls it down.
+void test_nu_eff() {
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 2.0f, calc::nuEff(0.01f, 0.01f, 2));
+  TEST_ASSERT_FLOAT_WITHIN(1e-2f, 32.0f, calc::nuEff(0.02f, 0.01f, 2));
+  // u 2 %, uA 0.1 % (nu 2), uR 1.15 % (nu 1): (2/1.15)^4 = 9.15
+  TEST_ASSERT_FLOAT_WITHIN(0.05f, 9.15f, calc::nuEff(0.02f, 0.001f, 2, 0.0115f, 1));
+  TEST_ASSERT_TRUE(std::isnan(calc::nuEff(0.02f, 0.0f, 0)));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc32_catalog_value);
@@ -814,5 +878,11 @@ int main(int, char**) {
   RUN_TEST(test_run_id_length);
   RUN_TEST(test_pdf_plateau_without_result);
   RUN_TEST(test_pdf_all_nan_does_not_crash);
+  RUN_TEST(test_arm_ratio_free_and_on_stop);
+  RUN_TEST(test_arm_ratio_low_current_not_judged);
+  RUN_TEST(test_mark_rev_missed_pulses);
+  RUN_TEST(test_mark_echo_ref_capped);
+  RUN_TEST(test_idle_one_speed);
+  RUN_TEST(test_nu_eff);
   return UNITY_END();
 }

@@ -17,11 +17,11 @@ float    g_ramp   = 0.0f;   // ramped inner setpoint
 float    g_duty   = 0.0f;   // magnitude of the output, the sign comes from config
 // Hold preset (config.h SPEEDCTL_HOLD_*): learned steady duty per context and target.
 struct Hold { float kmh = NAN, duty = NAN; };
-Hold    g_hold[3][SPEEDCTL_HOLD_N];
-uint8_t g_holdCtx = 0, g_holdNext[3] = {0, 0, 0};
+Hold    g_hold[SPEEDCTL_HOLD_CTX_N][SPEEDCTL_HOLD_N];
+uint8_t g_holdCtx = 0, g_holdNext[SPEEDCTL_HOLD_CTX_N] = {};
 bool    g_atTarget = false;
 Hold* holdFind(float kmh) {
-  for (Hold& h : g_hold[g_holdCtx]) if (!isnan(h.kmh) && fabsf(h.kmh - kmh) < 0.05f) return &h;
+  for (Hold& h : g_hold[g_holdCtx]) if (!isnan(h.kmh) && fabsf(h.kmh - kmh) < SPEEDCTL_HOLD_MATCH_KMH) return &h;
   return nullptr;
 }
 Hold& holdSlot(float kmh) {
@@ -149,10 +149,9 @@ float coastTimeS(float vFrom, float vTo) {
   const float b0 = base ? settings::baselineB0() : DRUM_LOSS_OMEGA2_NM;
   const float r  = settings::drumRadiusM();
   const float uW = settings::wheelCircM();
-  constexpr int N = 8;
-  const float dv = (vFrom - vTo) / N;
+  const float dv = (vFrom - vTo) / DESCENT_COAST_STEPS;
   float t = 0.0f;
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < DESCENT_COAST_STEPS; i++) {
     const float w = (vFrom - (i + 0.5f) * dv) * KMH_TO_MS / r;
     const float m = calc::lossNm(w, r, a0, b0, true, settings::wheelA1(), settings::wheelB1(),
                                  settings::haveWheelModel(), uW);
@@ -299,7 +298,9 @@ void service() {
   // No output without data from the controller -- blindly raising the duty cycle
   // would be exactly the fault the feed-forward is built against.
   if (!vesc::connected()) {
-    dropout("Abort: no controller data for 1 s (loop blocked?)");
+    static char why[64];
+    snprintf(why, sizeof(why), "Abort: no controller data for %g s (loop blocked?)", VESC_DATA_TIMEOUT_MS / 1000.0);
+    dropout(why);
     return;
   }
 
@@ -378,8 +379,8 @@ void service() {
     // the cell. Above SPEEDCTL_ACCEL_IIN_A or SPEEDCTL_ACCEL_FORCE_N the ramp holds.
     const float iin = vesc::values().currentIn, fN = torque::newtons() + CELL_PRELOAD_N;   // absolute cell load
     float lim = 1.0f;
-    if (iin > SPEEDCTL_ACCEL_IIN_A * 0.8f) lim = fminf(lim, (SPEEDCTL_ACCEL_IIN_A - iin) / (SPEEDCTL_ACCEL_IIN_A * 0.2f));
-    if (!isnan(fN) && fN > SPEEDCTL_ACCEL_FORCE_N * 0.9f) lim = fminf(lim, (SPEEDCTL_ACCEL_FORCE_N - fN) / (SPEEDCTL_ACCEL_FORCE_N * 0.1f));
+    if (iin > SPEEDCTL_ACCEL_IIN_A * SPEEDCTL_ACCEL_SOFT_REL) lim = fminf(lim, (SPEEDCTL_ACCEL_IIN_A - iin) / (SPEEDCTL_ACCEL_IIN_A * (1.0f - SPEEDCTL_ACCEL_SOFT_REL)));
+    if (!isnan(fN) && fN > SPEEDCTL_ACCEL_FORCE_N * SPEEDCTL_FORCE_SOFT_REL) lim = fminf(lim, (SPEEDCTL_ACCEL_FORCE_N - fN) / (SPEEDCTL_ACCEL_FORCE_N * (1.0f - SPEEDCTL_FORCE_SOFT_REL)));
     if (lim < 0.0f) lim = 0.0f;
     g_ramp += SPEEDCTL_RAMP_KMH_PER_S * k * lim * dt;
     if (g_ramp > g_target) g_ramp = g_target;
@@ -408,7 +409,7 @@ void service() {
   // D only on the acceleration BEYOND the ramp: while the ramp rises, accelerating
   // is intended, and a D against it only increased the lag and with it the
   // overshoot (2.1 km/h on 2026-11-23).
-  const float wanted = (g_ramp < g_target - 0.01f) ? SPEEDCTL_RAMP_KMH_PER_S : 0.0f;
+  const float wanted = (g_ramp < g_target - RAMP_AT_TARGET_KMH) ? SPEEDCTL_RAMP_KMH_PER_S : 0.0f;
   const float dTerm = isnan(dvdtNow) ? 0.0f : -SPEEDCTL_KD * (dvdtNow - wanted);
   const float pTerm = SPEEDCTL_KPP * err;
   float       step = SPEEDCTL_KI * err * dt;
@@ -424,7 +425,7 @@ void service() {
   // Hold preset: the ramp has just arrived at the target -- start the I part at the duty this
   // target needed last time (same context), if that is not a brake command (>= no-load duty of
   // the actual speed) and within the clamp. Then learn while the drum holds the target.
-  const bool atTarget = g_target > 0.0f && fabsf(g_ramp - g_target) < 0.01f;
+  const bool atTarget = g_target > 0.0f && fabsf(g_ramp - g_target) < RAMP_AT_TARGET_KMH;
   if (atTarget && !g_atTarget) {
     const Hold* h = holdFind(g_target);
     if (h && !isnan(h->duty) && h->duty >= ffNow && h->duty <= clamp) {
@@ -442,7 +443,7 @@ void service() {
   // Anti-windup: if the output sits at the clamp and the error keeps pushing
   // upwards, the I part does not integrate -- otherwise there is a surplus on
   // reaching the setpoint that has to be worked off first.
-  const bool saturated = (g_duty >= clamp - 1e-4f) && err > 0.0f;
+  const bool saturated = (g_duty >= clamp - SPEEDCTL_SAT_EPS_DUTY) && err > 0.0f;
   if (!saturated) g_duty += step;
   if (g_duty > clamp) g_duty = clamp;
   if (g_duty < 0.0f)   g_duty = 0.0f;
@@ -459,7 +460,7 @@ void service() {
   const bool  lagging = rpmNoLoad > 0.0f &&
                         fabsf(rpmSigned()) < ESTOP_SPEED_RATIO * rpmNoLoad;
   const float dvdt = revsrc::dvdtKmhS();
-  const bool  rampingDown = g_ramp > g_target + 0.1f;
+  const bool  rampingDown = g_ramp > g_target + ESTOP_RAMPDOWN_HYST_KMH;
   const bool  decel = !isnan(dvdt) && dvdt < -ESTOP_DECEL_KMH_S && !rampingDown;
   // While the firmware itself has let the relays drop, "no motor on the controller"
   // is the intended state, not an emergency stop (docs/04-hardware.md §9.4).
@@ -490,7 +491,7 @@ float rampKmh()   { return g_run ? g_ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }
 // An output is also applied during the breakaway measurement -- without g_brk here
 // the display showed 0 throughout, and that very number is the measurement result.
-void setHoldContext(uint8_t ctx) { g_holdCtx = ctx < 3 ? ctx : 0; g_atTarget = false; }
+void setHoldContext(uint8_t ctx) { g_holdCtx = ctx < SPEEDCTL_HOLD_CTX_N ? ctx : 0; g_atTarget = false; }
 float duty()      { return g_run ? g_out : (g_brk ? g_duty : (g_crawl ? g_crawlDuty * g_crawlDir : 0.0f)); }
 bool  running()   { return g_run; }
 bool  slowingDown() { return (g_run && g_coasting) || g_stopping; }

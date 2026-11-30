@@ -5,3 +5,10 @@
 // WPA2 needs at least 8 characters; with fewer the access point stays OPEN, and
 // anyone in range can drive the motor (webui.cpp checks sizeof > 8).
 constexpr char WEBUI_PASSWORD[] = "changeme";
+
+// Home WLAN (net.h, 2026-11-30). Empty SSID = home mode not available, the stand stays autark.
+constexpr char HOME_SSID[]     = "";
+constexpr char HOME_PASSWORD[] = "";
+// Shared secret for the upload to vmrr.de (upload.h); the server keeps the same string in
+// /etc/vmrr-api.token. Empty = no upload.
+constexpr char UPLOAD_TOKEN[]  = "";

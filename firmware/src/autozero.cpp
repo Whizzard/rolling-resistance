@@ -127,7 +127,7 @@ void service() {
       }
       g_sumLast = sum; g_nLast = n;
       if (now > g_revMs) {
-        g_vLast = DRUM_CIRCUMFERENCE_M * (r - (prevRev)) / ((now - g_revMs) / 1000.0f) * 3.6f;
+        g_vLast = DRUM_CIRCUMFERENCE_M * (r - (prevRev)) / ((now - g_revMs) / 1000.0f) * MS_TO_KMH;
         g_tLast = (now + g_revMs) / 2;                       // middle of that revolution
         if (isnan(g_vFirst)) { g_vFirst = g_vLast; g_tFirst = g_tLast; }
       }
@@ -135,7 +135,7 @@ void service() {
       if (r - g_rev0 < AZ_SPIN_REVS) return;
       // Speed check (2026-11-28): the drum's inertia goes straight into the cell, 0.05 km/h
       // over the window are about 0.012 Nm with DRUM_INERTIA_KGM2. Drifted: settle and read again.
-      if (fabsf(g_vLast - g_vFirst) > 0.3f) {   // test build: the inertia is corrected below
+      if (fabsf(g_vLast - g_vFirst) > AZ_SPIN_DRIFT_KMH) {   // 0.3 in the test build until 2026-11-30
         Serial.printf("# Auto zero: speed drifted %.3f km/h during the reading, again\n", g_vLast - g_vFirst);
         torque::sampleStop(); g_sampling = false;
         speedctl::crawlFreeze(false); g_steadySince = 0; g_st = SPINUP;
@@ -144,7 +144,7 @@ void service() {
       // Inertia: the motor torque (= what the cell sees) includes J dω/dt. Subtract it.
       {
         const float dtS = (g_tLast - g_tFirst) / 1000.0f;
-        const float alpha = dtS > 0.2f ? (g_vLast - g_vFirst) / 3.6f / DRUM_RADIUS_M / dtS : 0.0f;   // rad/s² in crawl direction
+        const float alpha = dtS > AZ_MIN_WINDOW_S ? (g_vLast - g_vFirst) * KMH_TO_MS / DRUM_RADIUS_M / dtS : 0.0f;   // rad/s² in crawl direction
         const float npc = settings::loadcellNPerCount();
         g_inertia[g_k] = npc > 0 ? dirOf(g_k) * CELL_INERTIA_KGM2 * alpha / TORQUE_ARM_M / npc : 0.0f;   // counts
       }

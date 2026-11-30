@@ -12,6 +12,7 @@
 #include <cstring>
 #include <string>
 
+#include "../config.h"
 #include "loss.h"
 #include "pdfw.h"
 #include "qrcodegen.h"
@@ -24,7 +25,8 @@ struct Pt { uint8_t kind, plateau; float v, vSd, m, mInert, sd, ripple, bar, tTi
 // v is the mean of the readings, vNom the set speed (labels).
 // uIdleRel, uSyncRel, uInertRel: those parts of u relative to Crr (NAN = not known, the host tool
 // has no sync residual).
-struct Pl { float v, vNom, m, sd, froll, cRaw, cCorr, u, uA, uIdleRel, uSyncRel, uInertRel; uint8_t n, all, dof; };
+struct Pl { float v, vNom, m, sd, froll, cRaw, cCorr, u, uA, uIdleRel, uSyncRel, uInertRel; uint8_t n, all, dof;
+            float kDrift = NAN, nuEff = NAN; };   // drift factor (calc/drift.h), Welch-Satterthwaite nu (2026-11-30)
 struct Warm { uint8_t min; float m, p, crr, bar, tTire; };
 
 constexpr int MAX_PL = 8, MAX_PT = 96, MAX_WARM = 32, MAX_WARN = 8;
@@ -44,6 +46,7 @@ struct Data {
   bool haveBase = false, wheelUsed = false, jMeasured = false;
   float tareSigmaN = NAN, tarePpN = NAN, zeroEndN = NAN, zeroLimitN = NAN, driftLimitN = NAN;
   float uncK = NAN, uncArm = NAN, uncN = NAN, uncP = NAN, uncBearing = NAN, uncWheel = NAN;
+  float uncRemount = NAN, uncDriftFrac = NAN;   // review 2026-11-30
   uint8_t warmSettledMin = 0, warmStableMin = 0; float warmStableNm = NAN;
   Pl pl[MAX_PL]; uint8_t plN = 0;
   Pt pt[MAX_PT]; uint8_t ptN = 0;
@@ -53,10 +56,10 @@ struct Data {
 
 // ---------------------------------------------------------------- derived values
 inline float lossAt(const Data& d, float kmh) {
-  const float w = kmh / 3.6f / d.rDrum;
+  const float w = kmh * KMH_TO_MS / d.rDrum;
   return calc::lossNm(w, d.rDrum, d.a0, d.b0, d.haveBase, d.a1, d.b1, d.wheelUsed, d.uWheel);
 }
-inline float powerW(float frollN, float kmh) { return frollN * kmh / 3.6f; }
+inline float powerW(float frollN, float kmh) { return frollN * kmh * KMH_TO_MS; }
 // Relative u of the power: that of Crr without the wheel-load term (P does not divide by N).
 inline float uPowerRel(const Pl& p, const Data& d) {
   const float r = p.u / p.cCorr;
@@ -85,7 +88,7 @@ inline Mean meanOf(const Data& d, uint8_t kind, int plateau) {
 inline float crrOf(const Data& d, float kmh, float m) { return (m - lossAt(d, kmh)) / d.rDrum / d.loadN; }
 inline int refIndex(const Data& d) {
   int best = -1;
-  for (int i = 0; i < d.plN; i++) if (std::fabs(d.pl[i].vNom - d.refKmh) < 1.5f) best = i;
+  for (int i = 0; i < d.plN; i++) if (std::fabs(d.pl[i].vNom - d.refKmh) < RUN_REF_MATCH_KMH) best = i;
   return best;
 }
 // Largest idle-loss drift between pre- and post-run, on F_roll (N); the criterion without a post-run.
@@ -297,11 +300,12 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     c.text(x2 + 98, hy + 24, ("± " + f(ref->u, 5) + "  (k = 1)").c_str(), 8.5f, false, INK);
     c.text(x2 + 98, hy + 13, ("± " + f(2 * ref->u, 5) + "  (k = 2)").c_str(), 8.5f, false, MUT);
   }
-  // Temperature, prominent (builder 2026-11-28): the tire's after the warm-up, the air's below.
+  // Temperature, prominent (builder 2026-11-28). The AirSpy sits on the valve outside the tire, so
+  // it reads about the air temperature, not the tread's (builder 2026-11-30).
   { const float x3 = kML + 358;
-    c.text(x3, hy + hh - 15, "TIRE TEMPERATURE", 6.4f, true, MUT);
+    c.text(x3, hy + hh - 15, "AIR TEMPERATURE", 6.4f, true, MUT);
     c.text(x3, hy + 14, (f(d.tTireWarm, 1) + " °C").c_str(), 24, true, INK);
-    c.text(x3, hy + 4, ("after warm-up · air " + f(d.tAirStart, 1) + " °C").c_str(), 6.4f, false, MUT); }
+    c.text(x3, hy + 4, ("AirSpy on the valve, after warm-up · start " + f(d.tAirStart, 1) + " °C").c_str(), 6.4f, false, MUT); }
   if (d.url[0]) {
     qr(c, d.url, kMR - hh + 2, hy + 2, hh - 4);
   }
@@ -330,7 +334,7 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
   for (uint8_t kind : {ANCHOR_PRE, ANCHOR_POST}) {
     const Mean a = meanOf(d, kind, -1);
     if (!a.n) continue;
-    const float cr = crrOf(d, a.v, a.m), P = cr * d.loadN * a.v / 3.6f;
+    const float cr = crrOf(d, a.v, a.m), P = cr * d.loadN * a.v * KMH_TO_MS;
     const float off = kind == ANCHOR_PRE ? -1.4f : 1.4f;
     mp[nm] = {a.v + off, P, NAN, true}; mc[nm] = {a.v + off, cr, NAN, true}; allP[nm] = P; allC[nm] = cr; nm++;
   }
@@ -374,13 +378,13 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     for (int i = 0; i < n; i++) {
       std::string* r = &cells[nr++ * 6];
       r[0] = rows[i].name; r[1] = f(rows[i].m.v, 2); r[2] = std::to_string(rows[i].m.n);
-      r[3] = f(rows[i].crr * d.loadN * rows[i].m.v / 3.6f, 2); r[4] = f(rows[i].crr, 5); r[5] = fs((rows[i].crr / mean - 1) * 100, 2);
+      r[3] = f(rows[i].crr * d.loadN * rows[i].m.v * KMH_TO_MS, 2); r[4] = f(rows[i].crr, 5); r[5] = fs((rows[i].crr / mean - 1) * 100, 2);
       cs[nc++] = rows[i].crr;
     }
     float sd = NAN;
     if (nc > 1) { float s = 0; for (int i = 0; i < nc; i++) s += (cs[i] - mean) * (cs[i] - mean); sd = std::sqrt(s / (nc - 1)); }
-    { std::string* r = &cells[nr++ * 6]; r[0] = "mean"; r[1] = ""; r[2] = ""; r[3] = f(mean * d.loadN * d.refKmh / 3.6f, 2); r[4] = f(mean, 5); r[5] = ""; }
-    { std::string* r = &cells[nr++ * 6]; r[0] = "σ between passes"; r[1] = ""; r[2] = ""; r[3] = f(sd * d.loadN * d.refKmh / 3.6f, 2); r[4] = f(sd, 5); r[5] = f(sd / mean * 100, 2); }
+    { std::string* r = &cells[nr++ * 6]; r[0] = "mean"; r[1] = ""; r[2] = ""; r[3] = f(mean * d.loadN * d.refKmh * KMH_TO_MS, 2); r[4] = f(mean, 5); r[5] = ""; }
+    { std::string* r = &cells[nr++ * 6]; r[0] = "σ between passes"; r[1] = ""; r[2] = ""; r[3] = f(sd * d.loadN * d.refKmh * KMH_TO_MS, 2); r[4] = f(sd, 5); r[5] = f(sd / mean * 100, 2); }
     yb = table(c, kML, yb, cw, cols, W, 6, cells, nr, "lrrrrr");
     char s[120]; snprintf(s, sizeof(s), "Crr from the same loss models as the plateaus. σ between passes %s %%.", f(sd / mean * 100, 2).c_str());
     c.text(kML, yb - 10, s, 6.8f, false, MUT); }
@@ -425,7 +429,7 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     h2(c, kML, y, t);
     const float mR = ref->froll * d.rDrum;
     struct B { const char* name; float v; bool crrOnly; };
-    B b[10]; int n = 0;
+    B b[12]; int n = 0;
     if (d.wheelUsed) b[n++] = {d.jMeasured ? "Wheel losses (J_wheel measured)" : "Wheel losses (J_wheel estimated)", d.uncWheel, false};
     b[n++] = {"Tire pressure", d.uncP, false};
     b[n++] = {"Drum bearing, load share", d.uncBearing, false};
@@ -436,6 +440,8 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     b[n++] = {"Cell arm", d.uncArm, false};
     b[n++] = {"Inertia correction (J drum)", ref->uInertRel, false};
     b[n++] = {"Sync residual of the averaging", ref->uSyncRel, false};
+    b[n++] = {"Remounting the wheel", d.uncRemount, false};
+    b[n++] = {"Drift normalisation", std::isnan(ref->kDrift) || std::isnan(d.uncDriftFrac) ? NAN : d.uncDriftFrac * std::fabs(ref->kDrift - 1.0f), false};
     float sum = 0; for (int i = 0; i < n; i++) if (!std::isnan(b[i].v)) sum += b[i].v * b[i].v;
     const float tot = std::sqrt(sum);   // the same terms as run.cpp plateauStat()
     float vmax = 0; for (int i = 0; i < n; i++) if (!std::isnan(b[i].v)) vmax = std::fmax(vmax, b[i].v);
@@ -452,7 +458,7 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     c.strokeColor(INK); c.lineWidth(0.8f); c.line(kML, yy + 8, kMR, yy + 8);
     c.text(kML, yy - 3, "Combined (root sum of squares)", 7.8f, true, INK);
     c.text(kML + 150, yy - 3, ("Crr " + f(tot * 100, 2) + " %  ·  P " + f(uPowerRel(*ref, d) * 100, 2) + " %").c_str(), 7.8f, true, INK);
-    c.text(kMR, yy - 3, "spread between passes not included", 7.2f, false, MUT, 'r');
+    c.text(kMR, yy - 3, "not included: drum surface, calibration above 9.8 N", 7.2f, false, MUT, 'r');
     if (d.wheelUsed && !d.jMeasured) {
       const float alt = std::sqrt(std::fmax(0.0f, tot * tot - d.uncWheel * d.uncWheel + 0.0052f * 0.0052f));
       char s[160]; snprintf(s, sizeof(s), "With J_wheel measured (bifilar, 0.52 %%) the combined Crr uncertainty would be %s %%.", f(alt * 100, 2).c_str());
@@ -485,7 +491,7 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     std::string cells[MAX_PL * 9]; int nr = 0;
     for (int k = 0; k < d.plN; k++) {
       const Mean a = meanOf(d, PRE, k), b = meanOf(d, POST, k); if (!a.n && !b.n) continue;
-      const float w = d.pl[k].v / 3.6f / d.rDrum, dm = a.n && b.n ? b.m - a.m : NAN;
+      const float w = d.pl[k].v * KMH_TO_MS / d.rDrum, dm = a.n && b.n ? b.m - a.m : NAN;
       std::string* r = &cells[nr++ * 9];
       r[0] = f(a.n ? a.v : b.v, 1); r[1] = a.n ? f(a.m, 4) : "—"; r[2] = a.n ? f(a.m * w, 2) : "—";
       r[3] = b.n ? f(b.m, 4) : "—"; r[4] = b.n ? f(b.m * w, 2) : "—";

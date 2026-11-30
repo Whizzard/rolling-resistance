@@ -73,7 +73,7 @@ bool busInit() {
   bus.sclk_io_num = PIN_SD_SCK;
   bus.quadwp_io_num = -1;
   bus.quadhd_io_num = -1;
-  bus.max_transfer_sz = 4096;
+  bus.max_transfer_sz = SD_SPI_MAX_TRANSFER;
   const esp_err_t e = spi_bus_initialize(SD_HOST, &bus, SPI_DMA_CH_AUTO);
   if (e != ESP_OK) { Serial.print("# SD: SPI bus not free, "); Serial.println(esp_err_to_name(e)); }
   return e == ESP_OK;
@@ -89,8 +89,8 @@ esp_err_t sdMount(bool format) {
   slot.host_id = SD_HOST;
   esp_vfs_fat_sdmmc_mount_config_t mc = {};
   mc.format_if_mount_failed = format;
-  mc.max_files = 4;
-  mc.allocation_unit_size = 16 * 1024;
+  mc.max_files = SD_MAX_FILES;
+  mc.allocation_unit_size = SD_ALLOC_UNIT_BYTES;
   return esp_vfs_fat_sdspi_mount(SD_MOUNT, &host, &slot, &mc, &g_card);
 }
 
@@ -197,7 +197,7 @@ DRESULT fmtWrite(BYTE, const BYTE* b, uint32_t s, unsigned n) {
   g_fmtWritten += n;
   const uint32_t pct = static_cast<uint32_t>(100ULL * g_fmtWritten / g_fmtExpect);
   g_fmtPct = pct > 99 ? 99 : pct;
-  if (millis() - g_fmtLastPrint >= 2000) {
+  if (millis() - g_fmtLastPrint >= SD_FMT_PRINT_MS) {
     g_fmtLastPrint = millis();
     Serial.printf("# SD: formatting %u %%, %lu MB written, %lu s\n", (unsigned)g_fmtPct,
                   (unsigned long)(g_fmtWritten / 2048), (unsigned long)((millis() - g_fmtT0) / 1000));
@@ -249,15 +249,15 @@ void sdFormat() {
       sdSetClock(card);
       g_card = card;   // the counting driver works on g_card
       const uint64_t sectors = static_cast<uint64_t>(card->csd.capacity);
-      const uint32_t auSec = 16 * 1024 / 512;
+      const uint32_t auSec = SD_ALLOC_UNIT_BYTES / 512;
       const uint32_t fatSec = static_cast<uint32_t>((sectors / auSec * 4 + 511) / 512);
       g_fmtExpect = fatSec + auSec + 64;   // ONE FAT: f_mkfs writes 1 (measured 2026-11-26, 64 GB: 14 MB)
       g_fmtWritten = 0; g_fmtPct = 0; g_fmtT0 = g_fmtLastPrint = millis();
-      Serial.printf("# SD: %llu MB card, clusters 16 kB, about %lu MB of FAT tables to write\n",
-                    (unsigned long long)(sectors / 2048), (unsigned long)(g_fmtExpect / 2048));
+      Serial.printf("# SD: %llu MB card, clusters %lu kB, about %lu MB of FAT tables to write\n",
+                    (unsigned long long)(sectors / 2048), (unsigned long)(SD_ALLOC_UNIT_BYTES / 1024), (unsigned long)(g_fmtExpect / 2048));
       ff_diskio_register(pdrv, &FMT_IO);
       char drv[3] = {static_cast<char>('0' + pdrv), ':', 0};
-      fr = f_mkfs(drv, FM_ANY, 16 * 1024, work, workLen);
+      fr = f_mkfs(drv, FM_ANY, SD_ALLOC_UNIT_BYTES, work, workLen);
       ff_diskio_unregister(pdrv);
       g_fmtSecs = (millis() - g_fmtT0) / 1000;
       Serial.printf("# SD: f_mkfs %s after %lu s, %lu MB written\n", fr == FR_OK ? "done" : "FAILED",
@@ -279,7 +279,7 @@ void sdFormat() {
 // ------------------------------------------------------------------ Flash
 // The label "spiffs" is the one from the partition table (default_16MB.csv).
 bool flashMount() {
-  if (!LittleFS.begin(false, "/littlefs", 6, "spiffs")) return false;
+  if (!LittleFS.begin(false, "/littlefs", FLASH_MAX_FILES, "spiffs")) return false;
   if (!LittleFS.exists(ROOT_DIR)) LittleFS.mkdir(ROOT_DIR);
   return true;
 }
@@ -332,7 +332,7 @@ void task(void*) {
       sdStats();
       flashStats();
     }
-    vTaskDelay(pdMS_TO_TICKS(20));
+    vTaskDelay(pdMS_TO_TICKS(STORAGE_PERIOD_MS));
   }
 }
 
@@ -357,7 +357,7 @@ void begin() {
   g_busOk = busInit();
   if (g_busOk) sdCheck();
   rawlog::begin();
-  xTaskCreatePinnedToCore(task, "storage", 8192, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(task, "storage", STORAGE_STACK, nullptr, 1, nullptr, 0);
 }
 
 Info info(Media m) { return getInfo(m); }

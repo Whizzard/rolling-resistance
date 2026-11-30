@@ -1,0 +1,12 @@
+# /etc/systemd/system/vmrr-api.service on machineum.com (tools/vmrr_api/deploy.sh, 2026-11-30)
+[Unit]
+Description=vmrr.de upload API (rolling-resistance tools/vmrr_api)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/vmrr/tools/vmrr_api/vmrr_api.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

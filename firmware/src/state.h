@@ -64,13 +64,13 @@ void endHold();                // HOLD -> IDLE, the drive stays as it is
 // if the wheel turns slower than it would via the drum, it is lifted. Then the wheel
 // spin-down (wheel::spindownBegin) AND the idle-loss run over all plateaus begin --
 // the drum is in exactly the state that run needs. Both models are stored at the
-// end. wizardStep() for the user interface: 0 off, 1 spin-up, 2 lift wheel,
-// 3 spin-down and idle loss running, 4 done.
+// end. wizardStep() for the user interface (JSON "wiz", mirrored as WIZ in index.html), WizStep.
 // With callbacks (guided measurement run, run.cpp step 6): the idle-loss points go
 // to onPoint, the end to onDone, and the drum then stays in HOLD instead of coasting
 // down -- the caller brakes. Without callbacks as before (Setup).
 // kmh/n: the plateaus of the guided run (its speed choice); null = all Setup speeds.
 void startWizard(PointFn onPoint = nullptr, SeqDoneFn onDone = nullptr, const float* kmh = nullptr, uint8_t n = 0);
+enum WizStep : uint8_t { WS_OFF = 0, WS_SPINUP = 1, WS_LIFT = 2, WS_COAST = 3, WS_DONE = 4, WS_ABORTED = 9 };   // 3: spin-down and idle loss running
 uint8_t wizardStep();
 void wizardAck();      // acknowledge step 4
 

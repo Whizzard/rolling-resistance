@@ -109,7 +109,7 @@ baseline drift above limit, W09 without wheel model (no longer possible since 20
 the stored factor kept, W11 warm-up cut short, W12 baseline not fittable, W13 zero
 depends on angle, W14 zero drifted during the run, W16 end stop outside 100 to 140 % FS,
 W17 end-stop check skipped, W18 calibration factor adopted from the check weight, W20 zeroing skipped, existing zero point taken (since 2026-11-25), W19 wheel
-model not fittable from the spin-down in step 6 (too few revolutions; since 2026-11-25); W21 zero shifted after the end-stop press, W22 check weight changed by the end-stop press (both since 2026-11-26); W23 step stopped by STOP or a FAULT (step and reason; the run stays, Repeat/Back/Cancel, since 2026-11-29), W24 system check acknowledged with red (only drum Hall, wheel Hall, AirSpy can be; since 2026-11-29). W06 is written only by Cancel run since 2026-11-29.
+model not fittable from the spin-down in step 6 (too few revolutions; since 2026-11-25); W21 zero shifted after the end-stop press, W22 check weight changed by the end-stop press (both since 2026-11-26); W23 step stopped by STOP or a FAULT (step and reason; the run stays, Repeat/Back/Cancel, since 2026-11-29), W24 system check acknowledged with red (only drum Hall, wheel Hall, AirSpy can be; since 2026-11-29). W25 cell torque and motor current disagree, load arm on its stop? (`ARM_*`, since 2026-11-29; points outside the band invalid). W26 firmware not committed ("-dirty" build), the source of the run cannot be recovered (since 2026-11-30). W06 is written only by Cancel run since 2026-11-29.
 
 **R11 Evaluation from the run record.** Done. `analysis/crr.py` reads the run record
 (column `kind`) and the legacy CSV, calculates like the ESP; a synthetic data set hits
@@ -340,3 +340,26 @@ drum-specific; the curvature correction √(1 + r_tire/r_drum) ≈ 1.32 for 28-6
 
 Before item 8 the stand measures reproducibly within a session; the absolute number has
 too many open items to interpret a comparison with the database.
+
+## 8 Review of vmrr.de, 2026-11-30
+
+As of 2026-11-30. A review of the published data in the style of a scientific peer review
+(traceability, validity, transparency), on all 14 runs online at the time, their protocol.md,
+revision.md and files, and the site's own parser (`hosts/sites/vmrr.de/runs.js`). Findings and
+what was done:
+
+| # | Finding | Done |
+|---|---|---|
+| P1 | The start-page chart drew invalid runs (W08: 2034, 1157, 1724) like valid ones and averaged them into the lines; no error bars. The logbook's drum comparison and the FAQ example used invalid runs. | Chart: aborted and invalid runs left out, bars with u (k = 1). Logbook and FAQ on valid runs. |
+| P2 | u(Crr) about 1.5 % left out remounting, the drift normalisation and said nothing about the calibration range and the drum surface; ν = 2 with k = 1 read as more than it is. | `UNC_REMOUNT_REL` (one pair, ν = 1), `UNC_DRIFT_FRAC`, ν_eff after Welch-Satterthwaite in protocol, revision and PDF; the protocol names what is not included. u is now about 2 %. |
+| P3 | Runs evaluated differently: drift normalisation only in 1157, the calculated drum inertia before 2026-11-29, idle loss by model or (via R2) at one speed, the stand's PDF without normalisation. | `tools/report_pdf --uniform` (R3): every run with the constants of config.h as of now; the firmware's PDF shows the normalised values too. |
+| P4 | 10 of 14 runs with "-dirty" firmware; drum-0.2 runs, revisions and tools not on GitHub; revisions without tool version. | W26 for uncommitted firmware; the tool's commit in every revision.md; everything committed and pushed. |
+| P5 | One wheel load (49.8 kg, entered) for every wheel, sliding-weight position not recorded. | Open: [06-open-questions](06-open-questions.md) E4. |
+| P6 | "Tire temperature" is the AirSpy on the valve, about the air temperature (builder), 1 K steps. | Called air temperature in protocol, PDF and on vmrr.de; [06-open-questions](06-open-questions.md) C10. |
+| P7 | Seven aborted runs not published, no publication rule. | All runs published (builder), aborted and invalid ones marked; rule in [05-test-procedure](05-test-procedure.md) B9. |
+| P8 | Calibration only up to 9.8 N, the cell sees 14 to 23 N. | Open: [06-open-questions](06-open-questions.md) C8. |
+| P9 | Protocol inconsistent: drum J 1.940 (calculated) under "Stand build", 1.820 (measured) under "Calibration state"; hub with 36 spokes on the MD25 wheel since 2026-11-28 21:11, the wheel has 32 (builder). | Stand build row shows the measured J; hub corrected in the revisions (`--hub`, `data/reports/<id>-hub.md`), for aborted runs in the note. The stand's parts list still needs the fix in Setup. |
+| P10 | No daily reference tire; rankings within u. | Open: [06-open-questions](06-open-questions.md) C2, C9. |
+
+Positive, kept: protocols online byte for byte as on the card, revisions beside them, raw
+data and ZIP per run, warnings and checks in every protocol, CC BY 4.0.

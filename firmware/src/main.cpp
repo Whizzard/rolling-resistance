@@ -47,6 +47,7 @@
 #include "run.h"
 #include "storage.h"
 #include "rawlog.h"
+#include "upload.h"
 
 namespace {
 
@@ -61,10 +62,10 @@ void setup() {
   // measurement point (logger::point and the angle bins are over 30 single prints) --
   // the controller counted as silent for 1 s, the control shut off. Hence: large buffer
   // and timeout 0. With a reader the buffer never fills, without one data is discarded.
-  Serial.setTxBufferSize(8192);
-  Serial.begin(115200);
+  Serial.setTxBufferSize(CONSOLE_TX_BUF_BYTES);
+  Serial.begin(CONSOLE_BAUD);
   Serial.setTxTimeoutMs(0);
-  delay(200);
+  delay(BOOT_SERIAL_WAIT_MS);
   Serial.println();
   Serial.println("# Bicycle tire test stand -- firmware");
 
@@ -83,6 +84,7 @@ void setup() {
   run::begin(live::forRun);
   webui::begin(console::handleCommand, statejson::build, run::json,
                WEBUI_HTML_GZ, WEBUI_HTML_GZ_LEN);
+  upload::begin();   // after webui: needs the network (net.h)
   vesc::begin();
 
   if (!settings::calibrated())

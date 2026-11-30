@@ -6,7 +6,6 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
-#include <ESPmDNS.h>
 #include <LittleFS.h>
 
 #include "calc/crc32.h"
@@ -15,6 +14,7 @@
 
 #include "storage.h"
 #include "rawlog.h"
+#include "net.h"
 
 #include "config.h"
 
@@ -72,7 +72,7 @@ void summary() {
   if (now - g_lastSummary < HTTP_SUMMARY_MS) return;
   g_lastSummary = now;
   if (!g_polls && !g_cmds && !g_other) return;
-  Serial.print("# HTTP 5 s: ");
+  Serial.printf("# HTTP %lu s: ", static_cast<unsigned long>(HTTP_SUMMARY_MS / 1000));
   Serial.print(g_polls);  Serial.print(" x /api/state, ");
   Serial.print(g_cmds);   Serial.print(" x /api/cmd, ");
   Serial.print(g_other);  Serial.print(" x other, clients ");
@@ -82,17 +82,7 @@ void summary() {
   g_polls = g_cmds = g_other = 0;
 }
 
-void onWiFiEvent(arduino_event_id_t ev, arduino_event_info_t info) {
-  if (ev == ARDUINO_EVENT_WIFI_AP_STACONNECTED) {
-    Serial.print("# WLAN: client connected, now ");
-    Serial.println(WiFi.softAPgetStationNum());
-  } else if (ev == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) {
-    Serial.print("# WLAN: client disconnected, now ");
-    Serial.println(WiFi.softAPgetStationNum());
-  } else if (ev == ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED) {
-    Serial.println("# WLAN: address assigned via DHCP");
-  }
-}
+// WLAN events: net.cpp.
 
 // Tiny page for the portal window. It tries to hand over to Safari and
 // loads the real UI afterwards if that does not work. No button: both
@@ -173,7 +163,9 @@ void handleState() {
   // the page would get broken JSON.
   // Since 2026-11-24 also: tire pressure, tire temperature, sensor name, speed source.
   // Since 2026-11-25 also: storage and raw data (about 200 bytes).
-  char buf[5632];   // 2026-11-26: + calibration procedure (up to about 900), + change timestamps of the settings (about 450 bytes), stand revision and commit (up to 350)
+  // static since 2026-11-30: on the stack it overflowed the web task (stack canary, reboot on
+  // every /api/state). Only this task builds it, one request at a time.
+  static char buf[7168];   // 2026-11-30: + network and upload (about 300), + UI constants (about 500); 2026-11-26: + calibration procedure (up to about 900), + change timestamps of the settings (about 450 bytes), stand revision and commit (up to 350)
   buf[0] = '\0';
   if (g_state) g_state(buf, sizeof(buf));
   if (buf[0] == '\0') snprintf(buf, sizeof(buf), "{}");
@@ -343,7 +335,7 @@ struct LineReader {
       if (lock) storage::unlockSd();
       if (!got) eof = true;
       have += got;
-      if (++blocks % 64 == 0) touch();   // a long pass must not look like a lost web link
+      if (++blocks % WEBUI_TOUCH_BLOCKS == 0) touch();   // a long pass must not look like a lost web link
     }
   }
 };
@@ -533,7 +525,7 @@ void handleFiles() {
       o += "{\"n\":"; appendJsonString(o, fn);
       o += ",\"dir\":" + String(x.isDirectory() ? 1 : 0) + ",\"s\":" + String(static_cast<unsigned long>(x.size()))
          + ",\"t\":" + String(static_cast<unsigned long>(x.getLastWrite())) + "}";
-      if (o.length() > 24000) break;   // a few hundred entries at most per answer
+      if (o.length() > WEBUI_LIST_JSON_MAX) break;   // a few hundred entries at most per answer
     }
   }
   if (m == storage::SD_CARD) storage::unlockSd();
@@ -552,7 +544,7 @@ void sendPlain(storage::Media m, const String& path, bool view) {
   if (!in || in.isDirectory()) { if (in) in.close(); g_server.send(404, "text/plain", "not found"); return; }
   // Small text for the viewer in one piece through the normal send() path (2026-11-26: a
   // 713 B info.md came out empty in the viewer on the iPad with the streamed variant).
-  if (view && size <= 16384) {
+  if (view && size <= TEXT_VIEW_MAX_BYTES) {
     String body;
     body.reserve(size + 1);
     if (sd) storage::lockSd();
@@ -683,10 +675,10 @@ void sendDirZip(fs::FS& f, const String& dirPath) {
   g_server.send(200, "application/zip", "");
   static ZipOut z;
   z = ZipOut();
-  static ZipEntry e[32];
+  static ZipEntry e[WEBUI_ZIP_MAX_FILES];
   size_t ne = 0;
   static uint8_t b[1024];
-  for (File x = dir.openNextFile(); x && ne < 32; x = dir.openNextFile()) {
+  for (File x = dir.openNextFile(); x && ne < WEBUI_ZIP_MAX_FILES; x = dir.openNextFile()) {
     if (x.isDirectory()) continue;
     String fn = String(x.name()); fn = fn.substring(fn.lastIndexOf('/') + 1);
     if (fn.startsWith(".")) continue;
@@ -766,6 +758,7 @@ void handleCmd() {
 // The network task: DNS, web server, summary. May block.
 void webTask(void*) {
   for (;;) {
+    net::service();
     g_dns.processNextRequest();
     g_server.handleClient();
     summary();
@@ -810,26 +803,10 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson,
   g_html    = htmlGz;
   g_htmlLen = htmlGzLen;
 
-  WiFi.persistent(false);
-  WiFi.onEvent(onWiFiEvent);
-  WiFi.mode(WIFI_AP);
-  WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0));
-  const char* pw = (sizeof(WEBUI_PASSWORD) > 8) ? WEBUI_PASSWORD : nullptr;  // <8 → open
-  const bool ok = WiFi.softAP(WEBUI_SSID, pw, WEBUI_CHANNEL, 0, WEBUI_MAX_CLIENTS);
-  Serial.print("# softAP(\""); Serial.print(WEBUI_SSID);
-  Serial.print("\", channel "); Serial.print(WEBUI_CHANNEL);
-  Serial.print(pw ? ", WPA2" : ", OPEN");
-  Serial.print(") = "); Serial.print(ok ? "ok" : "FAILED");
-  Serial.print("  IP "); Serial.print(WiFi.softAPIP());
-  Serial.print("  MAC "); Serial.println(WiFi.softAPmacAddress());
+  net::begin();   // access point or home WLAN (net.h), mDNS included
 
   g_dns.setErrorReplyCode(DNSReplyCode::NoError);
   g_dns.start(53, "*", AP_IP);            // every query to ourselves
-
-  if (MDNS.begin(WEBUI_HOSTNAME)) {
-    MDNS.addService("http", "tcp", WEBUI_PORT);
-    Serial.print("# mDNS: http://"); Serial.print(WEBUI_HOSTNAME); Serial.println(".local/");
-  }
 
   // "/" is decided at run time: in the portal window the hand-over attempt,
   // otherwise the UI right away. "/ui" is always the UI.
@@ -854,13 +831,13 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson,
   g_server.collectHeaders(collect, 2);
   g_server.onNotFound(handleNotFound);
   g_server.begin();
-  Serial.print("# Control panel: http://"); Serial.print(AP_IP);
+  Serial.print("# Control panel: http://"); Serial.print(net::ip());
   Serial.println("/  — no portal, network counts as fine immediately");
 
   // Network into its own task (webui.h). Core 0 is the WLAN core; the
   // main loop runs on core 1 and stays free of network waits.
-  g_cmdQueue = xQueueCreate(8, sizeof(CmdMsg));
-  const BaseType_t ok2 = xTaskCreatePinnedToCore(webTask, "webui", 12288, nullptr,
+  g_cmdQueue = xQueueCreate(WEBUI_CMD_QUEUE_N, sizeof(CmdMsg));
+  const BaseType_t ok2 = xTaskCreatePinnedToCore(webTask, "webui", WEBUI_STACK, nullptr,
                                                  1, &g_task, 0);
   Serial.print("# Web server task on core 0: ");
   Serial.println(ok2 == pdPASS ? "running" : "START FAILED");

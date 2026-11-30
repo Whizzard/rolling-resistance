@@ -9,12 +9,18 @@
    top-level files of /vmrr (wheels.md, calibration.md) always, every run directory whose
    files are missing locally or differ in size. data/sd/vmrr is a mirror of the card
    (raw streams included, versioned since 2026-11-29).
-2. PDF: data/reports/<id>.pdf for every completed run (protocol.md with a result table;
-   aborted runs are skipped), made by tools/report_pdf (the stand no longer writes it,
-   docs/10-firmware.md §12). Remade when the protocol is newer than the PDF.
+2. PDF: data/reports/<id>.pdf and <id>-revision.md for every completed run (protocol.md with
+   a result table), made by tools/report_pdf --uniform (R3 since 2026-11-30: every run evaluated
+   the same way with the constants of config.h as they are now; the stand's files stay
+   untouched). Remade when the protocol or the tool is newer than the PDF.
    Run evaluated with the ESTIMATED J_wheel and the same wheel (tire, tube, rim, hub) now has a
-   measured J in the Wheels section of wheels.md: re-evaluated with --j-wheel, the result goes
-   to data/reports/<id>-revision.md (calc/wheelmodel.h; the stand's files stay untouched).
+   measured J in the Wheels section of wheels.md: --j-wheel as well (calc/wheelmodel.h).
+   A wrong hub entry on the stand: data/reports/<id>-hub.md (one line, the hub as the protocol
+   writes it) goes in with --hub.
+   Aborted runs (no result) get no PDF but are published too (builder 2026-11-30), vmrr.de
+   marks them.
+   A builder's note after the run (data/reports/<id>-note.md, one line, e.g. a tire not seated
+   cleanly) goes in as the first warning (N1) and to vmrr.de as note.md.
 3. Publish: tools/publish_run.sh for every run whose PDF, revision, protocol or raw files changed since
    the last publish (state in data/reports/published.json).
 
@@ -31,6 +37,12 @@ import sys
 import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def cfg(name):
+    """A constant from firmware/src/config.h (no copies of its numbers here)."""
+    src = open(os.path.join(ROOT, "firmware", "src", "config.h"), encoding="utf-8").read()
+    return float(re.search(r"\b" + name + r"\s*=\s*([0-9.]+)", src).group(1))
 SD = os.path.join(ROOT, "data", "sd")
 RUNS = os.path.join(SD, "vmrr")
 REPORTS = os.path.join(ROOT, "data", "reports")
@@ -137,21 +149,30 @@ def pdfs(dry):
         if not os.path.exists(p):
             continue
         proto = open(p, encoding="utf-8").read()
-        if not completed(proto):
-            print(f"  {d}: no result (aborted), skipped")
-            continue
         rid = run_id(d, proto)
+        if not completed(proto):
+            print(f"  {rid}: no result (aborted), published without PDF")
+            done.append((d, rid))
+            continue
         pdf = os.path.join(REPORTS, rid + ".pdf")
         rev = os.path.join(REPORTS, rid + "-revision.md")
-        args = [TOOL, os.path.join(RUNS, d), "--id", rid, "--out", pdf]
+        args = [TOOL, os.path.join(RUNS, d), "--uniform", "--id", rid, "--out", pdf, "--revision", rev]
         estimated = "J ESTIMATED" in proto or "J_wheel estimated" in proto
         j = js.get(wheel_parts(proto))
         if estimated and j:
-            args += ["--j-wheel", f"{j:.4f}", "--revision", rev]
+            args += ["--j-wheel", f"{j:.4f}"]
+        hub = os.path.join(REPORTS, rid + "-hub.md")   # corrected hub entry, one line
+        if os.path.exists(hub):
+            args += ["--hub", open(hub).read().strip()]
+        note = os.path.join(REPORTS, rid + "-note.md")   # builder's note after the run, one line
+        if os.path.exists(note):
+            args += ["--note", open(note).read().strip()]
         newest = max(os.path.getmtime(p), os.path.getmtime(os.path.join(RUNS, "wheels.md")) if estimated and j else 0,
-                     os.path.getmtime(TOOL) if os.path.exists(TOOL) else 0)
+                     os.path.getmtime(TOOL) if os.path.exists(TOOL) else 0,
+                     os.path.getmtime(note) if os.path.exists(note) else 0,
+                     os.path.getmtime(hub) if os.path.exists(hub) else 0)
         if not os.path.exists(pdf) or os.path.getmtime(pdf) < newest:
-            print(f"  {rid}" + (f": J_wheel {j:.4f} measured, revision" if estimated and j else ""))
+            print(f"  {rid}: R3" + (f", J_wheel {j:.4f} measured" if estimated and j else ""))
             sh(args, dry, capture=True)
         done.append((d, rid))
     return done
@@ -171,7 +192,7 @@ def publish(runs, dry):
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     for d, rid in runs:
         files = [os.path.join(RUNS, d, f) for f in ("protocol.md", "points.csv")] + \
-                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md")] + \
+                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md")] + \
                 sorted(os.path.join(RUNS, d, f) for f in os.listdir(os.path.join(RUNS, d)) if f.startswith("raw_"))
         h = digest(files)
         if state.get(rid) == h:

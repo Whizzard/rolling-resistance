@@ -22,4 +22,19 @@ inline float lossNm(float omegaDrum, float rDrum,
   return m;
 }
 
+// Idle loss from a pre-run at ONE speed (2026-11-29): the A0/B0 fit needs two speeds; a run with
+// one plateau only has one. Then the mean of the valid points is the idle loss at that speed
+// (A0 = mean, B0 = 0) -- valid only there, which is all the run measures. false if the points
+// span more than tolKmh or none is valid. v, m: km/h and Nm; NAN entries are skipped.
+inline bool idleOneSpeed(const float* v, const float* m, int n, float tolKmh, float& a0, float& kmh) {
+  double s = 0, sv = 0; int c = 0; float lo = 1e9f, hi = -1e9f;
+  for (int i = 0; i < n; i++) {
+    if (std::isnan(v[i]) || std::isnan(m[i])) continue;
+    s += m[i]; sv += v[i]; c++; if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i];
+  }
+  if (!c || hi - lo > tolKmh) return false;
+  a0 = static_cast<float>(s / c); kmh = static_cast<float>(sv / c);
+  return true;
+}
+
 }  // namespace calc

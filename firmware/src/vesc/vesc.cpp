@@ -250,7 +250,7 @@ void raw(const uint8_t* payload, size_t len) {
   sendPayload(payload, len);
 }
 
-bool connected() { return g_val.seen && (millis() - g_lastValueMs) < 1000; }
+bool connected() { return g_val.seen && (millis() - g_lastValueMs) < VESC_DATA_TIMEOUT_MS; }
 
 void setErpm(int32_t erpm) {
   if (erpm >  VESC_ERPM_MAX) erpm =  VESC_ERPM_MAX;

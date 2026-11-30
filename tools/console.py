@@ -51,6 +51,12 @@ except ImportError:
     sys.exit("pyserial missing — use ~/.platformio/penv/bin/python")
 
 
+def _cfg(name):
+    """A number from firmware/src/config.h (constexpr NAME = 123), so the tool carries no copy."""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "firmware", "src", "config.h")).read()
+    return float(re.search(r"\b" + name + r"\s*=\s*([0-9.]+)", src).group(1))
+
+
 def hs_decode(buf, W=10, L=5):   # W, L as in firmware/lib/heatshrink/src/heatshrink_config.h
     """heatshrink decoder (LZSS, MSB-first bit stream): tag 1 = literal byte,
     tag 0 = back-reference of W bits offset-1 and L bits length-1. Trailing pad bits end it."""
@@ -104,7 +110,7 @@ def main():
     a = ap.parse_args()
 
     port = find_port(a.port)
-    s = serial.Serial(port, 115200, timeout=0.1)
+    s = serial.Serial(port, int(_cfg("CONSOLE_BAUD")), timeout=0.1)
     t0 = time.time()
     logf = open(a.log, 'a') if a.log else None
 
@@ -223,14 +229,14 @@ def main():
                 try:
                     if zmode[0]:
                         try:
-                            lines, eline = request("Gz%s %d 32768" % (path, off))
+                            lines, eline = request("Gz%s %d %d" % (path, off, _cfg("GET_ZCHUNK_MAX")))
                         except RuntimeError as e:
                             if "below /vmrr" not in str(e):
                                 raise
                             zmode[0] = False   # firmware without Gz: the path came out as "z/vmrr..."
                             out("# firmware without compression, plain transfer")
                     if not zmode[0]:
-                        lines, eline = request("G%s %d 16384" % (path, off))
+                        lines, eline = request("G%s %d %d" % (path, off, _cfg("GET_CHUNK_MAX")))
                 except RuntimeError as e:
                     if attempt == 4:
                         raise
@@ -290,7 +296,7 @@ def main():
         out(">>> " + b)
         mj = re.match(r'^j(\d+(?:\.\d+)?)?$', b)
         if mj:
-            tail = max(tail, float(mj.group(1) or 5) + 0.5)
+            tail = max(tail, float(mj.group(1) or _cfg("CONSOLE_LIVE_DEFAULT_S")) + 0.5)
         read_for(0.3)
     read_for(tail)
 

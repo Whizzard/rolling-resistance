@@ -40,7 +40,7 @@ void sampleCell() {
   const long v = torque::lastRaw();
   g_sum += v; g_num++; if (v < g_lo) g_lo = v; if (v > g_hi) g_hi = v;
 }
-bool still() { const float k = revsrc::kmh(); return !isnan(k) && k < 0.5f; }
+bool still() { const float k = revsrc::kmh(); return !isnan(k) && k < STILL_STRICT_KMH; }
 
 }  // namespace
 

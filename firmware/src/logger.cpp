@@ -13,7 +13,7 @@ void printFloat(float v, uint8_t decimals) {
 
 }  // namespace
 
-void begin() { Serial.begin(115200); }
+void begin() { Serial.begin(CONSOLE_BAUD); }
 
 void header() {
   Serial.println();

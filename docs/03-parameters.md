@@ -5,6 +5,13 @@ Mirrors `firmware/src/config.h` 1:1. Every change here **and** there.
 Origin: `meas` = measured · `calc` = calculated · `DS` = datasheet · `est` = estimated ·
 `TBD` = to be determined.
 
+## 0 Physics and units
+
+| Symbol | Constant | Value | Unit | Origin | Determination |
+|---|---|---|---|---|---|
+| g | `GRAVITY_MS2` | 9.80665 | m/s² | spec | Standard gravity (CGPM 1901). The only place it is written (2026-11-30); before, 14 copies in code and UI. |
+| π | `PI_F` | 3.14159265358979 | – | spec | π as float, because `config.h` is Arduino-free since 2026-11-30 (host tests, `tools/report_pdf` and `calc/` include it) and Arduino's `PI` is not available there. |
+
 ## 1 Geometry
 
 | Symbol | Constant | Value | Unit | Origin | Determination |
@@ -27,6 +34,8 @@ Origin: `meas` = measured · `calc` = calculated · `DS` = datasheet · `est` = 
 | `LOADCELL_TYPE` | "5 kg (nameplate not read)" | – | stated | Load-cell type for the protocol's "Stand build" section. Nameplate still to be read. |
 | `LOADCELL_AMP` | "HX711, SparkFun SEN-13879, RATE trace cut 2026-11-26" | – | stated | Amplifier board as fitted, for the protocol; [04-hardware](04-hardware.md) §5.5. |
 | `STAND_REV_LEN` | 160 | characters | spec | Longest stand revision text (Setup → Stand, console `B`). |
+| `PROFILE_NAME_MAX_LEN` | 40 | characters | spec | Longest part name of a profile; longer is cut (display, run header). |
+| `PROFILE_MD_MAX` | 32768 | B | spec | Largest `/vmrr/wheels.md` that is read. |
 | — | `LOADCELL_N_PER_COUNT` | **0.00002668** | N/count | **meas** | **Calibrated 2026-11-23** with the lever calibration (dropped 2026-11-28): certified 1-kg weight at 330 mm, cell arm 84 mm → 38.53 N at the cell. One weight, linearity not checked. **Since 2026-11-28 determined directly at the cell:** arm lifted, stirrup on the Bowden cable, 200 / 500 / 1000 / 2000 g, least-squares line, factor = 1/slope ([05-test-procedure](05-test-procedure.md) A2, [09-measurement-theory](09-measurement-theory.md) §5.1). Enter the value of the first direct calibration here and in `config.h`. |
 | — | `HX711_GAIN_PULSES` | 1 | – | DS | 1 = channel A gain 128, 3 = channel B gain 32 |
 | — | `HX711_RATE_SPS` | 80 | 1/s | DS | RATE pin to VCC. At 60 km/h ≈ 14 samples per revolution. |
@@ -41,6 +50,7 @@ Origin: `meas` = measured · `calc` = calculated · `DS` = datasheet · `est` = 
 | `AZ_SPIN_TOL_KMH` | 1.0 | km/h | est | Band around `AZ_SPIN_KMH` that counts as steady. |
 | `AZ_SPIN_STEADY_MS` | 3000 | ms | est | Steady this long before the duty is frozen and the reading starts. |
 | `AZ_SPIN_DRIFT_KMH` | 0.05 | km/h | est | Speed of the first against the last revolution of a reading (from the revolution times); more and the reading is repeated. 0.05 km/h over the 5 s are about 0.012 Nm with `DRUM_INERTIA_KGM2`, 0.4 % of the 1 kg torque. |
+| `AZ_MIN_WINDOW_S` | 0.2 | s | est | Shorter between first and last revolution of a reading: no inertia correction. |
 | `AZ_POS_TIMEOUT_MS` | 60000 | ms | est | A reading (stop, spin-up, revolutions) not finished after this long stops the procedure. |
 | `AZ_WHEEL_PULSES_MAX` | 1 | – | est | Test-wheel pulses during the procedure that mean "wheel on the drum". At 10 km/h a wheel resting on the drum turns along at once. |
 | `CRAWL_KMH_MAX` | 15 | km/h | spec | Highest speed `speedctl::crawl` accepts (builder 2026-11-27). |
@@ -69,14 +79,22 @@ Origin: `meas` = measured · `calc` = calculated · `DS` = datasheet · `est` = 
 | — | `WHEEL_CIRC_GAP_MS` | 3000 | ms | est | without a wheel pulse the wheel counts as stationary, the window expires |
 | — | `WHEEL_CIRC_SLIP_REL` | 0.03 | — | est | Slip / wheel lifted: the circumference from the last single wheel revolution may deviate from the window mean by at most this much, otherwise the window is discarded and the display goes blank (2026-11-26). Check on the stand: steady running must stay well below. |
 | — | `MIN_PULSE_US` | 800 | µs | calc | Shortest spacing: 60 km/h, 8 marks → 22.5 ms. At 100 km/h → 13.5 ms. 800 µs safely filters only interference. |
+| — | `MARK_ECHO_GROWTH_PCT` | 150 | % | est | The echo reference (last accepted mark spacing) grows by at most this per spacing (calc/markspeed.h, 2026-11-29). Run 2026-11-29-1857: the Hall missed two pulses per revolution, the 132 ms gap became the reference and the next real mark (45 ms) was discarded as an echo (116 echoes). |
+| — | `IDLE_ONE_SPEED_TOL_KMH` | 1.0 | km/h | est | Idle-loss pre-run with all points within this span = one speed: their mean is the idle loss at that speed (A0, B0 = 0, calc/loss.h `idleOneSpeed`, 2026-11-29). Before, a run with only one plateau had no idle loss subtracted (W12): all runs on drum 0.2 on 2026-11-29 lacked 0.09–0.14 Nm, Crr 0.0004–0.0006 too high. |
+| — | `MARK_SPAN_TOL_REL` | 0.05 | – | est | Drum speed: the time over the last revolution's pulses must agree with `MARKS_PER_REV` median spacings to 5 %, else pulses are missing and the median gives the revolution (calc/markspeed.h, 2026-11-29). Regular spacings scatter ±2.5 % (raw log 2026-11-29); a missed intermediate pulse makes +12.5 %. Run 1857 read 16.5 instead of 28.8 km/h and tripped the wheel circumference check four times. |
 | — | `MARK_REF_N` | 9 | – | spec | Reference "regular mark spacing" for the intermediate-magnet pattern = median of the last 9 spacings (at most 2 of 9 are halves). Until 2026-11-25 a moving mean of regular spacings only: if it started with a slow spacing at start-up (817 ms), every later spacing counted as short, the mean was never updated again, and the intermediate magnet was never detected. |
 | — | `MARK_PATTERN_MIN_KMH` | 6 | km/h | est | Below this no spacing is classified (short/missed): at start-up the speed changes too much within one revolution. Below it the pattern is neither confirmed nor checked; the speed window keeps the confirmed 9 pulses. |
+| — | `MARK_CLASSIFY_MAX_US` | 1000000 | µs | est | A longer mark interval is not classified as short or missed. |
 | — | `MARK_ECHO_PCT` | 35 | % | est | **Double pulse filter** on the drum marks: an edge after less than 35 % of the last mark spacing is an echo of the same mark and is discarded (counted, shown in `i`). Found on 2026-11-25: three jumps of the mark speed by exactly one extra pulse, e.g. 99.4 → 113.8 km/h = 8/7 at 100 km/h. `MIN_PULSE_US` does not catch it. 35 % lets the intermediate magnet (half spacing) through. Active from the second spacing after a standstill. |
 | `WHEEL_ECHO_PCT` | 50 | % | est | A test-wheel edge after less than 50 % of the last wheel interval is a phantom and is rejected (bit 7 in the raw log). Found 2026-11-26: the brake relays dropping put a second pulse 5 and 17 ms after a real one; in the spin-down that made the wheel model about eight times too high. |
 | — | `MOTOR_HALL_MIN_US` | 100 | µs | est | Glitch filter on the motor Hall edge; at 480 rpm and 15 edges per revolution the spacing is 8.3 ms. |
+| — | `MOTOR_HALL_STALE_US` | 500000 | µs | est | No motor Hall edge for this long: the motor counts as standing (rps 0). Safety: feeds the slip check, [07-safety](07-safety.md) §4. |
 | — | `SPEED_STALE_GRACE_US` | 100000 | µs | est | The last pulse may be this much older than two **mark spacings**; beyond that the drum counts as standing and the speed is 0. Until 2026-11-25 the yardstick was two revolutions: in the brake comparison the display hung at 1.7 km/h for 12 s after the drum had stopped, and the relay brake waited that long for "standstill". |
+| — | `SPEED_STALE_INTERVALS` | 2 | – | est | Drum and wheel count as standing when the last pulse is older than this many mark intervals plus `SPEED_STALE_GRACE_US`. |
+| — | `REVSRC_INDEX_LOST_STALLS` | 3 | – | est | No index pulse for this many `STALL_TIMEOUT_MS`: the index counts as lost (`revsrc.cpp`). |
 | — | `STALL_TIMEOUT_MS` | 2000 | ms | calc | The limiting case is not 10 km/h (135 ms at 8 marks) but the run-up: at 1 km/h it is 1.35 s. 2000 ms means *slower than 0.68 km/h counts as standstill*; the ramp is above that after 1.4 s. |
 | — | `SLIP_TOLERANCE` | 0.05 | – | est | permissible relative deviation of n_motor/i against n_drum |
+| — | `SLIP_MIN_RPS` | 0.2 | 1/s | est | Below this on drum or motor the slip check is not made, too slow to tell ([07-safety](07-safety.md) §4). |
 | p | `MOTOR_POLE_PAIRS` | **15** | – | **meas** | **Measured 2026-11-17** via the Hall sensors: over 10 marked hand turns the controller's tachometer counter rose by exactly **900** steps, without a single backward step. 6 steps per electrical revolution → 900/10/6 = 15 pole pairs (30 poles). The scaling "6 per electrical revolution" was checked on the same data set against the ERPM integral (6.31; the excess is jitter). A first attempt **sensorless** gave 16.5 and was not reproducible — the position observer wobbles at hand speed; only with Hall sensors is the counter a measurement. Until then the controller was set to `si_motor_poles` = 14 — that is the **factory default** of the VESC firmware, proven on the controller freshly flashed to 7.01 (it shows 14 again there). The firmware does **not** determine the pole count, it is typed in; without an entry it stays at 14, and every mechanical speed derived from it is wrong. |
 | — | `MOTOR_PULSES_PER_REV` | **15** | – | calc | = `MOTOR_POLE_PAIRS`. Hall edges of one phase per motor revolution. With direct drive at the same time a high-resolution drum speed source (90 edges per revolution over all three phases). |
 
@@ -266,27 +284,51 @@ typed in. *Earlier versions of this document called everything a
 | `V_MAX_KMH` | **100** | km/h | spec | **100 since 2026-11-25**, decision of the builder, entry in [07-safety](07-safety.md) §5; 60 until then. `MAX_DRUM_RPM` and `VESC_ERPM_MAX` follow it. |
 | `PLATEAUS_KMH` | 15, **28.8**, 40, 50, 60 | km/h | spec | **Default** of the measurement speeds; since 2026-11-23 the valid list lives in the settings (NVS) and is maintained via *Setup → Measurement*, sorted, with `h<kmh>` / `h-<kmh>`. 28.8 km/h is the reference speed of the published Crr database — together with 42.5 kg load a directly comparable point; 60 km/h was `V_MAX_KMH` until 2026-11-25, the default list still ends there. Baseline run and measurement run drive the same list. |
 | `PLATEAU_MAX` | 16 | – | spec | Room for measurement speeds in the settings |
+| `PLATEAU_SAME_KMH` | 0.05 | km/h | spec | Two speeds closer than this are the same plateau (28.8 next to 28.80001). |
 | `SEQ_MAX` | 2 · `PLATEAU_MAX` + 1 | – | calc | Measurement drive: plateaus with the reference point between them (2026-11-28, calc/drift.h). |
 | `RAMP_KMH_PER_S` | 0.5 | km/h/s | est | 2 min from 0 to 60 |
 | `SETTLE_MS` | 15000 | ms | est | Settling after plateau change, **minimum time**. Since 2026-11-24 settling does not end by the clock but by state (next three rows): the control loop needs 17 to 22 s to reach the target (§8.2), 15 s alone were too short ([11-review](11-review.md) D5). |
 | `SETTLE_TOL_KMH` | 0.3 | km/h | est | Band around the setpoint within which the actual value must lie for settling to count as finished. Since 2026-11-28 measured against the target, and only once the ramp has reached it: before, following the ramp counted as steady, and in run 2026-11-28-1709 the points at 60 and 100 km/h were taken during acceleration (W03). |
+| `SPEED_TOLERANCE_KMH` | 0.5 | km/h | est | SPINUP ends when the drum is within this of the ramp (until 2026-11-30 local in `state.cpp`). |
+| `SETTLE_RESPIN_FACTOR` | 2 | – | est | In SETTLE a drum more than this times `SPEED_TOLERANCE_KMH` away from the ramp goes back to SPINUP. |
+| `RAMP_AT_TARGET_KMH` | 0.05 | km/h | est | The inner ramp counts as arrived at the target within this (2026-11-30): settling (`calc/settle.h`), live values, tire watch, the speed control's D term and hold preset. Before, 0.01 in `live.cpp` and `speedctl.cpp`, 0.05 in `settle.h` and `state.cpp`. |
 | `RUN_TARE_SETTLE_MS` | 300 | ms | est | Guided run: wait this long after the tare before the zero check starts. |
 | `RUN_WARM_LIVE_MAX_MS` | 60000 | ms | est | Guided run, warm-up table: a live value older than this is not entered. |
 | `LIVE_MIN_N` | 3 | – | est | Fewer values in the live window are no mean. |
 | `WIZ_TOL_KMH` | 1.0 | km/h | est | Wizard: this close to `WIZ_KMH` counts as "on it". |
 | `WIZ_WHEEL_MIN_RPS` | 0.5 | 1/s | est | Wizard: below this the wheel is not turning along, no wheel/drum ratio is formed. |
+| `WIZ_DRUM_MIN_RPS` | 0.5 | 1/s | est | The same for the drum while the wizard waits for the lift: below this no ratio is formed. |
 | `FAULT_SHOW_MS` | 30000 | ms | est | Console and UI: a controller fault stays in the status line this long (the controller itself clears it after 500 ms). |
 | `NOTE_SHOW_MS` | 5000 | ms | est | Console and UI: an error message stays this long. |
 | `HTTP_SUMMARY_MS` | 5000 | ms | est | Period of the HTTP summary line on the console. |
 | `CONSOLE_LIVE_PERIOD_MS` | 200 | ms | est | Period of the live telemetry `j<s>`. |
 | `CONSOLE_LIVE_DEFAULT_S` | 5 | s | est | `j` without a number. |
+| `CONSOLE_BAUD` | 115200 | Bd | spec | USB console; native USB CDC ignores the rate. `tools/console.py` reads it from `config.h`. |
+| `TEXT_VIEW_MAX_BYTES` | 16384 | B | est | Largest text file shown in one piece: web file viewer and console `D<name>`. |
+| `CONSOLE_TX_BUF_BYTES` | 8192 | B | est | Serial transmit buffer; with timeout 0 a missing reader never blocks the main loop (2026-11-24, [07-safety](07-safety.md) §10). |
+| `BOOT_SERIAL_WAIT_MS` | 200 | ms | est | Wait after `Serial.begin` at boot (setup only, not the main path). |
+| `GET_CHUNK_MAX` | 16384 | B | est | Console file transfer `G`: raw bytes per request (2026-11-26; 3 kB before ran at 8 kB/s). `tools/console.py` reads it. |
+| `GET_ZCHUNK_MAX` | 32768 | B | est | The same for the compressed transfer `Gz`, about 9 kB on the line. |
 | `HX711_FRESH_MS` | 1000 | ms | est | No cell value for this long = "HX711 not responding" (80 values at 80 SPS). |
+| `MOTOR_TEMP_WARN_C` | 80 | °C | est | Web UI: the motor temperature tile warns above this. Display only; the controller limits by itself. |
+| `FET_TEMP_WARN_C` | 80 | °C | est | The same for the controller's FETs. |
+| `SENSOR_ACTIVE_MS` | 1500 | ms | est | Wiring test in the web UI: a pulse within this counts as running. |
+| `SPIN_ETA_SAMPLE_S` | 0.5 | s | est | Web UI estimate of the wheel spin-down (time to rest and to the end of the fit): spacing of the trace. |
+| `SPIN_ETA_MIN_PTS` | 6 | – | est | … at least this many trace points … |
+| `SPIN_ETA_MIN_S` | 10 | s | est | … over at least this long ("estimate after 10 s"); … |
+| `SPIN_ETA_HALF_S` | 2 | s | est | … local slope over ± this around each point … |
+| `SPIN_ETA_LOCAL_N` | 4 | – | est | … from at least this many points … |
+| `SPIN_ETA_FIT_N` | 5 | – | est | … and at least this many slopes for the fit dv/dt = −(a + b v²). |
 | `NOLOAD_VIN_FLOOR_V` | 10 | V | est | The no-load speed is computed with the momentary bus voltage; below this floor it is not divided (a controller without voltage reports 0 V, not "no value"). |
 | `SETTLE_STEADY_MS` | 5000 | ms | est | It must have stayed within the band continuously for this long. |
 | `SETTLE_DVDT_KMH_S` | 0.010 | km/h/s | calc | Since 2026-11-29 the net dv/dt over that window (line fit v(t)) must also be below this, otherwise the window starts again; = `DVDT_CONST_KMH_PER_S`. The control never brakes and creeps up from below: run 2026-11-28-2011 was in the band at 0.03 km/h/s, and the J·dω/dt correction made up to 4.7 % of M (all eight runs: median 0.7–1.6 %). `SETTLE_MAX_MS` still ends it. |
 | `SETTLE_MAX_MS` | 60000 | ms | est | Counted from the moment the ramp has reached the target (since 2026-11-28; a 40 km/h step at `RAMP_KMH_PER_S` takes 80 s on its own). After this the measurement proceeds anyway; the point is then judged by net dv/dt and marked invalid if necessary. |
 | `SETTLE_GIVEUP_MS` | 240000 | ms | est | Absolute limit of settling from the plateau change (2026-11-28). The ramp runs only `SPEEDCTL_LEAD_KMH` ahead of the drum, so a target the drum cannot reach is never reached by the ramp and `SETTLE_MAX_MS` would never start; 0 to 100 km/h at `RAMP_KMH_PER_S` takes 200 s. After it the point is judged by net dv/dt. |
 | `WHEEL_CIRC_MAX_CHANGE_REL` | 0.05 | – | est | A wheel circumference measured while rolling is stored only within this relative change of the stored value, only while the drum drives the resting wheel and never during a spin-down (2026-11-28, `calc::wheelCircStorable`). At the end of the spin-down of run schwalbe-sx-r-42-406-2026-11-28-1806 the lifted wheel turned faster than the coasting drum and 0.8485 instead of 1.524 m went into the profile. Pressure changes the circumference by well under 1 %; a new wheel starts without a stored value. |
+| `WHEEL_CIRC_MIN_M` | 0.5 | m | est | Plausible wheel circumference, lower end (`calc::wheelCircPlausible`): settings, measurement while rolling, inertia of the wheel in the point correction (there 0.1 until 2026-11-30). A wheel turned by hand with the drum standing gives 0 m. |
+| `WHEEL_CIRC_MAX_M` | 3.0 | m | est | Upper end of the same range. |
+| `WHEEL_CIRC_STORE_MS` | 10000 | ms | est | The NVS gets a new wheel circumference at most this often … |
+| `WHEEL_CIRC_STORE_MIN_M` | 0.001 | m | est | … and only on a change above this, not on every revolution. |
 | `TIRE_DROP_BAR` | 0.5 | bar | spec | Tire watch (docs/07-safety.md §4): FAULT when the AirSpy pressure stays this far below the run's first fresh value for `TIRE_HOLD_MS`. Builder 2026-11-28: at least 0.5 bar. |
 | `TIRE_CIRC_REL` | 0.08 | – | est | Tire watch: FAULT when single wheel revolutions deviate this much from the run's reference circumference at steady speed. Flat on the rim about −13 %; stored vs live differed 2.1 % in run 1854. |
 | `TIRE_MIN_KMH` | 10 | km/h | est | Tire watch: below this no circumference and no still check. |
@@ -313,10 +355,14 @@ typed in. *Earlier versions of this document called everything a
 | `WARMUP_KMH` | 28.8 | km/h | spec | Speed at which the warm-up time counts. Identical to `PLATEAUS_KMH[1]` and for the same reason: it is the support point of the published database. Previously the number only appeared in running text. |
 | `WARMUP_TOL_KMH` | 1.0 | km/h | est | Band around `WARMUP_KMH` within which time is credited. Wider than `SPEED_TOLERANCE_KMH`, because here we are warming, not measuring. |
 | `DVDT_WINDOW_MS` | 1000 | ms | spec | Window for dv/dt. `revsrc.cpp` stores eight samples in it and fits a straight line — a difference of two samples is too noisy for a validity decision. |
+| `DVDT_N` | 8 | – | spec | Samples of the speed in the dv/dt window (`revsrc.cpp`). |
+| `DVDT_MIN_N` | 3 | – | spec | Fewer samples are no line; dv/dt is then unknown. |
 | `DVDT_CONST_KMH_PER_S` | 0.010 | km/h/s | **calc** | Acceleration whose apparent torque `J·dω/dt` amounts to 1 % of the signal of a good racing tire: 0.012 Nm over `J` = 1.94 kg·m² is 0.0062 rad/s² ([10-firmware](10-firmware.md) §7.1, L9). **Since 2026-11-24 the apparent torque is subtracted per point, not just gated** ([11-review](11-review.md) K1): what counts is the net acceleration over the averaging window, as the slope of the regression line v(t) over the point. Until then the gate in the code stood at `STEADY_DVDT_KMH_S` = 0.3 km/h/s peak value, which would have been 51 % of the signal; that constant is now only a display criterion. |
 | `POINT_DVDT_HYST` | 2.0 | – | spec | A point is valid up to this multiple of `SETTLE_DVDT_KMH_S` (2026-11-29, external review): settling and point share one limit, with room for noise in the fit. |
 | `POINT_DVDT_NET_MAX_KMH_S` | **derived** → 0.020 | km/h/s | calc | `SETTLE_DVDT_KMH_S · POINT_DVDT_HYST`. Until 2026-11-29 `DVDT_CONST_KMH_PER_S / UNC_J_REL` = 0.2 km/h/s, twenty times the settle limit: during the point the speed could run off unnoticed. Points above are marked invalid, not discarded (W03). |
 | `BASELINE_DVDT_REL` | 0.5 | – | est | Baseline run (wheel lifted): settle and point limits are this fraction of the above, and only accepted points enter the A0/B0 fit (2026-11-29). The idle-loss signal is small and carries the loss model. Check at the stand how long settling takes then. |
+| `POINT_DVDT_MIN_N` | 10 | – | est | Net dv/dt of a point: at least this many speed samples for the line, otherwise unknown. |
+| `POINT_DVDT_VAR_MIN_S2` | 0.02 | s² | est | … and a time variance of the samples of at least this (T²/12, about 0.5 s of data); the degeneracy limit of the fit. |
 
 ## 6 Test specimen and load
 
@@ -327,6 +373,22 @@ typed in. *Earlier versions of this document called everything a
 | Lever balance, wheel arm a | `LOAD_ARM_A_M` | 0.205 | m | meas | Pivot to wheel axle, horizontal. `Aa<m>`. 0.202 m until 2026-11-26. |
 | Sliding-weight position, default | `LOAD_POS_DEFAULT_M` | 0.84 | m | meas | Position b of the sliding weight as of 2026-11-23. In the guided run the operator enters b; the firmware computes N = (m_empty + m_weight · b / a) · g (`settings::loadFromPosN`, `Ap<m>`). A hanging-scale measurement entered as well overrides the calculation and its deviation goes into the report as a check of the lever model. |
 | Wheel load, default | `LOAD_DEFAULT_N` | **488.7** | N | **calc** | From the four rows above. **49.8 kg, as of 2026-11-26:** (10.46 kg + 1.7 kg fork preload) at 84 cm over the wheel arm of 20.5 cm, lever ratio 4.10. Until 2026-11-26: 494.3 N = 50.4 kg from 7.2 kg empty plus 10.4 kg at 84 cm over 20.2 cm, lever ratio 4.16 — **calculated from the lever geometry**, not weighed ([11-review](11-review.md) D4). Default for the setting, changeable at the stand; for 416.9 N (42.5 kg) the weight would have to hang at 69.7 cm. **Since 2026-11-24 the load is weighed with gantry and hanging scale at the wheel axle** (next row); the weighed value replaces the calculation. |
+| Plausibility, drum circumference | `DRUM_CIRC_MIN_M` | 0.30 | m | est | Plausibility limits of entered settings (`settings.cpp`), deliberately wide: they catch typos by powers of ten. Lower end. |
+| | `DRUM_CIRC_MAX_M` | 6.00 | m | est | Upper end. |
+| Plausibility, torque arm | `TORQUE_ARM_MIN_M` | 0.005 | m | est | |
+| | `TORQUE_ARM_MAX_M` | 1.00 | m | est | |
+| Plausibility, calibration factor | `LOADCELL_NPC_MAX` | 10 | N/count | est | Above 0. |
+| Plausibility, idle-loss model | `IDLE_A0_MAX_NM` | 20 | Nm | est | \|A0\|. |
+| | `IDLE_B0_MAX` | 0.1 | Nm/(rad/s)² | est | \|B0\|. |
+| Plausibility, wheel-loss model | `WHEEL_A1_MAX_NM` | 5 | Nm | est | \|A1\|. |
+| | `WHEEL_B1_MAX` | 0.1 | Nm/(rad/s)² | est | \|B1\|. |
+| Plausibility, wheel mass | `WHEEL_MASS_MIN_KG` | 0.3 | kg | est | |
+| | `WHEEL_MASS_MAX_KG` | 10 | kg | est | |
+| Plausibility, lever balance | `LOAD_MASS_MAX_KG` | 100 | kg | est | Empty weight and sliding weight. |
+| | `LOAD_ARM_MIN_M` | 0.02 | m | est | Wheel arm a. |
+| | `LOAD_ARM_MAX_M` | 2.0 | m | est | |
+| | `LOAD_POS_MAX_M` | 3.0 | m | est | Position b of the sliding weight. |
+| Plausibility, wheel load | `LOAD_MAX_N` | 5000 | N | est | |
 | Standard wheel load | `STANDARD_LOAD_N` | 416.9 | N | lit | 42.5 kg — the de-facto standard of the published Crr database. Suggested value only; the actual load is entered via `l<value>`. |
 | Wheel-load mechanism | — | lever balance | – | built | Sliding weight 10.4 kg, `N = m_empty·g + W·b/a` with a = 0.202 m, b up to 0.84 m. Design: [08-stand](08-stand.md) §5. Enters Crr **linearly** → needs to be accurate to 1 %. **Weighing (path a, since 2026-11-24):** gantry above the wheel axle, hanging scale pulls the axle vertically upward with the arm free until the wheel just lifts off the drum — the value read is the wheel load including wheel and arm. The formula then serves only as a plausibility check. **Path b, later:** two load cells directly at the axle (`PIN_HX7112_DOUT` is reserved for this), live display. |
 | Design Crr | `CRR_DESIGN_MAX` | **0.007** | – | spec | Fast road tires are measured, not MTB tires. The slowest tire envisaged is the Continental Contact Urban at 0.00552, leaving 27 % headroom. See table below. |
@@ -374,6 +436,7 @@ The MTB Crr is calculated by us, because the source only quotes watts there:
 | `STALL_DUTY_MIN` | **0.20** | – | meas | **0.20 since 2026-11-23:** under 494 N wheel load the drum only breaks away at 0.139 with 8.3 A; 0.05 (determined without load) aborted every measurement run before. Duty cycle from which "driving, drum not turning" is a finding and not noise. On 2026-11-18, 0.045 duty cycle and 2.5 A motor current were present while the drum stood still — that is commutation, not load ([04-hardware](04-hardware.md) §11). Without separate drum marks this is the only way to detect standstill despite a setpoint. |
 | `FAULT_SETTLE_MS` | 500 | ms | debouncing of the fault criteria |
 | `STANDSTILL_KMH` | **3.0** | km/h | **Standstill, one number for everything** (decision of the builder, 2026-11-25; 1.0 until 2026-11-29, then 3.0 by the builder: 3.3 J left in the drum, [07-safety](07-safety.md) §1): a FAULT clears itself, tare and acknowledgement are allowed, the relay brake pulls in again, a STOP ends, the start window opens, "driving but not turning", turning backwards. Until 2026-11-25 this was 0.05 1/s (0.5 km/h) here and five separate literals between 0.3 and 1 km/h in `speedctl`, `state`, `console` and `run`. |
+| `STILL_STRICT_KMH` | 0.5 | km/h | est | **Strict** standstill, the exception to `STANDSTILL_KMH`: relay pulse test and console file transfer (which blocks the main loop) need the drum really still ([07-safety](07-safety.md) §4). |
 | `STANDSTILL_RPS` | **derived** → 0.293 | 1/s | `STANDSTILL_KMH / 3.6 / U`, for `revsrc::revPerSec()` |
 | `STANDSTILL_RPM` | **derived** → 17.6 | rpm | `STANDSTILL_RPS · 60`, for comparisons with the controller speed; times `MOTOR_POLE_PAIRS` for ERPM |
 | `FAULT_CLEAR_STILL_MS` | 2000 | ms | standstill for this long, then a FAULT clears itself ([07-safety](07-safety.md) §4) |
@@ -381,6 +444,7 @@ The MTB Crr is calculated by us, because the source only quotes watts there:
 | `ESTOP_IMOT_MAX_A` | 0.3 | A | est | Motor current below which, with a duty cycle applied, **no motor is connected to the controller** (emergency stop tripped or disconnected). With the motor, the stationary drive drew 6.6 A at 0.11 duty cycle on 2026-11-23; after a tripped emergency stop from 60 km/h, Imot was at −0.2…+0.1 A while the sensors still reported speed for 25 s — hence no speed condition. |
 | `ESTOP_SPEED_RATIO` | 0.6 | – | est | Emergency stop is only recognised when the speed lies below this fraction of the no-load speed for the duty cycle — together with the missing current. Idling at 28 km/h the current was 0.2 A but the speed at 100 % ([07-safety](07-safety.md) §4). |
 | `ESTOP_DECEL_KMH_S` | 0.5 | km/h/s | est | second path: without current the drum decelerates faster than this and the setpoint is not falling — a connected motor would draw current immediately. After the emergency stop from 28 km/h about 3 km/h/s, the control loop oscillates with 0.1…0.2. |
+| `ESTOP_RAMPDOWN_HYST_KMH` | 0.1 | km/h | est | Deceleration path of the emergency-stop detection: "the setpoint is being lowered" means the ramp lies more than this above the target ([07-safety](07-safety.md) §4). |
 | `ESTOP_DETECT_MS` | 1000 | ms | est | the finding must persist for this long |
 | `ESTOP_FB_WIRED` | false | – | TBD | Auxiliary contact of the emergency stop on `PIN_ESTOP_FB` — not yet wired. Contact should pull to ground when tripped. |
 | `LINK_TIMEOUT_MS` | **10000** | ms | **Dead-man switch.** 10 s since 2026-11-23, previously 2 s: the single-client web server hangs for up to 5 s on empty preconnections from iOS, and the page's polls wait that long — two runs aborted because of it. While a run is in progress the operator computer must check in; if it stays away longer, the run aborts. Same order of magnitude as `STALL_TIMEOUT_MS`. The web UI polls 5×/s, so ten polls may be missed. Does **not** apply as long as no client has ever been present — then the stand is driven via the console. [07-safety](07-safety.md) §4 |
@@ -398,6 +462,7 @@ Only for the controller variant (`env:esp32s3-vesc`), see
 | `VESC_BAUD` | 115200 | Bd | DS | Default of the VESC firmware |
 | `VESC_POLL_MS` | 200 | ms | spec | Polling of the measured values. The interval **is** at the same time the averaging window: the controller delivers currents as the mean since the last poll and resets the accumulator on read. |
 | `VESC_ALIVE_MS` | 150 | ms | spec | Repetition of the setpoint. The controller shuts off if nothing arrives for longer than `timeout_msec` (set there to 300 ms); 150 ms allows two dropouts. **Measured-value polls do not reset the timeout** — only setpoints and `COMM_ALIVE`. |
+| `VESC_DATA_TIMEOUT_MS` | 1000 | ms | est | **Safety limit.** No values from the controller for this long: not connected, the speed control drops out, FAULT in a driving phase ([07-safety](07-safety.md) §4). |
 | `VESC_ERPM_MAX` | **derived** → 9065 (5295 until 2026-11-25) | ERPM | calc | `MAX_DRUM_RPM · MOTOR_POLE_PAIRS`. Since the pole-pair count is **measured** (§3), the cap follows directly from `V_MAX_KMH` and tracks it automatically. Previously this said 2400, derived from the controller's `si_motor_poles` = 14 on the assumption that this was the smallest plausible value — it was 30 poles. The drive is **not** the limiting factor: on the free motor 763 rpm at full modulation, 130 km/h at the drum; for 60 km/h a duty cycle of 0.46 suffices. No substitute for `MAX_DRUM_RPM`, but a cap ahead of it. |
 | `VESC_ERPM_STEP_SMALL` | 100 | ERPM | spec | fine adjustment via ± |
 | `VESC_ERPM_STEP_LARGE` | 1000 | ERPM | spec | coarse approach |
@@ -420,7 +485,9 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 |---|---|---|---|---|
 | `SPEEDCTL_RAMP_KMH_PER_S` | 4.0 | km/h/s | spec | Ramp of the inner setpoint; since 2026-11-28 4.0 (was 2.0, builder: "accelerates timidly"). The real acceleration is set by `SPEEDCTL_LEAD_KMH` and held back by `SPEEDCTL_ACCEL_IIN_A` / `SPEEDCTL_ACCEL_FORCE_N`; measured without wheel 2026-11-28: 1 → 27.3 km/h in 14.6 s (before 19.4 s), 30 → 57 km/h in 14.4 s (before 19.2 s). |
 | `SPEEDCTL_ACCEL_IIN_A` | 4.0 | A | spec | Input current above which the ramp holds, from 80 % of it it slows. Builder 2026-11-28: power supply 5 A, "4 A with reserve". Measured peak 2.8 A at 60 km/h without wheel. |
+| `SPEEDCTL_ACCEL_SOFT_REL` | 0.8 | – | est | From this fraction of `SPEEDCTL_ACCEL_IIN_A` the ramp slows linearly, to zero at the limit ([07-safety](07-safety.md) §4). |
 | `SPEEDCTL_ACCEL_FORCE_N` | 41.7 | N | est | Absolute cell force (tared + `CELL_PRELOAD_N`) above which the ramp holds (85 % FS, below `MAX_FORCE_N`): the accelerating torque J dω/dt is in the cell. From 90 % of it the ramp slows. Measured peak 35.7 N (73 % FS) without wheel 2026-11-28. |
+| `SPEEDCTL_FORCE_SOFT_REL` | 0.9 | – | est | The same for `SPEEDCTL_ACCEL_FORCE_N`. |
 | `SPEEDCTL_KI` | 0.008 | 1/(km/h·s) | est | I term of the trim; does not integrate while the duty cycle is at the clamp (anti-windup). Until 2026-11-23 the trim was a pure integrator with 0.02: under 494 N wheel load the drum oscillated by ±0.8 km/h with a period of about 10 s. |
 | `SPEEDCTL_KPP` | 0.008 | 1/(km/h) | est | P term on the deviation. |
 | `SPEEDCTL_KD` | 0.015 | 1/(km/h/s) | est | D term on the acceleration **beyond the ramp** (`revsrc::dvdtKmhS` minus ramp slope). A D term against the intended acceleration only increased the lag: 2.1 km/h overshoot at 0.03. |
@@ -428,6 +495,8 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `SPEEDCTL_HOLD_LEARN_KMH` | 0.2 | km/h | est | Learn only this close to the target … |
 | `SPEEDCTL_HOLD_LEARN_DVDT` | 0.05 | km/h/s | est | … and below this \|dv/dt\| (1 s window). |
 | `SPEEDCTL_HOLD_TAU_S` | 10 | s | est | Averaging time of the learned duty. |
+| `SPEEDCTL_HOLD_CTX_N` | 3 | – | spec | Contexts of the hold preset: 0 manual, 1 baseline, 2 measurement run. |
+| `SPEEDCTL_HOLD_MATCH_KMH` | 0.05 | km/h | est | A remembered hold target this close counts as the same target. |
 | `SPEEDCTL_LEAD_KMH` | 2.3 | km/h | est | **2026-11-28: 2.3** (1.5 throttled the acceleration to about 1.4 km/h/s; 4.0 gave 90 % FS at the cell and +2.2 km/h overshoot; builder: a third of the way). Before: The ramp runs ahead of the drum by at most this much. Otherwise the trim integrates against a large deviation during the whole run-up and arrives at the target with a surplus. Tuning 2026-11-23: 2.0 → 1.2–1.5 km/h overshoot; 1.0 → none, but 40 km/h only after 42 s; **1.5 → 0.8–1.0 km/h, target after 17–22 s, then ±0.2.** |
 | `SPEEDCTL_APPROACH_KMH` | 8.0 | km/h | est | Ramp flattens over the last 8 km/h (was 4, raised 2026-11-28 with the larger lead: overshoot 30.1 → 29.8 at 28.8). |
 | `SPEEDCTL_APPROACH_MIN` | 0.25 | – | est | … down to a quarter of the slope. |
@@ -435,17 +504,22 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `RUN_POINTS_PER_PLATEAU` | 3 | – | spec | Guided measurement run (`run.h`, [11-review](11-review.md) R4): three points of `AVG_REVS_PER_POINT` revolutions each per plateau, from which mean and scatter. Costs about a minute per run. |
 | `CAL_AVG_MS` | 5000 | ms | est | Calibration procedure (calib.h, direct at the cell since 2026-11-28): averaging time per reading at rest. |
 | `CAL_MAX_POINTS` | 16 | – | est | Calibration procedure: most readings (zero and loads) per calibration. |
+| `CAL_SAME_KG` | 0.0001 | kg | est | Two readings closer than this are the same mass (hysteresis of the calibration). |
+| `CAL_READ_TIMEOUT_MS` | 15000 | ms | est | Web UI method comparison (test only): no reading within 3 × `CAL_AVG_MS`, give up. |
 | `CAL_MASSES_G` | 200, 500, 1000, 2000 | g | spec | Calibration procedure: the masses offered in the UI, hung one after the other in the stirrup on the Bowden cable with the arm lifted (builder 2026-11-28). 1000 g certified, 2000, 500 and 200 g nominal until weighed. Console `Cm<kg>` takes any mass. 2000 g = 19.6 N = 40 % FS. |
 | `RUN_STOP_MIN_PCT` | 100 | % | spec | End-stop check in the guided run (step 5; the check weight before it was dropped 2026-11-28): the arm is pushed by hand against the stop; the peak of the cell force in % of full scale must lie above this value, otherwise the stop limits the measuring range ([08-stand](08-stand.md) §7.5). |
 | `MEAS_TORQUE_MIN_NM` | 0.5 | Nm | calc | Lower end of the measurement signal (tire plus idle losses), [09-measurement-theory](09-measurement-theory.md) §5. Green band of the utilization scale under Manual, in % via torque arm and full scale. |
 | `MEAS_TORQUE_MAX_NM` | 1.4 | Nm | calc | Upper end of the same signal range. |
 | `RUN_STOP_MAX_PCT` | 140 | % | spec | … and below this value, otherwise the stop does not protect the cell (150 % is the cell's overload limit). Outside: W16, skipped: W17. |
 | `RUN_STOP_BAR_PCT` | 160 | % | spec | End of the live bar scale in the web UI. |
+| `LOADCELL_OVERLOAD_PCT` | 150 | % | est | Permissible overload of the cell, % of full scale ([08-stand](08-stand.md) §7.5; nameplate not read). Stated in the end-stop text of the guided run. |
 | `RUN_BASELINE_POINTS` | 2 | – | est | Idle-loss points per speed in pre- and post-run; W08 compares their means, the protocol shows the spread within each. Run 2026-11-26-1542 had one each, so W08 compared single values within the noise of one point. |
 | `RUN_DRIFT_LIMIT_N` | 0.02 | N | calc | Pre-run and post-run baseline of the idle-loss curve, on F_roll, [09-measurement-theory](09-measurement-theory.md) §8.8. Above this W08 "discard series". |
 | `RUN_ANCHOR_WARN_N` | 0.03 | N | est | Reference point (R6): since 2026-11-24 `WARMUP_KMH` is driven **right after the warm-up and after the plateaus**; the difference is the drift of the total torque over the whole measurement run, on F_roll. Above this W04. Somewhat wider than the baseline criterion, because the tire drifts along. |
 | `REPORT_URL_BASE` | https://vmrr.de/logs/ | – | set | Base of the online copy of a run report; + run id gives the URL in `protocol.md` and in the QR code of `report.pdf` ([10-firmware](10-firmware.md) §12). Builder 2026-11-28. |
 | `RUN_ZERO_LIMIT_N` | 0.25 | N | est | Two zero-point checks on F_roll ([11-review](11-review.md) K2, W6): after zeroing, turn the drum a quarter revolution further and read again (W13 if above: something is holding the rotor against the cogging torque); after the spin-down with the wheel lifted the cell must show the offset again (W14: drift of cell, cable, preload). Equal to the drift criterion. Deliberately wider than the drift criterion: at standstill the static friction of the pillow blocks holds the rotor against the cogging torque, and that much cogging (0.01 to 0.02 Nm, 0.02 to 0.05 N on F_roll) stays as an angle-dependent offset; it cancels in Crr (the tare is in baseline and measurement alike) and averages out while turning. The standstill checks catch gross faults (cable touching, arm at the stop); the fine check is pre-run versus post-run baseline. On 2026-11-24 the quarter-turn check gave +0.05 and +0.10 N: motor bearings (between rotor and stator) and pillow blocks together hold about 0.05 Nm of cogging torque, i.e. 0.1 N on F_roll, the natural blur of a standstill zero on this machine; above 0.25 N something is holding the arm. |
+| `TREAD_MIN_MM` | 0.1 | mm | est | Tread thickness entered in the run header; outside this range it is unknown. In mm, as entered. |
+| `TREAD_MAX_MM` | 20 | mm | est | Upper end of the same range. |
 | `RUN_ZERO_AVG_MS` | 2000 | ms | est | Averaging time of the two zero-point checks, 160 cell values. |
 | `UNC_K_REL` | 0.002 | – | est | Type B share of the calibration factor for u(Crr) (R9): weights, averaging, linearity (the calibration reports linearity in % of load; replace the estimate once a few calibrations exist). |
 | `UNC_ARM_REL` | 0.0012 | – | est | Cell arm `TORQUE_ARM_M`: 0.1 mm on 84 mm. Since the direct calibration (2026-11-28) the arm enters every torque; replaces `UNC_LCAL_REL` (0.001 on the calibration arm, dropped with it). The run CSV writes it as `unc_arm=` (before: `unc_lcal=`). |
@@ -454,16 +528,21 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `UNC_BEARING_REL` | 0.0065 | – | calc | Load-dependent share of the drum bearings, 4.7 mNm at 417 N ([06-open-questions](06-open-questions.md) A11), not corrected. |
 | `UNC_WHEEL_REL` | 0.005 | – | calc | Wheel model with **measured** J_wheel (bifilar ±1.5 %) → 0.52 % of M_tire ([09-measurement-theory](09-measurement-theory.md) §3.2). Applies when `Y<kgm2>` is set. |
 | `UNC_WHEEL_EST_REL` | 0.035 | – | calc | Wheel model with **estimated** J_wheel (`WHEEL_J_FACTOR`, ±10 %): 10 % of 0.25 Nm wheel loss is 3.5 % of the racing-tire signal. Applies as long as no measured J is entered; the report states it. |
+| `UNC_REMOUNT_REL` | 0.0115 | – | meas | Reproducibility of a run after remounting the wheel (review of vmrr.de, [11-review](11-review.md) §8): the only valid repeat pair with remounting, SX-R 42-406 runs 2026-11-28-1319 (5.14 bar) and 1806 (5.07 bar), Crr norm. 0.00495 and 0.00487 at 28.8 km/h after R3, difference 1.63 %, s = d/√2 = 1.15 %. The pair 2026-11-29-1615/1724 (0.24 %) is left out, 1724 is invalid (W08). Replace with the pooled s once more repeats exist. |
+| `UNC_REMOUNT_DOF` | 1 | – | meas | Degrees of freedom of `UNC_REMOUNT_REL` (one pair); enters ν_eff (Welch-Satterthwaite), which is why ν_eff is only 7 to 32. |
+| `UNC_DRIFT_FRAC` | 0.5 | – | est | Uncertainty of the drift normalisation (calc/drift.h) as a fraction of the correction \|k − 1\|: it assumes the same relative drift at every speed and, before 2026-11-28, a linear drift between the reference before and after the plateaus. |
 | `RELAY_BRAKE_WIRED` | **true** | – | spec | Relay brake driven by the firmware ([04-hardware](04-hardware.md) §9.4). true since the rebuild of 2026-11-25 (coil chain, emergency stop, Q1 per §9.1). **Every stop** goes via the relays, at any speed (decision of the builder, evening of 2026-11-25, after the brake comparison: controller 20 A and relay short decelerate identically at 2.8 km/h/s). Until then a threshold `RELAY_BRAKE_ABOVE_KMH` = 40 km/h existed, below which the controller braked. With false a stop brakes via the controller below `BRAKE_MAX_KMH` and coasts above. |
 | `RELAY_DRIVER_OFF_MS` | 100 | ms | est | controller released → relays drop (N2: driver first, then relays; the controller reset on 2026-11-17 when the phases opened under current). One UART command and one control cycle are milliseconds; 100 is margin. |
 | `RELAY_SETTLE_MS` | 100 | ms | est | after the relays pull in, no drive command for this long (contact bounce) |
 | `RELAYTEST_WIN_MS` | 2000 | ms | est | Relay pulse test (console `X<n>`): quiet window and window after the brake command; covers drop and pull-in of one cycle. |
+| `RELAYTEST_MAX_CYCLES` | 20 | – | est | Console `X<n>`: n is clamped to 1 … this. |
 | `RELAY_RELEASE_STILL_MS` | 1000 | ms | est | drum at standstill (`STANDSTILL_KMH`) for this long, then the relays pull in again and the stand is ready; the spin-down test and the hand checks need the motor free |
 | `BRAKE_FAULT_HOLD_MS` | 3000 | ms | est | After a controller fault, do not brake again for this long but release. The controller itself discards all commands for 500 ms (`m_fault_stop_time_ms`); without its own hold time the firmware immediately retried afterwards, and every restart at almost the same speed faulted again (tack-tack-tack). |
 | `OVERSPEED_MARGIN_KMH` | 3 | km/h | spec | Headroom of the speed limit above `V_MAX_KMH`: the top plateau lies at V_MAX, 1 km/h overshoot aborted the baseline run there. |
 | `SPEEDCTL_COAST_ABOVE_KMH` | 2.0 | km/h | est | **Slowing down never brakes via the controller** (decision of the builder, 2026-11-25). If the actual value is more than 2 km/h above the setpoint, the controller is released; then either the relays brake once (`DESCENT_*`) or the drum only coasts … Until 2026-11-25 named `SPEEDCTL_BRAKE_ABOVE_KMH`, and the controller braked with `VESC_BRAKE_CURRENT_STOP` below `BRAKE_MAX_KMH`. |
 | `SPEEDCTL_COAST_UNTIL_KMH` | 0.5 | km/h | est | … until 0.5 km/h above the setpoint, then the controller takes over at the actual speed. Lowering the duty cycle in FOC is regeneration into the bus: 43.8 V, fault 1 on the step 40 → 15 km/h on 2026-11-23. A relay descent was tried and dropped on 2026-11-25 ([04-hardware](04-hardware.md) §9.4). |
 | `DESCENT_MIN_COAST_S` | 5 | s | est | **Descent within a run, step 1: is braking worth it?** Coasting time to the setpoint from the loss model (stored idle model, otherwise `DRUM_LOSS_*`, plus the wheel model) and `DRUM_INERTIA_KGM2`. Shorter: coast only. At most **one** relay braking per setpoint, and only with counting drum marks: the controller reports 0 rpm with the motor shorted (cause of the 26-fold chopping on 2026-11-25). |
+| `DESCENT_COAST_STEPS` | 8 | – | est | Speed steps of the coast-down time integral (midpoint rule) that decides whether braking is worth it. |
 | `DESCENT_RELEASE_LATENCY_S` | 0.15 | s | est | Step 3: release the relays at setpoint + deceleration × this latency + `DESCENT_COAST_REMAIN_KMH`. Loop 20 ms, contact travel, lag of the deceleration measurement. |
 | `DESCENT_COAST_REMAIN_KMH` | 1.5 | km/h | est | Step 4: coasted on purpose after releasing, about 3 s, so the target is approached without braking past it. |
 | `DESCENT_HANDOVER_MS` | 2000 | ms | est | Only this long after the relays pulled in, coasting and handover use the drum marks; otherwise the control runs on the controller speed. The mark speed is updated once per revolution: used as the actual value it held the ramp back, and the run-up to 100 km/h took 100 instead of 75 s (2026-11-25). The controller lagged 0.5 s after release. |
@@ -473,10 +552,23 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `SPINDOWN_RESID_MAX_RADS` | 0.5 | rad/s | est | A spin-down fit with a larger residual is rejected (W19). Run 2026-11-26-1542 replayed: 0.043 rad/s clean, 32.8 rad/s with one phantom pulse. |
 | `STEADY_DVDT_KMH_S` | 0.3 | km/h/s | est | **Live measurement only at constancy:** actual value within `STEADY_TOL_KMH` = 1 km/h of the setpoint, ramp arrived, and that for `STEADY_HOLD_MS` = 2000 ms; then the **net** acceleration over the averaging window (slope of the regression line, as for a measurement point) must stay below this. Until 2026-11-24 the instantaneous dv/dt was gated and every excursion cleared the window: the speed computed from the controller jitters by ±0.1 km/h between two polls at 30 km/h, so the gate tripped all the time and the warm-up never showed power or Crr. While accelerating J·dω/dt sits in the torque, while settling it oscillates. |
 | `LIVE_WINDOW_MS` | 5000 | ms | est | moving average of the live measurement, up to 400 cell values; only values from the last 5 s count. |
+| `ARM_WINDOW_MS` | 20000 | ms | est | Load arm on its stop (calc/armcheck.h, 2026-11-29): window in which the raw cell torque is compared with kt·I_motor at steady speed. 20 s windows separated the stop clearly in run 2026-11-29-1615. |
+| `ARM_MIN_A` | 2.0 | A | est | Below this motor current the ratio is not judged: cogging and no-load points scatter (points.csv 2026-11-28/29, ratio 0.06–1.1 below 2 A). |
+| `ARM_RATIO_MIN` | 0.90 | – | est | Lower limit of M_cell / (kt·I). Run 2026-11-29-1615: 0.81 with the arm on its stop, 0.96–0.98 after it was freed; all runs 2026-11-28/29 with I > 2 A 0.98–1.12, each within ±3 %. To be checked over further runs. |
+| `ARM_RATIO_MAX` | 1.25 | – | est | Upper guard; highest good run 1.12 (2026-11-29-1157). Nothing seen above yet. |
+| `ARM_BAD_WINDOWS` | 2 | – | est | Windows in a row outside the band before warning W25 (40 s). |
 | `LIVE_MIN_MS` | 1500 | ms | est | the window must span at least this before a live value appears. A fixed count would be chance: with a browser polling, the main loop sees only 20 to 40 of the 80 cell values per second. |
 | `WHEEL_J_FACTOR` | 0.85 | – | lit | **Estimate** J_wheel = 0.85 · m · r_wheel², [08-stand](08-stand.md) §6: rim, tire and tube almost all sit at the same radius; ±10 %. Mass via `y<kg>`, r_wheel from the measured circumference. An error on J goes 1:1 into the wheel-loss model (A₁ and B₁ both), which is up to 35 % of the racing-tire signal at 60 km/h. Enter **measured J** (bifilar pendulum, [09-measurement-theory](09-measurement-theory.md) §9.2) via `Y<kgm2>` or *Setup → J_wheel measured*; it takes precedence, and the uncertainty drops from `UNC_WHEEL_EST_REL` to `UNC_WHEEL_REL`. |
 | `SPINDOWN_MIN_REVS` | 30 | – | est | fewer wheel revolutions in the spin-down are no fit. |
+| `SPINDOWN_MIN_FIT_N` | 4 | – | spec | Points of the spin-down fit at least: three unknowns plus one. |
+| `SPINDOWN_MIN_DT_S` | 0.001 | s | est | A shorter wheel interval is not a fit point (glitch). |
 | `WHEEL_MASS_DEFAULT_KG` | 1.5 | kg | spec | Default of the wheel mass with tire; weigh at the stand and enter under *Setup*. |
+| `WHEEL_J_MIN_KGM2` | 0.01 | kg·m² | est | Plausible measured J_wheel, lower end: settings, bifilar pendulum (`calc/bifilar.h`), console `Y`, Setup form. |
+| `WHEEL_J_MAX_KGM2` | 2 | kg·m² | est | Upper end of the same range. |
+| `BIFILAR_T_MIN_S` | 0.5 | s | est | Setup form: a bifilar period below this is flagged as unusual (check time and n). |
+| `BIFILAR_T_MAX_S` | 10 | s | est | … and above this. |
+| `BIFILAR_N_DEFAULT` | 20 | – | est | Oscillations suggested in the Setup form. |
+| `WHEEL_MODEL_STALE_REL` | 0.005 | – | est | A stored wheel model is dropped when J (or, without a measured J, the mass) changes by more than this; the UI recomputes J on every save and the flash keeps 5 decimals (`calc/wheelmodel.h`). |
 | `WIZ_KMH` | 40 | km/h | spec | Wizard spin-down + baseline: speed at which the wheel is lifted off — high enough for a long spin-down, still liftable by hand. |
 | `WIZ_STEADY_MS` | 3000 | ms | est | steady at `WIZ_KMH` for this long before lifting is allowed; the wheel-circumference window (10 wheel revolutions) fills in that time |
 | `WIZ_LIFT_CONFIRM_MS` | 500 | ms | est | wheel/drum ratio below `WIZ_SLIP_RATIO` for this long = lifted; shorter than a bounce of the eccentric lever, longer than one wheel revolution |
@@ -486,6 +578,7 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `SPEEDCTL_START_DUTY` | 0.16 | – | meas | Starting window: while the drum is stationary the duty cycle may go up to here, independent of the ramp. Breakaway under 494 N at 0.139 / 8.3 A (2026-11-23); without the window it stood under current for 10 s. |
 | `SPEEDCTL_CLAMP_FACTOR` | 1.08 | – | spec | Clamp against runaway of the duty cycle, as a multiple of the idle-loss curve of the **setpoint**. |
 | `SPEEDCTL_CLAMP_OFFSET` | **0.08** | – | meas | **0.08 since 2026-11-23:** with 494 N wheel load the clamp at setpoint 15 stood at 0.139, the drum stayed at 11.9 km/h — the voltage drop under load was missing. Overshoot at 60 km/h not yet checked with this. Load allowance of the same clamp. Without this clamp the trim integrates up to the stop as long as the current limit determines the acceleration — and the drum shoots past the setpoint as soon as the current is freed. Happened exactly like that on 2026-11-17: duty cycle 0.95 at an actual 0.26. |
+| `SPEEDCTL_SAT_EPS_DUTY` | 0.0001 | – | est | The duty counts as at the clamp within this; then the I part does not integrate upwards (anti-windup). |
 | `SPEEDCTL_PERIOD_MS` | 20 | ms | spec | Period of the control loop. Faster gains nothing — the speed arrives with `VESC_POLL_MS` = 200 ms. |
 | `CMD_MAX_AGE_MS` | 2000 | ms | **safety limit** | Maximum age of a command from the web UI. Every command carries the timestamp the web UI last saw; anything older is rejected with **409**. **STOP and coast are exempt** — a late STOP is harmless, a discarded one is not. Reason: on 2026-11-18, during page load, an old `v20` arrived again as a browser retry and set the drive in motion ([07-safety](07-safety.md) §6). |
 | `BREAKAWAY_RATE_PER_S` | 0.01 | 1/s | spec | Rise of the duty cycle in the breakaway measurement. Slow enough that the moment of breakaway is readable. |
@@ -529,6 +622,16 @@ controller every 150 ms).
 | `AIRSPY_SEEN_MS` | 3000 | est | Connect only if the sensor was heard this recently; then it answers at once. |
 | `AIRSPY_RETRY_MS` | 2000 | est | Pause after a failed connection attempt. |
 | `AIRSPY_POLL_MS` | 500 | est | Period of the BLE task while connected. |
+| `AIRSPY_TASK_MS` | 200 | est | Period of the BLE task while searching. |
+| `AIRSPY_STACK` | 6144 | est | BLE task stack, bytes. |
+| `AIRSPY_KPA_MIN` | −50 | est | Plausible pressure in the sensor's unit (kPa, gauge); outside it the value is dropped. |
+| `AIRSPY_KPA_MAX` | 1500 | est | Upper end. |
+| `AIRSPY_SCAN_ITVL_MS` | 100 | est | Active scan interval, ms. |
+| `AIRSPY_SCAN_WIN_MS` | 30 | est | Active scan window, ms. |
+| `AIRSPY_CONN_LATENCY` | 4 | est | Connection events the sensor may skip. |
+| `AIRSPY_CONN_SUP_10MS` | 600 | est | Supervision timeout in 10-ms units (6 s). |
+| `AIRSPY_TX_POWER_DBM` | 3 | est | BLE transmit power, dBm. |
+| `AIRSPY_BATT_LOW_PCT` | 25 | est | Web UI: sensor battery below this %: "replace soon". |
 | `AIRSPY_LIST_MS` | 30000 | est | Several sensors (builder 2026-11-29): an AirSpy counts as in range while heard within this. With more than one in range and none chosen nothing is connected, the UI warns ("Several AirSpy: choose one", red system-check row) and lists them; the choice (`Q<name>`) is stored in the NVS and survives a settings reset. Scanning continues while connected. |
 | `AIRSPY_LIST_MAX` | 6 | spec | Room in that list. |
 | `AIRSPY_NAME_LEN` | 23 | spec | Longest sensor name kept ("AIRSPY-<serial>"). |
@@ -548,7 +651,9 @@ driven via `neopixelWrite()`, which internally uses RMT.
 |---|---|---|---|---|
 | `PIN_STATUS_LED` | 48 | – | **meas** | Confirmed on the installed board (2026-11-15). On DevKitC-1 v1.1 the LED would sit at GPIO 38 — this board has it at 48, as the Arduino core for the S3 also assumes (`RGB_BUILTIN`). |
 | `STATUS_LED_DIV` | 6 | – | spec | Brightness divider. At full drive the LED is blinding on the desk. |
-| `STATUS_BLINK_MS` | 1200 | ms | spec | Half period of the slow **blue** blinking while waiting for the operator connection (until 2026-11-26: 700 ms red). **Steady green** = an operator computer is checking in. That makes the dead-man switch readable from three metres. |
+| `STATUS_BLINK_MS` | 1200 | ms | spec | Half period of the slow blinking while waiting for the operator connection (until 2026-11-26: 700 ms red); since 2026-11-30 its colour is the network: blue access point, cyan home WLAN, yellow looking / fallback. **Steady green** = an operator computer is checking in. That makes the dead-man switch readable from three metres. |
+| `STATUS_RGB_LINK`, `STATUS_RGB_REC` | 0/190/0, 220/0/0 | – | spec | Green: operator computer checks in. Red: raw data recorded. Full-scale R/G/B, divided by `STATUS_LED_DIV`. |
+| `STATUS_RGB_AP`, `STATUS_RGB_HOME`, `STATUS_RGB_FALLBACK` | 0/0/220, 0/170/200, 200/140/0 | – | spec | Waiting blink by network (2026-11-30): blue own access point, cyan home WLAN, yellow looking for it / fallback. |
 | `STATUS_REC_BLINK_MS` | 300 | ms | spec | Half period of the fast **red** blinking while raw data are recorded; without an operator computer red alternates with blue. Red means nothing else. |
 
 Driving both pins one after the other does **not** work: `neopixelWrite()` initialises RMT
@@ -565,7 +670,16 @@ As of 2026-11-27. Firmware `storage.cpp`, `rawlog.cpp`; reasoning in
 | `SD_SPI_KHZ` | 10000 | kHz | spec | SPI clock of the microSD. Flying wires to the adapter; 20 MHz (IDF default) is not attempted. Halve on read errors. Set explicitly after the card init: the driver alone fell back to 400 kHz below 20 MHz (until 2026-11-26, about 45 kB/s; at 10 MHz about 1 MB/s read). |
 | `STORAGE_CHECK_MS` | 2000 | ms | spec | Poll for card inserted/removed (no card-detect contact). |
 | `STORAGE_STATS_MS` | 10000 | ms | spec | Recompute the usage. LittleFS walks all blocks for it, so only at standstill (§11 of 10-firmware). |
+| `STORAGE_STACK` | 8192 | B | est | Storage task stack. |
+| `STORAGE_PERIOD_MS` | 20 | ms | est | Cycle of the storage task. |
+| `SD_FMT_PRINT_MS` | 2000 | ms | est | Formatting progress on the console this often. |
+| `SD_ALLOC_UNIT_BYTES` | 16384 | B | est | FAT cluster when mounting with format and when formatting. |
+| `SD_SPI_MAX_TRANSFER` | 4096 | B | est | Largest SPI DMA transfer to the SD. |
+| `SD_MAX_FILES` | 4 | – | est | Files open at once on the SD. |
+| `FLASH_MAX_FILES` | 6 | – | est | The same on the flash (LittleFS). |
 | `RAWLOG_BUF_BYTES` | 1048576 | B | spec | Ring in PSRAM (1 of 8 MB) between main loop and storage task. At the estimated 2.5–3.5 kB/s of the CSV stream (since 2026-11-27, [10-firmware](10-firmware.md) §11.3): roughly 5 min. Only bridges pauses of the SD card; raw data goes to the SD only since 2026-11-26. |
+| `RAWLOG_BUF_NOPSRAM_BYTES` | 32768 | B | est | Ring buffer without PSRAM: small in internal RAM, only enough for the SD. |
+| `RAWLOG_PEND_WARN_KB` | 64 | kB | est | Web UI: more than this pending in the ring buffer is shown with the recording. |
 | `RAWLOG_CHUNK_BYTES` | 4096 | B | spec | Write unit: eight SD sectors. |
 | `RAWLOG_SYNC_MS` | 1000 | ms | spec | Interval of the `S` (sync) line, wall clock against `t_us`; the `C` (control) line is repeated with it. |
 | `RAWLOG_FLUSH_MS` | 2000 | ms | spec | File is committed this often; at most this much is lost on power failure. |

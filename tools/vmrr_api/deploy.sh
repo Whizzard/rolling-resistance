@@ -1,0 +1,24 @@
+#!/bin/sh
+# Puts the upload API on machineum.com (2026-11-30): the sources it needs in the repo layout
+# under /opt/vmrr (build_run.sh, report_pdf with the firmware's layout code, the API), builds
+# report_pdf there, installs and restarts the systemd service. nginx forwards /api/ to it
+# (hosts repo, sites/vmrr.de/vmrr-de.conf).
+#
+#   tools/vmrr_api/deploy.sh            code only
+#   TOKEN=<secret> tools/vmrr_api/deploy.sh   also writes /etc/vmrr-api.token (= UPLOAD_TOKEN in secrets.h)
+set -eu
+HOST=${HOST:-root@machineum.com}
+cd "$(dirname "$0")/../.."
+rsync -a --delete -R tools/build_run.sh tools/report_pdf/build.sh tools/report_pdf/report_pdf.cpp \
+  tools/vmrr_api/vmrr_api.py tools/vmrr_api/vmrr-api.service firmware/src/calc firmware/src/config.h firmware/lib/qrcodegen/src "$HOST:/opt/vmrr/"
+if [ -n "${TOKEN:-}" ]; then
+  printf '%s\n' "$TOKEN" | ssh "$HOST" 'umask 077; cat > /etc/vmrr-api.token'
+fi
+ssh "$HOST" 'set -e
+  /opt/vmrr/tools/report_pdf/build.sh
+  mkdir -p /var/www/vmrr-inbox
+  cp /opt/vmrr/tools/vmrr_api/vmrr-api.service /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable vmrr-api >/dev/null 2>&1
+  systemctl restart vmrr-api
+  sleep 1; systemctl is-active vmrr-api'

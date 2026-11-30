@@ -1,6 +1,7 @@
 #include "settings.h"
 #include <stddef.h>
 #include "config.h"
+#include "calc/wheelmodel.h"
 #include <Preferences.h>
 #include "wallclock.h"
 
@@ -35,6 +36,7 @@ constexpr char K_RM_BAR[] = "rm_bar"; constexpr char K_RM_TEMP[] = "rm_temp"; co
 constexpr char K_ARMCAL[] = "arm_at_cal"; // cell arm at calibration
 constexpr char K_REV[] = "stand_rev";
 constexpr char K_AIRSPY[] = "airspy";       // chosen AirSpy name (2026-11-29); hardware, survives a reset
+constexpr char K_NET[] = "net_mode";        // network mode (net.h, 2026-11-30); survives a reset
 constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)      // stand revision, free text (2026-11-26)
 constexpr char K_TIMING[] = "run_timing";  // calc::Timing as bytes (2026-11-29)
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
@@ -79,6 +81,7 @@ float   g_jWheel = NAN;
 float   g_armCal = NAN;
 char    g_rev[STAND_REV_LEN + 1] = "";
 char    g_air[AIRSPY_NAME_LEN + 1] = "";
+uint8_t g_net = NET_MODE_DEFAULT;
 CalRecord g_calRec = {};
 calc::Timing g_timing;           // learned run times (calc/runtime.h), start values while empty
 RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
@@ -88,8 +91,8 @@ float   g_plat[PLATEAU_MAX];
 uint8_t g_platN = 0;
 
 // Two speeds count as the same if they differ by less than
-// 0.05 km/h -- 28.8 should not stand next to 28.80001.
-inline bool samePlateau(float a, float b) { return fabsf(a - b) < 0.05f; }
+// PLATEAU_SAME_KMH -- 28.8 should not stand next to 28.80001.
+inline bool samePlateau(float a, float b) { return fabsf(a - b) < PLATEAU_SAME_KMH; }
 inline bool okPlateau(float v) { return v >= V_MIN_KMH && v <= V_MAX_KMH; }
 
 void defaultPlateaus() {
@@ -122,11 +125,11 @@ bool storePlateaus() {
   return n == g_platN * sizeof(float);
 }
 
-// Plausibility limits. Deliberately wide: they are meant to catch typos by
+// Plausibility limits (config.h). Deliberately wide: they are meant to catch typos by
 // powers of ten, not to patronise the design.
-inline bool okDrum(float m)  { return m > 0.30f && m < 6.00f; }
-inline bool okArm(float m)   { return m > 0.005f && m < 1.00f; }
-inline bool okNpc(float x)   { return x > 0.0f && x < 10.0f; }
+inline bool okDrum(float m)  { return m > DRUM_CIRC_MIN_M && m < DRUM_CIRC_MAX_M; }
+inline bool okArm(float m)   { return m > TORQUE_ARM_MIN_M && m < TORQUE_ARM_MAX_M; }
+inline bool okNpc(float x)   { return x > 0.0f && x < LOADCELL_NPC_MAX; }
 
 }  // namespace
 
@@ -162,6 +165,7 @@ void begin() {
     if (g_nvs.isKey(K_ARMCAL)) g_armCal = g_nvs.getFloat(K_ARMCAL, NAN);
     if (g_nvs.isKey(K_REV))    g_nvs.getString(K_REV, g_rev, sizeof(g_rev));
     if (g_nvs.isKey(K_AIRSPY)) g_nvs.getString(K_AIRSPY, g_air, sizeof(g_air));
+    if (g_nvs.isKey(K_NET)) g_net = g_nvs.getUChar(K_NET, NET_MODE_DEFAULT);
     if (g_nvs.isKey(K_CALREC)) {
       // The record before 2026-11-28 ended before linPctLoad; read it as far as it goes.
       const size_t len = g_nvs.getBytesLength(K_CALREC);
@@ -253,7 +257,7 @@ float baselineA0() { return g_a0; }
 float baselineB0() { return g_b0; }
 bool  haveBaseline() { return !isnan(g_a0) && !isnan(g_b0); }
 bool  setBaseline(float a0, float b0) {
-  if (isnan(a0) || isnan(b0) || fabsf(a0) > 20.0f || fabsf(b0) > 0.1f) return false;
+  if (isnan(a0) || isnan(b0) || fabsf(a0) > IDLE_A0_MAX_NM || fabsf(b0) > IDLE_B0_MAX) return false;
   g_a0 = a0; g_b0 = b0; g_a0SetMs = millis();
   if (!store2(K_A0, a0, K_B0, b0)) nvsFailed("no-load model");
   return true;
@@ -262,7 +266,7 @@ float wheelA1() { return g_a1; }
 float wheelB1() { return g_b1; }
 bool  haveWheelModel() { return !isnan(g_a1) && !isnan(g_b1); }
 bool  setWheelModel(float a1, float b1) {
-  if (isnan(a1) || isnan(b1) || fabsf(a1) > 5.0f || fabsf(b1) > 0.1f) return false;
+  if (isnan(a1) || isnan(b1) || fabsf(a1) > WHEEL_A1_MAX_NM || fabsf(b1) > WHEEL_B1_MAX) return false;
   g_a1 = a1; g_b1 = b1; g_a1SetMs = millis();
   if (!store2(K_A1, a1, K_B1, b1)) nvsFailed("wheel model");
   // Origin: the inputs last entered for a run (saved while typing, so during a run they
@@ -313,9 +317,18 @@ bool setAirspyPick(const char* t) {
   g_nvs.end();
   return true;
 }
+uint8_t netMode() { return g_net; }
+bool setNetMode(uint8_t m) {
+  if (m > 1) return false;
+  g_net = m;
+  if (!g_nvs.begin(NS, false)) { nvsFailed("network mode"); return true; }
+  if (!g_nvs.putUChar(K_NET, m)) nvsFailed("network mode");
+  g_nvs.end();
+  return true;
+}
 float wheelMassKg() { return g_mWheel; }
 bool  setWheelMassKg(float kg) {
-  if (!(kg > 0.3f && kg < 10.0f)) return false;
+  if (!(kg > WHEEL_MASS_MIN_KG && kg < WHEEL_MASS_MAX_KG)) return false;
   g_mWheel = kg;
   return store1(K_MWHEEL, kg);
 }
@@ -332,7 +345,7 @@ bool  setWheelJKgm2(float j) {
     g_nvs.end();
     return true;
   }
-  if (!(j > 0.01f && j < 2.0f)) return false;
+  if (!(j > WHEEL_J_MIN_KGM2 && j < WHEEL_J_MAX_KGM2)) return false;
   g_jWheel = j; g_jSetMs = millis() | 1;
   return store1(K_JWHEEL, j);
 }
@@ -341,12 +354,12 @@ float armAtCalM() { return g_armCal; }
 float loadEmptyKg()  { return g_ldEmpty; }
 float loadWeightKg() { return g_ldWeight; }
 float loadArmM()     { return g_ldArm; }
-bool setLoadEmptyKg(float kg)  { if (!(kg >= 0.0f && kg < 100.0f)) return false; g_ldEmpty = kg;  return store1(K_LD_EMPTY, kg); }
-bool setLoadWeightKg(float kg) { if (!(kg >= 0.0f && kg < 100.0f)) return false; g_ldWeight = kg; return store1(K_LD_WEIGHT, kg); }
-bool setLoadArmM(float m)      { if (!(m > 0.02f && m < 2.0f)) return false;      g_ldArm = m;    return store1(K_LD_ARM, m); }
+bool setLoadEmptyKg(float kg)  { if (!(kg >= 0.0f && kg < LOAD_MASS_MAX_KG)) return false; g_ldEmpty = kg;  return store1(K_LD_EMPTY, kg); }
+bool setLoadWeightKg(float kg) { if (!(kg >= 0.0f && kg < LOAD_MASS_MAX_KG)) return false; g_ldWeight = kg; return store1(K_LD_WEIGHT, kg); }
+bool setLoadArmM(float m)      { if (!(m > LOAD_ARM_MIN_M && m < LOAD_ARM_MAX_M)) return false; g_ldArm = m;    return store1(K_LD_ARM, m); }
 float loadFromPosN(float posM) {
-  if (isnan(posM) || posM < 0.0f || posM > 3.0f || g_ldArm <= 0.0f) return NAN;
-  return (g_ldEmpty + g_ldWeight * posM / g_ldArm) * 9.80665f;
+  if (isnan(posM) || posM < 0.0f || posM > LOAD_POS_MAX_M || g_ldArm <= 0.0f) return NAN;
+  return (g_ldEmpty + g_ldWeight * posM / g_ldArm) * GRAVITY_MS2;
 }
 
 const RunMeta& runMeta() { return g_rm; }
@@ -374,14 +387,14 @@ void setRunMeta(const RunMeta& m) {
 
 float wheelCircM() { return g_uWheel; }
 bool  setWheelCircM(float m) {
-  if (!(m > 0.5f && m < 3.0f)) return false;
+  if (!calc::wheelCircPlausible(m)) return false;
   g_uWheel = m;
   return store1(K_UWHEEL, m);
 }
 
 float loadN() { return g_load; }
 bool setLoadN(float n) {
-  if (!(n > 0.0f && n < 5000.0f)) return false;
+  if (!(n > 0.0f && n < LOAD_MAX_N)) return false;
   g_load = n;
   if (!g_nvs.begin(NS, false)) return false;
   const size_t k = g_nvs.putFloat(K_LOAD, n);
@@ -481,6 +494,7 @@ void reset() {
     g_nvs.clear();
     if (g_rev[0]) { g_nvs.putString(K_REV, g_rev); stamp(K_REV); }
     if (g_air[0]) g_nvs.putString(K_AIRSPY, g_air);
+    if (g_net != NET_MODE_DEFAULT) g_nvs.putUChar(K_NET, g_net);
     g_nvs.end();
   }
   g_drum = DRUM_CIRCUMFERENCE_M;

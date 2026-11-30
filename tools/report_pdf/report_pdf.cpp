@@ -5,7 +5,7 @@
 //
 //   tools/report_pdf/build.sh
 //   tools/report_pdf/report_pdf <run dir> [--id <id>] [--out <file.pdf>]
-//                                     [--j-wheel <kgm2> --revision <revision.md>]
+//                                     [--j-wheel <kgm2>] [--idle-one-speed <tol_kmh>] [--revision <revision.md>] [--note <text>]
 //
 // --id overrides the run id (and with it the URL in the QR code): runs from before
 // 2026-11-28 have the bare time stamp as id.
@@ -17,6 +17,20 @@
 // which vmrr.de/logs shows instead of the protocol's table. Not re-evaluated: the J_wheel share
 // of the per-point inertia correction (net dv/dt on the plateaus is below 0.03 km/h/s, well
 // under 0.1 % of M).
+//
+// --idle-one-speed re-evaluates a run whose idle-loss pre-run had one speed only (one plateau,
+// W12 "not determinable"): the run then subtracted no idle loss at all. The mean of the pre-run
+// points is the idle loss at that speed (calc/loss.h idleOneSpeed, as the firmware does since
+// 2026-11-29); F_roll, Crr and the warm-up values follow.
+//
+// --uniform (R3, 2026-11-30, review of vmrr.de, docs/11-review.md §8) evaluates every run the
+// same way, with the constants of config.h as they are now: the measured drum inertia
+// CELL_INERTIA_KGM2 for the per-point inertia correction, the idle loss at one speed when the
+// pre-run had one (W12, as --idle-one-speed), the drift normalisation with the reference points
+// (calc/drift.h, also for runs from before 2026-11-28 that only have the reference before and
+// after the plateaus), and the full type B budget incl. UNC_REMOUNT_REL and UNC_DRIFT_FRAC, with
+// nu_eff. Combine with --j-wheel for runs with the estimated J_wheel. --hub <text> corrects the
+// hub entry of the protocol (a wrong parts entry on the stand), shown in the revision.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -27,8 +41,16 @@
 #include <string>
 #include <vector>
 
+#include "config.h"
 #include "calc/report_pdf.h"
+#include "calc/loss.h"
 #include "calc/wheelmodel.h"
+#include "calc/drift.h"
+#include "calc/linfit.h"
+
+#ifndef TOOL_COMMIT
+#define TOOL_COMMIT "unknown"
+#endif
 
 using calc::report::Data;
 
@@ -69,11 +91,16 @@ static std::vector<std::string> cells(const std::string& row) {
 
 int main(int argc, char** argv) {
   if (argc < 2) { fprintf(stderr, "usage: report_pdf <run dir> [--id <id>] [--out <file>]\n"); return 2; }
-  std::string dir = argv[1], idOver, out, revOut; float jNew = NAN;
+  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix; float jNew = NAN; bool idleOne = false; float idleTol = NAN;
+  bool uniform = false;
+  for (int i = 2; i < argc; i++) if (!strcmp(argv[i], "--uniform")) { uniform = true; for (int j = i; j + 1 < argc; j++) argv[j] = argv[j + 1]; argc--; i--; }
   for (int i = 2; i + 1 < argc; i += 2) {
+    if (!strcmp(argv[i], "--hub")) hubFix = argv[i + 1];
     if (!strcmp(argv[i], "--id")) idOver = argv[i + 1]; else if (!strcmp(argv[i], "--out")) out = argv[i + 1];
     else if (!strcmp(argv[i], "--j-wheel")) jNew = static_cast<float>(atof(argv[i + 1]));
     else if (!strcmp(argv[i], "--revision")) revOut = argv[i + 1];
+    else if (!strcmp(argv[i], "--idle-one-speed")) { idleOne = true; idleTol = static_cast<float>(atof(argv[i + 1])); }   // IDLE_ONE_SPEED_TOL_KMH
+    else if (!strcmp(argv[i], "--note")) noteAdd = argv[i + 1];   // builder's note after the run (data/reports/<id>-note.md)
   }
   if (out.empty()) out = dir + "/report.pdf";
   static Data d;
@@ -90,11 +117,16 @@ int main(int argc, char** argv) {
   d.jMeasured = kv["J_wheel_src"] != "est"; d.jDrum = K("J_drum"); d.uJRel = K("unc_j");
   d.uncK = K("unc_k"); d.uncArm = K("unc_arm"); d.uncN = K("unc_n"); d.uncP = K("unc_p"); d.uncBearing = K("unc_bearing"); d.uncWheel = K("unc_rad");
   d.driftLimitN = K("drift_limit_N"); cp(d.source, sizeof(d.source), kv["source"]);
+  d.uncRemount = K("unc_remount"); d.uncDriftFrac = K("unc_drift_frac");
   d.haveBase = !std::isnan(d.a0); d.wheelUsed = !std::isnan(d.a1);
-  d.loadKg = d.loadN / 9.80665f;
+  // Every point with its time, for the drift normalisation (anchor_mid is not in d.pt).
+  struct Row { std::string kind; int plateau; float t, v, m, mInert; bool ok; };
+  std::vector<Row> rows;
+  d.loadKg = d.loadN / GRAVITY_MS2;
   for (size_t i = 2; i < csv.size() && d.ptN < calc::report::MAX_PT; i++) {
     auto c = split(csv[i], ","); if (c.size() < 21) continue;
     const std::string& k = c[0];
+    rows.push_back({k, atoi(c[1].c_str()), num(c[3]), num(c[4]), num(c[6]), num(c[8]), c[20] == "1"});
     if (k != "baseline_pre" && k != "anchor_pre" && k != "measure" && k != "anchor_post" && k != "baseline_post") continue;   // warmup rows
     calc::report::Pt& p = d.pt[d.ptN++];
     p.kind = k == "baseline_pre" ? calc::report::PRE : k == "anchor_pre" ? calc::report::ANCHOR_PRE : k == "measure" ? calc::report::MEAS
@@ -118,7 +150,7 @@ int main(int argc, char** argv) {
         if (t.rfind("Wheel load:", 0) == 0) d.loadMeasured = t.find("entered") != std::string::npos || t.find("measured") != std::string::npos;
       }
     }
-    if (l.find("tire temperature after warm-up:") != std::string::npos) {
+    if (l.rfind("AirSpy temperature start:", 0) == 0) {   // "tire temperature after warm-up" until 2026-11-30
       d.tTireWarm = after(l, "after warm-up:");
       d.tAirStart = after(l, "AirSpy temperature start:"); d.tAirEnd = after(l, " · end:");
       cp(d.start, sizeof(d.start), textAfter(l, " · start ", " · end"));
@@ -153,7 +185,7 @@ int main(int argc, char** argv) {
       p.uA = num(c[9]) / 100.0f * p.froll * d.rDrum;   // u_A/M is relative to the loss-corrected torque
       // Since 2026-11-28: | k drift | Crr norm. | (reference brackets, calc/drift.h). The report
       // shows the normalised values; the protocol keeps both.
-      if (c.size() > 11 && std::isfinite(num(c[10])) && std::isfinite(num(c[11]))) {
+      if (!uniform && c.size() > 11 && std::isfinite(num(c[10])) && std::isfinite(num(c[11]))) {
         const float k = num(c[10]); d.driftNorm = true; p.froll *= k; p.cCorr = num(c[11]); p.u *= k; p.uA *= k;
       }
       // The stand's plateau v is the nominal; the mean of the readings is in the points.
@@ -173,11 +205,63 @@ int main(int argc, char** argv) {
     }
     if (sec == WARNS && l.rfind("- ", 0) == 0 && d.warnN < calc::report::MAX_WARN) cp(d.warn[d.warnN++], sizeof(d.warn[0]), l.substr(2));
   }
-  d.refKmh = 28.8f;
+  d.refKmh = WARMUP_KMH;   // the reference point runs at the warm-up speed (run.cpp)
   { const auto a = calc::report::meanOf(d, calc::report::ANCHOR_PRE, -1); if (a.n) d.refKmh = a.v; }
-  d.zeroLimitN = 0.25f;   // RUN_ZERO_LIMIT_N, firmware/src/config.h
+  d.zeroLimitN = RUN_ZERO_LIMIT_N;
   if (!idOver.empty()) cp(d.id, sizeof(d.id), idOver);
-  std::string revNote;
+  std::string revNote, revWhy;
+  if (uniform) {
+    // R3 step 1: inertia correction with the measured drum inertia, before anything uses M.
+    if (d.jDrum > 0 && std::fabs(CELL_INERTIA_KGM2 / d.jDrum - 1.0f) > 1e-4f) {
+      const float f = CELL_INERTIA_KGM2 / d.jDrum;
+      for (auto& r : rows) if (std::isfinite(r.mInert)) { r.m -= r.mInert * (f - 1); r.mInert *= f; }
+      for (int i = 0; i < d.ptN; i++) if (std::isfinite(d.pt[i].mInert)) { d.pt[i].m -= d.pt[i].mInert * (f - 1); d.pt[i].mInert *= f; }
+      for (int i = 0; i < d.plN; i++) {
+        auto& p = d.pl[i]; double si = 0; int ni = 0;
+        for (auto& r : rows) if (r.kind == "measure" && r.plateau == i && r.ok && std::isfinite(r.mInert)) { si += r.mInert / f; ni++; }
+        if (!ni || !std::isfinite(p.cCorr)) continue;
+        const float dM = -static_cast<float>(si / ni) * (f - 1);
+        p.m += dM; p.froll += dM / d.rDrum; p.cRaw += dM / d.rDrum / d.loadN; p.cCorr += dM / d.rDrum / d.loadN;
+        if (!std::isnan(p.uInertRel)) p.uInertRel *= f;
+      }
+      d.jDrum = CELL_INERTIA_KGM2;
+    }
+    d.uJRel = UNC_J_REL;
+    if (!d.haveBase) { idleOne = true; idleTol = IDLE_ONE_SPEED_TOL_KMH; }
+  }
+  // keep revision notes first in the warnings
+  auto warnFirst = [&](const std::string& t) {
+    if (d.warnN == calc::report::MAX_WARN) d.warnN--;
+    for (int i = d.warnN; i > 0; i--) memcpy(d.warn[i], d.warn[i - 1], sizeof(d.warn[0]));
+    cp(d.warn[0], sizeof(d.warn[0]), t); d.warnN++;
+  };
+  if (idleOne) {
+    if (d.haveBase) { fprintf(stderr, "--idle-one-speed: run has an idle-loss model\n"); return 1; }
+    float v[calc::report::MAX_PT], m[calc::report::MAX_PT], a0 = NAN, kmh = NAN; int n = 0;
+    for (int i = 0; i < d.ptN; i++) if (d.pt[i].kind == calc::report::PRE && d.pt[i].ok) { v[n] = d.pt[i].v; m[n] = d.pt[i].m; n++; }
+    if (!calc::idleOneSpeed(v, m, n, idleTol, a0, kmh)) { fprintf(stderr, "--idle-one-speed: pre-run not at one speed\n"); return 1; }
+    const float dF = a0 / d.rDrum;
+    for (int i = 0; i < d.plN; i++) {
+      auto& p = d.pl[i]; if (!std::isfinite(p.cCorr)) continue;
+      const float f0 = p.froll;
+      p.froll -= dF; p.cCorr -= dF / d.loadN;
+      p.uIdleRel *= f0 / p.froll; if (!std::isnan(p.uInertRel)) p.uInertRel *= f0 / p.froll;
+    }
+    // The live warm-up values subtracted the STORED model (A0/B0 before the run); now the measured one.
+    const float w = d.refKmh / 3.6f / d.rDrum, old = std::isnan(d.a0Old) ? 0.0f : d.a0Old + (std::isnan(d.b0Old) ? 0.0f : d.b0Old) * w * w;
+    for (int i = 0; i < d.warmN; i++) {
+      auto& x = d.warm[i]; const float dM = old - a0;
+      x.m += dM; x.crr += dM / d.rDrum / d.loadN; x.p += dM * w;
+    }
+    d.a0 = a0; d.b0 = 0.0f; d.haveBase = true;
+    char t[200];
+    snprintf(t, sizeof(t), "R2 Revised 2026-11-29: idle loss %.4f Nm at %.1f km/h from the one-speed pre-run subtracted (the run subtracted none, W12)", a0, kmh);
+    if (!uniform) { revNote = t; warnFirst(revNote); }
+    revWhy = "The idle-loss pre-run had one speed only (one plateau), so no A0/B0 model could be fitted and the stand "
+             "subtracted no idle loss. The mean of the pre-run points is the idle loss at that speed (A0 = mean, B0 = 0), "
+             "valid there only, which is all the run measures (calc/loss.h idleOneSpeed). The warm-up values are moved "
+             "from the stored model to this one. The stand's protocol.md and points.csv are unchanged.";
+  }
   if (!std::isnan(jNew)) {
     if (!d.wheelUsed || !(d.jWheel > 0) || d.jMeasured) { fprintf(stderr, "--j-wheel: run has no estimated J_wheel to replace\n"); return 1; }
     const float k = jNew / d.jWheel;
@@ -196,34 +280,97 @@ int main(int argc, char** argv) {
     char t[200];
     snprintf(t, sizeof(t), "R1 Revised 2026-11-28: J_wheel %.4f kg·m² bifilar (was %.4f estimated), wheel-loss model ×%.3f",
              jNew, d.jWheel, k);
-    revNote = t;
-    d.a1 *= k; d.b1 *= k; d.jWheel = jNew; d.jMeasured = true; d.uncWheel = 0.005f;   // UNC_WHEEL_REL, config.h
-    // keep the revision note first in the warnings
+    if (!uniform) revNote = t;
+    d.a1 *= k; d.b1 *= k; d.jWheel = jNew; d.jMeasured = true; d.uncWheel = UNC_WHEEL_REL;
+    if (!uniform) warnFirst(revNote);
+    char w[400];
+    snprintf(w, sizeof(w), "J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, "
+             "so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged. "
+             "Source: data/2026-11-28-bifilar/README.md of the stand repository.", d.a1, d.b1);
+    revWhy = w;
+  }
+  if (uniform) {
+    // R3 step 3: drift normalisation (calc/drift.h) with the losses as they are now.
+    calc::RefSample rs[16]; int nr = 0;
+    auto group = [&](const char* kind, int key) {
+      double sm = 0, sv = 0, st = 0; int k = 0;
+      for (auto& r : rows) if (r.kind == kind && (key < 0 || r.plateau == key) && r.ok && std::isfinite(r.m)) { sm += r.m; sv += r.v; st += r.t; k++; }
+      if (!k || nr >= 16) return;
+      const float v = static_cast<float>(sv / k);
+      rs[nr++] = {static_cast<float>(st / k), (static_cast<float>(sm / k) - calc::report::lossAt(d, v)) / d.rDrum};
+    };
+    group("anchor_pre", -1);
+    { int mx = -1; for (auto& r : rows) if (r.kind == "anchor_mid") mx = std::max(mx, r.plateau); for (int k = 0; k <= mx; k++) group("anchor_mid", k); }
+    for (int i = 0; i < d.plN; i++) if (std::fabs(d.pl[i].vNom - d.refKmh) < RUN_REF_MATCH_KMH) group("measure", i);
+    group("anchor_post", -1);
+    calc::sortSamples(rs, nr);
+    for (int i = 0; i < d.plN; i++) {
+      auto& p = d.pl[i]; if (!std::isfinite(p.cCorr)) continue;
+      double st = 0; int k = 0;
+      for (auto& r : rows) if (r.kind == "measure" && r.plateau == i && r.ok) { st += r.t; k++; }
+      if (nr < 2 || !k) continue;
+      p.kDrift = calc::driftFactor(rs, nr, static_cast<float>(st / k));
+      p.froll *= p.kDrift; p.cCorr *= p.kDrift; p.uA *= p.kDrift;
+    }
+    d.driftNorm = nr >= 2;
+    // R3 step 4: the type B budget of config.h as it is now.
+    d.uncK = UNC_K_REL; d.uncArm = UNC_ARM_REL; d.uncN = UNC_N_REL; d.uncP = UNC_P_REL; d.uncBearing = UNC_BEARING_REL;
+    d.uncWheel = d.jMeasured ? UNC_WHEEL_REL : UNC_WHEEL_EST_REL; d.uncRemount = UNC_REMOUNT_REL; d.uncDriftFrac = UNC_DRIFT_FRAC;
+    std::string steps = "measured drum inertia " + std::to_string(CELL_INERTIA_KGM2).substr(0, 4) + " kg·m²";
+    if (idleOne) steps += ", idle loss at one speed";
+    if (!std::isnan(jNew)) steps += ", measured J_wheel";
+    if (d.driftNorm) steps += ", drift normalisation";
+    steps += ", full uncertainty budget";
+    if (!hubFix.empty()) steps += ", hub entry corrected";
+    revNote = "R3 Revised 2026-11-30: uniform evaluation (" + steps + ")";
+    warnFirst(revNote);
+    revWhy = "Every published run is evaluated the same way with the constants of config.h as of 2026-11-30 "
+             "(review of vmrr.de, docs/11-review.md §8): inertia correction with the drum inertia measured from the ramps "
+             "(CELL_INERTIA_KGM2); idle loss at the reference speed from the one-speed pre-run where no model could be fitted "
+             "(W12, calc/loss.h idleOneSpeed); drift normalisation with the reference points (calc/drift.h; runs before "
+             "2026-11-28 only have the reference before and after the plateaus, so the drift is interpolated linearly in time); "
+             "type B budget incl. remounting (UNC_REMOUNT_REL) and the drift normalisation (UNC_DRIFT_FRAC · |k − 1|); "
+             "ν_eff after Welch-Satterthwaite. Not included: the drum surface (compare only within one drum revision) and the "
+             "calibration above 9.8 N (TBD). Replaces earlier revisions of this run. The stand's protocol.md and points.csv are unchanged.";
+    if (!hubFix.empty()) { revWhy += "\n\nCorrection: the stand's parts list had the wrong hub entry for this wheel. Hub: " + hubFix; cp(d.hub, sizeof(d.hub), hubFix.substr(0, hubFix.find(" ("))); }
+    revWhy += "\n\nEvaluated with tools/report_pdf, commit " TOOL_COMMIT ".";
+  }
+  // Builder's note after the run (2026-11-29): first warning, the stand's files stay untouched.
+  if (!noteAdd.empty()) {
     if (d.warnN == calc::report::MAX_WARN) d.warnN--;
     for (int i = d.warnN; i > 0; i--) memcpy(d.warn[i], d.warn[i - 1], sizeof(d.warn[0]));
-    cp(d.warn[0], sizeof(d.warn[0]), revNote); d.warnN++;
+    cp(d.warn[0], sizeof(d.warn[0]), ("N1 " + noteAdd).c_str()); d.warnN++;
   }
   // u from the parts (also after a revision: wheel share and relative terms changed)
   for (int i = 0; i < d.plN; i++) {
     auto& p = d.pl[i]; if (!std::isfinite(p.cCorr) || !(p.froll > 0)) continue;
     const float mR = p.froll * d.rDrum, wr = d.wheelUsed ? d.uncWheel : 0, ar = p.uA / mR;
     const float ui = std::isnan(p.uIdleRel) ? 0 : p.uIdleRel, uj = std::isnan(p.uInertRel) ? 0 : p.uInertRel;
-    p.u = p.cCorr * std::sqrt(ar * ar + d.uncK * d.uncK + d.uncArm * d.uncArm + d.uncN * d.uncN + d.uncP * d.uncP
-                              + d.uncBearing * d.uncBearing + ui * ui + wr * wr + uj * uj);
+    const float rm = std::isnan(d.uncRemount) ? 0 : d.uncRemount;
+    const float rd = std::isnan(d.uncDriftFrac) || std::isnan(p.kDrift) ? 0 : d.uncDriftFrac * std::fabs(p.kDrift - 1.0f);
+    const float rel = std::sqrt(ar * ar + d.uncK * d.uncK + d.uncArm * d.uncArm + d.uncN * d.uncN + d.uncP * d.uncP
+                              + d.uncBearing * d.uncBearing + ui * ui + wr * wr + uj * uj + rm * rm + rd * rd);
+    p.u = p.cCorr * rel;
+    p.nuEff = calc::nuEff(rel, ar, p.dof, rm, UNC_REMOUNT_DOF);
   }
   if (!revOut.empty() && !revNote.empty()) {
     FILE* r = fopen(revOut.c_str(), "w");
     if (!r) { perror(revOut.c_str()); return 1; }
-    fprintf(r, "# Revision of run %s\n\n%s.\n\n", d.id, revNote.substr(3).c_str());
-    fprintf(r, "J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, "
-               "so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged. "
-               "Source: data/2026-11-28-bifilar/README.md of the stand repository.\n\n", d.a1, d.b1);
-    fprintf(r, "## Result per plateau\nu(Crr) with k = 1, J_wheel measured.\n\n");
-    fprintf(r, "| v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M |\n|---|---|---|---|---|---|---|---|---|---|\n");
+    fprintf(r, "# Revision of run %s\n\n%s.\n\n%s\n\n", d.id, revNote.substr(3).c_str(), revWhy.c_str());
+    fprintf(r, "## Result per plateau\nu(Crr) with k = 1%s.\n\n", uniform ? "; Crr norm. = Crr corr. · k drift, u of the normalised value = u · k; ν_eff after Welch-Satterthwaite" : "");
+    if (uniform) fprintf(r, "| v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M | k drift | Crr norm. | ν_eff |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+    else fprintf(r, "| v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M |\n|---|---|---|---|---|---|---|---|---|---|\n");
     for (int i = 0; i < d.plN; i++) {
       const auto& p = d.pl[i];
       if (!std::isfinite(p.cCorr)) { fprintf(r, "| %.1f | %u/%u | — | — | — | — | — | ± — | %u | — %% |\n", p.vNom, p.n, p.all, p.dof); continue; }
       char sd[16]; if (std::isnan(p.sd)) snprintf(sd, sizeof(sd), "—"); else snprintf(sd, sizeof(sd), "%.4f", p.sd);
+      if (uniform) {
+        const float k = std::isnan(p.kDrift) ? 1.0f : p.kDrift;
+        char ks[16], nus[16]; snprintf(ks, sizeof(ks), std::isnan(p.kDrift) ? "—" : "%.4f", p.kDrift);
+        snprintf(nus, sizeof(nus), std::isnan(p.nuEff) ? "—" : (p.nuEff > 9999 ? ">9999" : "%.0f"), p.nuEff);
+        fprintf(r, "| %.1f | %u/%u | %.4f | %s | %.3f | %.5f | %.5f | ± %.5f | %u | %.2f %% | %s | %.5f | %s |\n", p.vNom, p.n, p.all, p.m,
+                sd, p.froll / k, p.cRaw, p.cCorr / k, p.u / k, p.dof, p.uA / (p.froll * d.rDrum) * 100, ks, p.cCorr, nus);
+      } else
       fprintf(r, "| %.1f | %u/%u | %.4f | %s | %.3f | %.5f | %.5f | ± %.5f | %u | %.2f %% |\n", p.vNom, p.n, p.all, p.m,
               sd, p.froll, p.cRaw, p.cCorr, p.u, p.dof, p.uA / (p.froll * d.rDrum) * 100);
     }

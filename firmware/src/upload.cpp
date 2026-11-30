@@ -1,0 +1,218 @@
+#include "upload.h"
+
+#include <WiFiClientSecure.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+#include "config.h"
+#include "upload_ca.h"
+#include "net.h"
+#include "run.h"
+#include "state.h"
+#include "rawlog.h"
+#include "calc/json.h"
+
+namespace upload {
+namespace {
+
+constexpr size_t  NAME_LEN  = 48;   // file name in a run directory: "raw_" + id + "-b.json" fits
+constexpr size_t  PATH_LEN  = sizeof("/vmrr/") + RUN_ID_LEN + NAME_LEN;
+constexpr size_t  MSG_LEN   = 64;   // status texts for the UI
+
+volatile bool     g_busy = false;
+volatile uint8_t  g_pend = 0;
+volatile uint32_t g_retryAt = 0;    // millis() before which no new attempt starts (0 = now)
+char g_last[RUN_ID_LEN] = "";               // id of the last run published
+char g_err[MSG_LEN]  = "";               // why the last attempt failed, "" = fine
+
+void setErr(const char* e) { snprintf(g_err, sizeof(g_err), "%s", e); Serial.print("# Upload: "); Serial.println(e); }
+
+// No measurement may suffer: checked before every chunk.
+bool mayRun() {
+  return net::online() && !run::busy() && state::phase() == state::IDLE && !rawlog::active() && !rawlog::draining();
+}
+
+bool idOk(const char* s) {
+  if (!*s || strlen(s) >= RUN_ID_LEN) return false;
+  for (; *s; s++) if (!((*s >= 'a' && *s <= 'z') || (*s >= '0' && *s <= '9') || *s == '-')) return false;
+  return true;
+}
+
+struct Lock {   // the SD lock, for the SD only
+  storage::Media m;
+  explicit Lock(storage::Media mm) : m(mm) { if (m == storage::SD_CARD) storage::lockSd(); }
+  ~Lock() { if (m == storage::SD_CARD) storage::unlockSd(); }
+};
+
+// The oldest pending run (directory names sort by time within one tire, good enough: every
+// pending run goes up anyway). Counts all pending runs into g_pend.
+bool findPending(storage::Media& m, char* id, size_t n) {
+  uint8_t cnt = 0; bool found = false;
+  for (uint8_t k = 0; k < storage::MEDIA_N; k++) {
+    const storage::Media mk = static_cast<storage::Media>(k);
+    fs::FS* f = storage::fs(mk);
+    if (!f) continue;
+    Lock l(mk);
+    File root = f->open(storage::ROOT_DIR);
+    if (!root || !root.isDirectory()) continue;
+    for (File e = root.openNextFile(); e; e = root.openNextFile()) {
+      if (!e.isDirectory()) continue;
+      char mark[PATH_LEN];
+      snprintf(mark, sizeof(mark), "%s/%s/%s", storage::ROOT_DIR, e.name(), UPLOAD_MARK);
+      if (!f->exists(mark)) continue;
+      if (cnt < 255) cnt++;
+      if (!found && idOk(e.name())) { m = mk; snprintf(id, n, "%s", e.name()); found = true; }
+    }
+  }
+  g_pend = cnt;
+  return found;
+}
+
+// HTTP/1.1 response: status code, body into out (cut). -1 on a broken connection.
+int readResponse(WiFiClientSecure& c, char* out, size_t n) {
+  String line = c.readStringUntil('\n');
+  if (!line.startsWith("HTTP/1.")) return -1;
+  const int code = line.substring(9, 12).toInt();
+  long len = 0;
+  for (;;) {
+    String h = c.readStringUntil('\n'); h.trim();
+    if (!h.length()) break;
+    if (h.substring(0, 15).equalsIgnoreCase("Content-Length:")) len = h.substring(15).toInt();
+  }
+  size_t k = 0;
+  for (long i = 0; i < len; i++) {
+    const int ch = c.read();
+    if (ch < 0) { const uint32_t t0 = millis(); while (!c.available() && millis() - t0 < UPLOAD_TIMEOUT_MS) vTaskDelay(1); if (!c.available()) return -1; i--; continue; }
+    if (k + 1 < n) out[k++] = static_cast<char>(ch);
+  }
+  if (n) out[k] = '\0';
+  return code;
+}
+
+void head(WiFiClientSecure& c, const char* method, const char* id, const char* file, size_t len) {
+  c.printf("%s /api/runs/%s%s%s HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\n"
+           "Content-Length: %u\r\nConnection: keep-alive\r\n\r\n",
+           method, id, file ? "/" : "", file ? file : "", UPLOAD_HOST, UPLOAD_TOKEN, static_cast<unsigned>(len));
+}
+
+// One file, streamed in chunks. 1 sent, 0 server has the run (409), -1 failed.
+int sendFile(WiFiClientSecure& c, fs::FS& f, storage::Media m, const char* id, const char* name) {
+  char path[PATH_LEN];
+  snprintf(path, sizeof(path), "%s/%s/%s", storage::ROOT_DIR, id, name);
+  File h; size_t size = 0;
+  { Lock l(m); h = f.open(path, "r"); if (h) size = h.size(); }
+  if (!h) { setErr("File unreadable"); return -1; }
+  head(c, "PUT", id, name, size);
+  static uint8_t buf[UPLOAD_CHUNK];
+  size_t left = size;
+  while (left) {
+    if (!mayRun()) { Lock l(m); h.close(); setErr("Paused"); return -1; }
+    size_t got;
+    { Lock l(m); got = h.read(buf, left < sizeof(buf) ? left : sizeof(buf)); }
+    if (!got || c.write(buf, got) != got) { Lock l(m); h.close(); setErr("Send failed"); return -1; }
+    left -= got;
+    vTaskDelay(1);
+  }
+  { Lock l(m); h.close(); }
+  char body[MSG_LEN];
+  const int code = readResponse(c, body, sizeof(body));
+  if (code == 409) return 0;
+  if (code / 100 != 2) { char e[MSG_LEN]; snprintf(e, sizeof(e), "Server %d %.40s", code, body); setErr(e); return -1; }
+  return 1;
+}
+
+void clearMark(fs::FS& f, storage::Media m, const char* id) {
+  if (m == storage::FLASH && !storage::flashWritable()) return;   // next round; the server answers 409
+  char mark[PATH_LEN];
+  snprintf(mark, sizeof(mark), "%s/%s/%s", storage::ROOT_DIR, id, UPLOAD_MARK);
+  Lock l(m);
+  f.remove(mark);
+}
+
+void uploadRun(storage::Media m, const char* id) {
+  fs::FS* f = storage::fs(m);
+  if (!f) return;
+  char names[UPLOAD_MAX_FILES][NAME_LEN]; uint8_t nf = 0;
+  {
+    Lock l(m);
+    char dir[PATH_LEN]; snprintf(dir, sizeof(dir), "%s/%s", storage::ROOT_DIR, id);
+    File d = f->open(dir);
+    for (File e = d ? d.openNextFile() : File(); e && nf < UPLOAD_MAX_FILES; e = d.openNextFile())
+      if (!e.isDirectory() && strcmp(e.name(), UPLOAD_MARK) != 0 && strlen(e.name()) < sizeof(names[0]))
+        snprintf(names[nf++], sizeof(names[0]), "%s", e.name());
+  }
+  Serial.printf("# Upload: %s, %u files\n", id, static_cast<unsigned>(nf));
+  WiFiClientSecure c;
+  c.setCACert(UPLOAD_CA_PEM);
+  c.setTimeout(UPLOAD_TIMEOUT_MS / 1000);
+  c.setHandshakeTimeout(UPLOAD_TIMEOUT_MS / 1000);
+  if (!c.connect(UPLOAD_HOST, UPLOAD_PORT)) { setErr("No connection to server"); return; }
+  bool known = false;
+  for (uint8_t i = 0; i < nf && !known; i++) {
+    const int r = sendFile(c, *f, m, id, names[i]);
+    if (r < 0) { c.stop(); return; }
+    known = r == 0;
+  }
+  if (!known) {
+    head(c, "POST", id, "publish", 0);
+    char body[128];
+    const int code = readResponse(c, body, sizeof(body));
+    if (code == 409) known = true;
+    else if (code / 100 != 2) { char e[MSG_LEN]; snprintf(e, sizeof(e), "Server %d %.40s", code, body); setErr(e); c.stop(); return; }
+    else { Serial.print("# Upload: published "); Serial.println(body); }
+  }
+  c.stop();
+  if (known) Serial.printf("# Upload: %s is already on the server\n", id);
+  clearMark(*f, m, id);
+  snprintf(g_last, sizeof(g_last), "%s", id);
+  g_err[0] = '\0';
+}
+
+void task(void*) {
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(UPLOAD_CHECK_MS));
+    if (!mayRun()) continue;
+    storage::Media m; char id[RUN_ID_LEN];
+    if (!findPending(m, id, sizeof(id))) continue;
+    if (g_retryAt && static_cast<int32_t>(millis() - g_retryAt) < 0) continue;
+    g_busy = true;
+    g_err[0] = '\0';
+    uploadRun(m, id);
+    g_busy = false;
+    g_retryAt = g_err[0] ? (millis() + UPLOAD_RETRY_MS) | 1 : 0;
+    if (!g_err[0]) findPending(m, id, sizeof(id));   // fresh count for the display
+  }
+}
+
+}  // namespace
+
+void begin() {
+  if (!UPLOAD_TOKEN[0]) { Serial.println("# Upload: no token in secrets.h, off"); return; }
+  xTaskCreatePinnedToCore(task, "upload", UPLOAD_STACK, nullptr, 1, nullptr, 0);
+}
+
+void queue(const char* dir, storage::Media m) {
+  if (!UPLOAD_TOKEN[0]) return;
+  fs::FS* f = storage::fs(m);
+  if (!f) return;
+  char mark[PATH_LEN];
+  snprintf(mark, sizeof(mark), "%s/%s", dir, UPLOAD_MARK);
+  Lock l(m);
+  File h = f->open(mark, "w");
+  if (h) h.close();
+  if (g_pend < 255) g_pend++;
+}
+
+void retryNow() { g_retryAt = 0; }
+
+size_t json(char* out, size_t n) {
+  char last[2 * sizeof(g_last) + 4], err[2 * sizeof(g_err) + 4];
+  calc::jsonStr(last, sizeof(last), g_last);
+  calc::jsonStr(err, sizeof(err), g_err);
+  const int k = snprintf(out, n, "{\"on\":%s,\"pend\":%u,\"busy\":%s,\"last\":%s,\"err\":%s}",
+                         UPLOAD_TOKEN[0] ? "true" : "false", static_cast<unsigned>(g_pend),
+                         g_busy ? "true" : "false", last, err);
+  return k > 0 && static_cast<size_t>(k) < n ? static_cast<size_t>(k) : 0;
+}
+
+}  // namespace upload

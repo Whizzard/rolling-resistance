@@ -1,5 +1,6 @@
 #include "speed.h"
 #include "config.h"
+#include "calc/markspeed.h"
 #include "settings.h"
 
 namespace speed {
@@ -104,7 +105,7 @@ void IRAM_ATTR onMark() {
     return;
   }
   portENTER_CRITICAL_ISR(&g_mux);
-  g_markDtUs = dt;
+  g_markDtUs = calc::markEchoRef(g_markDtUs < STALL_TIMEOUT_MS * 1000UL ? g_markDtUs : 0, dt, MARK_ECHO_GROWTH_PCT);
   g_lastMarkUs = now;
   g_markUs[g_markCount % BUF] = now;
   g_markCount++;
@@ -233,7 +234,7 @@ void service() {
     const bool haveRef  = havePrev && n >= MARK_REF_N + 1 && (n - 1 - MARK_REF_N) + BUF > cnt;
     g_refUs = haveRef ? medianIntervalUs(n - 1) : 0.0f;
     const bool fast     = g_refUs > 0.0f && g_refUs < g_refMaxUs;
-    const bool classify = havePrev && fast && dt < 1000000UL;
+    const bool classify = havePrev && fast && dt < MARK_CLASSIFY_MAX_US;
     const bool shortDt  = classify && dt < MARK_SHORT_RATIO * g_refUs;
     const bool longDt   = classify && dt > MARK_MISSED_RATIO * g_refUs;
     if (longDt) g_missed++;
@@ -296,9 +297,13 @@ float revPerSec() {
   // hung at 1.7 km/h for twelve seconds in the braking comparison on 2026-11-25 while the
   // drum had long stopped (one revolution takes 6 s there) -- and the relay brake
   // waited that long for "standstill".
-  if (micros() - lastUs > (span / ppr) * 2 + SPEED_STALE_GRACE_US) return 0.0f;
+  if (micros() - lastUs > (span / ppr) * SPEED_STALE_INTERVALS + SPEED_STALE_GRACE_US) return 0.0f;
 
-  return 1000000.0f / static_cast<float>(span);
+  // Missed pulses (calc/markspeed.h): the median of the recent spacings gives the revolution.
+  const bool haveMed = cnt > MARK_REF_N + 1u && (cnt - 1u - MARK_REF_N) + BUF > cnt;
+  const float rev = calc::markRevUs(static_cast<float>(span), haveMed ? medianIntervalUs(cnt - 1) : 0.0f,
+                                    MARKS_PER_REV, MARK_SPAN_TOL_REL);
+  return 1000000.0f / rev;
 }
 
 float kmh() { return kmhFromRevPerSec(revPerSec()); }
@@ -334,7 +339,7 @@ float motorRevPerSec() {
   portEXIT_CRITICAL(&g_mux);
 
   if (period == 0) return 0.0f;
-  if (micros() - last > 500000UL) return 0.0f;  // standing
+  if (micros() - last > MOTOR_HALL_STALE_US) return 0.0f;  // standing
   return 1000000.0f / (static_cast<float>(period) * MOTOR_PULSES_PER_REV);
 }
 
@@ -357,14 +362,14 @@ float wheelRevPerSec() {
 
   const uint32_t span = tNew - tOld;   // one full wheel revolution
   if (span == 0) return 0.0f;
-  if (micros() - lastUs > (span / WHEEL_MARKS_PER_REV) * 2 + SPEED_STALE_GRACE_US) return 0.0f;   // standing (mark interval, see above)
+  if (micros() - lastUs > (span / WHEEL_MARKS_PER_REV) * SPEED_STALE_INTERVALS + SPEED_STALE_GRACE_US) return 0.0f;   // standing (mark interval, see above)
   return 1000000.0f / static_cast<float>(span);
 }
 
 bool slipDetected() {
   const float drum = revPerSec();
   const float motor = motorRevPerSec();
-  if (drum < 0.2f || motor < 0.2f) return false;  // too slow to tell
+  if (drum < SLIP_MIN_RPS || motor < SLIP_MIN_RPS) return false;  // too slow to tell
 
   const float expected = motor / BELT_RATIO;
   return fabsf(expected - drum) / expected > SLIP_TOLERANCE;

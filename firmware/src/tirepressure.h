@@ -31,6 +31,7 @@
 namespace tirepressure {
 
 enum Source : uint8_t { SRC_NONE = 0, SRC_MANUAL, SRC_BLE };
+constexpr char AIRSPY_RELEASED[] = "-";   // stored choice "none": released (Qx), no sensor name
 
 void begin();
 void service();
@@ -49,8 +50,16 @@ float bleBar();             // last AirSpy value whatever its age and any manual
 void setManual(float bar);  // manual entry; applies as long as no fresh BLE value is there
 
 bool ambiguous();           // no choice made and more than one sensor in range: warn, offer the list
-const char* pick();         // chosen sensor name, "" = automatic
+int  others();              // sensors in range besides the connected (or chosen) one: warn, not block
+const char* pick();         // chosen sensor name, "" = automatic, AIRSPY_RELEASED = none
 bool choose(const char* name);   // "" = automatic; false if too long
+// Released (2026-11-29): connection dropped, nothing connects until one is chosen (Qx).
+void release();
+bool released();
+// Forget the sensors heard (except the connected one) and listen afresh (Qr).
+void rescan();
+// NEVER SWITCHES BY ITSELF (builder 2026-11-29): with a choice only that one; in automatic mode
+// the one connected first this session, a lost one is not replaced by another one.
 // Sensors in range as JSON array [[name, rssi dBm, age s, connected 0/1], ...]
 void listJson(char* buf, size_t len);
 
