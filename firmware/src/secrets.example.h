@@ -12,3 +12,6 @@ constexpr char HOME_PASSWORD[] = "";
 // Shared secret for the upload to vmrr.de (upload.h); the server keeps the same string in
 // /etc/vmrr-api.token. Empty = no upload.
 constexpr char UPLOAD_TOKEN[]  = "";
+// ntfy.sh topic for push messages (notify.h, 2026-11-30); the name is the password, give it a
+// random part. Empty = no messages.
+constexpr char NTFY_TOPIC[]    = "";

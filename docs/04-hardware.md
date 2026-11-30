@@ -2182,9 +2182,19 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `UPLOAD_CHUNK` | 4096 bytes | est. One SD read; the SD lock is held for one chunk only, the raw log's writer needs it |
 | `UPLOAD_MAX_FILES` | 12 | est. Files per run directory that are sent |
 | `UPLOAD_STACK` | 16384 bytes | est. Upload task stack; the TLS handshake needs about 8 KB |
+| `NTFY_HOST`, `NTFY_PORT` | `ntfy.sh`, 443 | Push messages to the phone (`notify.h`, 2026-11-30); chain ends in ISRG Root X2 of `upload_ca.h`. The topic `NTFY_TOPIC` is in `secrets.h`: its name is the only access control |
+| `NOTIFY_TIMEOUT_MS` | 10000 ms | est. Connect and answer |
+| `NOTIFY_STACK` | 12288 bytes | est. Task stack; TLS handshake about 8 KB |
+| `NOTIFY_MIN_HEAP` | 60000 bytes | est. Free heap needed for a TLS session, otherwise the message is dropped |
+| `NOTIFY_QUEUE_N` | 6 | est. Messages waiting; more are dropped |
+| `NOTIFY_TITLE_LEN`, `NOTIFY_TEXT_LEN` | 48, 200 | Buffers incl. the zero |
 | `UPLOAD_MAX_BYTES` | 64 MiB | est. Largest file the server takes; `tools/vmrr_api` reads it from `config.h`, nginx has no limit of its own |
 | `RUN_ID_LEN` | 64 | Run id buffer incl. the terminating zero (`calc/runid.h`), so ids have at most 63 characters; the server's id check reads it from `config.h` |
 | `WALLCLOCK_MIN_EPOCH` | 1577836800 s | 2020-01-01: an earlier browser or NTP time counts as not set |
+
+Push messages (ntfy.sh, only in the home WLAN): *Lift wheel NOW* at the wizard's lift moment,
+*Lower wheel* after the idle-loss model, *Lift wheel* after the plateaus, *Stopped* on STOP or
+FAULT, *Run done* with Crr per plateau and the warning codes. Console `Nt` sends a test.
 
 Only one network at a time: at home the access point is off, otherwise the iPad could pick it
 and lose the internet (iOS has no priority list for WLANs). `tire.local` answers in both.

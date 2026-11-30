@@ -48,6 +48,7 @@
 #include "storage.h"
 #include "rawlog.h"
 #include "upload.h"
+#include "notify.h"
 
 namespace {
 
@@ -85,6 +86,7 @@ void setup() {
   webui::begin(console::handleCommand, statejson::build, run::json,
                WEBUI_HTML_GZ, WEBUI_HTML_GZ_LEN);
   upload::begin();   // after webui: needs the network (net.h)
+  notify::begin();
   vesc::begin();
 
   if (!settings::calibrated())

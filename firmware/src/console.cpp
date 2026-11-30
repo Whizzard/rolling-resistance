@@ -4,6 +4,7 @@ extern "C" {
 #include "relaytest.h"
 #include "net.h"
 #include "upload.h"
+#include "notify.h"
 #include "console.h"
 #include "calc/bifilar.h"
 #include "calib.h"
@@ -146,7 +147,7 @@ void printHelp() {
   Serial.println("#   C0 / Cm<kg> / Cz / Ce / Ca / Cx  calibration: zero, load with mass, zero, evaluate, accept, cancel");
   Serial.println("#   X<n>    relay pulse test at standstill: n drop/pull-in cycles, edges and load cell per cycle");
   Serial.println("#   B<text> stand revision (free text into every protocol), B alone clears");
-  Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now");
+  Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now, Nt test push message");
   Serial.println("#   n<A0> <B0>  set baseline model (m0 fits it itself)");
   Serial.println("#   w<A1> <B1>  set wheel loss model   y<kg>  wheel mass");
   Serial.printf("#   Y<kgm2>  J_wheel MEASURED (bifilar pendulum), Y0 clears -> estimate %.2f m r^2\n", WHEEL_J_FACTOR);
@@ -598,6 +599,8 @@ void handleCommand(const String& cmd) {
   }
   if (cmd[0] == 'N') {   // network (net.h): N0 autark, N1 home WLAN; Nu upload now (upload.h)
     if (cmd == "Nu") { upload::retryNow(); note(""); return; }
+    if (cmd == "Nt") { if (!notify::on()) { fail("No NTFY_TOPIC"); return; }   // test push message (notify.h)
+                       notify::send(notify::NORMAL, "test_tube", "Stand", "Test"); note(""); return; }
     const char* why = "";
     if (cmd.length() == 2 && net::requestMode(static_cast<uint8_t>(cmd[1] - '0'), &why)) note("");
     else fail(why[0] ? why : "N0 autark, N1 home");

@@ -11,6 +11,7 @@
 #include "calc/runid.h"
 #include "calc/report_pdf.h"
 #include "upload.h"
+#include "notify.h"
 #include "calc/drift.h"
 #include <LittleFS.h>
 #include "storage.h"
@@ -389,6 +390,18 @@ void commitTiming() {
   calc::timeCommit(t, state::runTimes(), settings::timingStart(), epochNow(), RT_SAME_KMH);
   settings::setTiming(t);
 }
+// Push message at the end of a run (notify.h): Crr per plateau, the warning codes.
+void pushDone() {
+  char t[NOTIFY_TEXT_LEN]; size_t p = snprintf(t, sizeof(t), "%s", g_r.id);
+  for (uint8_t k = 0; k < g_r.plateauN && p < sizeof(t); k++) {
+    const PlStat s = plateauStat(k); const float c = isnan(s.cNorm) ? s.cCorr : s.cNorm;
+    p += snprintf(t + p, sizeof(t) - p, isnan(c) ? "\n%.1f km/h: -" : "\n%.1f km/h: Crr %.5f", s.v, c);
+  }
+  bool any = false;
+  for (uint8_t i = 0; i < g_r.warnN && p < sizeof(t); i++)
+    p += snprintf(t + p, sizeof(t) - p, "%s%.3s", any ? " " : (any = true, "\n"), g_r.warn[i]);
+  notify::send(notify::HIGH_PRIO, "checkered_flag", "Run done", "%s", t);
+}
 // Completed runs only go to vmrr.de (upload.h); an aborted one stays on the card.
 void finishRun() {
   commitTiming(); writeFiles();
@@ -397,6 +410,7 @@ void finishRun() {
     upload::queue(dir, static_cast<storage::Media>(g_r.fileMedia));
   }
   go(S_REPORT);
+  pushDone();
 }
 
 // Sequence over all plateaus, idle loss (one point per plateau).
@@ -904,6 +918,7 @@ void stepStop(const char* why) {
   snprintf(g_r.stopWhy, sizeof(g_r.stopWhy), "%s", why && *why ? why : "STOP pressed");
   warn("W23", "Step %u stopped: %s", static_cast<unsigned>(g_step), g_r.stopWhy);
   rawNote("event step_stopped step=%u sub=%u why=%s", static_cast<unsigned>(g_step), static_cast<unsigned>(g_sub), g_r.stopWhy);
+  notify::send(notify::URGENT, "stop_sign", "Stopped", "%s", g_r.stopWhy);
   state::tireWatch(false);
   torque::sampleStop();
   const state::Phase ph = state::phase();
@@ -1433,6 +1448,10 @@ void service() {
     case S_BASE:
       // STOP or a refused sequence start during the wizard spin-up or the lift wait: no
       // sequence callback exists yet, so seqDone never comes (review 2026-11-29).
+      { static bool lift = false;   // the lift moment: once per entry (notify.h)
+        const bool now = g_sub == 2 && state::wizardStep() == state::WS_LIFT;
+        if (now && !lift) notify::send(notify::URGENT, "arrow_up", "Lift wheel NOW", "Drum at %.0f km/h.", WIZ_KMH);
+        lift = now; }
       if (g_sub == 2 && state::wizardStep() == state::WS_ABORTED) { stepStop(logger::lastNoteBad() ? logger::lastNote() : "STOP pressed"); return; }
       // Drum stands still AND the wheel spin-down has ended (otherwise lowering would cut the fit short).
       if (g_sub == 3 && state::phase() == state::IDLE && !wheel::spindownActive()) {
@@ -1445,6 +1464,7 @@ void service() {
         }
         if (!g_r.wheelFresh) warn("W19", "Wheel model not determinable from the spin-down (too few revolutions)");
         sub(4);   // -> lower the wheel
+        notify::send(notify::HIGH_PRIO, "arrow_down", "Lower wheel", "Idle-loss model done. Drum and wheel still.");
       }
       break;
     case S_WARMUP:
@@ -1497,7 +1517,8 @@ void service() {
       }
       break;
     case S_STOP:
-      if (state::phase() == state::IDLE) go(S_POST);
+      if (state::phase() == state::IDLE) { go(S_POST);
+        notify::send(notify::HIGH_PRIO, "arrow_up", "Lift wheel", "Plateaus done. Lift for the post-run."); }
       break;
     case S_POST:
       if (g_sub == 1 && inSubMs() >= RUN_ZERO_AVG_MS) {

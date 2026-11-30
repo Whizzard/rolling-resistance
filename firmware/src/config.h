@@ -965,6 +965,14 @@ constexpr uint32_t UPLOAD_TIMEOUT_MS  = 30000;    // [est] socket timeout; the s
 constexpr size_t   UPLOAD_CHUNK       = 4096;     // [est] bytes per SD read; the SD lock is held for one chunk only (rawlog needs it)
 constexpr uint8_t  UPLOAD_MAX_FILES   = 12;       // [est] files per run directory (protocol, points, raw csv/json/md, name clashes -b)
 constexpr uint32_t UPLOAD_STACK       = 16384;    // [est] task stack; the TLS handshake (ECDSA P-384) needs about 8 KB
+constexpr char     NTFY_HOST[]        = "ntfy.sh";        // [spec] push messages (notify.h); topic in secrets.h
+constexpr uint16_t NTFY_PORT          = 443;              // [spec] HTTPS; chain ends in ISRG Root X2 (upload_ca.h), checked 2026-11-30
+constexpr uint32_t NOTIFY_TIMEOUT_MS  = 10000;    // [est] connect and answer
+constexpr uint32_t NOTIFY_STACK       = 12288;    // [est] task stack; TLS handshake about 8 KB as for the upload
+constexpr uint32_t NOTIFY_MIN_HEAP    = 60000;    // [est] free heap needed for a TLS session (about 40 KB); otherwise dropped
+constexpr uint8_t  NOTIFY_QUEUE_N     = 6;        // [est] messages waiting; more are dropped
+constexpr size_t   NOTIFY_TITLE_LEN   = 48;       // [spec] buffer incl. zero
+constexpr size_t   NOTIFY_TEXT_LEN    = 200;      // [spec] buffer incl. zero
 constexpr uint32_t UPLOAD_MAX_BYTES  = 64UL << 20; // [est] largest file the server takes (tools/vmrr_api reads it here); a raw stream is 4-5 MB
 // [spec] Run id buffer incl. the terminating zero (calc/runid.h): tire slug + "-YYYY-MM-DD-HHMM".
 // Names /vmrr/<id>/ and vmrr.de/logs/<id>; tools/vmrr_api reads it here for its id check.
