@@ -5,7 +5,7 @@ Revised 2026-11-28: J_wheel 0.0400 kg·m² bifilar (was 0.0700 estimated), wheel
 J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now 0.011326 / 0.00002397. The stand's protocol.md and points.csv are unchanged. Source: data/2026-11-28-bifilar/README.md of the stand repository.
 
 ## Result per plateau
-u(Crr) with k = 1, J_wheel measured.
+u(Crr) with k = 1.
 
 | v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M |
 |---|---|---|---|---|---|---|---|---|---|

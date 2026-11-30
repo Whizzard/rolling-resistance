@@ -1,0 +1,4 @@
+# Measurement run schwalbe-sx-r-42-406-2026-11-29-1857  U=2.8420 r=0.4523 L=0.0850 N_per_count=0.00002370 load_N=488.4 tire_new=1 tire_thickness_mm=— tare_counts=336422 A0=— B0=— A1=0.009962 B1=0.000021249 U_wheel=1.5153 J_wheel=0.03998 J_wheel_src=meas J_drum=1.820 unc_k=0.0020 unc_arm=0.0012 unc_n=0.0050 unc_p=0.0100 unc_bearing=0.0065 unc_rad=0.0050 unc_j=0.030 drift_limit_N=0.020 source=marks
+kind,plateau,k,t_s,v_kmh,v_sd,m_Nm,m_raw_Nm,m_inert_Nm,sd_Nm,ripple_Nm,dvdt_net,i_mot,v_in,t_fet,t_mot,p_bar,t_tire,revs,real_revs,ok
+baseline_pre,0,0,109,28.86,0.007,0.11498,0.12181,0.00683,0.00799,0.1475,0.0061,0.49,41.90,42.1,22.1,5.00,13.6,10,1,1
+baseline_pre,0,1,113,28.87,0.004,0.11763,0.11490,-0.00273,0.00912,0.1668,-0.0024,0.47,41.90,42.2,22.2,5.00,13.5,10,1,1

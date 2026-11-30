@@ -50,8 +50,9 @@ Copy of the profiles (read only). J_wheel only when measured with the bifilar pe
 
 | Tire | Tube | Rim | Hub | Mass kg | Bifilar spacing mm · length mm · n · time s | J_wheel kg·m² | A1 Nm | B1 Nm/(rad/s)² | Circumference m | Model from |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Schwalbe SX-R | Vittoria Latex | Alexrims MD25 | Sturmey Archer 90 | 1.435 | 210.0 · 590.0 · 10 · 24.50 | 0.0400 | 0.01003 | 0.00002101 | 1.5439 | schwalbe-sx-r-42-406-2026-11-28-1925, 6.07 bar, 2026-11-28 19:28 |
-| Michelin Blue Flange | Vittoria Latex | Alexrims MD25 | Sturmey Archer 90 | 1.360 | 220.0 · 590.0 · 10 · 22.00 | 0.0335 | 0.00941 | 0.00001923 | 1.5571 | michelin-blue-flange-44-406-2026-11-28-2034, 5.05 bar, 2026-11-28 20:38 |
-| Schwalbe Pro One SR | Tubeless | Schwer | Sturmey Archer 90 | 1.245 | 162.0 · 590.0 · 10 · 28.50 | 0.0279 | 0.01779 | 0.00001887 | 1.4678 | schwalbe-pro-one-sr-28-406-2026-11-28-2119, 6.02 bar, 2026-11-28 21:23 |
+| Schwalbe SX-R | Vittoria Latex | Alexrims MD25 | Sturmey Archer 90 | 1.435 | 210.0 · 590.0 · 10 · 24.50 | 0.0400 | 0.00947 | 0.00002122 | 1.5430 | schwalbe-sx-r-42-406-2026-11-29-1911, 4.95 bar, 2026-11-29 19:14 |
+| Michelin Blue Flange | Vittoria Latex | Alexrims MD25 | Sturmey Archer 90 | 1.360 | 220.0 · 590.0 · 10 · 22.00 | 0.0335 | 0.00598 | 0.00001923 | 1.5540 | michelin-blue-flange-44-406-2026-11-29-1830, 4.03 bar, 2026-11-29 18:32 |
+| Schwalbe Pro One SR | Tubeless | Schwer | Sturmey Archer 90 | 1.245 | 162.0 · 590.0 · 10 · 28.50 | 0.0279 | 0.01858 | 0.00001739 | 1.4800 | schwalbe-pro-one-sr-28-406-2026-11-29-1803, 6.09 bar, 2026-11-29 18:05 |
+| Michelin Radial | Vittoria Latex | Alexrims MD25 | Sturmey Archer 90 | 1.835 | 215.0 · 590.0 · 10 · 25.00 | 0.0558 | 0.00926 | 0.00001979 | 1.4991 | michelin-radial-40-406-2026-11-29-1724, 7.06 bar, 2026-11-29 17:27 |
 
-<!-- parts crc 0195df3a -->
+<!-- parts crc a387610e -->
