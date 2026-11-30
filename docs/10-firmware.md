@@ -366,6 +366,12 @@ carried over to another combination.
   go into use; without a measured J none (estimated), never the J of the wheel before.
 - **Step 6:** the wheel model is measured in every run. "Use stored" only if this
   profile has a model (pressure series on the same wheel); see [11-review](11-review.md) §3.
+  Since 2026-11-30 also only if the stored idle-loss model was measured on the current stand
+  revision and its pre-run covered every speed of this run (± `IDLE_ONE_SPEED_TOL_KMH`); a
+  one-speed pre-run is stored too, for runs at that speed. Models from before carry no range and
+  are never adopted (the one in the stand still came from drum 0.1). With the pre-run skipped the
+  post-run is compared with the stored model per plateau: W08 and the idle-loss share of u work
+  as with a pre-run (before, both silently came out as zero).
 - **Setup → Wheels, lists:** rename and delete entries (refused while a profile uses
   them), delete a profile or only its wheel model.
 - **Storage:** `/profiles.tsv` in the flash (LittleFS), text, one record per line;

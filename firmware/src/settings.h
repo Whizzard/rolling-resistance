@@ -72,7 +72,11 @@ float loadFromPosN(float posM);   // (m_empty + m_weight * b / a) * g; NAN for a
 //   no-load  M_empty(w)      = A0 + B0 w^2        [Nm], w drum in rad/s
 //   wheel    M_wheel(w_wheel) = A1 + B1 w_wheel^2  [Nm at the wheel]
 // NAN = not determined. Then nothing is corrected, and Crr is called "raw".
-float baselineA0();  float baselineB0();  bool setBaseline(float a0, float b0);
+float baselineA0();  float baselineB0();
+// vMin/vMax: speed range of the pre-run the model comes from (km/h); NAN = unknown, then the
+// model is never adopted in a run. The stand revision is stored with it (2026-11-30).
+bool setBaseline(float a0, float b0, float vMinKmh = NAN, float vMaxKmh = NAN);
+float baselineVminKmh(); float baselineVmaxKmh(); const char* baselineRev();
 float wheelA1();     float wheelB1();     bool setWheelModel(float a1, float b1);
 bool  haveBaseline();  bool haveWheelModel();
 // Age since the last set IN THIS SESSION, ms. UINT32_MAX if the value comes from

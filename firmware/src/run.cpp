@@ -247,6 +247,12 @@ float pooledSd(uint8_t& dof) {
 // Pre/post idle loss of plateau k: means over its points (RUN_BASELINE_POINTS each), the
 // spread within each, and the drift post - pre on F_roll. NaN where a side has no point.
 struct Drift { float pre = NAN, post = NAN, preSpread = NAN, postSpread = NAN, n = NAN; };
+// Speed range of the valid pre-run points (km/h).
+void preRange(float& lo, float& hi) {
+  lo = NAN; hi = NAN;
+  for (uint8_t i = 0; i < g_r.preN; i++) { const Point& p = g_r.pre[i]; if (!p.ok || isnan(p.v)) continue;
+    if (isnan(lo) || p.v < lo) lo = p.v; if (isnan(hi) || p.v > hi) hi = p.v; }
+}
 void meanOf(const Point* p, uint8_t cnt, uint8_t k, float& mean, float& spread) {
   float s = 0, lo = INFINITY, hi = -INFINITY; uint8_t c = 0;
   for (uint8_t i = 0; i < cnt; i++) if (p[i].plateau == k && !isnan(p[i].m)) { s += p[i].m; c++; lo = fminf(lo, p[i].m); hi = fmaxf(hi, p[i].m); }
@@ -256,6 +262,12 @@ Drift drift(uint8_t k) {
   Drift d;
   meanOf(g_r.pre, g_r.preN, k, d.pre, d.preSpread);
   meanOf(g_r.post, g_r.postN, k, d.post, d.postSpread);
+  // Pre-run skipped (stored model adopted): the post-run is checked against the model at this
+  // plateau (2026-11-30); before, drift and its uncertainty silently came out as nothing.
+  if (isnan(d.pre) && g_r.baseTaken && k < g_r.plateauN) {
+    const float w = g_r.plateaus[k] * KMH_TO_MS / rDrum();
+    d.pre = g_r.a0 + g_r.b0 * w * w; d.preSpread = NAN;
+  }
   if (!isnan(d.pre) && !isnan(d.post)) d.n = (d.post - d.pre) / rDrum();
   return d;
 }
@@ -264,7 +276,9 @@ Drift drift(uint8_t k) {
 float baselineUncN() {
   if (!g_r.postN) return RUN_DRIFT_LIMIT_N;
   float u = 0;
-  for (uint8_t k = 0; k < g_r.plateauN; k++) { Drift d = drift(k); if (!isnan(d.n) && fabsf(d.n) > u) u = fabsf(d.n); }
+  for (uint8_t k = 0; k < g_r.plateauN; k++) { Drift d = drift(k);
+    if (isnan(d.n)) return RUN_DRIFT_LIMIT_N;   // a plateau without a comparison: the criterion
+    if (fabsf(d.n) > u) u = fabsf(d.n); }
   return u;
 }
 
@@ -404,7 +418,7 @@ void seqDone(bool completed) {
   }
   switch (g_step) {
     case S_BASE:
-      if (fitAB(g_r.pre, g_r.preN, g_r.a0, g_r.b0)) settings::setBaseline(g_r.a0, g_r.b0);
+      if (fitAB(g_r.pre, g_r.preN, g_r.a0, g_r.b0)) { float lo, hi; preRange(lo, hi); settings::setBaseline(g_r.a0, g_r.b0, lo, hi); }
       else {
         // One speed only (one plateau): its mean is the idle loss there; not stored as a model.
         constexpr uint8_t PN = PLATEAU_MAX * RUN_BASELINE_POINTS;
@@ -412,6 +426,7 @@ void seqDone(bool completed) {
         for (uint8_t i = 0; i < g_r.preN && n < PN; i++) if (g_r.pre[i].ok) { v[n] = g_r.pre[i].v; m[n] = g_r.pre[i].m; n++; }
         if (calc::idleOneSpeed(v, m, n, IDLE_ONE_SPEED_TOL_KMH, g_r.a0, kmh)) {
           g_r.b0 = 0.0f;
+          settings::setBaseline(g_r.a0, 0.0f, kmh, kmh);   // adoptable later for runs at this speed only
           warn("W12", "Idle loss from one speed (%.1f km/h): %.4f Nm, valid only there", kmh, g_r.a0);
         } else warn("W12", "Idle-loss model not determinable from the pre-run");
       }
@@ -432,7 +447,7 @@ void seqDone(bool completed) {
     case S_POST: {
       float worst = 0;
       for (uint8_t k = 0; k < g_r.plateauN; k++) { Drift d = drift(k); if (!isnan(d.n) && fabsf(d.n) > worst) worst = fabsf(d.n); }
-      if (g_r.preN && worst > RUN_DRIFT_LIMIT_N) warn("W08", "Idle-loss drift %.3f N above %.2f N: discard series", worst, RUN_DRIFT_LIMIT_N);
+      if ((g_r.preN || g_r.baseTaken) && worst > RUN_DRIFT_LIMIT_N) warn("W08", "Idle-loss drift %.3f N above %.2f N: discard series", worst, RUN_DRIFT_LIMIT_N);
       state::stopRun(); sub(3);
       break;
     }
@@ -690,6 +705,7 @@ void writeMd(Print& o) {
   o.println("## Idle loss pre/post");
   if (g_r.postN) {
     o.print("Mean of "); o.print(RUN_BASELINE_POINTS); o.println(" points per speed; spread = max − min within pre and post.");
+    if (g_r.baseTaken) o.println("Pre-run skipped: \"pre\" is the stored idle-loss model at the plateau speed.");
     o.println(); o.println("| v km/h | pre Nm | spread | post Nm | spread | Δ on F_roll N |"); o.println("|---|---|---|---|---|---|");
     for (uint8_t k = 0; k < g_r.plateauN; k++) { const Drift d = drift(k); o.print("| "); pf(o, g_r.plateaus[k], 1); o.print(" | "); pf(o, d.pre, 4); o.print(" | "); pf(o, d.preSpread, 4);
       o.print(" | "); pf(o, d.post, 4); o.print(" | "); pf(o, d.postSpread, 4); o.print(" | "); pf(o, isnan(d.n) ? NAN : fabsf(d.n), 3); o.println(" |"); }
@@ -1056,6 +1072,16 @@ float zeroDeviationN() {
 // the same wheel at different pressures -- then the stored model may be taken, but only
 // if it came from the same set-up (tire, tube, wheel, ETRTO; the pressure may differ).
 // Stored model of THIS profile (profiles.h): same tire, tube, rim and hub.
+// Stored idle-loss model (2026-11-30): only from this stand revision and only where it was
+// measured -- every plateau of this run within its pre-run's speed range.
+bool storedBaselineUsable() {
+  if (!settings::haveBaseline() || strcmp(settings::baselineRev(), settings::standRev()) != 0) return false;
+  const float lo = settings::baselineVminKmh(), hi = settings::baselineVmaxKmh();
+  if (isnan(lo) || isnan(hi)) return false;
+  for (uint8_t i = 0; i < g_r.plateauN; i++)
+    if (g_r.plateaus[i] < lo - IDLE_ONE_SPEED_TOL_KMH || g_r.plateaus[i] > hi + IDLE_ONE_SPEED_TOL_KMH) return false;
+  return true;
+}
 bool storedWheelUsable() {
   profiles::Profile p;
   return profiles::get(g_r.profile, p) && p.hasModel() && !isnan(p.uWheel);
@@ -1235,7 +1261,7 @@ void onAlt() {
       else if (g_sub == 5) { warn("W21", "Zero after end stop off by %.3f N on F_roll, continued anyway", g_r.stopZeroN); go(S_BASE); }
       break;
     case S_BASE:
-      if (g_sub == 0 && settings::haveBaseline() && storedWheelUsable()) {
+      if (g_sub == 0 && storedBaselineUsable() && storedWheelUsable()) {
         g_r.a0 = settings::baselineA0(); g_r.b0 = settings::baselineB0(); g_r.baseTaken = true;
         { profiles::Profile p; profiles::get(g_r.profile, p);   // the wheel model of this profile into use
           settings::setWheelModel(p.a1, p.b1); settings::setWheelCircM(p.uWheel);
@@ -1638,7 +1664,7 @@ void json(char* buf, size_t len) {
     case S_BASE:   title = "Idle-loss model";
       if (g_sub == 0) { ok = "Measure new";
         // Stored only within a series on the same wheel (same tire, tube, rim).
-        const bool st = settings::haveBaseline() && storedWheelUsable();
+        const bool st = storedBaselineUsable() && storedWheelUsable();
         alt = st ? "Use stored" : "";
         static char t6[320];
         if (st) { char o[140]; profiles::Profile pp; profiles::get(g_r.profile, pp); originText(profileOrigin(pp), o, sizeof(o));

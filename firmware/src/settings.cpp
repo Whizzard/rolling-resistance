@@ -24,6 +24,9 @@ constexpr char K_PLAT[]  = "plateaus";
 constexpr char K_TARE[]  = "tare";
 constexpr char K_LOAD[]  = "load_n";
 constexpr char K_A0[] = "a0"; constexpr char K_B0[] = "b0";
+// Where the idle-loss model is valid (2026-11-30): speed range of its pre-run and the stand
+// revision it was measured on. Missing = not adoptable (models from before).
+constexpr char K_B_VMIN[] = "b_vmin"; constexpr char K_B_VMAX[] = "b_vmax"; constexpr char K_B_REV[] = "b_rev";
 constexpr char K_A1[] = "a1"; constexpr char K_B1[] = "b1";
 constexpr char K_MWHEEL[] = "m_wheel";
 constexpr char K_UWHEEL[] = "u_wheel";
@@ -77,6 +80,7 @@ int8_t g_dir  = static_cast<int8_t>(VESC_DIRECTION_SIGN);
 long    g_tare  = 0;
 float   g_load  = LOAD_DEFAULT_N;
 float   g_a0 = NAN, g_b0 = NAN, g_a1 = NAN, g_b1 = NAN, g_mWheel = WHEEL_MASS_DEFAULT_KG;
+float   g_bVmin = NAN, g_bVmax = NAN; char g_bRev[STAND_REV_LEN + 1] = "";
 float   g_uWheel = NAN;
 float   g_jWheel = NAN;
 float   g_armCal = NAN;
@@ -158,6 +162,9 @@ void begin() {
     if (g_nvs.isKey(K_TARE))  g_tare = g_nvs.getLong(K_TARE, 0);
     if (g_nvs.isKey(K_LOAD))  g_load = g_nvs.getFloat(K_LOAD, LOAD_DEFAULT_N);
     if (g_nvs.isKey(K_A0)) g_a0 = g_nvs.getFloat(K_A0, NAN);
+    if (g_nvs.isKey(K_B_VMIN)) g_bVmin = g_nvs.getFloat(K_B_VMIN, NAN);
+    if (g_nvs.isKey(K_B_VMAX)) g_bVmax = g_nvs.getFloat(K_B_VMAX, NAN);
+    if (g_nvs.isKey(K_B_REV)) g_nvs.getString(K_B_REV, g_bRev, sizeof(g_bRev));
     if (g_nvs.isKey(K_B0)) g_b0 = g_nvs.getFloat(K_B0, NAN);
     if (g_nvs.isKey(K_A1)) g_a1 = g_nvs.getFloat(K_A1, NAN);
     if (g_nvs.isKey(K_B1)) g_b1 = g_nvs.getFloat(K_B1, NAN);
@@ -259,12 +266,22 @@ uint32_t tareAgeMs()       { return ageOf(g_tareSetMs); }
 float baselineA0() { return g_a0; }
 float baselineB0() { return g_b0; }
 bool  haveBaseline() { return !isnan(g_a0) && !isnan(g_b0); }
-bool  setBaseline(float a0, float b0) {
+bool  setBaseline(float a0, float b0, float vMinKmh, float vMaxKmh) {
   if (isnan(a0) || isnan(b0) || fabsf(a0) > IDLE_A0_MAX_NM || fabsf(b0) > IDLE_B0_MAX) return false;
   g_a0 = a0; g_b0 = b0; g_a0SetMs = millis();
+  g_bVmin = vMinKmh; g_bVmax = vMaxKmh; snprintf(g_bRev, sizeof(g_bRev), "%s", g_rev);
   if (!store2(K_A0, a0, K_B0, b0)) nvsFailed("no-load model");
+  if (g_nvs.begin(NS, false)) {
+    if (isnan(vMinKmh) || isnan(vMaxKmh)) { g_nvs.remove(K_B_VMIN); g_nvs.remove(K_B_VMAX); }
+    else { g_nvs.putFloat(K_B_VMIN, vMinKmh); g_nvs.putFloat(K_B_VMAX, vMaxKmh); }
+    g_nvs.putString(K_B_REV, g_bRev);
+    g_nvs.end();
+  }
   return true;
 }
+float baselineVminKmh() { return g_bVmin; }
+float baselineVmaxKmh() { return g_bVmax; }
+const char* baselineRev() { return g_bRev; }
 float wheelA1() { return g_a1; }
 float wheelB1() { return g_b1; }
 bool  haveWheelModel() { return !isnan(g_a1) && !isnan(g_b1); }
@@ -521,7 +538,7 @@ void reset() {
   g_dir  = static_cast<int8_t>(VESC_DIRECTION_SIGN);
   g_tare = 0;
   g_load = LOAD_DEFAULT_N;
-  g_a0 = g_b0 = g_a1 = g_b1 = NAN;
+  g_a0 = g_b0 = g_a1 = g_b1 = NAN; g_bVmin = g_bVmax = NAN; g_bRev[0] = 0;
   g_calRec = CalRecord();   // the NVS blob went with clear()
   g_mWheel = WHEEL_MASS_DEFAULT_KG;
   g_uWheel = NAN;
