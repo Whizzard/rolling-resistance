@@ -10,6 +10,7 @@
 #include "run.h"
 #include "state.h"
 #include "rawlog.h"
+#include "tirepressure.h"
 #include "calc/json.h"
 
 namespace upload {
@@ -146,7 +147,8 @@ void uploadRun(storage::Media m, const char* id) {
   c.setCACert(UPLOAD_CA_PEM);
   c.setTimeout(UPLOAD_TIMEOUT_MS / 1000);
   c.setHandshakeTimeout(UPLOAD_TIMEOUT_MS / 1000);
-  if (!c.connect(UPLOAD_HOST, UPLOAD_PORT)) { setErr("No connection to server"); return; }
+  if (!c.connect(UPLOAD_HOST, UPLOAD_PORT)) {
+    char e[MSG_LEN]; snprintf(e, sizeof(e), "No connection to server (heap %u)", static_cast<unsigned>(ESP.getFreeHeap())); setErr(e); return; }
   bool known = false;
   for (uint8_t i = 0; i < nf && !known; i++) {
     const int r = sendFile(c, *f, m, id, names[i]);
@@ -177,7 +179,14 @@ void task(void*) {
     if (g_retryAt && static_cast<int32_t>(millis() - g_retryAt) < 0) continue;
     g_busy = true;
     g_err[0] = '\0';
-    uploadRun(m, id);
+    // BLE off for the TLS session: with it on only about 6 KB of internal RAM are free, mbedTLS
+    // needs about 40 KB (builder 2026-11-30: the upload runs outside a run anyway).
+    tirepressure::pause(true);
+    const uint32_t t0 = millis();
+    while (!tirepressure::paused() && millis() - t0 < UPLOAD_BLE_PAUSE_MS) vTaskDelay(pdMS_TO_TICKS(50));
+    if (!tirepressure::paused()) setErr("Bluetooth did not pause");
+    else if (mayRun()) uploadRun(m, id);
+    tirepressure::pause(false);
     g_busy = false;
     g_retryAt = g_err[0] ? (millis() + UPLOAD_RETRY_MS) | 1 : 0;
     if (!g_err[0]) findPending(m, id, sizeof(id));   // fresh count for the display

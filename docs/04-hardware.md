@@ -2181,6 +2181,7 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `UPLOAD_TIMEOUT_MS` | 30000 ms | est. Socket timeout |
 | `UPLOAD_CHUNK` | 4096 bytes | est. One SD read; the SD lock is held for one chunk only, the raw log's writer needs it |
 | `UPLOAD_MAX_FILES` | 12 | est. Files per run directory that are sent |
+| `UPLOAD_BLE_PAUSE_MS` | 10000 ms | est. Bluetooth is switched off for an upload (only outside a run): with it on only about 6 KB of internal RAM are free, TLS needs about 40 KB. Wait this long for it; console `Qp` toggles it by hand |
 | `UPLOAD_STACK` | 16384 bytes | est. Upload task stack; the TLS handshake needs about 8 KB |
 | `NTFY_HOST`, `NTFY_PORT` | `ntfy.sh`, 80 | Push messages to the phone (`notify.h`, 2026-11-30). Plain HTTP: with WLAN and BLE running only about 6 KB of internal RAM are free, a TLS session needs about 40 KB. The topic `NTFY_TOPIC` is in `secrets.h`: its name is the only access control |
 | `NOTIFY_TIMEOUT_MS` | 10000 ms | est. Connect and answer |

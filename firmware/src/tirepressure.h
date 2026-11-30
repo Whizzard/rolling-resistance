@@ -60,6 +60,12 @@ bool released();
 void rescan();
 // NEVER SWITCHES BY ITSELF (builder 2026-11-29): with a choice only that one; in automatic mode
 // the one connected first this session, a lost one is not replaced by another one.
+// PAUSE (2026-11-30): BLE fully off (NimBLE and controller deinitialised) so its internal RAM
+// is free for a TLS session (upload.h); with BLE on only about 6 KB were left. pause(true) asks,
+// paused() says when it is off; pause(false) brings it back and the sensor reconnects as after
+// boot. Only outside a run -- the upload runs only then.
+void pause(bool on);
+bool paused();
 // Sensors in range as JSON array [[name, rssi dBm, age s, connected 0/1], ...]
 void listJson(char* buf, size_t len);
 

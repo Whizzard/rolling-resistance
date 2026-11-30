@@ -130,13 +130,34 @@ bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
   return true;
 }
 
-void bleTask(void*) {
+volatile bool g_pauseReq = false, g_paused = false;
+
+void bleUp() {
   NimBLEDevice::init("");
   NimBLEDevice::setPower(AIRSPY_TX_POWER_DBM);
   NimBLEDevice::getScan()->setScanCallbacks(&g_scanCB, false);
   startScan();
+}
+
+// BLE off for the upload: drop the connection, then deinit host and controller (frees their RAM).
+void bleDown() {
+  NimBLEDevice::getScan()->stop();
+  if (g_client && g_client->isConnected()) g_client->disconnect();
+  g_connected = false;
+  NimBLEDevice::deinit(true);   // also deletes the client
+  g_client = nullptr;
+  Serial.printf("# AirSpy: paused, internal heap %u free\n", static_cast<unsigned>(ESP.getFreeHeap()));
+}
+
+void bleTask(void*) {
+  bleUp();
   uint32_t nextTry = 0;
   for (;;) {
+    if (g_pauseReq != g_paused) {
+      if (g_pauseReq) bleDown(); else { bleUp(); Serial.println("# AirSpy: resumed"); }
+      g_paused = g_pauseReq;
+    }
+    if (g_paused) { vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS)); continue; }
     char pk[AIRSPY_NAME_LEN + 1];
     snprintf(pk, sizeof(pk), "%s", settings::airspyPick());
     const bool released = strcmp(pk, AIRSPY_RELEASED) == 0;
@@ -198,6 +219,9 @@ void bleTask(void*) {
 }
 
 }  // namespace
+
+void pause(bool on) { g_pauseReq = on; }
+bool paused() { return g_paused; }
 
 void begin() {
   // Core 0, below the network task; the main loop runs on core 1.

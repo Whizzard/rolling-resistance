@@ -964,6 +964,7 @@ constexpr uint32_t UPLOAD_RETRY_MS    = 120000;   // [est] after a failed attemp
 constexpr uint32_t UPLOAD_TIMEOUT_MS  = 30000;    // [est] socket timeout; the server builds the report in about a second
 constexpr size_t   UPLOAD_CHUNK       = 4096;     // [est] bytes per SD read; the SD lock is held for one chunk only (rawlog needs it)
 constexpr uint8_t  UPLOAD_MAX_FILES   = 12;       // [est] files per run directory (protocol, points, raw csv/json/md, name clashes -b)
+constexpr uint32_t UPLOAD_BLE_PAUSE_MS = 10000; // [est] wait for Bluetooth to switch off before an upload (disconnect + deinit)
 constexpr uint32_t UPLOAD_STACK       = 16384;    // [est] task stack; the TLS handshake (ECDSA P-384) needs about 8 KB
 constexpr char     NTFY_HOST[]        = "ntfy.sh";        // [spec] push messages (notify.h); topic in secrets.h
 constexpr uint16_t NTFY_PORT          = 80;               // [spec] plain HTTP: no RAM for TLS (notify.h)
