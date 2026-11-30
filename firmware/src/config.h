@@ -125,7 +125,9 @@ constexpr uint8_t MARKS_PER_REV = 8;
 // re-locks every revolution (speed.cpp service()). Detection is automatic; without the
 // magnet it stays at "every 8th edge". Opposite it, an equally heavy NON-
 // magnetic screw against the imbalance.
-constexpr bool    MARK_PATTERN_INDEX   = true;   // [spec] detection enabled
+// 2026-11-30 (builder): the ninth magnet is removed, only the 8 marks count -- it caused
+// error after error and brings nothing to the measurement (whole revolutions come from the 8).
+constexpr bool    MARK_PATTERN_INDEX   = false;  // [spec] detection off (true until 2026-11-30)
 constexpr float   MARK_SHORT_RATIO     = 0.7f;   // [est] an interval below this (relative to the mean) counts as a half one
 constexpr float   MARK_MISSED_RATIO    = 1.6f;   // [est] above this an edge counts as missed
 constexpr uint8_t MARK_PATTERN_CONFIRM = 2;      // [est] this many times at a spacing of 9 pulses, then confirmed
@@ -810,7 +812,8 @@ constexpr bool     ESTOP_FB_WIRED   = false;
 // including the parts the firmware does not touch yet.
 
 constexpr uint8_t PIN_MARK       = 4;   // drum speed marks (interrupt), 8/rev
-constexpr uint8_t PIN_INDEX      = 5;   // drum index mark (interrupt), 1/rev
+constexpr uint8_t PIN_INDEX      = 5;   // drum index mark (interrupt), 1/rev -- no sensor fitted
+constexpr bool    INDEX_HALL_FITTED = false;   // [spec] 2026-11-30: not read; a spike on the open pin hung a run
 constexpr uint8_t PIN_WHEEL      = 6;   // speed of the test wheel (interrupt)
 constexpr uint8_t PIN_MOTOR_HALL = 7;   // motor Hall, one phase (interrupt)
 constexpr uint8_t PIN_HX711_DOUT = 15;  // cell 1, torque

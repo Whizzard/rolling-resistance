@@ -192,7 +192,7 @@ void begin() {
   pinMode(PIN_WHEEL, INPUT_PULLUP);
   pinMode(PIN_MOTOR_HALL, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(PIN_MARK), onMark, FALLING);
-  attachInterrupt(digitalPinToInterrupt(PIN_INDEX), onIndex, FALLING);
+  if (INDEX_HALL_FITTED) attachInterrupt(digitalPinToInterrupt(PIN_INDEX), onIndex, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_WHEEL), onWheel, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_MOTOR_HALL), onMotorHall, FALLING);
 }

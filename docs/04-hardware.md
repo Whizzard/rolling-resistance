@@ -118,7 +118,7 @@ that the firmware does not yet touch.
 |---|---|---|---|---|
 | 2 | `PIN_ESTOP_FB` | emergency-stop feedback | in, pull-up | **display** only; the disconnection happens in hardware. **Not yet wired** (`ESTOP_FB_WIRED` = false); until then the firmware detects the emergency stop from the missing motor current ([07-safety](07-safety.md) §4). Option in §9.1: divider from the drain node of the brake MOSFET, meaningful only while GPIO40 is low |
 | 4 | `PIN_MARK` | speed marks drum | in, interrupt | **8** marks/revolution |
-| 5 | `PIN_INDEX` | index mark drum | in, interrupt | 1/revolution, triggers the averaging |
+| 5 | `PIN_INDEX` | index mark drum | in, interrupt | no sensor fitted, not read since 2026-11-30 (`INDEX_HALL_FITTED`); the 8 marks count the revolutions |
 | 6 | `PIN_WHEEL` | speed of the test wheel | in, interrupt | **1** magnet/revolution (`WHEEL_MARKS_PER_REV`); provides the effective wheel circumference (§14.1), later the wheel spin-down test |
 | 7 | `PIN_MOTOR_HALL` | motor Hall (one phase) | in, interrupt | also the high-resolution speed source |
 | 8 | `PIN_I2C_SDA` | I²C SDA | bidir | S3 default assignment; free for the IR sensor |
