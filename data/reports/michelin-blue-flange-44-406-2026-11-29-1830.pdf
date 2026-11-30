@@ -1,7 +1,7 @@
 %PDF-1.4
 %‚„œ”
 7 0 obj
-<< /Length 28389 >>
+<< /Length 28408 >>
 stream
 0.184 0.435 0.600 rg
 61.38 787.02 m 61.38 794.89 l 62.06 794.86 l 62.74 794.77 l 63.41 794.62 l 64.07 794.42 l 64.70 794.15 l 65.31 793.83 l 65.89 793.47 l 66.44 793.05 l 66.94 792.58 l 67.41 792.08 l 67.83 791.53 l 68.19 790.95 l 68.51 790.34 l 68.78 789.71 l 68.98 789.05 l 69.13 788.38 l 69.22 787.70 l 69.25 787.02 l h f
@@ -80,23 +80,23 @@ BT /F2 6.40 Tf 52.00 638.89 Td (POWER AT 28.8 KM/H) Tj ET
 0.086 0.125 0.165 rg
 BT /F2 24.00 Tf 52.00 609.89 Td (15.1 W) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 8.50 Tf 138.00 619.89 Td (\261 0.2 W  \(k = 1\)) Tj ET
+BT /F1 8.50 Tf 138.00 619.89 Td (\261 0.3 W  \(k = 1\)) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 8.50 Tf 138.00 608.89 Td (\261 0.4 W  \(k = 2\)) Tj ET
+BT /F1 8.50 Tf 138.00 608.89 Td (\261 0.5 W  \(k = 2\)) Tj ET
 0.357 0.420 0.471 rg
 BT /F2 6.40 Tf 216.00 638.89 Td (CRR AT 28.8 KM/H) Tj ET
 0.086 0.125 0.165 rg
 BT /F2 24.00 Tf 216.00 609.89 Td (0.00385) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 8.50 Tf 314.00 619.89 Td (\261 0.00006  \(k = 1\)) Tj ET
+BT /F1 8.50 Tf 314.00 619.89 Td (\261 0.00007  \(k = 1\)) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 8.50 Tf 314.00 608.89 Td (\261 0.00011  \(k = 2\)) Tj ET
+BT /F1 8.50 Tf 314.00 608.89 Td (\261 0.00014  \(k = 2\)) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.40 Tf 398.00 638.89 Td (TIRE TEMPERATURE) Tj ET
+BT /F2 6.40 Tf 398.00 638.89 Td (AIR TEMPERATURE) Tj ET
 0.086 0.125 0.165 rg
 BT /F2 24.00 Tf 398.00 609.89 Td (13.0 \260C) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 6.40 Tf 398.00 599.89 Td (after warm-up \267 air 13.0 \260C) Tj ET
+BT /F1 6.40 Tf 398.00 599.89 Td (AirSpy on the valve, after warm-up \267 start 13.0 \260C) Tj ET
 0.086 0.125 0.165 rg
 500.66 649.12 9.74 1.43 re f
 513.13 649.12 5.59 1.43 re f
@@ -445,7 +445,7 @@ BT /F1 6.40 Tf 398.00 599.89 Td (after warm-up \267 air 13.0 \260C) Tj ET
 540.82 599.27 2.82 1.43 re f
 544.97 599.27 6.97 1.43 re f
 0.357 0.420 0.471 rg
-BT /F1 6.80 Tf 40.00 585.89 Td (Plateau mean of 3 readings at the wheel load. Relative u \(k = 1\): 1.39 % \(W\), 1.47 % \(Crr\). P = F_roll \267 v, the power the tire takes from the drum.) Tj ET
+BT /F1 6.80 Tf 40.00 585.89 Td (Plateau mean of 3 readings at the wheel load. Relative u \(k = 1\): 1.80 % \(W\), 1.87 % \(Crr\). P = F_roll \267 v, the power the tire takes from the drum.) Tj ET
 0.184 0.435 0.600 rg
 BT /F2 7.20 Tf 40.00 565.89 Td (POWER AT THE TIRE OVER SPEED) Tj ET
 0.60 w
@@ -484,13 +484,13 @@ BT /F1 6.60 Tf 259.53 394.89 Td (v / km/h) Tj ET
 BT /F2 6.60 Tf 76.00 553.89 Td (P / W) Tj ET
 0.086 0.125 0.165 RG
 0.80 w
-225.11 513.43 m 225.11 516.23 l S
-222.61 513.43 m 227.61 513.43 l S
-222.61 516.23 m 227.61 516.23 l S
+225.11 513.01 m 225.11 516.65 l S
+222.61 513.01 m 227.61 513.01 l S
+222.61 516.65 m 227.61 516.65 l S
 0.184 0.435 0.600 rg
 0.184 0.435 0.600 RG
 1.40 w
-227.91 514.83 m 227.91 516.38 226.65 517.63 225.11 517.63 c 223.56 517.63 222.31 516.38 222.31 514.83 c 222.31 513.29 223.56 512.03 225.11 512.03 c 226.65 512.03 227.91 513.29 227.91 514.83 c B
+227.91 514.83 m 227.91 516.38 226.65 517.63 225.11 517.63 c 223.56 517.63 222.31 516.38 222.31 514.83 c 222.31 513.28 223.56 512.03 225.11 512.03 c 226.65 512.03 227.91 513.28 227.91 514.83 c B
 1.000 1.000 1.000 rg
 0.184 0.435 0.600 RG
 1.40 w
@@ -543,13 +543,13 @@ BT /F1 6.60 Tf 526.17 394.89 Td (v / km/h) Tj ET
 BT /F2 6.60 Tf 342.64 553.89 Td (Crr) Tj ET
 0.086 0.125 0.165 RG
 0.80 w
-491.75 454.17 m 491.75 504.79 l S
-489.25 454.17 m 494.25 454.17 l S
-489.25 504.79 m 494.25 504.79 l S
+491.75 447.90 m 491.75 512.14 l S
+489.25 447.90 m 494.25 447.90 l S
+489.25 512.14 m 494.25 512.14 l S
 0.184 0.435 0.600 rg
 0.184 0.435 0.600 RG
 1.40 w
-494.55 479.48 m 494.55 481.03 493.29 482.28 491.75 482.28 c 490.20 482.28 488.95 481.03 488.95 479.48 c 488.95 477.94 490.20 476.68 491.75 476.68 c 493.29 476.68 494.55 477.94 494.55 479.48 c B
+494.55 480.02 m 494.55 481.57 493.29 482.82 491.75 482.82 c 490.20 482.82 488.95 481.57 488.95 480.02 c 488.95 478.48 490.20 477.22 491.75 477.22 c 493.29 477.22 494.55 478.48 494.55 480.02 c B
 1.000 1.000 1.000 rg
 0.184 0.435 0.600 RG
 1.40 w
@@ -559,7 +559,7 @@ BT /F2 6.60 Tf 342.64 553.89 Td (Crr) Tj ET
 1.40 w
 501.80 479.94 m 501.80 481.49 500.54 482.74 499.00 482.74 c 497.45 482.74 496.20 481.49 496.20 479.94 c 496.20 478.39 497.45 477.14 499.00 477.14 c 500.54 477.14 501.80 478.39 501.80 479.94 c B
 0.086 0.125 0.165 rg
-BT /F2 6.80 Tf 497.75 476.98 Td (0.00385) Tj ET
+BT /F2 6.80 Tf 497.75 477.52 Td (0.00385) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 6.80 Tf 40.00 381.89 Td (Filled: plateau means with combined standard uncertainty \(k = 1\). Hollow: reference speed before and after the plateaus.) Tj ET
 0.184 0.435 0.600 rg
@@ -602,11 +602,11 @@ BT /F1 7.80 Tf 187.48 338.99 Td (1.879) Tj ET
 0.086 0.125 0.165 rg
 BT /F2 7.80 Tf 237.82 338.99 Td (15.1) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 283.82 338.99 Td (0.21) Tj ET
+BT /F1 7.80 Tf 283.82 338.99 Td (0.27) Tj ET
 0.086 0.125 0.165 rg
 BT /F2 7.80 Tf 324.81 338.99 Td (0.00385) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 374.81 338.99 Td (0.00006) Tj ET
+BT /F1 7.80 Tf 374.81 338.99 Td (0.00007) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 427.82 338.99 Td (0.08) Tj ET
 0.086 0.125 0.165 rg
@@ -650,7 +650,7 @@ BT /F1 7.80 Tf 189.48 264.49 Td (15.07) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 230.81 264.49 Td (0.00385) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 266.12 264.49 Td (\2260.00) Tj ET
+BT /F1 7.80 Tf 266.12 264.49 Td (\2260.01) Tj ET
 0.835 0.863 0.886 RG
 0.50 w
 40.00 260.89 m 288.64 260.89 l S
@@ -661,11 +661,11 @@ BT /F1 7.80 Tf 127.48 251.99 Td (28.86) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 164.66 251.99 Td (3) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 189.48 251.99 Td (15.06) Tj ET
+BT /F1 7.80 Tf 189.48 251.99 Td (15.07) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 230.81 251.99 Td (0.00385) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 266.12 251.99 Td (\2260.01) Tj ET
+BT /F1 7.80 Tf 265.91 251.99 Td (+0.01) Tj ET
 0.835 0.863 0.886 RG
 0.50 w
 40.00 248.39 m 288.64 248.39 l S
@@ -680,7 +680,7 @@ BT /F1 7.80 Tf 189.48 239.49 Td (15.07) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 230.81 239.49 Td (0.00385) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 265.91 239.49 Td (+0.01) Tj ET
+BT /F1 7.80 Tf 265.91 239.49 Td (+0.00) Tj ET
 0.835 0.863 0.886 RG
 0.50 w
 40.00 235.89 m 288.64 235.89 l S
@@ -805,7 +805,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
 endobj
 9 0 obj
-<< /Length 10878 >>
+<< /Length 11428 >>
 stream
 0.184 0.435 0.600 rg
 61.38 787.02 m 61.38 794.89 l 62.06 794.86 l 62.74 794.77 l 63.41 794.62 l 64.07 794.42 l 64.70 794.15 l 65.31 793.83 l 65.89 793.47 l 66.44 793.05 l 66.94 792.58 l 67.41 792.08 l 67.83 791.53 l 68.19 790.95 l 68.51 790.34 l 68.78 789.71 l 68.98 789.05 l 69.13 788.38 l 69.22 787.70 l 69.25 787.02 l h f
@@ -840,65 +840,65 @@ BT /F2 7.20 Tf 40.00 733.89 Td (UNCERTAINTY BUDGET AT 28.8 KM/H \(RELATIVE, K = 
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 40.00 715.89 Td (Wheel losses \(J_wheel measured\)) Tj ET
 0.624 0.741 0.824 rg
-190.00 714.39 100.00 8.00 re f
+190.00 714.39 86.96 8.00 re f
 0.086 0.125 0.165 rg
-BT /F2 7.40 Tf 295.00 715.89 Td (0.50 %) Tj ET
+BT /F2 7.40 Tf 281.96 715.89 Td (0.50 %) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 715.89 Td (Crr, W) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 40.00 702.89 Td (Tire pressure) Tj ET
-0.184 0.435 0.600 rg
-190.00 701.39 200.00 8.00 re f
+0.624 0.741 0.824 rg
+190.00 701.39 173.91 8.00 re f
 0.086 0.125 0.165 rg
-BT /F2 7.40 Tf 395.00 702.89 Td (1.00 %) Tj ET
+BT /F2 7.40 Tf 368.91 702.89 Td (1.00 %) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 702.89 Td (Crr, W) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 40.00 689.89 Td (Drum bearing, load share) Tj ET
 0.624 0.741 0.824 rg
-190.00 688.39 130.00 8.00 re f
+190.00 688.39 113.04 8.00 re f
 0.086 0.125 0.165 rg
-BT /F2 7.40 Tf 325.00 689.89 Td (0.65 %) Tj ET
+BT /F2 7.40 Tf 308.04 689.89 Td (0.65 %) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 689.89 Td (Crr, W) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 40.00 676.89 Td (Wheel load) Tj ET
 0.624 0.741 0.824 rg
-190.00 675.39 100.00 8.00 re f
+190.00 675.39 86.96 8.00 re f
 0.086 0.125 0.165 rg
-BT /F2 7.40 Tf 295.00 676.89 Td (0.50 %) Tj ET
+BT /F2 7.40 Tf 281.96 676.89 Td (0.50 %) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 676.89 Td (Crr) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 40.00 663.89 Td (Idle-loss drift, this run) Tj ET
 0.624 0.741 0.824 rg
-190.00 662.39 87.07 8.00 re f
+190.00 662.39 75.74 8.00 re f
 0.086 0.125 0.165 rg
-BT /F2 7.40 Tf 282.07 663.89 Td (0.44 %) Tj ET
+BT /F2 7.40 Tf 270.74 663.89 Td (0.44 %) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 663.89 Td (Crr, W) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 40.00 650.89 Td (Calibration factor) Tj ET
 0.624 0.741 0.824 rg
-190.00 649.39 40.00 8.00 re f
+190.00 649.39 34.78 8.00 re f
 0.086 0.125 0.165 rg
-BT /F2 7.40 Tf 235.00 650.89 Td (0.20 %) Tj ET
+BT /F2 7.40 Tf 229.78 650.89 Td (0.20 %) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 650.89 Td (Crr, W) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 40.00 637.89 Td (Type A, pooled spread) Tj ET
 0.624 0.741 0.824 rg
-190.00 636.39 11.36 8.00 re f
+190.00 636.39 9.88 8.00 re f
 0.086 0.125 0.165 rg
-BT /F2 7.40 Tf 206.36 637.89 Td (0.06 %) Tj ET
+BT /F2 7.40 Tf 204.88 637.89 Td (0.06 %) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 637.89 Td (Crr, W) Tj ET
 0.086 0.125 0.165 rg
 BT /F1 7.80 Tf 40.00 624.89 Td (Cell arm) Tj ET
 0.624 0.741 0.824 rg
-190.00 623.39 24.00 8.00 re f
+190.00 623.39 20.87 8.00 re f
 0.086 0.125 0.165 rg
-BT /F2 7.40 Tf 219.00 624.89 Td (0.12 %) Tj ET
+BT /F2 7.40 Tf 215.87 624.89 Td (0.12 %) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 624.89 Td (Crr, W) Tj ET
 0.086 0.125 0.165 rg
@@ -906,7 +906,7 @@ BT /F1 7.80 Tf 40.00 611.89 Td (Inertia correction \(J drum\)) Tj ET
 0.624 0.741 0.824 rg
 190.00 610.39 1.50 8.00 re f
 0.086 0.125 0.165 rg
-BT /F2 7.40 Tf 195.55 611.89 Td (0.00 %) Tj ET
+BT /F2 7.40 Tf 195.48 611.89 Td (0.00 %) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 611.89 Td (Crr, W) Tj ET
 0.086 0.125 0.165 rg
@@ -915,161 +915,177 @@ BT /F1 7.80 Tf 40.00 598.89 Td (Sync residual of the averaging) Tj ET
 BT /F1 7.40 Tf 190.00 598.89 Td (\227 \(not in points.csv\)) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 7.20 Tf 460.00 598.89 Td (Crr, W) Tj ET
-0.086 0.125 0.165 RG
-0.80 w
-40.00 593.89 m 555.28 593.89 l S
 0.086 0.125 0.165 rg
-BT /F2 7.80 Tf 40.00 582.89 Td (Combined \(root sum of squares\)) Tj ET
-0.086 0.125 0.165 rg
-BT /F2 7.80 Tf 190.00 582.89 Td (Crr 1.47 %  \267  P 1.39 %) Tj ET
-0.357 0.420 0.471 rg
-BT /F1 7.20 Tf 438.42 582.89 Td (spread between passes not included) Tj ET
+BT /F1 7.80 Tf 40.00 585.89 Td (Remounting the wheel) Tj ET
 0.184 0.435 0.600 rg
-BT /F2 7.20 Tf 40.00 541.89 Td (NOISE AND FLUCTUATION) Tj ET
+190.00 584.39 200.00 8.00 re f
+0.086 0.125 0.165 rg
+BT /F2 7.40 Tf 395.00 585.89 Td (1.15 %) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 43.00 527.89 Td (Plateau) Tj ET
+BT /F1 7.20 Tf 460.00 585.89 Td (Crr, W) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.80 Tf 40.00 572.89 Td (Drift normalisation) Tj ET
+0.624 0.741 0.824 rg
+190.00 571.39 2.73 8.00 re f
+0.086 0.125 0.165 rg
+BT /F2 7.40 Tf 197.73 572.89 Td (0.02 %) Tj ET
 0.357 0.420 0.471 rg
-BT /F3 6.60 Tf 129.10 527.89 Td (s) Tj ET
-BT /F2 6.60 Tf 133.08 527.89 Td ( between readings mNm) Tj ET
-0.357 0.420 0.471 rg
-BT /F3 6.60 Tf 237.32 527.89 Td (s) Tj ET
-BT /F2 6.60 Tf 241.30 527.89 Td ( %) Tj ET
-0.357 0.420 0.471 rg
-BT /F3 6.60 Tf 272.11 527.89 Td (s) Tj ET
-BT /F2 6.60 Tf 276.09 527.89 Td ( within reading mNm) Tj ET
-0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 364.60 527.89 Td (ripple p-p mNm) Tj ET
-0.357 0.420 0.471 rg
-BT /F3 6.60 Tf 438.11 527.89 Td (s) Tj ET
-BT /F2 6.60 Tf 442.09 527.89 Td (v km/h) Tj ET
-0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 536.14 527.89 Td (p bar) Tj ET
+BT /F1 7.20 Tf 460.00 572.89 Td (Crr, W) Tj ET
 0.086 0.125 0.165 RG
 0.80 w
-40.00 523.89 m 555.28 523.89 l S
+40.00 567.89 m 555.28 567.89 l S
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 43.00 514.99 Td (28.8 km/h) Tj ET
+BT /F2 7.80 Tf 40.00 556.89 Td (Combined \(root sum of squares\)) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 198.16 514.99 Td (0.8) Tj ET
+BT /F2 7.80 Tf 190.00 556.89 Td (Crr 1.87 %  \267  P 1.80 %) Tj ET
+0.357 0.420 0.471 rg
+BT /F1 7.20 Tf 392.80 556.89 Td (not included: drum surface, calibration above 9.8 N) Tj ET
+0.184 0.435 0.600 rg
+BT /F2 7.20 Tf 40.00 515.89 Td (NOISE AND FLUCTUATION) Tj ET
+0.357 0.420 0.471 rg
+BT /F2 6.60 Tf 43.00 501.89 Td (Plateau) Tj ET
+0.357 0.420 0.471 rg
+BT /F3 6.60 Tf 129.10 501.89 Td (s) Tj ET
+BT /F2 6.60 Tf 133.08 501.89 Td ( between readings mNm) Tj ET
+0.357 0.420 0.471 rg
+BT /F3 6.60 Tf 237.32 501.89 Td (s) Tj ET
+BT /F2 6.60 Tf 241.30 501.89 Td ( %) Tj ET
+0.357 0.420 0.471 rg
+BT /F3 6.60 Tf 272.11 501.89 Td (s) Tj ET
+BT /F2 6.60 Tf 276.09 501.89 Td ( within reading mNm) Tj ET
+0.357 0.420 0.471 rg
+BT /F2 6.60 Tf 364.60 501.89 Td (ripple p-p mNm) Tj ET
+0.357 0.420 0.471 rg
+BT /F3 6.60 Tf 438.11 501.89 Td (s) Tj ET
+BT /F2 6.60 Tf 442.09 501.89 Td (v km/h) Tj ET
+0.357 0.420 0.471 rg
+BT /F2 6.60 Tf 536.14 501.89 Td (p bar) Tj ET
+0.086 0.125 0.165 RG
+0.80 w
+40.00 497.89 m 555.28 497.89 l S
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 233.82 514.99 Td (0.08) Tj ET
+BT /F1 7.80 Tf 43.00 488.99 Td (28.8 km/h) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 325.82 514.99 Td (10.2) Tj ET
+BT /F1 7.80 Tf 198.16 488.99 Td (0.8) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 399.99 514.99 Td (266) Tj ET
+BT /F1 7.80 Tf 233.82 488.99 Td (0.08) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 443.48 514.99 Td (0.004) Tj ET
+BT /F1 7.80 Tf 325.82 488.99 Td (10.2) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 537.10 514.99 Td (4.02) Tj ET
+BT /F1 7.80 Tf 399.99 488.99 Td (266) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.80 Tf 443.48 488.99 Td (0.004) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.80 Tf 537.10 488.99 Td (4.02) Tj ET
 0.835 0.863 0.886 RG
 0.50 w
-40.00 511.39 m 555.28 511.39 l S
+40.00 485.39 m 555.28 485.39 l S
 0.357 0.420 0.471 rg
-BT /F1 6.80 Tf 40.00 501.39 Td (Torque M at the drum. Within a reading: spread over its revolutions. Ripple: peak-to-peak within one drum revolution, it averages out over whole revolutions.) Tj ET
+BT /F1 6.80 Tf 40.00 475.39 Td (Torque M at the drum. Within a reading: spread over its revolutions. Ripple: peak-to-peak within one drum revolution, it averages out over whole revolutions.) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 6.80 Tf 40.00 492.39 Td (Zero, wheel lifted: noise ) Tj ET
-BT /F3 6.80 Tf 113.70 492.39 Td (s) Tj ET
-BT /F1 6.80 Tf 117.80 492.39 Td ( 12.9 mN, peak-to-peak 53.6 mN on F_roll. Zero after the run: \22622 mN on F_roll \(limit 250 mN\).) Tj ET
+BT /F1 6.80 Tf 40.00 466.39 Td (Zero, wheel lifted: noise ) Tj ET
+BT /F3 6.80 Tf 113.70 466.39 Td (s) Tj ET
+BT /F1 6.80 Tf 117.80 466.39 Td ( 12.9 mN, peak-to-peak 53.6 mN on F_roll. Zero after the run: \22622 mN on F_roll \(limit 250 mN\).) Tj ET
 0.184 0.435 0.600 rg
-BT /F2 7.20 Tf 40.00 465.39 Td (IDLE LOSS, WHEEL LIFTED, BEFORE AND AFTER THE MEASUREMENT) Tj ET
+BT /F2 7.20 Tf 40.00 439.39 Td (IDLE LOSS, WHEEL LIFTED, BEFORE AND AFTER THE MEASUREMENT) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 66.09 451.39 Td (v km/h) Tj ET
+BT /F2 6.60 Tf 66.09 425.39 Td (v km/h) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 114.36 451.39 Td (before Nm) Tj ET
+BT /F2 6.60 Tf 114.36 425.39 Td (before Nm) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 184.77 451.39 Td (W) Tj ET
+BT /F2 6.60 Tf 184.77 425.39 Td (W) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 224.23 451.39 Td (after Nm) Tj ET
+BT /F2 6.60 Tf 224.23 425.39 Td (after Nm) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 288.77 451.39 Td (W) Tj ET
+BT /F2 6.60 Tf 288.77 425.39 Td (W) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 329.70 451.39 Td (drift Nm) Tj ET
+BT /F2 6.60 Tf 329.70 425.39 Td (drift Nm) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 384.47 451.39 Td (drift %) Tj ET
+BT /F2 6.60 Tf 384.47 425.39 Td (drift %) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 434.53 451.39 Td (on F_roll N) Tj ET
+BT /F2 6.60 Tf 434.53 425.39 Td (on F_roll N) Tj ET
 0.357 0.420 0.471 rg
-BT /F2 6.60 Tf 518.54 451.39 Td (of F_roll %) Tj ET
+BT /F2 6.60 Tf 518.54 425.39 Td (of F_roll %) Tj ET
 0.086 0.125 0.165 RG
 0.80 w
-40.00 447.39 m 555.28 447.39 l S
+40.00 421.39 m 555.28 421.39 l S
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 71.82 438.49 Td (28.9) Tj ET
+BT /F1 7.80 Tf 71.82 412.49 Td (28.9) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 123.15 438.49 Td (0.1156) Tj ET
+BT /F1 7.80 Tf 123.15 412.49 Td (0.1156) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 175.82 438.49 Td (2.05) Tj ET
+BT /F1 7.80 Tf 175.82 412.49 Td (2.05) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 227.15 438.49 Td (0.1119) Tj ET
+BT /F1 7.80 Tf 227.15 412.49 Td (0.1119) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 279.82 438.49 Td (1.98) Tj ET
+BT /F1 7.80 Tf 279.82 412.49 Td (1.98) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 326.81 438.49 Td (\2260.0037) Tj ET
+BT /F1 7.80 Tf 326.81 412.49 Td (\2260.0037) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 389.82 438.49 Td (\2263.2) Tj ET
+BT /F1 7.80 Tf 389.82 412.49 Td (\2263.2) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 445.15 438.49 Td (\2260.008) Tj ET
+BT /F1 7.80 Tf 445.15 412.49 Td (\2260.008) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.80 Tf 532.76 438.49 Td (\2260.44) Tj ET
+BT /F1 7.80 Tf 532.76 412.49 Td (\2260.44) Tj ET
 0.835 0.863 0.886 RG
 0.50 w
-40.00 434.89 m 555.28 434.89 l S
+40.00 408.89 m 555.28 408.89 l S
 0.357 0.420 0.471 rg
-BT /F1 6.80 Tf 40.00 424.89 Td (Idle-loss model of this run: A0 0.11557 Nm, B0 0.0000000 Nm/\(rad/s\)\262; previous run 0.12528 Nm, 0.0002466. The largest drift on F_roll enters the budget.) Tj ET
+BT /F1 6.80 Tf 40.00 398.89 Td (Idle-loss model of this run: A0 0.11557 Nm, B0 0.0000000 Nm/\(rad/s\)\262; previous run 0.12528 Nm, 0.0002466. The largest drift on F_roll enters the budget.) Tj ET
 0.184 0.435 0.600 rg
-BT /F2 7.20 Tf 40.00 394.89 Td (MEASUREMENT CHAIN) Tj ET
+BT /F2 7.20 Tf 40.00 368.89 Td (MEASUREMENT CHAIN) Tj ET
 0.184 0.435 0.600 rg
-BT /F2 7.20 Tf 306.64 394.89 Td (FILES OF THIS RUN) Tj ET
+BT /F2 7.20 Tf 306.64 368.89 Td (FILES OF THIS RUN) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 40.00 380.89 Td (Drum) Tj ET
+BT /F1 7.60 Tf 40.00 354.89 Td (Drum) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.60 Tf 102.00 380.89 Td (U 2.8420 m \267 R 0.4523 m \267 J 1.82 kg\267m\262 \261 3 %) Tj ET
+BT /F1 7.60 Tf 102.00 354.89 Td (U 2.8420 m \267 R 0.4523 m \267 J 1.82 kg\267m\262 \261 3 %) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 40.00 369.89 Td (Cell arm) Tj ET
+BT /F1 7.60 Tf 40.00 343.89 Td (Cell arm) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.60 Tf 102.00 369.89 Td (85.0 mm) Tj ET
+BT /F1 7.60 Tf 102.00 343.89 Td (85.0 mm) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 40.00 358.89 Td (Calibration) Tj ET
+BT /F1 7.60 Tf 40.00 332.89 Td (Calibration) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.60 Tf 102.00 358.89 Td (23.696 \265N/count, direct, 2026-11-28 13:18) Tj ET
+BT /F1 7.60 Tf 102.00 332.89 Td (23.696 \265N/count, direct, 2026-11-28 13:18) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 40.00 347.89 Td (Wheel losses) Tj ET
+BT /F1 7.60 Tf 40.00 321.89 Td (Wheel losses) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.60 Tf 102.00 347.89 Td (A1 0.00598 Nm \267 B1 0.00001923 Nm/\(rad/s\)\262) Tj ET
+BT /F1 7.60 Tf 102.00 321.89 Td (A1 0.00598 Nm \267 B1 0.00001923 Nm/\(rad/s\)\262) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 40.00 336.89 Td (J_wheel) Tj ET
+BT /F1 7.60 Tf 40.00 310.89 Td (J_wheel) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.60 Tf 102.00 336.89 Td (0.0335 kg\267m\262, measured \(bifilar\)) Tj ET
+BT /F1 7.60 Tf 102.00 310.89 Td (0.0335 kg\267m\262, measured \(bifilar\)) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 40.00 325.89 Td (Wheel) Tj ET
+BT /F1 7.60 Tf 40.00 299.89 Td (Wheel) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.60 Tf 102.00 325.89 Td (circumference 1.5392 m \(speed ratio\)) Tj ET
+BT /F1 7.60 Tf 102.00 299.89 Td (circumference 1.5392 m \(speed ratio\)) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 40.00 314.89 Td (Speed) Tj ET
+BT /F1 7.60 Tf 40.00 288.89 Td (Speed) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.60 Tf 102.00 314.89 Td (source marks) Tj ET
+BT /F1 7.60 Tf 102.00 288.89 Td (source marks) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 306.64 380.89 Td (Report) Tj ET
+BT /F1 7.60 Tf 306.64 354.89 Td (Report) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 359.64 380.89 Td (/vmrr/michelin-blue-flange-44-406-2026-11-29-1830/protocol.md) Tj ET
+BT /F1 7.20 Tf 359.64 354.89 Td (/vmrr/michelin-blue-flange-44-406-2026-11-29-1830/protocol.md) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 306.64 369.89 Td (Points) Tj ET
+BT /F1 7.60 Tf 306.64 343.89 Td (Points) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 359.64 369.89 Td (/vmrr/michelin-blue-flange-44-406-2026-11-29-1830/points.csv) Tj ET
+BT /F1 7.20 Tf 359.64 343.89 Td (/vmrr/michelin-blue-flange-44-406-2026-11-29-1830/points.csv) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 306.64 358.89 Td (Raw stream) Tj ET
+BT /F1 7.60 Tf 306.64 332.89 Td (Raw stream) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 359.64 358.89 Td (/vmrr/michelin-blue-flange-44-406-2026-11-29-1830/raw_michelin-blue-flange-44-406-2026-11-29-1830.csv) Tj ET
+BT /F1 7.20 Tf 359.64 332.89 Td (/vmrr/michelin-blue-flange-44-406-2026-11-29-1830/raw_michelin-blue-flange-44-406-2026-11-29-1830.csv) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 306.64 347.89 Td (Online) Tj ET
+BT /F1 7.60 Tf 306.64 321.89 Td (Online) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 359.64 347.89 Td (https://vmrr.de/logs/michelin-blue-flange-44-406-2026-11-29-1830) Tj ET
+BT /F1 7.20 Tf 359.64 321.89 Td (https://vmrr.de/logs/michelin-blue-flange-44-406-2026-11-29-1830) Tj ET
 0.184 0.435 0.600 rg
-BT /F2 7.20 Tf 306.64 322.89 Td (WARNINGS) Tj ET
+BT /F2 7.20 Tf 306.64 296.89 Td (WARNINGS) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 308.89 Td (R2 Revised 2026-11-29: idle loss 0.1156 Nm at 28.9 km/h from the one\205) Tj ET
+BT /F1 7.20 Tf 306.64 282.89 Td (R3 Revised 2026-11-30: uniform evaluation \(measured drum inertia 1.8\205) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 298.89 Td (W12 Idle-loss model not determinable from the pre-run) Tj ET
+BT /F1 7.20 Tf 306.64 272.89 Td (W12 Idle-loss model not determinable from the pre-run) Tj ET
 0.835 0.863 0.886 RG
 0.60 w
 40.00 34.00 m 555.28 34.00 l S
@@ -1106,17 +1122,17 @@ endobj
 xref
 0 11
 0000000000 65535 f 
-0000040024 00000 n 
-0000039959 00000 n 
-0000039693 00000 n 
-0000039790 00000 n 
-0000039892 00000 n 
-0000040073 00000 n 
+0000040593 00000 n 
+0000040528 00000 n 
+0000040262 00000 n 
+0000040359 00000 n 
+0000040461 00000 n 
+0000040642 00000 n 
 0000000015 00000 n 
-0000028457 00000 n 
-0000028609 00000 n 
-0000039540 00000 n 
+0000028476 00000 n 
+0000028628 00000 n 
+0000040109 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 6 0 R >>
 startxref
-40230
+40799

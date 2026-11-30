@@ -1,15 +1,17 @@
 # Revision of run schwalbe-sx-r-42-406-2026-11-28-1806
 
-Revised 2026-11-28: J_wheel 0.0400 kg·m² bifilar (was 0.0700 estimated), wheel-loss model ×0.571.
+Revised 2026-11-30: uniform evaluation (measured drum inertia 1.82 kg·m², measured J_wheel, drift normalisation, full uncertainty budget).
 
-J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now 0.011326 / 0.00002397. The stand's protocol.md and points.csv are unchanged. Source: data/2026-11-28-bifilar/README.md of the stand repository.
+Every published run is evaluated the same way with the constants of config.h as of 2026-11-30 (review of vmrr.de, docs/11-review.md §8): inertia correction with the drum inertia measured from the ramps (CELL_INERTIA_KGM2); idle loss at the reference speed from the one-speed pre-run where no model could be fitted (W12, calc/loss.h idleOneSpeed); drift normalisation with the reference points (calc/drift.h; runs before 2026-11-28 only have the reference before and after the plateaus, so the drift is interpolated linearly in time); type B budget incl. remounting (UNC_REMOUNT_REL) and the drift normalisation (UNC_DRIFT_FRAC · |k − 1|); ν_eff after Welch-Satterthwaite. Not included: the drum surface (compare only within one drum revision) and the calibration above 9.8 N (TBD). Replaces earlier revisions of this run. The stand's protocol.md and points.csv are unchanged.
+
+Evaluated with tools/report_pdf, commit b04d5fbf.
 
 ## Result per plateau
-u(Crr) with k = 1.
+u(Crr) with k = 1; Crr norm. = Crr corr. · k drift, u of the normalised value = u · k; ν_eff after Welch-Satterthwaite.
 
-| v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M |
-|---|---|---|---|---|---|---|---|---|---|
-| 15.0 | 3/3 | 1.0573 | 0.0037 | 2.185 | 0.00479 | 0.00448 | ± 0.00008 | 8 | 0.15 % |
-| 28.8 | 3/3 | 1.2485 | 0.0027 | 2.401 | 0.00565 | 0.00492 | ± 0.00008 | 8 | 0.13 % |
-| 40.0 | 3/3 | 1.4214 | 0.0015 | 2.523 | 0.00643 | 0.00516 | ± 0.00008 | 8 | 0.12 % |
-| 60.0 | 3/3 | 1.7484 | 0.0008 | 2.571 | 0.00792 | 0.00526 | ± 0.00008 | 8 | 0.12 % |
+| v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M | k drift | Crr norm. | ν_eff |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 15.0 | 3/3 | 1.0577 | 0.0037 | 2.186 | 0.00479 | 0.00448 | ± 0.00009 | 8 | 0.15 % | 0.9962 | 0.00446 | 10 |
+| 28.8 | 3/3 | 1.2472 | 0.0027 | 2.398 | 0.00564 | 0.00491 | ± 0.00010 | 8 | 0.13 % | 0.9918 | 0.00487 | 10 |
+| 40.0 | 3/3 | 1.4211 | 0.0015 | 2.522 | 0.00643 | 0.00516 | ± 0.00010 | 8 | 0.12 % | 0.9966 | 0.00514 | 9 |
+| 60.0 | 3/3 | 1.7485 | 0.0008 | 2.571 | 0.00792 | 0.00526 | ± 0.00010 | 8 | 0.12 % | 1.0039 | 0.00528 | 9 |
