@@ -1,0 +1,1 @@
+Pressure entered by hand: the AirSpy was released during the pressure series to get past a false tire-pressure-drop fault (firmware fixed 2026-12-01); the pressure is the value read before the run, not logged live.

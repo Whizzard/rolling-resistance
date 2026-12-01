@@ -309,6 +309,10 @@ of its profile. The protocol writes "Wheel load: … = … kg without wheel, mea
 kg, weighed". Valid as long as the lever setting stays; a changed sliding weight needs a new
 measurement. Typing another load in step 1 overrides it ("entered").
 
+**Measured 2026-12-01 (builder):** 47.72 kg without the wheel (`LOAD_NO_WHEEL_KG`). Every run
+until then had 49.8 kg entered; revision R4 re-evaluates them with 47.72 kg + their wheel
+(Crr 0.5 to 1.7 % higher, F_roll and W unchanged). Still open: a load measured during the run.
+
 ## D — Minor items
 
 ### ~~D2 Data storage~~ — **decided**

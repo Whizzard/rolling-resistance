@@ -7,7 +7,9 @@
 # completed runs by itself (firmware upload.h, tools/vmrr_api); this script stays for runs
 # from before and for re-evaluations, which overwrite the uploaded version.
 #
-#   tools/publish_run.sh data/sd/vmrr/<run> [<id>]
+#   tools/publish_run.sh data/sd/vmrr/<run> [<id> [<photo.jpg>...]]
+#
+# Photos (2026-12-02, data/photos/, tools/add_photo.py) go along as wheel-1.jpg, wheel-2.jpg, ...
 #
 # <id> defaults to the directory name; runs from before 2026-11-28 had the bare time stamp as
 # id, give the tire + date + time id then (calc/runid.h).
@@ -16,6 +18,7 @@
 set -eu
 DIR=${1:?run directory}
 ID=${2:-$(basename "$DIR")}
+[ $# -ge 2 ] && shift 2 || shift $#
 HOST=${HOST:-root@machineum.com}
 cd "$(dirname "$0")/.."
 case "$ID" in *[!a-z0-9-]*) echo "id must be a-z, 0-9 and -: $ID" >&2; exit 1;; esac
@@ -29,6 +32,7 @@ fi
 [ -f "data/reports/$ID-revision.md" ] && cp "data/reports/$ID-revision.md" "$TMP/revision.md"
 # Builder's note after the run (one line), shown on the report page.
 [ -f "data/reports/$ID-note.md" ] && cp "data/reports/$ID-note.md" "$TMP/note.md"
+n=0; for p in "$@"; do n=$((n + 1)); cp "$p" "$TMP/wheel-$n.jpg"; done
 for f in "$DIR"/raw_*; do [ -f "$f" ] && cp "$f" "$TMP/"; done
 # report.pdf if still missing, and the zip: the same script the upload from the stand uses.
 tools/build_run.sh "$TMP" "$ID"

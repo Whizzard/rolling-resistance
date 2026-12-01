@@ -10,7 +10,7 @@ set -eu
 HOST=${HOST:-root@machineum.com}
 cd "$(dirname "$0")/../.."
 rsync -a --delete -R tools/build_run.sh tools/report_pdf/build.sh tools/report_pdf/report_pdf.cpp \
-  tools/vmrr_api/vmrr_api.py tools/vmrr_api/vmrr-api.service firmware/src/calc firmware/src/config.h firmware/lib/qrcodegen/src "$HOST:/opt/vmrr/"
+  tools/vmrr_api/vmrr_api.py tools/vmrr_api/vmrr-api.service firmware/src/calc firmware/src/config.h firmware/src/secrets.example.h firmware/lib/qrcodegen/src "$HOST:/opt/vmrr/"
 if [ -n "${TOKEN:-}" ]; then
   printf '%s\n' "$TOKEN" | ssh "$HOST" 'umask 077; cat > /etc/vmrr-api.token'
 fi

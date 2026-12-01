@@ -1,18 +1,20 @@
 # Revision of run michelin-radial-40-406-2026-11-29-1724
 
-Revised 2026-11-30: uniform evaluation (measured drum inertia 1.82 kg·m², idle loss at one speed, drift normalisation, full uncertainty budget, hub entry corrected, W08 lifted).
+Revised 2026-12-01: uniform evaluation (measured drum inertia 1.82 kg·m², idle loss at one speed, drift normalisation, full uncertainty budget, hub entry corrected, measured wheel load, W08 lifted).
 
-Every published run is evaluated the same way with the constants of config.h as of 2026-11-30 (review of vmrr.de, docs/11-review.md §8): inertia correction with the drum inertia measured from the ramps (CELL_INERTIA_KGM2); idle loss at the reference speed from the one-speed pre-run where no model could be fitted (W12, calc/loss.h idleOneSpeed); drift normalisation with the reference points (calc/drift.h; runs before 2026-11-28 only have the reference before and after the plateaus, so the drift is interpolated linearly in time); type B budget incl. remounting (UNC_REMOUNT_REL) and the drift normalisation (UNC_DRIFT_FRAC · |k − 1|); ν_eff after Welch-Satterthwaite. Not included: the drum surface (compare only within one drum revision) and the calibration above 9.8 N (TBD). Replaces earlier revisions of this run. The stand's protocol.md and points.csv are unchanged.
+Every published run is evaluated the same way with the constants of config.h as of 2026-12-01 (review of vmrr.de, docs/11-review.md §8): inertia correction with the drum inertia measured from the ramps (CELL_INERTIA_KGM2); idle loss at the reference speed from the one-speed pre-run where no model could be fitted (W12, calc/loss.h idleOneSpeed); drift normalisation with the reference points (calc/drift.h; runs before 2026-11-28 only have the reference before and after the plateaus, so the drift is interpolated linearly in time); type B budget incl. remounting (UNC_REMOUNT_REL) and the drift normalisation (UNC_DRIFT_FRAC · |k − 1|); ν_eff after Welch-Satterthwaite. Not included: the drum surface (compare only within one drum revision) and the calibration above 9.8 N (TBD). Replaces earlier revisions of this run. The stand's protocol.md and points.csv are unchanged.
 
 W08 lifted: idle-loss drift 0.024 N within 0.04 N (criterion raised from 0.02 N on 2026-11-30), the run counts as valid. The pre-run and post-run idle loss differ systematically (post-run lower at every speed: the bearings run warm), not by noise; docs/09-measurement-theory.md §8.8 of the stand repository.
 
 Correction: the stand's parts list had the wrong hub entry for this wheel. Hub: Sturmey Archer 90 (32 spokes, 15 mm thru-axle, brake drum with cooling fins, no drive, silver)
 
-Evaluated with tools/report_pdf, commit 9dcf1608-dirty.
+Correction: Wheel load: 49.56 kg = 47.72 kg without wheel (hanging scale, 2026-12-01) + wheel 1.835 kg; the run had 49.8 kg entered.
+
+Evaluated with tools/report_pdf, commit 5a5ceba0-dirty.
 
 ## Result per plateau
 u(Crr) with k = 1; Crr norm. = Crr corr. · k drift, u of the normalised value = u · k; ν_eff after Welch-Satterthwaite.
 
 | v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M | k drift | Crr norm. | ν_eff |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 28.8 | 3/3 | 1.1195 | 0.0019 | 2.046 | 0.00507 | 0.00419 | ± 0.00009 | 2 | 0.11 % | 0.9977 | 0.00418 | 13 |
+| 28.8 | 3/3 | 1.1195 | 0.0019 | 2.046 | 0.00510 | 0.00421 | ± 0.00009 | 2 | 0.11 % | 0.9977 | 0.00421 | 13 |

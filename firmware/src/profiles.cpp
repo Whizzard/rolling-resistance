@@ -459,7 +459,10 @@ int save(int i, const char* tire, const char* etrto, const char* tube, const cha
   Profile& p = g_prof[i];
   const bool changed = !same(p.tire, tire) || !same(p.tube, tube) || !same(p.rim, rim) || !same(p.hub, hub);
   p.tire = clean(tire); p.tube = clean(tube); p.rim = clean(rim); p.hub = clean(hub);
-  if (changed) { p.a1 = p.b1 = p.bar = p.uWheel = NAN; p.run = ""; p.epoch = 0; }   // the model was the old wheel's
+  // Changing the parts of an existing profile is a correction of its description (builder
+  // 2026-11-30: "a Nachtrag, not a new setup"): the wheel and its model stay. A different wheel is
+  // a new profile. Only a changed J or mass drops the model (below).
+  (void)changed;
   const float jOld = p.jWheel, mOld = p.mWheel;
   p.mWheel = massKg > 0.0f ? massKg : NAN;
   p.bifD = bifD; p.bifL = bifL; p.bifN = bifN; p.bifT = bifT;

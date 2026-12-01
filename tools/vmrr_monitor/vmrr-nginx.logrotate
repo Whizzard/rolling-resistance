@@ -1,0 +1,15 @@
+# /etc/logrotate.d/vmrr-nginx on machineum.com (tools/vmrr_monitor/deploy.sh, 2026-12-01)
+# vmrr.de's own access log with full IPs: 14 days (RAW_DAYS in vmrr_stats.py), then only the
+# shortened archive of vmrr_stats.py remains.
+/var/log/nginx/vmrr/access.log {
+    create 0640 nginx root
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    postrotate
+        /bin/kill -USR1 `cat /run/nginx.pid 2>/dev/null` 2>/dev/null || true
+    endscript
+}

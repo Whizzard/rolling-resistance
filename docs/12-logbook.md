@@ -8,7 +8,23 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-01
+
+**Wheel load measured: 47.72 kg without the wheel.** Hanging scale at the axle, wheel removed
+(builder). Until now every run had 49.8 kg entered; the real load with the wheel was 49.0 to
+49.6 kg. All runs re-evaluated with it as revision R4: Crr 0.5 to 1.7 % higher, the power at
+the tire unchanged ([03-parameters](03-parameters.md) `LOAD_NO_WHEEL_KG`, data/reports/*-revision.md).
+
+**Butyl against latex on the SX-R.** Pressure series 4 / 5 / 6 bar with a Schwalbe 6A butyl tube
+(runs schwalbe-sx-r-42-406-2026-12-01-1517, -1442, -1504) against the latex runs of 2026-11-29/30:
+the butyl tube costs 3.3 / 2.5 / 2.0 W at 28.8 km/h, about 19 to 13 %.
+
 ## 2026-11-30
+
+**Michelin Radial on too narrow a rim.** The builder was told that the Radial's tread looks
+round on the MD25 (25 mm inner width) instead of flat; the tire is designed for a wider rim and
+rolls clearly better on one. The Radial runs so far (2026-11-29-1157, -1615, -1724) are not
+representative of the tire; further tests only on a fitting rim (builder).
 
 **The stand runs on its own.** Since today it joins the home WLAN and stays there during runs,
 uploads each finished run with raw data to vmrr.de by itself, and sends a push message to the

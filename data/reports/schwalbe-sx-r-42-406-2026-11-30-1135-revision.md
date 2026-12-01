@@ -1,0 +1,16 @@
+# Revision of run schwalbe-sx-r-42-406-2026-11-30-1135
+
+Revised 2026-12-01: uniform evaluation (measured drum inertia 1.82 kg·m², drift normalisation, full uncertainty budget, measured wheel load).
+
+Every published run is evaluated the same way with the constants of config.h as of 2026-12-01 (review of vmrr.de, docs/11-review.md §8): inertia correction with the drum inertia measured from the ramps (CELL_INERTIA_KGM2); idle loss at the reference speed from the one-speed pre-run where no model could be fitted (W12, calc/loss.h idleOneSpeed); drift normalisation with the reference points (calc/drift.h; runs before 2026-11-28 only have the reference before and after the plateaus, so the drift is interpolated linearly in time); type B budget incl. remounting (UNC_REMOUNT_REL) and the drift normalisation (UNC_DRIFT_FRAC · |k − 1|); ν_eff after Welch-Satterthwaite. Not included: the drum surface (compare only within one drum revision) and the calibration above 9.8 N (TBD). Replaces earlier revisions of this run. The stand's protocol.md and points.csv are unchanged.
+
+Correction: Wheel load: 49.16 kg = 47.72 kg without wheel (hanging scale, 2026-12-01) + wheel 1.435 kg; the run had 49.8 kg entered.
+
+Evaluated with tools/report_pdf, commit 5a5ceba0-dirty.
+
+## Result per plateau
+u(Crr) with k = 1; Crr norm. = Crr corr. · k drift, u of the normalised value = u · k; ν_eff after Welch-Satterthwaite.
+
+| v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M | k drift | Crr norm. | ν_eff |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 28.8 | 3/3 | 1.0402 | 0.0024 | 1.910 | 0.00477 | 0.00396 | ± 0.00008 | 2 | 0.16 % | 1.0006 | 0.00396 | 10 |

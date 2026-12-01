@@ -1,0 +1,8 @@
+# /etc/systemd/system/vmrr-stats.service on machineum.com (tools/vmrr_monitor/deploy.sh, 2026-12-01)
+[Unit]
+Description=vmrr.de access statistics, daily mail, alerts (rolling-resistance tools/vmrr_monitor)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/vmrr/tools/vmrr_monitor/vmrr_stats.py
+Nice=10

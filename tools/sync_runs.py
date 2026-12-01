@@ -10,13 +10,15 @@
    files are missing locally or differ in size. data/sd/vmrr is a mirror of the card
    (raw streams included, versioned since 2026-11-29).
 2. PDF: data/reports/<id>.pdf and <id>-revision.md for every completed run (protocol.md with
-   a result table), made by tools/report_pdf --uniform (R3 since 2026-11-30: every run evaluated
+   a result table), made by tools/report_pdf --uniform (R3 since 2026-11-30, R4 since 2026-12-01
+   with the measured wheel load LOAD_NO_WHEEL_KG + the run's wheel: every run evaluated
    the same way with the constants of config.h as they are now; the stand's files stay
    untouched). Remade when the protocol or the tool is newer than the PDF.
    Run evaluated with the ESTIMATED J_wheel and the same wheel (tire, tube, rim, hub) now has a
    measured J in the Wheels section of wheels.md: --j-wheel as well (calc/wheelmodel.h).
    A wrong hub entry on the stand: data/reports/<id>-hub.md (one line, the hub as the protocol
    writes it) goes in with --hub.
+   The builder's photos of the tire (data/photos/, tools/add_photo.py) go in as page 3.
    Aborted runs (no result) get no PDF but are published too (builder 2026-11-30), vmrr.de
    marks them.
    A builder's note after the run (data/reports/<id>-note.md, one line, e.g. a tire not seated
@@ -37,6 +39,7 @@ import sys
 import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PHOTOS = os.path.join(ROOT, "data", "photos")
 
 
 def cfg(name):
@@ -156,7 +159,8 @@ def pdfs(dry):
             continue
         pdf = os.path.join(REPORTS, rid + ".pdf")
         rev = os.path.join(REPORTS, rid + "-revision.md")
-        args = [TOOL, os.path.join(RUNS, d), "--uniform", "--id", rid, "--out", pdf, "--revision", rev]
+        args = [TOOL, os.path.join(RUNS, d), "--uniform", "--id", rid, "--out", pdf, "--revision", rev,
+                "--load0", f"{cfg('LOAD_NO_WHEEL_KG'):g}"]   # measured wheel load (R4, 2026-12-01)
         estimated = "J ESTIMATED" in proto or "J_wheel estimated" in proto
         j = js.get(wheel_parts(proto))
         if estimated and j:
@@ -164,18 +168,40 @@ def pdfs(dry):
         hub = os.path.join(REPORTS, rid + "-hub.md")   # corrected hub entry, one line
         if os.path.exists(hub):
             args += ["--hub", open(hub).read().strip()]
+        rim = os.path.join(REPORTS, rid + "-rim.md")   # corrected rim entry, one line (2026-12-02)
+        if os.path.exists(rim):
+            args += ["--rim", open(rim).read().strip()]
+        ph = photos(rid)
+        for f in ph:
+            args += ["--photo", f]
+        if ph:
+            tire = re.search(r"Tire: ([^·\n]+?) · ETRTO: ([^ ·\n]+)", proto)
+            if tire:
+                args += ["--photo-caption", f"{tire.group(1).strip()} {tire.group(2)} · photo of the tire; this run's tube, rim and hub: page 1"]
         note = os.path.join(REPORTS, rid + "-note.md")   # builder's note after the run, one line
         if os.path.exists(note):
             args += ["--note", open(note).read().strip()]
         newest = max(os.path.getmtime(p), os.path.getmtime(os.path.join(RUNS, "wheels.md")) if estimated and j else 0,
                      os.path.getmtime(TOOL) if os.path.exists(TOOL) else 0,
                      os.path.getmtime(note) if os.path.exists(note) else 0,
-                     os.path.getmtime(hub) if os.path.exists(hub) else 0)
+                     os.path.getmtime(hub) if os.path.exists(hub) else 0,
+                     os.path.getmtime(rim) if os.path.exists(rim) else 0,
+                     *[os.path.getmtime(f) for f in ph])
         if not os.path.exists(pdf) or os.path.getmtime(pdf) < newest:
-            print(f"  {rid}: R3" + (f", J_wheel {j:.4f} measured" if estimated and j else ""))
+            print(f"  {rid}: R4" + (f", J_wheel {j:.4f} measured" if estimated and j else ""))
             sh(args, dry, capture=True)
         done.append((d, rid))
     return done
+
+
+def photos(rid):
+    """The builder's photos of the tire (data/photos/<run id without date and time>[-n].jpg,
+    tools/add_photo.py, 2026-12-02): one set per tire, whatever tube, rim or hub."""
+    key = re.sub(r"-\d{4}-\d{2}-\d{2}-\d{4,6}$", "", rid)
+    if not os.path.isdir(PHOTOS):
+        return []
+    fs = [f for f in os.listdir(PHOTOS) if re.fullmatch(re.escape(key) + r"(-\d+)?\.jpg", f)]
+    return [os.path.join(PHOTOS, f) for f in sorted(fs, key=lambda f: int((re.findall(r"-(\d+)\.jpg$", f) or ["1"])[0]))]
 
 
 # ---------------------------------------------------------------- 3 publish
@@ -192,12 +218,12 @@ def publish(runs, dry):
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     for d, rid in runs:
         files = [os.path.join(RUNS, d, f) for f in ("protocol.md", "points.csv")] + \
-                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md")] + \
+                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md")] + photos(rid) + \
                 sorted(os.path.join(RUNS, d, f) for f in os.listdir(os.path.join(RUNS, d)) if f.startswith("raw_"))
         h = digest(files)
         if state.get(rid) == h:
             continue
-        sh([os.path.join(ROOT, "tools", "publish_run.sh"), os.path.join(RUNS, d), rid], dry)
+        sh([os.path.join(ROOT, "tools", "publish_run.sh"), os.path.join(RUNS, d), rid] + photos(rid), dry)
         state[rid] = h
     if not dry:
         with open(STATE, "w") as f:

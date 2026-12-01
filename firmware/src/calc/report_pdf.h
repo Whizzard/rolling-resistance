@@ -29,7 +29,9 @@ struct Pl { float v, vNom, m, sd, froll, cRaw, cCorr, u, uA, uIdleRel, uSyncRel,
             float kDrift = NAN, nuEff = NAN; };   // drift factor (calc/drift.h), Welch-Satterthwaite nu (2026-11-30)
 struct Warm { uint8_t min; float m, p, crr, bar, tTire; };
 
-constexpr int MAX_PL = 8, MAX_PT = 96, MAX_WARM = 32, MAX_WARN = 8;
+constexpr int MAX_PL = 8, MAX_PT = 96, MAX_WARM = 32, MAX_WARN = 8, MAX_PHOTO = 4;
+// Photo of the wheel as tested (baseline JPEG, not owned; only the host tool sets it, 2026-12-02).
+struct Photo { const uint8_t* jpg = nullptr; size_t n = 0; };
 
 struct Data {
   bool driftNorm = false;   // plateau Crr normalised with reference brackets (calc/drift.h), 2026-11-28
@@ -52,6 +54,7 @@ struct Data {
   Pt pt[MAX_PT]; uint8_t ptN = 0;
   Warm warm[MAX_WARM]; uint8_t warmN = 0;
   char warn[MAX_WARN][120]; uint8_t warnN = 0;
+  Photo photo[MAX_PHOTO]; uint8_t photoN = 0; char photoCaption[160] = "";   // page 3 if any
 };
 
 // ---------------------------------------------------------------- derived values
@@ -150,6 +153,7 @@ inline void qr(Doc& c, const char* text, float x, float y, float sz) {
       col = e;
     }
 }
+inline int pages(const Data& d) { return d.photoN ? 3 : 2; }
 inline void header(Doc& c, const Data& d, const char* title, const char* sub, int page) {
   const float H = pdf::A4_H;
   logo(c, kML, H - 74, 36);
@@ -157,7 +161,7 @@ inline void header(Doc& c, const Data& d, const char* title, const char* sub, in
   c.text(kML + 46, H - 65, sub, 8, false, MUT);
   c.text(kMR, H - 45, "Run", 7.5f, false, MUT, 'r');
   c.text(kMR, H - 58, d.id, strlen(d.id) > 24 ? 9 : 12, true, INK, 'r');
-  char p[16]; snprintf(p, sizeof(p), "page %d / 2", page);
+  char p[16]; snprintf(p, sizeof(p), "page %d / %d", page, pages(d));
   c.text(kMR, H - 69, p, 7.5f, false, MUT, 'r');
   c.strokeColor(INK); c.lineWidth(1.6f); c.line(kML, H - 80, kMR, H - 80);
 }
@@ -526,6 +530,28 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
   }
   footer(c, "Method: docs/09-measurement-theory.md · parameters: docs/03-parameters.md", std::string("vmrr · ") + d.start);
   c.endPage();
+
+  // ================= page 3: the tire as tested (photos, 2026-12-02)
+  if (d.photoN) {
+    int im[MAX_PHOTO]; int n = 0;
+    for (int i = 0; i < d.photoN; i++) { const int k = c.jpeg(d.photo[i].jpg, d.photo[i].n); if (k >= 0) im[n++] = k; }
+    c.newPage();
+    header(c, d, "The tire", "Documentation photo of the tire as tested", 3);
+    y = H - 108;
+    h2(c, kML, y, "Tire");
+    c.text(kML, y - 13, d.photoCaption[0] ? d.photoCaption : tireLine.c_str(), 8, false, INK);
+    const float top = y - 26, bottom = 50, gap = 12;
+    const int cols = n > 1 ? 2 : 1, rows = (n + cols - 1) / cols;
+    const float cw = (kCW - gap * (cols - 1)) / cols, ch = (top - bottom - gap * (rows - 1)) / rows;
+    for (int i = 0; i < n; i++) {
+      const float a = c.imageAspect(im[i]);
+      float w = cw, h = cw / a; if (h > ch) { h = ch; w = ch * a; }
+      const float x0 = kML + (i % cols) * (cw + gap) + (cw - w) / 2, y0 = top - (i / cols) * (ch + gap) - h;
+      c.drawImage(im[i], x0, y0, w, h);
+    }
+    footer(c, "Photos: builder", std::string("vmrr · ") + d.start);
+    c.endPage();
+  }
   return c.finish();
 }
 

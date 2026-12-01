@@ -403,6 +403,9 @@ constexpr uint32_t WARMUP_MS = 1800000;
 // is 0.055 N on F_roll at r = 0.452 m, Crr 0.0001 at 49.8 kg. To be checked over further runs.
 constexpr uint32_t WARMUP_MIN_MS          = 600000;
 constexpr uint8_t  WARMUP_STABLE_MIN      = 5;
+// [spec] Pressure series (2026-11-30): after a pressure change the tire is warm and only has to settle
+// again; the settle test needs WARMUP_STABLE_MIN minute values anyway, so that is the minimum.
+constexpr uint32_t WARMUP_SERIES_MIN_MS   = WARMUP_STABLE_MIN * 60000UL;
 constexpr float    WARMUP_STABLE_NM       = 0.025f;
 constexpr float    WARMUP_TTIRE_K_PER_MIN = 0.2f;
 // [spec] Speed at which the warm-up counts, and the band around it.
@@ -463,6 +466,13 @@ constexpr float LOAD_EMPTY_KG     = 6.97f;   // [meas] wheel, arm and fork at th
 constexpr float LOAD_WEIGHT_KG    = 10.46f;  // [meas] sliding weight (2026-11-26; 10.4 until then)
 constexpr float LOAD_ARM_A_M      = 0.205f;  // [meas] pivot -> wheel axle, horizontal (2026-11-26; 0.202 until then)
 constexpr float LOAD_POS_DEFAULT_M = 0.84f;  // [meas] position of the sliding weight as of 2026-11-23
+// [meas 2026-12-01, builder] Load at the axle WITHOUT the wheel, hanging scale, lever as set on
+// 2026-11-26 (sliding weight at 84 cm): 47.72 kg. The wheel load of a run is this plus the weighed
+// wheel of its profile (docs/06-open-questions.md E4). Every run until 2026-12-01 had 49.8 kg
+// entered (lever model incl. one wheel); tools/sync_runs.py re-evaluates them with this value
+// (report_pdf --load0). On the stand it is set once (Setup -> Load without wheel, An<kg>) and
+// kept with its date in the NVS; this constant is the value for the host re-evaluation.
+constexpr float LOAD_NO_WHEEL_KG  = 47.72f;
 // [calc] Default for settings::loadN, from the four values above: 488.7 N = 49.8 kg.
 constexpr float LOAD_DEFAULT_N = (LOAD_EMPTY_KG + LOAD_WEIGHT_KG * LOAD_POS_DEFAULT_M / LOAD_ARM_A_M) * GRAVITY_MS2;
 
@@ -677,6 +687,7 @@ constexpr uint32_t RELAY_RELEASE_STILL_MS = 1000;   // [est] this long at stands
 // coasting. Nothing in between.
 
 // GUIDED MEASUREMENT RUN (run.h, docs/11-review.md §2 and §3).
+constexpr uint8_t  RUN_SERIES_MAX = 8;        // [spec] pressures per series (each a run record in the PSRAM, about 19 kB)
 constexpr uint8_t  RUN_REF_ONLY_POINTS = 9;   // [spec] reference speed only: one block instead of reference + plateau + reference (3 x 3), thirds for the drift (2026-11-30)
 constexpr uint8_t  RUN_POINTS_PER_PLATEAU = 3;    // [spec] R4: scatter per plateau from three points of AVG_REVS_PER_POINT each
 // STOP of the load cell (docs/08-stand.md §7.5): the arm is pressed by hand against the

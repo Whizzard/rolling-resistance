@@ -1,8 +1,9 @@
 #pragma once
 // Minimal PDF writer (2026-11-28): A4 pages, the standard fonts Helvetica, Helvetica-Bold
 // and Symbol (not embedded, every reader has them), lines, rectangles, circles, paths,
-// filled squares for a QR code. No compression, no images: a two-page report is about
-// 40 KB. Arduino-free, so the same code writes report.pdf on the stand and in the host
+// filled squares for a QR code, and baseline JPEG photos passed through as they are
+// (DCTDecode, 2026-12-02; only the host tool adds them). No compression: a two-page report
+// without photos is about 40 KB. Arduino-free, so the same code writes report.pdf on the stand and in the host
 // tool tools/report_pdf (docs/10-firmware.md §12).
 //
 // Output goes through a sink callback in pieces; only the content of the current page is
@@ -90,16 +91,21 @@ class Doc {
     off_.assign(6, 0);
     put("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
   }
-  void newPage() { c_.clear(); c_.reserve(48 * 1024); }
+  void newPage() { c_.clear(); c_.reserve(48 * 1024); pageImgs_.clear(); }
   void endPage() {
     const int content = obj();
     char h[48]; snprintf(h, sizeof(h), "<< /Length %u >>\nstream\n", static_cast<unsigned>(c_.size()));
     put(h); put(c_.data(), c_.size()); put("\nendstream\nendobj\n");
     const int page = obj();
+    std::string xo;
+    for (size_t i = 0; i < pageImgs_.size(); i++)
+      xo += "/Im" + std::to_string(pageImgs_[i]) + " " + std::to_string(imgObj_[pageImgs_[i]]) + " 0 R ";
+    if (!xo.empty()) xo = " /XObject << " + xo + ">>";
     char p[256];
     snprintf(p, sizeof(p), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] "
-             "/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents %d 0 R >>\nendobj\n",
-             A4_W, A4_H, content);
+             "/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>", A4_W, A4_H);
+    put(p); put(xo.c_str());
+    snprintf(p, sizeof(p), " >> /Contents %d 0 R >>\nendobj\n", content);
     put(p);
     pages_.push_back(page);
     c_.clear();
@@ -159,6 +165,46 @@ class Doc {
   void strokePath() { c_ += "S\n"; }
   void fillPath()   { c_ += "h f\n"; }
 
+  // ---- images
+  // Writes a baseline JPEG as an image object right away (the page content is still being
+  // buffered) and returns its handle for drawImage, -1 if it is not a JPEG this reader handles.
+  int jpeg(const uint8_t* p, size_t n) {
+    int w = 0, h = 0, comp = 0;
+    if (!jpegSize(p, n, w, h, comp) || (comp != 1 && comp != 3)) return -1;
+    const int o = obj();
+    char d[200];
+    snprintf(d, sizeof(d), "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /%s "
+             "/BitsPerComponent 8 /Filter /DCTDecode /Length %u >>\nstream\n", w, h,
+             comp == 1 ? "DeviceGray" : "DeviceRGB", static_cast<unsigned>(n));
+    put(d); put(reinterpret_cast<const char*>(p), n); put("\nendstream\nendobj\n");
+    imgObj_.push_back(o); imgW_.push_back(w); imgH_.push_back(h);
+    return static_cast<int>(imgObj_.size()) - 1;
+  }
+  float imageAspect(int im) const { return static_cast<float>(imgW_[im]) / static_cast<float>(imgH_[im]); }
+  // Draws image im into the box x, y (bottom left), w x h.
+  void drawImage(int im, float x, float y, float w, float h) {
+    if (im < 0 || im >= static_cast<int>(imgObj_.size())) return;
+    op("q %.2f 0 0 %.2f %.2f %.2f cm /Im%d Do Q\n", w, h, x, y, im);
+    for (int k : pageImgs_) if (k == im) return;
+    pageImgs_.push_back(im);
+  }
+  // Size and number of components from the SOF marker of a JPEG.
+  static bool jpegSize(const uint8_t* p, size_t n, int& w, int& h, int& comp) {
+    if (n < 4 || p[0] != 0xFF || p[1] != 0xD8) return false;
+    size_t i = 2;
+    while (i + 9 < n) {
+      if (p[i] != 0xFF) return false;
+      const uint8_t m = p[i + 1];
+      const size_t len = (static_cast<size_t>(p[i + 2]) << 8) | p[i + 3];
+      if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
+        h = (p[i + 5] << 8) | p[i + 6]; w = (p[i + 7] << 8) | p[i + 8]; comp = p[i + 9];
+        return w > 0 && h > 0;
+      }
+      i += 2 + len;
+    }
+    return false;
+  }
+
   // ---- text
   float width(const char* s, float size, bool bold) const {
     float w = 0;
@@ -195,6 +241,7 @@ class Doc {
   uint32_t pos_ = 0;
   std::vector<uint32_t> off_;
   std::vector<int> pages_;
+  std::vector<int> imgObj_, imgW_, imgH_, pageImgs_;
   std::string c_, title_, subject_;
 
   void put(const char* s) { put(s, strlen(s)); }

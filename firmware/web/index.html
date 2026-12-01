@@ -1749,7 +1749,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      wheel model, is shown only when the model is missing and then shares the number of step 6. */
   /* Steps of the guided run: mirror of enum Step in firmware/src/run.cpp (the only copy here). */
   var ST = { OFF: 0, META: 1, VISUAL: 2, CHECKS: 3, TARE: 4, CTRL: 5, BASE: 6, WHEEL: 7, READY: 8, WARMUP: 9,
-             PLATEAUS: 10, ANCHOR: 11, STOP: 12, POST: 13, REPORT: 14, ABORT: 99 };
+             PLATEAUS: 10, ANCHOR: 11, STOP: 12, POST: 13, REPORT: 14, PRESSURE: 15, ABORT: 99 };
   /* STOP bar: hidden only while the newest state is younger than this and says still. */
   var STOP_STALE_MS = 1500, STOP_TICK_MS = 500;
   /* Run buttons: the ring shows at most this long without the step changing (2026-11-30). */
@@ -1767,7 +1767,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   var RUN_PAGES = [[ST.META, "Create run"], [ST.CHECKS, "System check"], [ST.TARE, "Zero, wheel lifted"],
     [ST.BASE, "No-load + wheel coast-down"], [ST.READY, "Wheel down, load"], [ST.WARMUP, "Warm-up"],
-    [ST.PLATEAUS, "Reference + plateaus"], [ST.ANCHOR, "Reference after"], [ST.STOP, "Stop"], [ST.POST, "After-run: zero, no-load"]];
+    [ST.PLATEAUS, "Reference + plateaus"], [ST.ANCHOR, "Reference after"], [ST.STOP, "Stop"], [ST.PRESSURE, "Next pressure"], [ST.POST, "After-run: zero, no-load"]];
   function runPageOf(s) {   /* index into RUN_PAGES of firmware step s; -1 none */
     if (s === ST.WHEEL) s = ST.BASE;
     for (var i = 0; i < RUN_PAGES.length; i++) if (RUN_PAGES[i][0] === s) return i;
@@ -2389,6 +2389,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + '</div>'
       + '<div class="field"><label>AirSpy</label><div id="rAir" class="airbox"></div></div>'
       + '<div class="field"><label>Speeds km/h</label><div class="spdsel">' + spdChoice(r) + '</div></div>'
+      + '<div class="field"><label>Pressure series</label><div class="spdsel"><label><input type="checkbox" id="rSer"' + (r && r.ser ? ' checked' : '') + '><span class="cb"></span>several pressures, high to low</label></div></div>'
       + '<div class="field"><label>Note</label><input id="rNote" value="' + esc(m.n) + '"></div>'
       + '<div class="sub">Everything about the wheel comes from its profile; missing values are entered in Setup → Wheels.</div>';
   }
@@ -2452,7 +2453,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       "Rmb=" + $("rBar").value.replace(",", "."),
       "Rml=" + $("rLoad").value.replace(",", "."),
       "Rmu=" + $("rNew").value,
-      "Rmn=" + $("rNote").value, "Rmv=" + spdMask(), "Rmd=" + local, "Rk"
+      "Rmn=" + $("rNote").value, "Rmz=" + ($("rSer") && $("rSer").checked ? 1 : 0), "Rmv=" + spdMask(), "Rmd=" + local, "Rk"
     ], pollRun);
   }
   /* Raw-value trace: r.trace = deviations from r.trMean in counts (oldest first),
@@ -2556,6 +2557,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + (kc ? '<text x="' + (W - R + 4) + '" y="12" style="font-weight:700">Crr</text>' : "")
       + '<text x="' + (W - R) + '" y="' + (H - 5) + '" text-anchor="end">min</text></svg>';
     return '<div class="warmg">' + h + '</div>';
+  }
+  /* Pressure, valve temperature and the rolling diameter from the live circumference (wheel pulses
+     against the drum), compact (builder 2026-11-30): a tire growing with warmth and pressure shows here. */
+  function warmTire(j) {
+    if (!j) return "";
+    var u = j.uWheel, d = (u !== null && u !== undefined && isFinite(u)) ? u / Math.PI : null;
+    return '<div class="txt">' + fm(j.bar, 2) + ' bar \u00b7 ' + fm(j.tTire, 1) + ' \u00b0C valve \u00b7 \u00d8 ' + fm(d, 1) + ' mm (U ' + fm(u, 0) + ' mm)</div>';
   }
   /* The three settle conditions as one line (2026-11-30, builder: "how do I see whether it holds?"),
      the same test as calc/warmup.h on the last wStMin minute values: time, M span, tire warming. */
@@ -2714,6 +2722,15 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         if (r.sub >= 4) body += '<div class="tiles"><div class="tile half ' + lvl(r.tareChk, r.zeroLim, null) + '"><div><div class="lab">Zero check</div><div class="val" style="white-space:nowrap">' + (r.tareChk === null ? "—" : ((r.tareChk >= 0 ? "+" : "") + de(r.tareChk, 2))) + '<small>N</small></div><div class="sub">on F_roll · limit ' + de(r.zeroLim, 2) + ' N · up to 0.1 is cogging, normal</div></div></div></div>';
       }
       if (s === ST.POST && r.sub >= 1 && r.zeroEnd !== null) body = '<div class="tiles"><div class="tile half ' + lvl(r.zeroEnd, r.zeroLim, null) + '"><div><div class="lab">Zero after run</div><div class="val" style="white-space:nowrap">' + ((r.zeroEnd >= 0 ? "+" : "") + de(r.zeroEnd, 2)) + '<small>N</small></div><div class="sub">on F_roll · limit ' + de(r.zeroLim, 2) + ' N</div></div></div></div>';
+      /* Pressure series (2026-11-30): the pressure live while letting air out (builder: "read it live
+         at the stop"), the series count, the zero check of the change. */
+      if (s === ST.PRESSURE) {
+        var pj = lastJ || {}, pf = !!pj.pFresh;
+        body = '<div class="tiles"><div class="tile half big ' + (pf ? '' : 'warn') + '"><div><div class="lab">Pressure live</div><div class="val">' + fm(pj.bar, 2) + '<small>bar</small></div><div class="sub">'
+          + (pf ? 'AirSpy ' + (pj.pName || "") + ' · ' + fm(pj.tTire, 1) + ' \u00b0C' : 'AirSpy not fresh: turn the wheel to wake it') + '</div></div></div>'
+          + '<div class="tile half"><div><div class="lab">Series</div><div class="val">' + (r.serK + 1) + '<small>done</small></div><div class="sub">pressure ' + (r.serK + 2) + ' next</div></div></div></div>';
+        if (r.sub >= 2 && r.zeroMid !== null) body += '<div class="tiles"><div class="tile half ' + lvl(r.zeroMid, r.zeroLim, null) + '"><div><div class="lab">Zero check</div><div class="val" style="white-space:nowrap">' + ((r.zeroMid >= 0 ? "+" : "") + de(r.zeroMid, 2)) + '<small>N</small></div><div class="sub">on F_roll · limit ' + de(r.zeroLim, 2) + ' N</div></div></div></div>';
+      }
       if (s === ST.CTRL && r.sub === 0) {
         /* End stop: live force as a bar in % of full scale with target band, peak held. */
         var sc = r.stopBar, lv = r.stopLive === null ? 0 : r.stopLive, pk = r.stopPeak === null ? 0 : r.stopPeak;
@@ -2744,7 +2761,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           + '<div class="txt">' + min + ' of ' + Math.round(r.warmMs / 60000) + ' min</div>'
           + '<div class="tiles"><div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">P live</div><div class="val">' + fm(r.lvP, 1) + '<small>W</small></div><div class="sub">' + (live ? 'steady speed' : 'waiting for steady speed') + '</div></div></div>'
           + '<div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">Crr live</div><div class="val">' + fm(r.lvCrr, 5) + '</div><div class="sub">' + (last ? 'minute ' + last[0] + ': ' + fm(last[1], 1) + ' W · ' + fm(last[2], 5) : 'first minute point pending') + '</div></div></div></div>'
-          + warmSvg(r) + warmCrit(r);
+          + warmTire(lastJ) + warmSvg(r) + warmCrit(r);
       }
       if (s === ST.PLATEAUS || s === ST.ANCHOR || s === ST.STOP || s === ST.REPORT || s === ST.ABORT) {
         /* + W / Crr and bar, °C valve / controller / motor per point (builder 2026-11-30), compact. */

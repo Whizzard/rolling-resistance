@@ -53,3 +53,259 @@
 - up=3.3 wlan join failed reason=202 rssi=-53
 - up=4.0 wlan home ip=10.0.1.33 rssi=-52
 2026-11-30 11:34:05 up=4.0 ntp wall clock set
+2026-11-30 11:37:01 up=178.7 fail Idle-loss model not stored: too few points or implausible
+2026-11-30 11:37:52 up=229.8 event wheel_model fresh m_cmp_nm=0.0336 previous_nm=0.0344 change_pct=-2.1 j=measured
+2026-11-30 11:44:02 up=600.0 alive heap=83364 min_heap=56132 psram=7223075 link=home rssi=-52 ip=10.0.1.33 dropped=0
+2026-11-30 11:50:40 up=998.7 fail Idle-loss model not stored: too few points or implausible
+2026-11-30 11:51:04 up=1022.2 upload start schwalbe-sx-r-42-406-2026-11-30-1135 files=5
+2026-11-30 11:52:10 up=1088.4 upload published https://vmrr.de/logs/schwalbe-sx-r-42-406-2026-11-30-1135
+
+2026-11-30 11:54:02 up=1200.0 alive heap=89012 min_heap=56132 psram=7223075 link=home rssi=-51 ip=10.0.1.33 dropped=0
+- up=0.4 boot reset=power-on fw=9dcf1608-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=3.3 wlan join failed reason=202 rssi=-64
+- up=3.9 wlan home ip=10.0.1.33 rssi=-71
+2026-11-30 11:59:09 up=4.6 ntp wall clock set
+2026-11-30 12:01:50 up=165.1 event wheel_model stored j=measured
+2026-11-30 12:09:05 up=600.0 alive heap=83256 min_heap=63772 psram=7231851 link=home rssi=-73 ip=10.0.1.33 dropped=0
+2026-11-30 12:19:04 up=1200.0 alive heap=89268 min_heap=63132 psram=7231851 link=home rssi=-73 ip=10.0.1.33 dropped=0
+2026-11-30 12:29:05 up=1800.0 alive heap=82988 min_heap=61804 psram=7231851 link=home rssi=-74 ip=10.0.1.33 dropped=0
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=0832631f
+- up=0.9 sd mounted
+- up=0.9 wlan joining "CC1"
+- up=4.8 wlan home ip=10.0.1.33 rssi=-51
+2026-11-30 12:34:12 up=4.8 ntp wall clock set
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=7b698ba7
+- up=0.9 sd mounted
+- up=0.9 wlan joining "CC1"
+- up=3.6 wlan join failed reason=202 rssi=-51
+- up=4.2 wlan home ip=10.0.1.33 rssi=-74
+2026-11-30 12:36:08 up=4.2 ntp wall clock set
+2026-11-30 12:37:44 up=100.6 event wheel_model stored j=measured
+2026-11-30 12:46:04 up=600.0 alive heap=83808 min_heap=66772 psram=7227755 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-11-30 12:50:35 up=871.1 fail Idle-loss model not stored: too few points or implausible
+2026-11-30 12:50:56 up=892.4 upload start michelin-blue-flange-44-406-2026-11-30-1237 files=2
+2026-11-30 12:51:10 up=905.7 upload published https://vmrr.de/logs/michelin-blue-flange-44-406-2026-11-30-1237
+
+2026-11-30 12:56:04 up=1200.0 alive heap=82712 min_heap=63904 psram=7227755 link=home rssi=-75 ip=10.0.1.33 dropped=0
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=7b698ba7-dirty
+- up=0.9 sd mounted
+- up=0.9 wlan joining "CC1"
+- up=4.0 wlan home ip=10.0.1.33 rssi=-54
+2026-11-30 12:56:35 up=4.1 ntp wall clock set
+2026-11-30 13:02:25 up=349.5 event wheel_model stored j=measured
+2026-11-30 13:06:35 up=600.0 alive heap=83608 min_heap=66092 psram=7227755 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-11-30 13:15:07 up=1111.9 upload start michelin-blue-flange-44-406-2026-11-30-1302 files=2
+2026-11-30 13:15:20 up=1124.5 upload published https://vmrr.de/logs/michelin-blue-flange-44-406-2026-11-30-1302
+
+2026-11-30 13:16:35 up=1200.0 alive heap=81680 min_heap=62656 psram=7226531 link=home rssi=-53 ip=10.0.1.33 dropped=0
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=b095d5fc
+- up=0.9 sd mounted
+- up=0.9 wlan joining "CC1"
+- up=4.0 wlan home ip=10.0.1.33 rssi=-72
+2026-11-30 13:24:26 up=4.1 ntp wall clock set
+2026-11-30 13:32:09 up=464.9 event wheel_model stored j=measured
+2026-11-30 13:34:24 up=600.0 alive heap=88140 min_heap=52048 psram=7227715 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-11-30 13:44:24 up=1200.0 alive heap=82512 min_heap=52048 psram=7227755 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-11-30 13:45:44 up=1279.9 upload start schwalbe-pro-one-sr-28-406-2026-11-30-1331 files=2
+2026-11-30 13:45:56 up=1292.3 upload published https://vmrr.de/logs/schwalbe-pro-one-sr-28-406-2026-11-30-1331
+
+- up=0.4 boot reset=power-on fw=b095d5fc
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=4.4 wlan home ip=10.0.1.33 rssi=-57
+2026-11-30 19:05:52 up=6.5 ntp wall clock set
+2026-11-30 19:09:35 up=229.5 event wheel_model fresh m_cmp_nm=0.0406 previous_nm=0.0405 change_pct=+0.4 j=measured
+2026-11-30 19:15:45 up=600.0 alive heap=89624 min_heap=65460 psram=7227755 link=home rssi=-51 ip=10.0.1.33 dropped=0
+2026-11-30 19:21:58 up=973.0 upload start schwalbe-pro-one-sr-28-406-2026-11-30-1907 files=2
+2026-11-30 19:22:12 up=986.6 upload published https://vmrr.de/logs/schwalbe-pro-one-sr-28-406-2026-11-30-1907
+
+2026-11-30 19:25:45 up=1200.0 alive heap=82720 min_heap=61096 psram=7227755 link=home rssi=-50 ip=10.0.1.33 dropped=0
+2026-11-30 19:35:45 up=1800.0 alive heap=87592 min_heap=57012 psram=7226531 link=home rssi=-52 ip=10.0.1.33 dropped=0
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=b095d5fc-dirty
+- up=0.8 wlan joining "CC1"
+- up=3.3 wlan join failed reason=202 rssi=-50
+- up=4.0 wlan home ip=10.0.1.33 rssi=-52
+2026-11-30 19:36:38 up=4.0 ntp wall clock set
+2026-11-30 19:37:54 up=12.9 airspy connecting AIRSPY-25680
+2026-11-30 19:37:56 up=15.5 sd mounted
+2026-11-30 19:38:00 up=19.1 airspy AIRSPY-25680 subscribed
+2026-11-30 19:39:53 up=132.4 airspy lost reason=520
+2026-11-30 19:39:54 up=132.8 airspy BLE restarted, heap 81548
+2026-11-30 19:44:11 up=389.9 airspy connecting AIRSPY-25680
+2026-11-30 19:44:14 up=392.5 airspy AIRSPY-25680 subscribed
+2026-11-30 19:44:14 up=392.7 airspy silent, BLE restart
+2026-11-30 19:44:14 up=393.3 airspy BLE restarted, heap 83992
+2026-11-30 19:45:40 up=478.7 airspy rescan
+2026-11-30 19:45:40 up=478.9 airspy BLE restarted, heap 83972
+2026-11-30 19:45:51 up=490.5 airspy rescan
+2026-11-30 19:45:52 up=490.7 airspy BLE restarted, heap 81044
+2026-11-30 19:47:41 up=600.0 alive heap=79848 min_heap=65344 psram=7235379 link=home rssi=-50 ip=10.0.1.33 dropped=0
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=b095d5fc-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=3.4 airspy connecting AIRSPY-25680
+- up=4.0 wlan home ip=10.0.1.33 rssi=-72
+2026-11-30 19:48:54 up=4.0 ntp wall clock set
+2026-11-30 19:49:00 up=7.7 airspy AIRSPY-25680 subscribed
+2026-11-30 19:49:26 up=34.4 airspy rescan
+2026-11-30 19:49:26 up=34.9 airspy BLE restarted, heap 89156
+2026-11-30 19:49:53 up=61.3 airspy no client (NimBLE)
+2026-11-30 19:50:03 up=71.5 airspy BLE restarted, heap 84364
+2026-11-30 19:50:08 up=76.6 airspy BLE restarted, heap 88848
+2026-11-30 19:50:14 up=81.6 airspy BLE restarted, heap 84356
+2026-11-30 19:50:19 up=86.6 airspy BLE restarted, heap 84380
+2026-11-30 19:50:54 up=121.8 airspy BLE restarted, heap 82808
+2026-11-30 19:51:05 up=133.1 airspy BLE restarted, heap 89156
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=b095d5fc-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=3.4 airspy connecting AIRSPY-25680
+- up=4.0 wlan home ip=10.0.1.33 rssi=-53
+2026-11-30 19:51:57 up=4.0 ntp wall clock set
+2026-11-30 19:51:57 up=4.8 airspy AIRSPY-25680 subscribed
+2026-11-30 19:52:19 up=25.5 airspy rescan
+2026-11-30 19:52:20 up=26.4 airspy lost reason=534
+2026-11-30 19:52:20 up=26.4 airspy BLE restarted, heap 83968
+2026-11-30 19:52:43 up=49.1 airspy connecting AIRSPY-25680
+2026-11-30 19:52:48 up=54.1 airspy connect failed
+2026-11-30 19:53:14 up=80.5 airspy AIRSPY-25680 subscribed
+2026-11-30 19:53:19 up=85.8 airspy lost reason=534
+2026-11-30 19:53:39 up=105.0 airspy connecting AIRSPY-25680
+2026-11-30 19:53:45 up=111.0 airspy AIRSPY-25680 subscribed
+2026-11-30 20:01:54 up=600.0 alive heap=83068 min_heap=63360 psram=7227755 link=home rssi=-50 ip=10.0.1.33 dropped=0
+2026-11-30 20:03:05 up=670.8 event wheel_model fresh j=measured
+2026-11-30 20:11:54 up=1200.0 alive heap=80420 min_heap=62780 psram=7227755 link=home rssi=-51 ip=10.0.1.33 dropped=0
+2026-11-30 20:21:54 up=1800.0 alive heap=87336 min_heap=59604 psram=7227755 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-11-30 20:23:23 up=1889.5 airspy lost reason=534
+2026-11-30 20:23:24 up=1890.2 upload start continental-contact-urban-32-32-406-2026-11-30-1957 files=2
+2026-11-30 20:23:37 up=1903.6 upload published https://vmrr.de/logs/continental-contact-urban-32-32-406-2026-11-30-1957
+
+2026-11-30 20:23:41 up=1907.2 airspy connecting AIRSPY-25680
+2026-11-30 20:23:46 up=1912.2 airspy AIRSPY-25680 subscribed
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=5a5ceba0-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=4.4 wlan join failed reason=39 rssi=-88
+- up=5.0 wlan home ip=10.0.1.33 rssi=-75
+2026-11-30 20:24:23 up=5.0 ntp wall clock set
+2026-11-30 20:24:34 up=7.0 airspy connecting AIRSPY-25680
+2026-11-30 20:24:39 up=12.0 airspy connect failed
+2026-11-30 20:24:54 up=27.0 airspy AIRSPY-25680 subscribed
+2026-11-30 20:30:10 up=342.4 event wheel_model fresh m_cmp_nm=0.0303 previous_nm=0.0252 change_pct=+20.1 j=measured
+2026-11-30 20:34:27 up=600.0 alive heap=87472 min_heap=64328 psram=7071755 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-11-30 20:42:16 up=1068.8 event series_next k=1 id=continental-contact-urban-32-32-406-2026-11-30-2042
+2026-11-30 20:42:18 up=1071.3 fail FAULT: tire pressure drop
+2026-11-30 20:42:25 up=1077.8 fail Drum still turning: wait until it stands
+2026-11-30 20:42:47 up=1099.7 event step_repeat step=9
+2026-11-30 20:42:49 up=1102.2 fail FAULT: tire pressure drop
+2026-11-30 20:44:27 up=1200.0 alive heap=86800 min_heap=60172 psram=7071755 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-11-30 20:44:28 up=1200.5 airspy lost reason=534
+2026-11-30 20:44:28 up=1201.0 airspy BLE restarted, heap 76012
+2026-11-30 20:44:52 up=1224.9 event step_repeat step=9
+2026-11-30 20:52:59 up=1711.3 event series_end n=2
+2026-11-30 20:54:11 up=1784.1 upload start continental-contact-urban-32-32-406-2026-11-30-2026 files=2
+2026-11-30 20:54:23 up=1796.3 upload published https://vmrr.de/logs/continental-contact-urban-32-32-406-2026-11-30-2026
+
+2026-11-30 20:54:24 up=1797.2 airspy rescan
+2026-11-30 20:54:25 up=1797.4 airspy BLE restarted, heap 77184
+2026-11-30 20:54:27 up=1799.2 airspy rescan
+2026-11-30 20:54:27 up=1799.5 airspy BLE restarted, heap 87336
+2026-11-30 20:54:27 up=1800.0 alive heap=87268 min_heap=60172 psram=7052251 link=home rssi=-73 ip=10.0.1.33 dropped=0
+2026-11-30 20:54:39 up=1812.4 upload start continental-contact-urban-32-32-406-2026-11-30-2042 files=2
+2026-11-30 20:54:52 up=1824.4 upload published https://vmrr.de/logs/continental-contact-urban-32-32-406-2026-11-30-2042
+
+2026-11-30 20:55:20 up=1853.1 airspy rescan
+2026-11-30 20:55:21 up=1853.3 airspy BLE restarted, heap 82416
+2026-11-30 20:55:23 up=1855.3 airspy connecting AIRSPY-25680
+2026-11-30 20:55:25 up=1858.0 airspy AIRSPY-25680 subscribed
+2026-11-30 20:57:21 up=1973.5 event wheel_model stored j=measured
+2026-11-30 21:04:27 up=2400.0 alive heap=85872 min_heap=60092 psram=7052251 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-11-30 21:09:58 up=2730.9 airspy lost reason=534
+2026-11-30 21:09:58 up=2731.4 upload start continental-contact-urban-32-32-406-2026-11-30-2056 files=2
+2026-11-30 21:10:11 up=2743.8 upload published https://vmrr.de/logs/continental-contact-urban-32-32-406-2026-11-30-2056
+
+2026-11-30 21:10:14 up=2747.3 airspy connecting AIRSPY-25680
+2026-11-30 21:10:17 up=2749.8 airspy AIRSPY-25680 subscribed
+- up=0.4 boot reset=power-on fw=5a5ceba0-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=3.1 wlan home ip=10.0.1.33 rssi=-53
+2026-12-01 13:32:00 up=4.8 ntp wall clock set
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=5a5ceba0-dirty
+- up=0.9 sd mounted
+- up=0.9 wlan joining "CC1"
+- up=3.1 wlan home ip=10.0.1.33 rssi=-70
+2026-12-01 13:32:48 up=3.2 ntp wall clock set
+2026-12-01 13:32:57 up=12.6 airspy connecting AIRSPY-25680
+2026-12-01 13:32:59 up=14.9 airspy AIRSPY-25680 subscribed
+2026-12-01 13:36:19 up=213.7 airspy lost reason=534
+2026-12-01 13:36:19 up=214.1 airspy BLE restarted, heap 82812
+2026-12-01 13:36:35 up=229.3 airspy connecting AIRSPY-14203
+2026-12-01 13:36:40 up=234.6 airspy AIRSPY-14203 subscribed
+2026-12-01 13:40:30 up=464.6 event wheel_model fresh j=measured
+2026-12-01 13:42:45 up=600.0 alive heap=87236 min_heap=63736 psram=7062979 link=home rssi=-73 ip=10.0.1.33 dropped=0
+2026-12-01 13:52:43 up=1197.7 event series_next k=1 id=continental-contact-urban-42-42-406-2026-12-01-1352
+2026-12-01 13:52:45 up=1200.0 alive heap=86964 min_heap=60600 psram=7062979 link=home rssi=-73 ip=10.0.1.33 dropped=0
+2026-12-01 14:01:10 up=1704.0 event series_next k=2 id=continental-contact-urban-42-42-406-2026-12-01-1401
+2026-12-01 14:02:46 up=1800.0 alive heap=80256 min_heap=56512 psram=7062979 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-01 14:12:45 up=2400.0 alive heap=86508 min_heap=56068 psram=7062979 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-12-01 14:18:31 up=2745.1 event series_next k=3 id=continental-contact-urban-42-42-406-2026-12-01-1418
+2026-12-01 14:22:45 up=3000.0 alive heap=86840 min_heap=56068 psram=7062979 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-01 14:28:51 up=3366.0 event series_end n=4
+2026-12-01 14:30:11 up=3445.7 airspy lost reason=534
+2026-12-01 14:30:12 up=3446.3 upload start continental-contact-urban-42-42-406-2026-12-01-1337 files=2
+2026-12-01 14:30:25 up=3459.4 upload published https://vmrr.de/logs/continental-contact-urban-42-42-406-2026-12-01-1337
+
+2026-12-01 14:30:30 up=3464.5 airspy connecting AIRSPY-14203
+2026-12-01 14:30:32 up=3467.3 airspy AIRSPY-14203 subscribed
+2026-12-01 14:30:41 up=3475.1 airspy lost reason=534
+2026-12-01 14:30:41 up=3475.5 upload start continental-contact-urban-42-42-406-2026-12-01-1352 files=2
+2026-12-01 14:30:55 up=3488.9 upload published https://vmrr.de/logs/continental-contact-urban-42-42-406-2026-12-01-1352
+
+2026-12-01 14:30:57 up=3491.6 airspy connecting AIRSPY-14203
+2026-12-01 14:31:02 up=3496.8 airspy AIRSPY-14203 subscribed
+2026-12-01 14:31:11 up=3505.2 airspy lost reason=534
+2026-12-01 14:31:11 up=3505.5 upload start continental-contact-urban-42-42-406-2026-12-01-1401 files=2
+2026-12-01 14:31:24 up=3519.0 upload published https://vmrr.de/logs/continental-contact-urban-42-42-406-2026-12-01-1401
+
+2026-12-01 14:31:26 up=3520.4 airspy connecting AIRSPY-14203
+2026-12-01 14:31:32 up=3526.8 airspy AIRSPY-14203 subscribed
+2026-12-01 14:31:41 up=3535.6 airspy lost reason=534
+2026-12-01 14:31:41 up=3536.0 upload start continental-contact-urban-42-42-406-2026-12-01-1418 files=2
+2026-12-01 14:31:55 up=3549.3 upload published https://vmrr.de/logs/continental-contact-urban-42-42-406-2026-12-01-1418
+
+2026-12-01 14:31:58 up=3552.0 airspy connecting AIRSPY-14203
+2026-12-01 14:32:04 up=3558.3 airspy AIRSPY-14203 subscribed
+2026-12-01 14:32:46 up=3600.1 alive heap=81452 min_heap=56068 psram=7043475 link=home rssi=-73 ip=10.0.1.33 dropped=0
+2026-12-01 14:32:49 up=3603.2 ntp wall clock set
+2026-12-01 14:36:01 up=3795.7 airspy lost reason=534
+2026-12-01 14:36:01 up=3796.1 airspy BLE restarted, heap 87568
+2026-12-01 14:36:28 up=3822.3 airspy connecting AIRSPY-25680
+2026-12-01 14:36:30 up=3824.7 airspy AIRSPY-25680 subscribed
+2026-12-01 14:42:45 up=4200.1 alive heap=86072 min_heap=56068 psram=7043475 link=home rssi=-72 ip=10.0.1.33 dropped=0
+2026-12-01 14:46:12 up=4406.3 event wheel_model fresh j=measured
+2026-12-01 14:52:45 up=4800.1 alive heap=86132 min_heap=56068 psram=7043475 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-12-01 14:54:53 up=4927.8 airspy lost reason=534
+2026-12-01 14:54:54 up=4928.4 upload start schwalbe-sx-r-42-406-2026-12-01-1442 files=5
+2026-12-01 14:55:46 up=4980.5 upload published https://vmrr.de/logs/schwalbe-sx-r-42-406-2026-12-01-1442
+
+2026-12-01 14:55:47 up=4981.9 airspy connecting AIRSPY-25680
+2026-12-01 14:55:52 up=4987.0 airspy AIRSPY-25680 subscribed
+2026-12-01 15:02:46 up=5400.1 alive heap=78852 min_heap=54908 psram=7041639 link=home rssi=-72 ip=10.0.1.33 dropped=0
+2026-12-01 15:04:43 up=5517.7 event wheel_model stored j=measured
+2026-12-01 15:12:46 up=6000.1 alive heap=75988 min_heap=54908 psram=7043475 link=home rssi=-72 ip=10.0.1.33 dropped=0
+2026-12-01 15:17:07 up=6261.8 event series_next k=1 id=schwalbe-sx-r-42-406-2026-12-01-1517
+2026-12-01 15:22:46 up=6600.1 alive heap=74748 min_heap=54908 psram=7043475 link=home rssi=-72 ip=10.0.1.33 dropped=0
+2026-12-01 15:24:09 up=6684.1 event series_end n=2
+2026-12-01 15:25:23 up=6758.0 airspy lost reason=534
+2026-12-01 15:25:24 up=6758.7 upload start schwalbe-sx-r-42-406-2026-12-01-1504 files=5
+2026-12-01 15:26:25 up=6819.7 wlan lost reason=8 rssi=-70
+2026-12-01 15:26:25 up=6819.8 upload Send failed
+2026-12-01 15:26:37 up=6832.1 airspy connecting AIRSPY-25680
+2026-12-01 15:26:41 up=6835.5 airspy AIRSPY-25680 subscribed
+2026-12-01 15:26:55 up=6849.7 wlan home gone for 30 s, still trying
+2026-12-01 15:26:57 up=6851.8 wlan home ip=10.0.1.33 rssi=-77
+2026-12-01 15:28:39 up=6953.7 airspy lost reason=534
+2026-12-01 15:28:40 up=6954.2 upload start schwalbe-sx-r-42-406-2026-12-01-1504 files=5

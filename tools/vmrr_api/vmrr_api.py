@@ -12,6 +12,8 @@ back by itself, and the stand counts the run as done.
 
   GET  /admin                   list of published and hidden runs (HTTP Basic, user "admin",
                                 password in ADMIN_FILE; the builder's keychain holds it)
+  GET  /admin/stats[/all]       access statistics, goaccess HTML of tools/vmrr_monitor (14 days
+                                with full IPs, or every archived day with shortened IPs)
   POST /admin/<hide|show|delete>  form field id: hide moves the run to HIDDEN (not served, gone
                                 from list and chart), show moves it back, delete removes it
 
@@ -39,6 +41,7 @@ TOKEN_FILE = os.environ.get("VMRR_TOKEN_FILE", "/etc/vmrr-api.token")
 ADMIN_FILE = os.environ.get("VMRR_ADMIN_FILE", "/etc/vmrr-admin.secret")
 HIDDEN = pathlib.Path(os.environ.get("VMRR_HIDDEN", "/var/www/vmrr-hidden"))   # same file system: rename
 ORIGIN = "https://vmrr.de"
+STATS = pathlib.Path(os.environ.get("VMRR_STATS_HTML", "/var/lib/vmrr-stats/html"))   # tools/vmrr_monitor
 PORT = int(os.environ.get("VMRR_API_PORT", "8091"))
 CHUNK = 1 << 16   # read/write block, not a limit
 
@@ -158,10 +161,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return out
 
     def do_GET(self):
-        if self.path.split("?")[0] not in ("/admin", "/admin/"):
+        path = self.path.split("?")[0].rstrip("/")
+        stats = {"/admin/stats": "recent.html", "/admin/stats/all": "all.html"}.get(path)
+        if path != "/admin" and not stats:
             return self.reply(404, "path")
         if not self.admin_ok():
             return
+        if stats:
+            try:
+                body = (STATS / stats).read_bytes()
+            except OSError:
+                return self.reply(404, "no report yet")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
 
         def rows(items, act, label):
             return "".join(
@@ -178,6 +194,7 @@ body{{font:15px system-ui,sans-serif;margin:16px;max-width:900px}} table{{border
 td{{padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:middle}} td:first-child{{word-break:break-all}}
 button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
 </style></head><body><h1>vmrr.de runs</h1>
+<p>Access statistics: <a href="/admin/stats">14 days</a> · <a href="/admin/stats/all">all</a></p>
 <h2>Published</h2><table>{rows(self.runs(LOGS), "hide", "Hide")}</table>
 <h2>Hidden</h2><table>{rows(self.runs(HIDDEN), "show", "Show")}</table>
 </body></html>"""

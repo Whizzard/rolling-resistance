@@ -6,6 +6,8 @@
 //   tools/report_pdf/build.sh
 //   tools/report_pdf/report_pdf <run dir> [--id <id>] [--out <file.pdf>]
 //                                     [--j-wheel <kgm2>] [--idle-one-speed <tol_kmh>] [--revision <revision.md>] [--note <text>]
+//                                     [--uniform] [--hub <text>] [--rim <text>] [--load0 <kg>]
+//                                     [--photo <file.jpg>]... [--photo-caption <text>]
 //
 // --id overrides the run id (and with it the URL in the QR code): runs from before
 // 2026-11-28 have the bare time stamp as id.
@@ -31,6 +33,14 @@
 // after the plateaus), and the full type B budget incl. UNC_REMOUNT_REL and UNC_DRIFT_FRAC, with
 // nu_eff. Combine with --j-wheel for runs with the estimated J_wheel. --hub <text> corrects the
 // hub entry of the protocol (a wrong parts entry on the stand), shown in the revision.
+//
+// --photo (repeatable, up to calc::report::MAX_PHOTO) adds page 3 with the builder's photos of
+// the tire as tested (data/photos/, baseline JPEG; 2026-12-02), --photo-caption the line above them.
+//
+// --load0 <kg> (2026-12-01) re-evaluates with the wheel load = load at the axle without the wheel
+// (LOAD_NO_WHEEL_KG, measured with the hanging scale) + the wheel mass of the protocol. The stand
+// had 49.8 kg entered for every wheel until then. F_roll, M and P are measured and stay; Crr and
+// its u scale with load_old / load_new.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -92,12 +102,17 @@ static std::vector<std::string> cells(const std::string& row) {
 
 int main(int argc, char** argv) {
   if (argc < 2) { fprintf(stderr, "usage: report_pdf <run dir> [--id <id>] [--out <file>]\n"); return 2; }
-  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix; float jNew = NAN; bool idleOne = false; float idleTol = NAN;
+  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix, rimFix; float jNew = NAN, load0 = NAN, wheelKg = NAN; bool idleOne = false; float idleTol = NAN;
   bool uniform = false;
+  std::vector<std::string> photoFiles, photoData; std::string photoCaption;
   for (int i = 2; i < argc; i++) if (!strcmp(argv[i], "--uniform")) { uniform = true; for (int j = i; j + 1 < argc; j++) argv[j] = argv[j + 1]; argc--; i--; }
   for (int i = 2; i + 1 < argc; i += 2) {
     if (!strcmp(argv[i], "--hub")) hubFix = argv[i + 1];
+    if (!strcmp(argv[i], "--rim")) rimFix = argv[i + 1];
+    if (!strcmp(argv[i], "--photo")) photoFiles.push_back(argv[i + 1]);
+    if (!strcmp(argv[i], "--photo-caption")) photoCaption = argv[i + 1];
     if (!strcmp(argv[i], "--id")) idOver = argv[i + 1]; else if (!strcmp(argv[i], "--out")) out = argv[i + 1];
+    else if (!strcmp(argv[i], "--load0")) load0 = static_cast<float>(atof(argv[i + 1]));
     else if (!strcmp(argv[i], "--j-wheel")) jNew = static_cast<float>(atof(argv[i + 1]));
     else if (!strcmp(argv[i], "--revision")) revOut = argv[i + 1];
     else if (!strcmp(argv[i], "--idle-one-speed")) { idleOne = true; idleTol = static_cast<float>(atof(argv[i + 1])); }   // IDLE_ONE_SPEED_TOL_KMH
@@ -148,6 +163,7 @@ int main(int argc, char** argv) {
         take("Rim: ", d.rim, sizeof(d.rim)); take("Hub: ", d.hub, sizeof(d.hub));
         if (t.rfind("Pressure cold:", 0) == 0) d.barCold = after(t, "cold:");
         if (t.rfind("after warm-up:", 0) == 0) d.barWarm = after(t, "warm-up:");
+        if (t.rfind("Wheel mass ", 0) == 0) wheelKg = num(t.substr(11)) / 1000.0f;
         if (t.rfind("Wheel load:", 0) == 0) d.loadMeasured = t.find("entered") != std::string::npos || t.find("measured") != std::string::npos;
       }
     }
@@ -211,6 +227,21 @@ int main(int argc, char** argv) {
   d.zeroLimitN = RUN_ZERO_LIMIT_N;
   if (!idOver.empty()) cp(d.id, sizeof(d.id), idOver);
   std::string revNote, revWhy;
+  // --load0: wheel load = load without wheel + this wheel; Crr scales, F and P are measured.
+  std::string loadFix;
+  if (!std::isnan(load0)) {
+    if (!(wheelKg > 0)) { fprintf(stderr, "--load0: no wheel mass in the protocol\n"); return 1; }
+    const float nNew = (load0 + wheelKg) * GRAVITY_MS2, s = d.loadN / nNew;
+    if (std::fabs(s - 1.0f) > 1e-4f) {
+      for (int i = 0; i < d.plN; i++) { d.pl[i].cRaw *= s; d.pl[i].cCorr *= s; d.pl[i].u *= s; }
+      for (int i = 0; i < d.warmN; i++) d.warm[i].crr *= s;
+      char t[240];
+      snprintf(t, sizeof(t), "Wheel load: %.2f kg = %.2f kg without wheel (hanging scale, 2026-12-01) + wheel %.3f kg; the run had %.1f kg entered",
+               load0 + wheelKg, load0, wheelKg, d.loadKg);
+      loadFix = t;
+      d.loadN = nNew; d.loadKg = load0 + wheelKg; d.loadMeasured = true;
+    }
+  }
   if (uniform) {
     // R3 step 1: inertia correction with the measured drum inertia, before anything uses M.
     if (d.jDrum > 0 && std::fabs(CELL_INERTIA_KGM2 / d.jDrum - 1.0f) > 1e-4f) {
@@ -340,6 +371,8 @@ int main(int argc, char** argv) {
     if (d.driftNorm) steps += ", drift normalisation";
     steps += ", full uncertainty budget";
     if (!hubFix.empty()) steps += ", hub entry corrected";
+    if (!rimFix.empty()) steps += ", rim entry corrected";
+    if (!loadFix.empty()) steps += ", measured wheel load";
     // Drift criterion of config.h as it is now (RUN_DRIFT_LIMIT_N, 0.02 N until 2026-11-30):
     // a W08 of the stand whose drift lies within it is lifted, the run counts as valid.
     d.driftLimitN = RUN_DRIFT_LIMIT_N;
@@ -353,9 +386,9 @@ int main(int argc, char** argv) {
       steps += ", W08 lifted";
       break;
     }
-    revNote = "R3 Revised 2026-11-30: uniform evaluation (" + steps + ")";
+    revNote = "R4 Revised 2026-12-01: uniform evaluation (" + steps + ")";   // R3 2026-11-30, R4 + measured wheel load
     warnFirst(revNote);
-    revWhy = "Every published run is evaluated the same way with the constants of config.h as of 2026-11-30 "
+    revWhy = "Every published run is evaluated the same way with the constants of config.h as of 2026-12-01 "
              "(review of vmrr.de, docs/11-review.md §8): inertia correction with the drum inertia measured from the ramps "
              "(CELL_INERTIA_KGM2); idle loss at the reference speed from the one-speed pre-run where no model could be fitted "
              "(W12, calc/loss.h idleOneSpeed); drift normalisation with the reference points (calc/drift.h; runs before "
@@ -366,6 +399,8 @@ int main(int argc, char** argv) {
     if (!w08.empty()) revWhy += "\n\n" + w08 + ". The pre-run and post-run idle loss differ systematically (post-run lower at every "
                                 "speed: the bearings run warm), not by noise; docs/09-measurement-theory.md §8.8 of the stand repository.";
     if (!hubFix.empty()) { revWhy += "\n\nCorrection: the stand's parts list had the wrong hub entry for this wheel. Hub: " + hubFix; cp(d.hub, sizeof(d.hub), hubFix.substr(0, hubFix.find(" ("))); }
+    if (!rimFix.empty()) { revWhy += "\n\nCorrection: the stand's parts list had the wrong rim entry for this wheel. Rim: " + rimFix; cp(d.rim, sizeof(d.rim), rimFix.substr(0, rimFix.find(" ("))); }
+    if (!loadFix.empty()) revWhy += "\n\nCorrection: " + loadFix + ".";
     revWhy += "\n\nEvaluated with tools/report_pdf, commit " TOOL_COMMIT ".";
   }
   // Builder's note after the run (2026-11-29): first warning, the stand's files stay untouched.
@@ -415,6 +450,15 @@ int main(int argc, char** argv) {
   { const std::string r = d.fileRaw; const auto k = r.rfind('/'); if (k != std::string::npos && k > 0) sdDir = r.substr(0, k); }
   snprintf(d.fileMd, sizeof(d.fileMd), "%s/protocol.md", sdDir.c_str());
   snprintf(d.fileCsv, sizeof(d.fileCsv), "%s/points.csv", sdDir.c_str());
+
+  for (const auto& pf : photoFiles) {
+    if (d.photoN == calc::report::MAX_PHOTO) break;
+    std::ifstream in(pf, std::ios::binary);
+    if (!in) { fprintf(stderr, "no photo %s\n", pf.c_str()); return 1; }
+    photoData.emplace_back((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  }
+  for (const auto& pd : photoData) { d.photo[d.photoN].jpg = reinterpret_cast<const uint8_t*>(pd.data()); d.photo[d.photoN++].n = pd.size(); }
+  cp(d.photoCaption, sizeof(d.photoCaption), photoCaption);
 
   FILE* f = fopen(out.c_str(), "wb");
   if (!f) { perror(out.c_str()); return 1; }

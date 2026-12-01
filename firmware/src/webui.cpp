@@ -207,6 +207,14 @@ void handleProfiles() {
     else if (op == "etrto") ok = profiles::setEtrto(g_server.arg("n").c_str(), g_server.arg("e").c_str(), &why);
     else if (op == "pdel")  ok = profiles::removeProfile(g_server.arg("i").toInt(), &why);
     else if (op == "pclr")  ok = profiles::clearModel(g_server.arg("i").toInt(), &why);
+    else if (op == "pmod") {   // i a1 b1 u bar run ep: put a wheel model back (correction, 2026-11-30)
+      auto f = [&](const char* k) { const String v = g_server.arg(k); return v.length() ? v.toFloat() : NAN; };
+      profiles::Profile pp;
+      ok = profiles::get(g_server.arg("i").toInt(), pp) && !isnan(f("a1")) && !isnan(f("b1"));
+      if (ok) profiles::setModel(g_server.arg("i").toInt(), f("a1"), f("b1"), f("u"), f("bar"), g_server.arg("run").c_str(),
+                                 static_cast<uint32_t>(strtoul(g_server.arg("ep").c_str(), nullptr, 10)));
+      else why = "Profile or model values missing";
+    }
     else if (op == "pset") {   // create (i=-1) or change: t s r h e(ETRTO) m(kg) bd bl bn bt j
       auto f = [&](const char* k) { const String v = g_server.arg(k); return v.length() ? v.toFloat() : NAN; };
       ok = profiles::save(g_server.hasArg("i") ? g_server.arg("i").toInt() : -1,

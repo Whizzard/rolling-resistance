@@ -251,6 +251,20 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
    `tools/sync_runs.py`); the stand's protocol.md and points.csv stay as written. Measure only
    with committed firmware: a "-dirty" build writes W26, its source cannot be recovered.
 
+### B9a Pressure series
+
+As of 2026-11-30. One wheel at several pressures, **high to low** (lower pressure heats the tire
+more, so each step warms it further instead of waiting for it to cool). Tick *Pressure series* in
+step 1. Zeroing, idle loss before and wheel model run once as usual. After each measurement the
+drum stops and the page *Next pressure* shows the pressure live: lift the wheel, let air out to
+the next pressure, *Wheel lifted, pressure set*: the zero is checked (W14 in this pressure's
+report if it moved), lower the wheel, the warm-up starts again with a minimum of
+`WARMUP_SERIES_MIN_MS` and the usual settle test, then the measurement. *End series* instead
+of the next pressure runs the post-run (zero, idle loss) once for all pressures; each pressure
+gets its own report and upload, with the shared idle loss before and after (W08 applies to the
+whole series). Cancel run drops the finished pressures (W27). Raw data of the whole series lie in
+the first pressure's directory.
+
 ### B10 What a change entails
 
 | changed | to be redone |
