@@ -10,13 +10,14 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-02
 
-- **Pro One rim identified (builder):** the unknown 36-hole rim entered as "Schwer" is a Kinlin
-  TL-21, 21 mm inner width (the stand had 28 mm). The four completed Pro One runs corrected in
-  their revisions (`data/reports/*-rim.md`, `tools/report_pdf --rim`).
-- **Tire photos:** one photo per tire as tested in `data/photos/` (`tools/add_photo.py`), page 3
-  of every report PDF and on vmrr.de/logs.
+**Tire photos.** One photo per tire as tested in data/photos/ (`tools/add_photo.py`), on page 3
+of every report PDF and on vmrr.de/logs.
 
 ## 2026-12-01
+
+**Pro One rim identified: Kinlin TL-21.** The unknown 36-hole rim entered as "Schwer" is a
+Kinlin TL-21, 21 mm inner width (builder; the stand had 28 mm). The four completed Pro One runs
+corrected in their revisions (data/reports/*-rim.md, `tools/report_pdf --rim`).
 
 **Wheel load measured: 47.72 kg without the wheel.** Hanging scale at the axle, wheel removed
 (builder). Until now every run had 49.8 kg entered; the real load with the wheel was 49.0 to
