@@ -14,7 +14,7 @@ are not taken over.
 | Schwalbe SX-R | 42-406 |  |
 | Schwalbe Pro One SR | 28-406 | 2026-11-26 15:42 |
 | Schwalbe One |  |  |
-| Continental GP5000 S TR | 32-584 |  |
+| Continental GP5000 S TR | 30-584 | 2026-12-02 11:33 |
 | Michelin Blue Flange | 44-406 | 2026-11-26 15:42 |
 | Michelin Radial | 40-406 |  |
 | Continental Contact Urban 42 | 42-406 |  |
@@ -38,6 +38,7 @@ are not taken over.
 | Fratelli FX18XCR | Fratelli | FX18XCR |  | 406 |  |
 | Alexrims MD25 | Alexrims | MD25 | 25 | 406 | 2026-11-30 19:57 |
 | Schwer | ? | ? | 28 | 406 | 2026-11-28 21:11 |
+| Kinlin TL-21 584 | Kinlin | TL-21 | 21 | 584 | 2026-12-02 11:30 |
 
 ## Hubs
 
@@ -46,6 +47,7 @@ are not taken over.
 | Sturmey Archer 90 | 32 | 15 mm thru-axle | drum with cooling fins | no | silver | 2026-11-30 20:36 |
 | Black hub, cooling towers | 32 | 15 mm thru-axle | cooling towers | no | black | 2026-11-30 20:40 |
 | Sturmey Archer 90/36 | 36 | 15 mm thru-axle | drum without cooling fins | no | silver | 2026-11-30 20:39 |
+| Drive hub 32 | 32 | 19 mm thru-axle | none | yes | silver | 2026-12-02 11:32 |
 
 ## Wheels
 
@@ -60,5 +62,6 @@ Copy of the profiles (read only). J_wheel only when measured with the bifilar pe
 | Continental Contact Urban 32 | Ginkgo Latex | Alexrims MD25 | Black hub, cooling towers | 1.480 | 220.0 · 590.0 · 20 · 45.00 | 0.0382 | 0.00493 | 0.00002084 | 1.5010 | continental-contact-urban-32-32-406-2026-11-30-2026, 7.02 bar, 2026-11-30 20:29 |
 | Continental Contact Urban 42 | Vittoria Latex | Alexrims MD25 | Sturmey Archer 90 | 1.535 | 220.0 · 590.0 · 20 · 46.00 | 0.0414 | 0.01037 | 0.00001898 | 1.5604 | continental-contact-urban-42-42-406-2026-12-01-1337, 6.06 bar, 2026-12-01 13:40 |
 | Schwalbe SX-R | Schwalbe 6A | Alexrims MD25 | Black hub, cooling towers | 1.445 | 220.0 · 590.0 · 20 · 43.30 | 0.0345 | 0.00338 | 0.00001751 | 1.5424 | schwalbe-sx-r-42-406-2026-12-01-1442, 5.05 bar, 2026-12-01 14:45 |
+| Continental GP5000 S TR | Tubeless | Kinlin TL-21 584 | Drive hub 32 | 1.080 | 175.0 · 590.0 · 10 · 45.00 | 0.0705 | 0.00865 | 0.00003910 | 2.0304 | continental-gp5000-s-tr-30-584-2026-12-02-1134, 6.06 bar, 2026-12-02 11:39 |
 
-<!-- parts crc e4ca3907 -->
+<!-- parts crc 877bb9d1 -->

@@ -1,0 +1,1 @@
+13.0 (the AirSpy was switched off; taken from the runs before and after in the same series, continental-contact-urban-32-32-406-2026-11-30-2026 and -2056, both 13.0 °C after warm-up; this run's own start value 13.1 °C; builder 2026-11-30 and 2026-12-03)

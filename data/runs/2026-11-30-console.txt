@@ -1,0 +1,58 @@
+   0.00  # Port /dev/cu.usbmodem101
+ 155.17   
+ 155.17  # SD       ready, 0 % of 60891 MB
+ 155.17  # Flash    ready, 2 % of 3 MB
+ 155.17  #  V | 0 ERPM | Imot 0.0 A | Iin 0.0 A | Duty 0.000 | FET 30.3 C | Motor 20.2 C | Fault no fault | Timeout (expected at standstill)
+ 155.17  #          Drives only above the controller's l_battery_cut_end; the limits are in hardware/vesc-config-fw7.01/mcconf.xml
+ 155.17  # Drive    stopped | relay energized | target 0 | ramp 0.0 | actual 0.0 km/h | duty 0.000 | direction 1
+ 155.17  # Cell     OK | 332675 counts | peak-to-peak 455 | zero 326494 | factor 0.00002370 N/count | force 0.15 N | cell arm 85.0 mm
+ 155.17  # Sensors  Marks 5 108483 ms ago high | Index 0 NO PULSES high | Wheel 50 203105 ms ago high | Motor 0 NO PULSES high
+ 155.17  # Marks    8 marks counted, 8 pulses/rev | re-locked 0 | missed 0 | glitches 0 | echoes 0 | revolutions 0
+ 155.17  #          pattern: mean 0 us | hits 0 | since intermediate pulse 65535 | seen 0 | reset 0
+ 155.17  # Wheel    drum 0.0 1/min | wheel 0.0 1/min | circumference — [computed 0 mm] (0 of 10 wheel revolutions)
+ 155.17  # Models   baseline A0=0.1253 B0=0.0002466 | wheel A1=0.00947 B1=0.00002122 | wheel mass 1.435 kg | stored circumference 1521 mm | J_wheel 0.0400 kg m^2
+ 155.17  # Measure  IDLE | speeds 15.0 28.8 40.0 60.0 km/h | wheel load 488.4 N
+ 155.18  # Loop     longest round 243 ms (longest section torque 149 ms), oldest controller values 201 ms since last query
+ 155.18  # UI       no browser | WLAN "Pruefstand" | http://tire.local/ or http://4.3.2.1/
+ 155.18  # Last message: —
+10:35:14  ## connected /dev/cu.usbmodem101
+10:35:35  # ---- Status ----
+10:35:35  # SD       ready, 0 % of 60891 MB
+10:35:35  # Flash    ready, 2 % of 3 MB
+10:35:35  # Raw data off
+10:35:35  # Controller OK, FW 7.1, HW 410 | 42.0 V | 0 ERPM | Imot 0.0 A | Iin 0.0 A | Duty 0.000 | FET 30.5 C | Motor 20.3 C | Fault no fault | Timeout (expected at standstill)
+10:35:35  #          Drives only above the controller's l_battery_cut_end; the limits are in hardware/vesc-config-fw7.01/mcconf.xml
+10:35:35  # Drive    stopped | relay energized | target 0 | ramp 0.0 | actual 0.0 km/h | duty 0.000 | direction 1
+10:35:35  # Cell     83.9 values/s | OK | 332917 counts | peak-to-peak 384 | zero 326494 | factor 0.00002370 N/count | force 0.15 N | cell arm 85.0 mm
+10:35:35  # Sensors  Marks 7 (echoes dropped 1) 50054 ms ago high | Index 0 NO PULSES high | Wheel 53 49817 ms ago high | Motor 0 NO PULSES high
+10:35:35  # Marks    8 marks counted, 8 pulses/rev | re-locked 0 | missed 0 | glitches 0 | echoes 1 | revolutions 0
+10:35:35  #          pattern: mean 0 us | hits 0 | since intermediate pulse 65535 | seen 0 | reset 0
+10:35:35  # Wheel    drum 0.0 1/min | wheel 0.0 1/min | circumference — [computed 0 mm] (0 of 10 wheel revolutions)
+10:35:35  # Models   baseline A0=0.1253 B0=0.0002466 | wheel A1=0.00947 B1=0.00002122 | wheel mass 1.435 kg | stored circumference 1521 mm | J_wheel 0.0400 kg m^2
+10:35:35  # Measure  IDLE | speeds 15.0 28.8 40.0 60.0 km/h | wheel load 488.4 N
+10:35:35  # Loop     longest round 6 ms (longest section serial 6 ms), oldest controller values 200 ms since last query
+10:35:35  # UI       no browser | WLAN "Pruefstand" | http://tire.local/ or http://4.3.2.1/
+10:35:35  # Last message: Not during a run
+10:37:56  # WLAN: home link lost
+10:37:57  # WLAN: home, IP 10.0.1.33
+10:38:27  # HTTP GET /  <- 10.0.1.37  -> UI  UA=Mozilla/5.0 (iPad; CPU OS 12_5_8 like Mac OS X) AppleWebKit/605.1.15 (
+10:39:43  # AirSpy: connection lost, reason 520
+10:39:43  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:40:07  # WLAN: home link lost
+10:40:08  # WLAN: home, IP 10.0.1.33
+10:40:13  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:40:43  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:41:13  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:41:43  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:42:11  # HTTP GET /  <- 10.0.1.37  -> UI  UA=Mozilla/5.0 (iPad; CPU OS 12_5_8 like Mac OS X) AppleWebKit/605.1.15 (
+10:42:14  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:42:44  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:43:14  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:43:44  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:43:58  ## connected /dev/cu.usbmodem101
+10:44:14  # AirSpy: waiting for AIRSPY-14203, not heard, scan on
+10:44:32  ESP-ROM:esp32s3-20210327
+10:44:32  Build:Mar 27 2021
+10:44:32  rst:0x15 (USB_UART_CHIP_RESET),boot:0x23 (DOWNLOAD(USB/UART0))
+10:44:32  Saved PC:0x42106f7a
+10:44:32  waiting for download
