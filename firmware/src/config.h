@@ -373,6 +373,32 @@ constexpr float    TIRE_CIRC_REL  = 0.08f;   // [est] flat on the rim about -13 
 constexpr float    TIRE_MIN_KMH   = 10.0f;   // [est] below this no circumference and no still check
 constexpr uint32_t TIRE_HOLD_MS   = 2000;    // [est] a criterion must hold this long (AirSpy sends at 2 Hz)
 constexpr uint32_t TIRE_STILL_MS  = 2000;    // [est] no wheel revolution this long above TIRE_MIN_KMH (one takes 0.55 s at 10 km/h)
+// Automatic pressure series (calc/bleed.h, bleeder.h, run.cpp S_BLEED; builder 2026-12-03).
+constexpr float    BLEED_KMH          = 12.0f;   // [spec] builder: 10 to 15 km/h; a little above V_MIN_KMH
+constexpr float    BLEED_STEP_BAR     = 1.0f;    // [spec] default pressure step, set in step 1 (builder)
+constexpr float    BLEED_WIN_BAR      = 0.1f;    // [spec] default window around the target, +- (builder)
+constexpr float    BLEED_MIN_END_BAR  = 1.5f;    // [est] lowest end pressure accepted
+constexpr float    BLEED_MIN_DROP_BAR = 0.02f;   // [est] a smaller drop counts as none; also the smallest window
+constexpr float    BLEED_GAIN         = 0.7f;    // [est] share of the missing drop aimed at per dose
+constexpr float    BLEED_GROW         = 4.0f;    // [est] a dose is at most this many times the last one
+constexpr uint16_t BLEED_TURNS_MAX    = 40;      // [est] longest dose, wheel turns with the valve pushed
+constexpr uint8_t  BLEED_TRIES_MAX    = 15;      // [est] doses per pressure, then give up
+constexpr uint8_t  BLEED_NO_DROP_MAX  = 4;       // [est] doses in a row without a drop (1, 4, 16, 40 turns), then give up
+constexpr uint32_t BLEED_WAIT_MIN_MS  = 30000;   // [spec] wait for the AirSpy after a dose (builder: at least 30 to 60 s)
+constexpr uint32_t BLEED_WAIT_MAX_MS  = 120000;  // [est] no steady value by then: give up
+constexpr uint32_t BLEED_STABLE_MS    = 10000;   // [est] the value stands still this long ...
+constexpr float    BLEED_STABLE_BAR   = 0.02f;   // [est] ... within this
+constexpr float    BLEED_EST_S        = 240.0f;  // [est] one pressure change, for the remaining time only
+// Servo. [TBD] pulse widths of the two positions: find them with the console command V<us> on the
+// mounted slider (docs/04-hardware.md §16.1). While one is 0 the automatic series refuses.
+constexpr uint16_t BLEED_ZERO_US      = 0;       // [TBD] bearing concentric, valve not touched
+constexpr uint16_t BLEED_PRESS_US     = 0;       // [TBD] valve pushed once per turn
+constexpr uint16_t BLEED_US_MIN       = 800;     // [est] range of the console test
+constexpr uint16_t BLEED_US_MAX       = 2200;    // [est]
+constexpr uint32_t BLEED_SERVO_HZ     = 50;      // [spec] analog servo frame rate
+constexpr uint32_t BLEED_SERVO_OFF_MS = 1000;    // [est] at zero the signal goes off after this (longer than the travel)
+constexpr uint8_t  BLEED_LEDC_CH      = 0;       // [spec] only LEDC user
+constexpr uint8_t  BLEED_LEDC_BITS    = 14;      // [spec] highest resolution of the S3: 1.2 us at 50 Hz
 // Remaining-time estimate of the guided run (calc/runtime.h, 2026-11-29): start values until
 // three runs have been measured; [meas] mean of the console logs 2026-11-28 g, h, j
 // (analysis/run_timing.py). Learned values live in the NVS and in /vmrr/timing.md.
@@ -470,8 +496,9 @@ constexpr float LOAD_POS_DEFAULT_M = 0.84f;  // [meas] position of the sliding w
 // 2026-11-26 (sliding weight at 84 cm): 47.72 kg. The wheel load of a run is this plus the weighed
 // wheel of its profile (docs/06-open-questions.md E4). Every run until 2026-12-01 had 49.8 kg
 // entered (lever model incl. one wheel); tools/sync_runs.py re-evaluates them with this value
-// (report_pdf --load0). On the stand it is set once (Setup -> Load without wheel, An<kg>) and
-// kept with its date in the NVS; this constant is the value for the host re-evaluation.
+// (report_pdf --load0). Until
+// 2026-12-02 the stand itself still ran with the old 49.8 kg (value never set there); since then this
+// is its default, Setup -> Load without wheel (An<kg>) overrides it.
 constexpr float LOAD_NO_WHEEL_KG  = 47.72f;
 // [calc] Default for settings::loadN, from the four values above: 488.7 N = 49.8 kg.
 constexpr float LOAD_DEFAULT_N = (LOAD_EMPTY_KG + LOAD_WEIGHT_KG * LOAD_POS_DEFAULT_M / LOAD_ARM_A_M) * GRAVITY_MS2;
@@ -604,6 +631,17 @@ constexpr float    ARM_MIN_A         = 2.0f;    // [est] below this motor curren
 constexpr float    ARM_RATIO_MIN     = 0.90f;   // [est] between 0.81 (on the stop) and 0.98 (lowest good run)
 constexpr float    ARM_RATIO_MAX     = 1.25f;   // [est] guard above 1.12 (highest good run); nothing seen above yet
 constexpr uint8_t  ARM_BAD_WINDOWS   = 2;       // [est] windows in a row before W25 (40 s)
+// END-STOP TEST in every spin-up, manual too (calc/armcheck.h StopTest, builder 2026-12-03).
+// Replayed over the raw logs (about 200 spin-ups); every spin-up reached 82-85 % of the cell's full scale
+// (SPEEDCTL_ACCEL_FORCE_N, 85 % until 2026-12-03, now 81-90 %), a stop above that never disturbs:
+// MAX_FORCE_N ends the drive at 92 %.
+constexpr float    STOPTEST_MIN_A     = 4.0f;    // [est] judged above this motor current; a spin-up runs at about 6 A
+constexpr uint32_t STOPTEST_BLOCK_MS  = 3000;    // [est] block of the comparison
+constexpr float    STOPTEST_RATIO_MIN = 0.95f;   // [est] between 0.85 (run 1615, on the stop, second block) and 0.98 (lowest good block)
+constexpr uint8_t  STOPTEST_BAD_N     = 2;       // [est] blocks in a row below it; fewer blocks in all: not judged
+constexpr float    STOPTEST_START_KMH = 3.0f;    // [est] a spin-up: driven and this far below the target
+constexpr float    STOPTEST_END_KMH   = 1.0f;    // [est] ... until this far below it (as replayed)
+constexpr float    STOPTEST_MIN_KMH   = 2.0f;    // [est] not judged while the drum stands: run 2026-11-28-1319 stood under current at 0.8
 constexpr uint32_t LIVE_MIN_MS       = 1500;    // [est] this much of the window must be filled before a value appears (with a browser the main loop sees only 20..40 cell values/s, a fixed count would be random)
 
 // ------------------------------------------------- Loss models (settings.h)
@@ -855,6 +893,10 @@ constexpr uint8_t PIN_SD_MISO    = 13;  // SD contact 7 (DAT0/DO), 10 kOhm pull-
 // base-emitter, so braked during reset.
 constexpr uint8_t PIN_BRAKE_RELEASE = 40;
 
+// Servo of the valve bleeder (bleeder.h), reserved 2026-12-03, not wired yet. 10 kOhm to GND, so
+// the line is low during reset; the servo has its own 5 V supply, GND in common.
+constexpr uint8_t PIN_BLEED_SERVO = 14;
+
 // NO PIN_MOTOR_PTC: the motor's temperature sensor is connected to the TMP input of the
 // CONTROLLER, not to the ESP32. The controller limits by itself, the ESP32 reads the value via
 // UART (docs/04-hardware.md §11.4). A resistive sensor tolerates only ONE pull-up,
@@ -866,7 +908,7 @@ constexpr uint8_t PIN_BRAKE_RELEASE = 40;
 // by the firmware. It is listed here so that the assignment is maintained in exactly
 // one place.
 //
-// GPIO 1, 14, 39, 41, 42 and 47 remain free.
+// GPIO 1, 39, 41, 42 and 47 remain free.
 
 // ------------------------------------------------------- Storage and raw data
 // storage.cpp / rawlog.cpp, since 2026-11-25. Rationale docs/10-firmware.md §11.
@@ -982,6 +1024,19 @@ constexpr char     NET_TZ[]           = "CET-1CEST,M3.5.0,M10.5.0/3";
 constexpr char     NET_NTP_SERVER[]   = "pool.ntp.org";   // [spec]
 constexpr uint32_t NET_NTP_RESYNC_MS  = 3600000;  // [est] hand the NTP time to the wall clock this often
 
+// Firmware update over WLAN (ota.h, tools/flash_wlan.py reads the port from here). OTA_KEY: secrets.h.
+constexpr uint16_t OTA_PORT           = 3232;     // [spec] own TCP port, the usual one for ESP updates
+constexpr size_t   OTA_KEY_MIN_LEN    = 16;       // [spec] a shorter OTA_KEY keeps the port closed
+constexpr size_t   OTA_NONCE_LEN      = 16;       // [spec] random bytes per connection
+constexpr size_t   OTA_CHUNK          = 4096;     // [est] receive buffer, one flash sector
+constexpr uint32_t OTA_LINE_MS        = 2000;     // [est] wait for the request line
+constexpr uint32_t OTA_GRANT_MS       = 2000;     // [est] wait for the main loop to grant or confirm
+constexpr uint32_t OTA_STALL_MS       = 10000;    // [est] no data this long: update given up, the running firmware stays
+constexpr uint32_t OTA_DENY_MS        = 1000;     // [est] pause after a wrong key, slows down guessing
+constexpr uint32_t OTA_RESTART_MS     = 1500;     // [est] from the complete image to the restart
+constexpr uint32_t OTA_REBOOT_MS      = 11000;    // [meas] image complete to confirmed, first update over WLAN 2026-12-02 (events.log 15:35:14 to 15:35:25); only the web UI's restart bar
+constexpr uint32_t OTA_CONFIRM_MS     = 180000;   // [est] a new firmware not confirmed this long after boot: back to the previous one
+
 constexpr char     UPLOAD_HOST[]      = "vmrr.de";        // [spec] tools/vmrr_api, behind nginx
 constexpr uint16_t UPLOAD_PORT        = 443;              // [spec] HTTPS only; CA pinned in upload_ca.h
 constexpr uint32_t UPLOAD_CHECK_MS    = 10000;    // [est] look for a pending run this often
@@ -1035,6 +1090,12 @@ constexpr size_t   GET_ZCHUNK_MAX      = 32768;
 constexpr uint32_t HX711_FRESH_MS      = 1000;   // [est] longer without a value = "not responding" (at 80 SPS that would be 80 values)
 // Web UI only, sent in /api/state "ui" (2026-11-30): poll period, warnings and the spin-down
 // estimate of the wheel, so the page carries no number of its own.
+// Control lease and viewers (webui.cpp, 2026-12-02): one client operates, the others see the status.
+constexpr uint32_t CONTROL_FREE_MS      = 30000; // [est] holder silent longer: control can be taken; above LINK_TIMEOUT_MS, so the dead-man check acts first
+constexpr uint32_t CONTROL_BYE_MS       = 5000;  // [est] holder closed the page: free after this; a reload checks in before
+constexpr uint32_t WEBUI_VIEW_POLL_MS   = 1000;  // [est] a viewer polls /api/status this often; the stand builds it at most this often for all viewers together
+constexpr uint32_t WEBUI_SILENT_MS      = 300;   // [est] a connection without a request gives way after this if another client waits (library: 5 s)
+constexpr uint32_t WEBUI_PAGE_SEND_MS   = 4000;  // [est] the page must be sent within this, otherwise the connection is dropped; below LINK_TIMEOUT_MS
 constexpr uint32_t WEBUI_POLL_MS        = 200;   // [spec] 5 Hz, the display rate (docs/10-firmware.md W5)
 constexpr float    AIRSPY_BATT_LOW_PCT  = 25.0f; // [est] sensor battery below this: "replace soon"
 constexpr float    MOTOR_TEMP_WARN_C    = 80.0f; // [est] the motor tile warns above this (display only; the controller limits by itself)
@@ -1200,29 +1261,55 @@ constexpr float NOLOAD_VIN_FLOOR_V = 10.0f;       // [est]
 // [spec] Ramp of the inner setpoint. 2 km/h per second is 30 s from 0 to 60
 // and slow enough that a mistake becomes apparent before it gets fast.
 // 2026-11-28: 4.0, held back by SPEEDCTL_ACCEL_IIN_A and SPEEDCTL_ACCEL_FORCE_N (builder:
-// "accelerates timidly, the power supply has more"). Was 2.0.
+// "accelerates timidly, the power supply has more"). Was 2.0. Since 2026-12-03 the upper limit of
+// the planned acceleration (calc/accel.h); the arm force usually limits below it.
 constexpr float SPEEDCTL_RAMP_KMH_PER_S = 4.0f;
 // [spec] Builder 2026-11-28: power supply 5 A, "4 A with reserve". Input current (VESC,
 // computed on HW 4.x) above which the ramp holds; from 80 % of it the ramp slows.
 constexpr float SPEEDCTL_ACCEL_IIN_A = 4.0f;
 constexpr float SPEEDCTL_ACCEL_SOFT_REL = 0.8f;   // [est] from this fraction of SPEEDCTL_ACCEL_IIN_A the ramp slows linearly to 0 at the limit
-// [est] Cell force above which the ramp holds (85 % FS, below MAX_FORCE_N 45 N = 92 %):
-// the accelerating torque J dω/dt is in the cell. From 90 % of it the ramp slows.
-constexpr float SPEEDCTL_ACCEL_FORCE_N = 41.7f;   // absolute, includes CELL_PRELOAD_N
+// [est] Arm force above which the ramp holds (90 % FS, below MAX_FORCE_N 45 N = 92 %):
+// the accelerating torque J dω/dt is in the cell. From 90 % of it (81 % FS) the ramp slows.
+// 2026-12-03: 44.1 (was 41.7 = 85 %), builder: "at 80-90 % when possible". The force is the larger
+// of cell and kt·I (calc/accel.h), so an arm on its stop does not let the drive pull harder.
+constexpr float SPEEDCTL_ACCEL_FORCE_N = 44.1f;   // absolute, includes CELL_PRELOAD_N
 constexpr float SPEEDCTL_FORCE_SOFT_REL = 0.9f;   // [est] the same for SPEEDCTL_ACCEL_FORCE_N
-// [est 2026-11-23] Over the last SPEEDCTL_APPROACH_KMH before the setpoint the ramp
-// flattens down to SPEEDCTL_APPROACH_MIN of the slope. Reason: under load the drum
-// lags the full ramp by 3 km/h; if the ramp runs into the target at full
-// slope, the drum arrives with momentum -- 1.9 km/h overshoot.
-constexpr float SPEEDCTL_APPROACH_KMH = 8.0f;   // 2026-11-28: 8 (was 4) with the larger SPEEDCTL_LEAD_KMH
-constexpr float SPEEDCTL_APPROACH_MIN = 0.25f;
-// [est 2026-11-23] The ramp runs ahead of the drum by at most this much. Otherwise
+// PLANNED SPEED CURVE (calc/accel.h Planner, builder 2026-12-03: "a generic model, only tuned to
+// the inertia"). Replaces the linear flattening over the last 12 km/h and the force-trimmed lead of
+// the same day (+0.7 to +1.0 km/h overshoot at 30). The reference rises with an acceleration that
+// changes by at most SPEEDCTL_JERK_KMH_S2 per second and reaches zero just at the target; the
+// accelerating duty comes from the model (SPEEDCTL_FF_SCALE), the trim corrects the rest.
+// All of these can be tuned on the stand without flashing (tune.h).
+// [est] 2 km/h/s fade out over about 3.3 km/h and 3.3 s before the target.
+constexpr float SPEEDCTL_JERK_KMH_S2 = 0.6f;
+// [est] Weight of the model's accelerating duty R·J·α/(kt·Vin), J = CELL_INERTIA_KGM2 plus the wheel
+// seen from the drum. 1 = the model as it is.
+constexpr float SPEEDCTL_FF_SCALE = 1.0f;
+// [est] The acceleration limit starts from the model (force target over J) and is trimmed along the
+// headroom to the force and current targets: per second by this fraction of SPEEDCTL_RAMP_KMH_PER_S
+// per unit of relative headroom; it grows only while it limits, and shrinks faster.
+constexpr float SPEEDCTL_ALIM_UP_PER_S   = 1.0f;
+constexpr float SPEEDCTL_ALIM_DOWN_PER_S = 5.0f;
+// [est 2026-11-23] The reference runs ahead of the drum by at most this much. Otherwise
 // the trim integrates against a large deviation during the whole run-up
 // and, on reaching the target, stands 0.04 above the steady-state duty cycle --
 // that was the 2 km/h overshoot despite damping and anti-windup.
-// 2026-11-28: 2.3 (was 1.5; 4.0 gave 90 % FS and +2.2 km/h overshoot); 1.5 throttled the acceleration to about 1.4 km/h/s. The
-// accelerating share no longer winds up: the duty may fall fast down to the no-load duty.
-constexpr float SPEEDCTL_LEAD_KMH = 2.3f;
+// 2026-11-28: 2.3 (was 1.5; 4.0 gave 90 % FS and +2.2 km/h overshoot); 1.5 throttled the acceleration to about 1.4 km/h/s.
+// Since 2026-12-03 only a guard: the planned curve and the model keep the drum close to the reference;
+// 1.0 tuned at the stand 2026-12-03 (2.3 let the I part wind up against the measurement lag, +1 km/h).
+constexpr float SPEEDCTL_LEAD_KMH = 1.0f;
+// [est 2026-12-03] Settling in: after the planned curve has arrived, the I part holds off while the
+// drum, still below, would reach the target within this time at its present rate (P stays on).
+// 7 tuned at the stand 2026-12-03 (3: +0.2-0.3 km/h, 4.5: +0.2, 7: +0.1, then the mark offset).
+constexpr float SPEEDCTL_SETTLE_S = 7.0f;
+// [est 2026-12-03] The control runs on the controller speed (fast), the display on the drum marks
+// (exact); at steady speed they differed by 0.05-0.1 km/h and the drum stood +0.1 off the target at
+// 15, 40 and 60. The difference is learned at steady speed with this time constant and added to the
+// controller speed, at most SPEEDCTL_MARK_OFS_MAX_KMH (bad marks must not steer the drum).
+constexpr float SPEEDCTL_MARK_TAU_S = 5.0f;
+constexpr float SPEEDCTL_MARK_OFS_MAX_KMH = 0.5f;
+// [est] Tuned values (tune.h) may lie between the default divided and multiplied by this.
+constexpr float TUNE_RANGE = 4.0f;
 
 // Trim as PI-D (since 2026-11-23). Before that a pure integrator with 0.02 per
 // (km/h · s): with 494 N wheel load the drum oscillated by +-0.8 km/h with a period of about 10 s,
@@ -1271,7 +1358,12 @@ constexpr float SPEEDCTL_SAT_EPS_DUTY = 1e-4f;   // [est] the duty counts as at 
 // [meas 2026-11-23] Start window: as long as the drum is stationary, the duty cycle may go
 // up to here, independent of the ramp. Breakaway under load at 0.139 / 8.3 A;
 // without the window the drum stood under current for 10 s until the ramp got that far.
+// 2026-12-02: opened by the target, not by the ramp. SPEEDCTL_LEAD_KMH (2.3) holds the ramp below
+// STANDSTILL_KMH (3.0) while the drum stands, so since 2026-11-28 the window never opened.
 constexpr float SPEEDCTL_START_DUTY = 0.16f;
+// SAFETY LIMIT [est 2026-12-02]. Driven and still below STANDSTILL_KMH after this: "drum not turning".
+// The start window is reached after about 5 s (SPEEDCTL_KI, _KPP, _KD at standstill, calculated).
+constexpr uint32_t START_TIMEOUT_MS = 10000;
 
 // [spec] Cycle time of the control loop. Faster brings nothing: the speed comes
 // in with VESC_POLL_MS = 200 ms.
@@ -1362,6 +1454,48 @@ constexpr int8_t   AIRSPY_TX_POWER_DBM  = 3;      // [est] BLE transmit power
 constexpr uint32_t AIRSPY_LIST_MS       = 30000;  // [est] the sensor advertises about once a second while awake
 constexpr uint8_t  AIRSPY_LIST_MAX      = 6;      // [spec] room in the list
 constexpr uint8_t  AIRSPY_NAME_LEN      = 23;     // [spec] "AIRSPY-<serial>" plus room
+
+// ---- IMU pendulum (2026-12-02): Seeed XIAO nRF52840 Sense taped to the hub of the wheel on the
+// bifilar pendulum (pendulum/xiao, sketch; stand side src/pendulum.cpp, maths calc/pendulum.h).
+// The XIAO only streams raw samples (gyro and accelerometer, each with its time stamp) over BLE;
+// the stand finds the swings, fits the period over the amplitude and extrapolates to zero
+// amplitude (a bifilar swing gets slower the wider it is), and records the raw stream on the SD.
+// Both devices read these constants.
+constexpr char     PEND_NAME[]          = "VMRR-PEND";   // [spec] advertised name (scan response)
+constexpr char     PEND_SVC_UUID[]      = "6b1e0001-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] own service, random
+constexpr char     PEND_RAW_UUID[]      = "6b1e0002-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] notify: raw samples
+constexpr char     PEND_STAT_UUID[]     = "6b1e0003-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] notify/read: status, 8 bytes
+constexpr uint8_t  PEND_IMU_ADDR        = 0x6A;    // [DS] LSM6DS3TR-C I2C address on the XIAO Sense (SA0 high)
+constexpr uint16_t PEND_ODR_HZ          = 104;     // [spec] gyro and accel output rate set in the sketch (LSM6DS3TR-C ODR code 0100)
+// Raw packet: uint32 micros of the first sample, uint16 sequence, uint8 count, uint8 reserved, then
+// per sample uint16 micros since the previous one and gx gy gz ax ay az as int16 (raw counts).
+constexpr uint8_t  PEND_PKT_HDR         = 8;       // [spec] header bytes
+constexpr uint8_t  PEND_SAMPLE_BYTES    = 14;      // [spec]
+constexpr uint8_t  PEND_PKT_SAMPLES     = 16;      // [spec] samples per packet: 8 + 16 * 14 = 232 bytes, fits the 244 of an MTU of 247
+constexpr float    PEND_GYRO_MDPS_LSB   = 8.75f;   // [DS] LSM6DS3TR-C gyro sensitivity at +-250 dps
+constexpr float    PEND_ACC_MG_LSB      = 0.061f;  // [DS] LSM6DS3TR-C accel sensitivity at +-2 g
+constexpr uint32_t PEND_PKT_MAX_AGE_MS  = 300;     // [est] a packet is sent at the latest this long after its first sample
+constexpr float    PEND_HYST_RAD_S      = 0.035f;  // [est] about 2 deg/s: a zero crossing counts once the rate is past this on the other side
+constexpr float    PEND_STILL_RAD_S     = 0.02f;   // [est] rate within +- this of its mean for PEND_STILL_MS = at rest: the mean is the gyro offset
+constexpr uint32_t PEND_STILL_MS        = 2000;    // [est]
+constexpr float    PEND_GAP_S           = 10.0f;   // [est] no crossing for this long: the swing is over, the next one starts afresh
+constexpr float    PEND_VBAT_DIV        = 1510.0f / 510.0f;   // [DS] battery divider 1 MOhm / 510 kOhm (Seeed schematic; measured 999k/508k in the Seeed forum)
+constexpr float    PEND_ADC_FS_V        = 3.6f;    // [DS] nRF52840 SAADC full scale with the internal 0.6 V reference and gain 1/6
+constexpr float    PEND_BAT_FULL_V      = 4.2f;    // [DS] Li-ion/LiPo end-of-charge voltage (BQ25101)
+constexpr float    PEND_BAT_EMPTY_V     = 3.3f;    // [est] counted as 0 % (linear between, a rough level)
+constexpr float    PEND_BAT_LOW_V       = 3.5f;    // [est] below this the UI asks for charging
+constexpr uint32_t PEND_STATUS_MS       = 1000;    // [est] status notification period (XIAO)
+constexpr uint32_t PEND_SLEEP_MS        = 600000;  // [est] at rest and not connected this long: the XIAO switches off, its reset button wakes it
+constexpr uint8_t  PEND_SKIP_CYCLES     = 1;       // [est] first swings after the release are dropped (the wheel still wobbles sideways)
+constexpr float    PEND_FIT_PP_MIN_DEG  = 2.0f;    // [est] swings narrower than this (end to end) are noise, not used
+constexpr float    PEND_FIT_PP_MAX_DEG  = 60.0f;   // [est] wider ones are not used (the T(amplitude) line bends)
+constexpr uint8_t  PEND_FIT_MIN_N       = 5;       // [est] fewer usable swings: no result
+constexpr float    PEND_EXTRAP_PP_RATIO = 2.0f;    // [est] widest / narrowest swing at least this: extrapolate to zero amplitude, else the mean period
+constexpr uint16_t PEND_MAX_CYCLES      = 300;     // [spec] swings kept on the stand
+constexpr uint16_t PEND_RING            = 1024;    // [spec] samples between the BLE task and the main loop (about 10 s), power of two
+constexpr uint16_t PEND_WAVE_N          = 300;     // [spec] points of the live curve in the UI
+constexpr uint8_t  PEND_WAVE_DECIM      = 4;       // [spec] every 4th sample goes into it: 300 points = 11.5 s
+constexpr uint32_t PEND_REQ_TIMEOUT_MS  = 30000;   // [est] the UI has not asked this long: pendulum mode off, the AirSpy gets the BLE back
 
 constexpr float KMH_TO_MS = 1.0f / 3.6f;
 constexpr float MS_TO_KMH = 3.6f;

@@ -109,7 +109,7 @@ void buildHeader() {
   char t[24]; calc::fmtTime(wallclock::now(), t, sizeof(t), true);
   char why[160]; const int8_t valid = calib::validity(why, sizeof(why));
   calc::rawcsv::HeaderInfo h;
-  h.firmware = __DATE__ " " __TIME__; h.commit = FW_COMMIT; h.standRev = settings::standRev();
+  h.firmware = FW_BUILD; h.commit = FW_COMMIT; h.standRev = settings::standRev();
   h.startLocal = t; h.unixStartLocal = wallclock::now();
   h.runId = run::active() ? run::id() : "";
   h.marksPerRev = MARKS_PER_REV; h.wheelMarksPerRev = WHEEL_MARKS_PER_REV; h.motorPolePairs = MOTOR_POLE_PAIRS;
@@ -402,6 +402,10 @@ const char* fileName() { return g_file; }
 uint32_t bytesWritten() { return g_written.load(); }
 uint32_t bytesPending() { return g_head.load() - g_tail.load(); }
 uint32_t bytesDropped() { return g_dropped; }
+
+void imu(uint32_t us, uint32_t imuUs, const int16_t g[3], const int16_t a[3]) {
+  put(us, [&](char* o, size_t k) { return g_enc.imu(o, k, us, imuUs, g, a); });
+}
 
 void text(const char* s) {
   const uint32_t us = micros();

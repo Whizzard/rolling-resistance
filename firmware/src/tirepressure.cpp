@@ -3,6 +3,7 @@
 #include "settings.h"
 #include "calc/json.h"
 #include "evlog.h"
+#include "pendulum.h"
 #include <NimBLEDevice.h>
 
 namespace tirepressure {
@@ -200,6 +201,15 @@ void bleTask(void*) {
       vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS));
       continue;
     }
+    // IMU pendulum (2026-12-02): there is one BLE connection; while the Setup page asks for the
+    // pendulum, it gets the whole stack, the AirSpy comes back afterwards as after a restart.
+    if (pendulum::wanted()) {
+      bleDown();
+      pendulum::session();
+      bleUp();
+      g_resetReq = false; nextTry = 0;
+      continue;
+    }
     char pk[AIRSPY_NAME_LEN + 1];
     snprintf(pk, sizeof(pk), "%s", settings::airspyPick());
     const bool released = strcmp(pk, AIRSPY_RELEASED) == 0;
@@ -286,6 +296,7 @@ float bar() {
   if (!isnan(g_manualBar)) return g_manualBar;
   return isnan(g_bleBar) ? NAN : g_bleBar;   // old, but better than nothing; fresh() tells
 }
+float liveBar() { return fresh() ? static_cast<float>(g_bleBar) : NAN; }
 float bleBar()  { return g_bleLastMs ? g_bleBar : NAN; }
 float tempC()   { return g_bleLastMs ? g_bleTemp : NAN; }
 float battery() { return g_bleLastMs ? g_bleBatt : NAN; }

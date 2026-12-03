@@ -1,8 +1,10 @@
 #include "net.h"
 #include "upload.h"
+#include "ota.h"
 #include "calib.h"
 #include "build_id.h"
 #include "statejson.h"
+#include "psram.h"
 
 
 #include "config.h"
@@ -10,6 +12,7 @@
 #include "calc/loss.h"
 #include "calc/json.h"
 #include "settings.h"
+#include "tune.h"
 #include "webui.h"
 #include "console.h"
 #include "live.h"
@@ -145,11 +148,13 @@ void build(char* buf, size_t len) {
   tirepressure::listJson(sPList, sizeof(sPList));
   calc::jsonStr(sPPick, sizeof(sPPick), tirepressure::pick());
   calc::jsonStr(sFault, sizeof(sFault), state::faultReason());
+  char sSpR[16], sSpP[16];   // end-stop test of the last spin-up: state, lowest cell/motor, highest cell load
+  num(sSpR, sizeof(sSpR), live::spin().ratio, 2); num(sSpP, sizeof(sSpP), live::spin().peakPct, 0);
   num(sKmh, sizeof(sKmh), revsrc::kmh(), 1);
   num(sNDrum, sizeof(sNDrum), nDrum * 60.0f, 1);
   num(sNWheel, sizeof(sNWheel), nWheel * 60.0f, 1);
   snprintf(buf, len,
-    "{\"build\":\"" __DATE__ " " __TIME__ "\","
+    "{\"build\":\"" FW_BUILD "\","
     "\"link\":%s,\"fault\":%u,\"faultTxt\":\"%s\",\"status\":%u,\"age\":%lu,"
     "\"fw\":\"%s\",\"note\":%s,\"noteBad\":%s,\"braking\":%s,"
     "\"kmh\":%s,\"target\":%.1f,\"ramp\":%.1f,\"duty\":%.3f,\"driving\":%s,"
@@ -169,7 +174,7 @@ void build(char* buf, size_t len) {
     "\"plateaus\":[%s],\"phase\":\"%s\",\"run\":%u,\"plateau\":%u,"
     "\"sfault\":%s,\"load\":%s,\"motorOpen\":%s,\"estop\":%s,"
     "\"drumU\":%.4f,\"arm\":%.4f,\"npc\":%.8f,"
-    "\"vmax\":%.0f,\"vmin\":%.0f,\"still\":%.1f,\"step\":%.0f,\"fsN\":%.1f,\"maxN\":%.1f,\"mMin\":%.2f,\"mMax\":%.2f,\"stopMin\":%.0f,\"stopMax\":%.0f,\"stopBar\":%.0f,\"rs\":%u}",
+    "\"vmax\":%.0f,\"vmin\":%.0f,\"still\":%.1f,\"step\":%.0f,\"fsN\":%.1f,\"maxN\":%.1f,\"mMin\":%.2f,\"mMax\":%.2f,\"stopMin\":%.0f,\"stopMax\":%.0f,\"stopBar\":%.0f,\"rs\":%u,\"spin\":[%u,%s,%s]}",
     ok ? "true" : "false",
     static_cast<unsigned>(v.fault), vesc::faultText(v.fault),
     static_cast<unsigned>(v.status), static_cast<unsigned long>(v.ageMs),
@@ -210,7 +215,7 @@ void build(char* buf, size_t len) {
     settings::drumCircumferenceM(), settings::torqueArmM(),
     settings::loadcellNPerCount(),
     V_MAX_KMH, V_MIN_KMH, STANDSTILL_KMH, SPEED_STEP_KMH, LOADCELL_CAPACITY_N, MAX_FORCE_N, MEAS_TORQUE_MIN_NM, MEAS_TORQUE_MAX_NM, RUN_STOP_MIN_PCT, RUN_STOP_MAX_PCT, RUN_STOP_BAR_PCT,
-    static_cast<unsigned>(run::step()));
+    static_cast<unsigned>(run::step()), static_cast<unsigned>(live::spin().st), sSpR, sSpP);
 
   // Storage and raw data (storage.h, rawlog.h), since 2026-11-25. Appended instead of in
   // the big call above: there every argument counts, here not. With it the constants the UI
@@ -219,13 +224,15 @@ void build(char* buf, size_t len) {
   const size_t used = strlen(buf);
   if (used < 2 || buf[used - 1] != '}') return;
   const storage::Info sd = storage::info(storage::SD_CARD), fl = storage::info(storage::FLASH);
+  char sTune[tune::N * 48 + 4];
+  tune::json(sTune, sizeof(sTune));
   char sdPct[8], flPct[8];
   if (sd.pct >= 0) snprintf(sdPct, sizeof(sdPct), "%d", sd.pct); else snprintf(sdPct, sizeof(sdPct), "null");
   if (fl.pct >= 0) snprintf(flPct, sizeof(flPct), "%d", fl.pct); else snprintf(flPct, sizeof(flPct), "null");
   snprintf(buf + used - 1, len - used + 1,
-    ",\"preN\":%.2f,\"g\":%.5f,\"jMin\":%g,\"jMax\":%g,\"bifTMin\":%g,\"bifTMax\":%g,\"uncWEst\":%g,\"tared\":%s,\"sto\":{\"sd\":%u,\"sdPct\":%s,\"sdMB\":%lu,\"sdFmt\":%s,\"sdFs\":\"%s\",\"sdFmtRes\":\"%s\",\"sdFmtN\":%u,\"sdFmtPct\":%u,\"sdFmtSec\":%lu,\"fl\":%u,\"flPct\":%s,\"flMB\":%lu,\"flFmt\":%s,\"flFs\":\"%s\","
+    ",\"tune\":%s,\"preN\":%.2f,\"g\":%.5f,\"jMin\":%g,\"jMax\":%g,\"bifTMin\":%g,\"bifTMax\":%g,\"uncWEst\":%g,\"tared\":%s,\"sto\":{\"sd\":%u,\"sdPct\":%s,\"sdMB\":%lu,\"sdFmt\":%s,\"sdFs\":\"%s\",\"sdFmtRes\":\"%s\",\"sdFmtN\":%u,\"sdFmtPct\":%u,\"sdFmtSec\":%lu,\"fl\":%u,\"flPct\":%s,\"flMB\":%lu,\"flFmt\":%s,\"flFs\":\"%s\","
     "\"rec\":%s,\"recMan\":%s,\"recOn\":\"%s\",\"recKB\":%lu,\"recPend\":%lu,\"recDrop\":%lu}}",
-    CELL_PRELOAD_N, GRAVITY_MS2, WHEEL_J_MIN_KGM2, WHEEL_J_MAX_KGM2, BIFILAR_T_MIN_S, BIFILAR_T_MAX_S, UNC_WHEEL_EST_REL,
+    sTune, CELL_PRELOAD_N, GRAVITY_MS2, WHEEL_J_MIN_KGM2, WHEEL_J_MAX_KGM2, BIFILAR_T_MIN_S, BIFILAR_T_MAX_S, UNC_WHEEL_EST_REL,
     isnan(torque::tareSigma()) ? "false" : "true", static_cast<unsigned>(sd.state), sdPct, static_cast<unsigned long>(sd.total >> 20), sd.formatting ? "true" : "false", sd.fsType, storage::formatResult(storage::SD_CARD), static_cast<unsigned>(storage::formatsDone(storage::SD_CARD)),
     static_cast<unsigned>(storage::formatPct()), static_cast<unsigned long>(storage::formatSec()),
     static_cast<unsigned>(fl.state), flPct, static_cast<unsigned long>(fl.total >> 20), fl.formatting ? "true" : "false", fl.fsType,
@@ -243,10 +250,11 @@ void build(char* buf, size_t len) {
     if (u < 2 || buf[u - 1] != '}') return;
     const int w = snprintf(buf + u - 1, len - u + 1,
       ",\"ui\":{\"linkMs\":%lu,\"pollMs\":%lu,\"battLow\":%g,\"tmotWarn\":%g,\"tfetWarn\":%g,\"sensMs\":%lu,\"pendKB\":%lu,\"bifN\":%u,"
-      "\"calMasses\":[%s],\"calMax\":%u,\"calWaitMs\":%lu,"
+      "\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"calMasses\":[%s],\"calMax\":%u,\"calWaitMs\":%lu,"
       "\"spin\":{\"dt\":%g,\"n\":%u,\"s\":%g,\"half\":%g,\"loc\":%u,\"fit\":%u}}}",
       static_cast<unsigned long>(LINK_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_POLL_MS), AIRSPY_BATT_LOW_PCT, MOTOR_TEMP_WARN_C, FET_TEMP_WARN_C,
       static_cast<unsigned long>(SENSOR_ACTIVE_MS), static_cast<unsigned long>(RAWLOG_PEND_WARN_KB), static_cast<unsigned>(BIFILAR_N_DEFAULT),
+      static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS), static_cast<unsigned long>(OTA_CONFIRM_MS),
       ms, static_cast<unsigned>(CAL_MAX_POINTS), static_cast<unsigned long>(CAL_READ_TIMEOUT_MS),
       SPIN_ETA_SAMPLE_S, static_cast<unsigned>(SPIN_ETA_MIN_PTS), SPIN_ETA_MIN_S, SPIN_ETA_HALF_S,
       static_cast<unsigned>(SPIN_ETA_LOCAL_N), static_cast<unsigned>(SPIN_ETA_FIT_N));
@@ -284,12 +292,71 @@ void build(char* buf, size_t len) {
   else { buf[u5 - 1] = '}'; buf[u5] = '\0'; }   // no calibration open: nothing to add
 
   // Network and upload (net.h, upload.h), since 2026-11-30: "net":{..., "up":{...}}.
-  static char nj[900], up[200];   // static: the web task's stack is tight (2026-11-30)
+  static char nj[900], up[240];   // static: the web task's stack is tight (2026-11-30)
   const size_t nn = net::json(nj, sizeof(nj));
   if (!nn || !upload::json(up, sizeof(up))) return;
   const size_t u6 = strlen(buf);
   const int w6 = snprintf(buf + u6 - 1, len - u6 + 1, ",\"net\":%.*s,\"up\":%s}}", static_cast<int>(nn - 1), nj, up);
   if (w6 <= 0 || static_cast<size_t>(w6) >= len - u6 + 1) { buf[u6 - 1] = '}'; buf[u6] = '\0'; }
+
+  // Firmware update over WLAN (ota.h): the page's "Updating" overlay.
+  char oj[40];
+  const size_t u7 = strlen(buf);
+  if (!ota::json(oj, sizeof(oj))) return;
+  const int w7 = snprintf(buf + u7 - 1, len - u7 + 1, ",\"ota\":%s}", oj);
+  if (w7 <= 0 || static_cast<size_t>(w7) >= len - u7 + 1) { buf[u7 - 1] = '}'; buf[u7] = '\0'; }
+}
+
+// Load cell and controller for the viewers (builder 2026-12-03: "as with control"): the same keys as
+// in build(), so the page paints both with one function.
+static void liveFields(char* buf, size_t len) {
+  const vesc::Values& v = vesc::values();
+  const bool ok = vesc::connected();
+  long mean = 0, ripple = 0;
+  torque::displayStats(mean, ripple);
+  const float fN = torque::newtons();
+  char sPct[16], sKg[16], sTmot[16];
+  num(sPct, sizeof(sPct), isnan(fN) ? NAN : fabsf(fN) / LOADCELL_CAPACITY_N * 100.0f, 1);
+  num(sKg,  sizeof(sKg),  isnan(fN) ? NAN : fN / GRAVITY_MS2, 3);
+  num(sTmot, sizeof(sTmot), (!ok || v.tempMotor < MOTOR_TEMP_OPEN_C) ? NAN : v.tempMotor, 1);
+  snprintf(buf, len,
+    "\"cal\":%s,\"taring\":%s,\"pct\":%s,\"kg\":%s,\"ripple\":%ld,\"counts\":%ld,\"npc\":%.8f,\"arm\":%.4f,"
+    "\"fsN\":%.1f,\"maxN\":%.1f,\"preN\":%.2f,\"g\":%.5f,\"mMin\":%.2f,\"mMax\":%.2f,\"stopMin\":%.0f,\"stopMax\":%.0f,\"stopBar\":%.0f,"
+    "\"link\":%s,\"imot\":%.2f,\"iin\":%.2f,\"watt\":%.0f,\"vin\":%.1f,\"tmot\":%s,\"tfet\":%.1f",
+    settings::calibrated() ? "true" : "false", torque::tareBusy() ? "true" : "false", sPct, sKg, ripple,
+    mean - torque::tareOffset(), settings::loadcellNPerCount(), settings::torqueArmM(),
+    LOADCELL_CAPACITY_N, MAX_FORCE_N, CELL_PRELOAD_N, GRAVITY_MS2, MEAS_TORQUE_MIN_NM, MEAS_TORQUE_MAX_NM,
+    RUN_STOP_MIN_PCT, RUN_STOP_MAX_PCT, RUN_STOP_BAR_PCT,
+    ok ? "true" : "false", ok ? v.currentMotor : 0.0f, ok ? v.currentIn : 0.0f, ok ? v.vIn * v.currentIn : 0.0f,
+    ok ? v.vIn : 0.0f, sTmot, ok ? v.tempFet : 0.0f);
+}
+
+void status(char* buf, size_t len) {
+  char kmh[16], tgt[16], bar[16], tt[16], nw[16], uw[16], um[16], oj[40];
+  static auto& err = psram<char[200]>();   // web task only, its stack and the internal RAM are tight
+  static auto& rj  = psram<char[560]>();
+  static auto& up  = psram<char[240]>();
+  static auto& lf  = psram<char[480]>();
+  liveFields(lf, sizeof(lf));
+  num(kmh, sizeof(kmh), revsrc::kmh(), 1);
+  num(tgt, sizeof(tgt), speedctl::targetKmh(), 1);
+  num(bar, sizeof(bar), tirepressure::bar(), 2);
+  num(tt,  sizeof(tt),  tirepressure::tempC(), 1);
+  num(nw,  sizeof(nw),  speed::wheelRevPerSec() * 60.0f, 1);
+  num(uw,  sizeof(uw),  wheel::circumferenceM() * 1000.0f, 0);
+  num(um,  sizeof(um),  settings::wheelCircM() * 1000.0f, 0);
+  calc::jsonStr(err, sizeof(err), console::currentError());
+  run::statusJson(rj, sizeof(rj));
+  if (!upload::json(up, sizeof(up))) snprintf(up, sizeof(up), "null");
+  if (!ota::json(oj, sizeof(oj))) snprintf(oj, sizeof(oj), "null");
+  const int n = snprintf(buf, len,
+    "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"phase\":\"%s\","
+    "\"bar\":%s,\"tTire\":%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,%s}",
+    FW_BUILD, FW_COMMIT, static_cast<unsigned long>(WEBUI_VIEW_POLL_MS), static_cast<unsigned long>(LINK_TIMEOUT_MS),
+    static_cast<unsigned long>(millis()), static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS),
+    static_cast<unsigned long>(OTA_CONFIRM_MS),
+    kmh, tgt, vesc::driving() ? "true" : "false", state::name(), bar, tt, nw, uw, um, err, rj, up, oj, lf);
+  if (n <= 0 || static_cast<size_t>(n) >= len) snprintf(buf, len, "{}");
 }
 
 }  // namespace statejson

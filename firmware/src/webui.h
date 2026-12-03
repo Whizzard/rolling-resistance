@@ -31,6 +31,13 @@
 // pair (such as counter and timestamp of a sensor) is possible and costs at
 // most one display for 200 ms. NOTHING is actuated from this task.
 //
+// CONTROL LEASE (2026-12-02): one client operates the stand in the UI, all others see a status page.
+// Whoever presses Control while it is free gets a token; the page sends it with every request and
+// gets 403 once somebody else has it. It keeps people from getting in each other's way and from
+// ending a running test by accident; it is NOT security. API clients (no token) read everything
+// and write settings without it, outside a run; driving and runs need it. STOP is taken from
+// anybody. Only the holder counts for the dead-man check. calc/lease.h, docs/07-safety.md §4.w.
+//
 #include <Arduino.h>
 
 namespace webui {
@@ -49,7 +56,8 @@ typedef void (*StateJsonFn)(char* buf, size_t len);
 // Second JSON supplier for /api/run (guided run, run.h): own path
 // and own, larger buffer, so that /api/state stays small and fast.
 // Files under /runs/ come from LittleFS (reports), /runs lists them.
-void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson,
+// status: the short JSON for clients without control (/api/status).
+void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonFn status,
            const uint8_t* htmlGz, size_t htmlGzLen);
 // Call from the main loop: executes the commands that the web server has
 // queued. The network is no longer served here.

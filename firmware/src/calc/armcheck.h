@@ -43,4 +43,26 @@ inline bool armRatioOk(float ratio, float lo, float hi) {
   return std::isnan(ratio) || (ratio >= lo && ratio <= hi);
 }
 
+// End-stop test in every spin-up, manual too (builder 2026-12-03): the cell must follow the current. Blocks of blockMs with the current above minA;
+// badN blocks in a row below `lim` = the arm leans on its stop. Recorded run-ups replayed: good ones
+// 0.98 to 1.14, run 1615 (arm on its stop) 0.97, 0.85, 0.84 ... 0.68 and 0.74 ... 0.65.
+// Only while accelerating: at steady speed good runs read 0.96 to 0.98.
+struct StopTest {
+  ArmBlock b; uint32_t t0 = 0; bool on = false, bad = false; uint16_t blocks = 0; uint8_t low = 0;
+  float last = NAN, worst = NAN;
+  void start() { *this = StopTest(); on = true; }
+  // true once: a block came out bad
+  bool step(uint32_t now, float mNm, float iA, float kt, float minA, uint32_t blockMs, float lim, uint8_t badN) {
+    if (!on || bad || std::isnan(mNm) || !(std::fabs(iA) >= minA)) return false;
+    if (!b.n) t0 = now;
+    b.add(mNm, std::fabs(iA));
+    if (now - t0 < blockMs) return false;
+    last = b.ratio(kt, minA); b.reset(); blocks++;
+    if (std::isnan(worst) || last < worst) worst = last;
+    low = last < lim ? low + 1 : 0;
+    bad = low >= badN;
+    return bad;
+  }
+};
+
 }  // namespace calc

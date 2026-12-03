@@ -28,10 +28,12 @@
 #include "config.h"
 #include "evlog.h"
 #include "settings.h"
+#include "tune.h"
 #include "webui.h"
 #include "webui_html.h"
 #include "console.h"
 #include "brake.h"
+#include "bleeder.h"
 #include "live.h"
 #include "statejson.h"
 #include "statusled.h"
@@ -48,8 +50,10 @@
 #include "run.h"
 #include "storage.h"
 #include "rawlog.h"
+#include "pendulum.h"
 #include "upload.h"
 #include "notify.h"
+#include "ota.h"
 
 namespace {
 
@@ -73,7 +77,9 @@ void setup() {
   Serial.println("# Bicycle tire test stand -- firmware");
 
   settings::begin();
+  tune::begin();
   brake::begin();      // energise the relays as soon as the firmware runs (brake.h)
+  bleeder::begin();    // servo of the valve bleeder to zero
   statusled::begin();
   torque::begin();
   revsrc::begin();
@@ -85,10 +91,11 @@ void setup() {
   storage::begin();    // flash + SD + storage task, BEFORE run::begin (writes to /runs)
   profiles::begin();   // wheel profiles from the flash (needs storage)
   run::begin(live::forRun);
-  webui::begin(console::handleCommand, statejson::build, run::json,
+  webui::begin(console::handleCommand, statejson::build, run::json, statejson::status,
                WEBUI_HTML_GZ, WEBUI_HTML_GZ_LEN);
   upload::begin();   // after webui: needs the network (net.h)
   notify::begin();
+  ota::begin();
   vesc::begin();
 
   if (!settings::calibrated())
@@ -133,6 +140,7 @@ void loop() {
     if (fresh && state::phase() == state::POINT) torque::accumulate(revsrc::markIndexInRev());
     live::service(fresh);
     profiles::service();      // pending profile changes, written at standstill
+    pendulum::service();      // IMU pendulum: swings, raw samples
     rawlog::service(fresh);   // raw data: edges, cell, controller, pressure, setpoints
   });
 
@@ -140,11 +148,13 @@ void loop() {
   TIMED("wheel", wheel::service());
   TIMED("speedctl", speedctl::service());
   TIMED("brake", brake::service());
+  bleeder::service();
   relaytest::service();
   calib::service();
   autozero::service();   // TEST ONLY 2026-11-28 (console Z)
   TIMED("state", state::service());
   TIMED("run", run::service());
+  TIMED("ota", ota::service());
   TIMED("serial", console::pollSerial());
   TIMED("telemetry", console::telemetry());
 #undef TIMED

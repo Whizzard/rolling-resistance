@@ -1,4 +1,7 @@
 #include "speedctl.h"
+#include "calc/start.h"
+#include "calc/accel.h"
+#include "calc/linfit.h"
 #include "config.h"
 #include "settings.h"
 #include "vesc/vesc.h"
@@ -8,6 +11,8 @@
 #include "logger.h"
 #include "calc/loss.h"
 #include "torque.h"
+#include "tune.h"
+#include "wheel.h"
 
 namespace speedctl {
 namespace {
@@ -33,6 +38,11 @@ Hold& holdSlot(float kmh) {
 }
 bool     g_run    = false;
 bool     g_fresh  = true;   // preset from the actual speed on the next pass
+calc::LimCtl  g_aLim;       // acceleration limit, km/h/s (calc/accel.h)
+calc::Planner g_plan;       // planned reference speed and acceleration
+bool          g_wasStill = false;   // drum stood in the last round (breakaway)
+bool          g_brokeLoose = false; // broken loose: the breakaway duty is being taken back
+float         g_markOfs = 0.0f;     // drum marks minus controller speed at steady speed, km/h
 uint32_t g_lastMs = 0;
 const char* g_refusal = "";
 bool     g_learn  = false;  // direction is being learned right now
@@ -50,6 +60,8 @@ float    g_brkDuty = 0.0f;  // result: duty cycle at breakaway
 float    g_brkAmps = 0.0f;
 bool     g_motorOpen = false;   // finding "no motor on the controller", latching
 float    g_out = 0.0f;          // last output sent (I + P + D)
+calc::StillTimer g_still;       // driven, but the drum stands
+uint32_t g_stillMs = 0;
 bool     g_coasting = false;    // descent: released, the drum coasts down to the setpoint
 bool     g_descBrake = false;   // descent: the relays are braking right now (config.h DESCENT IN THE RUN)
 bool     g_descDone  = false;   // already braked for this setpoint: never twice
@@ -121,10 +133,39 @@ void clearMotorOpenIfStopped() {
 // Including the voltage is not polish: on 2026-11-17 the power supply sagged under
 // load from 40.0 to 33.8 V, and a clamp computed for 40 V then left the run-up
 // stuck at 94 km/h.
+// Inertia the drive accelerates, as the cell sees it: drum and rotor, plus the wheel seen from the
+// drum (circumference ratio squared) when its J is known -- measured, else estimated (wheel.h).
+float jEffKgm2() {
+  float jw = settings::wheelJKgm2();
+  if (isnan(jw)) jw = wheel::jWheelKgm2();
+  const float uw = settings::wheelCircM(), ud = settings::drumCircumferenceM();
+  const float r = ud / uw;
+  return CELL_INERTIA_KGM2 + (isnan(jw) || !(uw > 0.0f) ? 0.0f : jw * r * r);
+}
+
 float noLoadRpm() {
   const float v = vesc::values().vIn;
   return MOTOR_NO_LOAD_RPM_PER_V * (v > NOLOAD_VIN_FLOOR_V ? v : NOLOAD_VIN_FLOOR_V);
 }
+
+// Load share of the steady duty at kmh (2026-12-03): the learned hold duties of this context minus
+// their no-load duty, as a straight line over speed, held constant outside the learned range (no
+// extrapolation). Nothing learned yet: 0, the I part finds it as before.
+float loadShare(float kmh) {
+  calc::LinFit f; float lo = INFINITY, hi = -INFINITY;
+  for (const Hold& h : g_hold[g_holdCtx]) {
+    if (isnan(h.kmh) || isnan(h.duty)) continue;
+    f.add(h.kmh, h.duty - rpmFromKmh(h.kmh) / noLoadRpm());
+    lo = fminf(lo, h.kmh); hi = fmaxf(hi, h.kmh);
+  }
+  if (f.n < 1) return 0.0f;
+  const float x = fminf(hi, fmaxf(lo, kmh));
+  const double b = f.n >= 2 ? f.slope(2) : 0.0;
+  const float y = static_cast<float>(f.intercept(isnan(b) ? 0.0 : b) + (isnan(b) ? 0.0 : b) * x);
+  return y > 0.0f ? y : 0.0f;
+}
+// Steady duty the model expects at kmh: no-load plus load share.
+float steadyDuty(float kmh) { return rpmFromKmh(kmh) / noLoadRpm() + loadShare(kmh); }
 
 }  // namespace
 
@@ -188,15 +229,22 @@ bool setTargetKmh(float kmh) {
   g_descDone = false;
 
   if (kmh <= 0.0f) { coast(); return true; }
-
-  // Relay brake: shorted, nothing drives, and freshly closed contacts bounce.
-  if (brake::active()) { g_refusal = "Relay brake active"; return false; }
-  if (brake::available() && brake::releasedForMs() < RELAY_SETTLE_MS) { g_refusal = "Relays settling"; return false; }
-
   if (kmh > V_MAX_KMH) {
     g_refusal = "Above V_MAX_KMH (docs/07-safety.md §5)";
     return false;
   }
+
+  // The relays brake (STOP, or a STOP during a descent), then a new target (builder 2026-12-03): no waiting for standstill,
+  // it becomes a descent -- the relays let go at the target (at once if it lies above), then the
+  // drive picks up from the turning drum.
+  if (brake::active() && kmhSigned() >= -STANDSTILL_KMH) {   // g_stopping is already cleared above
+    g_descBrake = true; g_descDone = true; g_descFrom = revsrc::kmh();
+    g_target = kmh; g_run = true; g_fresh = true;
+    return true;
+  }
+  // Relay brake: shorted, nothing drives, and freshly closed contacts bounce.
+  if (brake::active()) { g_refusal = "Relay brake active"; return false; }
+  if (brake::available() && brake::releasedForMs() < RELAY_SETTLE_MS) { g_refusal = "Relays settling"; return false; }
 
   // Reversing direction while running is a brake command (docs/07-safety.md §3.3).
   if (kmhSigned() < -STANDSTILL_KMH) {
@@ -295,6 +343,8 @@ void service() {
 
   if (!g_run) { clearMotorOpenIfStopped(); return; }
 
+  if (g_out <= 0.0f) { g_still = calc::StillTimer(); g_stillMs = 0; }   // not driven in the last round: fresh start
+
   // No output without data from the controller -- blindly raising the duty cycle
   // would be exactly the fault the feed-forward is built against.
   if (!vesc::connected()) {
@@ -308,8 +358,16 @@ void service() {
   // per revolution (every 1 s at 10 km/h) -- as the actual value it held back the ramp,
   // and the run-up to 100 km/h took 100 instead of 75 s (2026-11-25). Only after a relay
   // descent, while the controller is not yet in sync again, do the marks count.
-  const float actualKmh = kmhSigned();
   const bool  afterRelay = brake::available() && brake::releasedForMs() < DESCENT_HANDOVER_MS;
+  // Controller speed corrected by the learned difference to the drum marks (config.h SPEEDCTL_MARK_*).
+  {
+    const float vc = kmhSigned(), vm = revsrc::angleReference() ? revsrc::kmh() : NAN, d = revsrc::dvdtKmhS();
+    if (!afterRelay && !isnan(vm) && !isnan(vc) && vc > STANDSTILL_KMH && !isnan(d) && fabsf(d) < SPEEDCTL_HOLD_LEARN_DVDT) {
+      g_markOfs += (vm - vc - g_markOfs) * fminf(1.0f, dt / SPEEDCTL_MARK_TAU_S);
+      g_markOfs = fmaxf(-SPEEDCTL_MARK_OFS_MAX_KMH, fminf(SPEEDCTL_MARK_OFS_MAX_KMH, g_markOfs));
+    }
+  }
+  const float actualKmh = kmhSigned() + g_markOfs;
   const float coastKmh   = afterRelay ? drumKmh() : actualKmh;
 
   // Descent: relays brake ONCE, release ONCE, coast the rest (config.h DESCENT IN THE RUN).
@@ -361,63 +419,110 @@ void service() {
     g_fresh = true;              // pick up again at the setpoint
   }
 
+  // Picking up after the relays let go: not before the controller speed matches the drum marks.
+  // Until 2026-12-03 only the coasting branch waited; since a STOP turns into a descent on a new
+  // target, the drive can pick up right after the relays at or below the target, and on a stale
+  // controller speed (63 instead of 82 km/h, 2026-11-25) it would have regenerated.
+  if (g_fresh && afterRelay && !(fabsf(actualKmh - coastKmh) < DESCENT_SYNC_TOL_KMH)) {
+    vesc::release(); g_out = 0.0f;
+    return;
+  }
   if (g_fresh) {
     // Pick up where the drum is turning. See rule 1 in speedctl.h.
     g_fresh = false;
-    g_ramp  = actualKmh > 0.0f ? actualKmh : 0.0f;
-    g_duty  = rpmFromKmh(g_ramp) / noLoadRpm();
+    // The controller speed of a released, slowly coasting drum reads about 0 (5.6 km/h by the marks,
+    // 0.1 by the controller, 2026-12-03): picked up there, the duty started at 0 and braked the drum
+    // to 1.8 km/h -- a jolt. The marks count too when they show more.
+    const float vMarks = revsrc::angleReference() ? revsrc::kmh() : NAN;
+    const float vPick  = !isnan(vMarks) && vMarks > actualKmh ? vMarks : actualKmh;
+    g_ramp  = vPick > 0.0f ? vPick : 0.0f;
+    g_plan.reset(g_ramp);
+    // Acceleration limit from the model: force target over the inertia; trimmed below (calc/accel.h).
+    const float fTgt = SPEEDCTL_ACCEL_FORCE_N * tune::v(tune::FTGT);
+    const float aModel = (fTgt - CELL_PRELOAD_N) * settings::torqueArmM() / jEffKgm2()
+                         * (settings::drumCircumferenceM() / (2.0f * PI_F)) * MS_TO_KMH;
+    g_aLim.reset(fminf(tune::v(tune::AMAX), fmaxf(0.0f, aModel)));
+    g_duty  = steadyDuty(g_ramp);
     if (g_duty < 0.0f) g_duty = 0.0f;
+    g_brokeLoose = false;
   }
 
-  // Ramp the setpoint, flattening before the target (config.h SPEEDCTL_APPROACH_*)
+  // Planned reference (calc/accel.h): jerk-limited, zero acceleration on the target, below the
+  // acceleration limit. That limit is trimmed along the headroom to the force and current targets
+  // (2026-11-28 builder: "4 A with reserve", "up to the cell's full scale"; 2026-12-03 "80-90 %");
+  // the force is the larger of cell and motor current, so an arm on its stop cannot fool it.
+  const float rampBefore = g_ramp;
   if (g_ramp < g_target) {
-    float k = (g_target - g_ramp) / SPEEDCTL_APPROACH_KMH;
-    if (k > 1.0f) k = 1.0f;
-    if (k < SPEEDCTL_APPROACH_MIN) k = SPEEDCTL_APPROACH_MIN;
-    // Acceleration limited by the power supply and the load cell (2026-11-28, builder: "4 A
-    // with reserve", "up to the cell's full scale"): the accelerating torque J dω/dt lands in
-    // the cell. Above SPEEDCTL_ACCEL_IIN_A or SPEEDCTL_ACCEL_FORCE_N the ramp holds.
-    const float iin = vesc::values().currentIn, fN = torque::newtons() + CELL_PRELOAD_N;   // absolute cell load
+    const float iin = vesc::values().currentIn;
+    const float fN  = calc::accelForceN(torque::newtons() + CELL_PRELOAD_N, vesc::values().currentMotor,
+                                        MOTOR_KT_NM_PER_A, settings::torqueArmM(), CELL_PRELOAD_N);   // absolute
+    const float fTgt = SPEEDCTL_ACCEL_FORCE_N * tune::v(tune::FTGT);
+    const float h = calc::accelHeadroom(fN, fTgt, iin, SPEEDCTL_ACCEL_IIN_A * SPEEDCTL_ACCEL_SOFT_REL);
+    const bool limiting = g_plan.a + tune::v(tune::JERK) * dt >= g_aLim.val;   // the limit binds (also when it is 0)
+    g_aLim.step(isnan(h) ? 0.0f : h, limiting, dt, tune::v(tune::AUP), tune::v(tune::ADOWN), tune::v(tune::AMAX));
+    // Hard guard above the targets: up to the hold force or SPEEDCTL_ACCEL_IIN_A the acceleration fades to zero.
     float lim = 1.0f;
     if (iin > SPEEDCTL_ACCEL_IIN_A * SPEEDCTL_ACCEL_SOFT_REL) lim = fminf(lim, (SPEEDCTL_ACCEL_IIN_A - iin) / (SPEEDCTL_ACCEL_IIN_A * (1.0f - SPEEDCTL_ACCEL_SOFT_REL)));
-    if (!isnan(fN) && fN > SPEEDCTL_ACCEL_FORCE_N * SPEEDCTL_FORCE_SOFT_REL) lim = fminf(lim, (SPEEDCTL_ACCEL_FORCE_N - fN) / (SPEEDCTL_ACCEL_FORCE_N * (1.0f - SPEEDCTL_FORCE_SOFT_REL)));
+    if (!isnan(fN) && fN > fTgt) lim = fminf(lim, (SPEEDCTL_ACCEL_FORCE_N - fN) / (SPEEDCTL_ACCEL_FORCE_N - fTgt));
     if (lim < 0.0f) lim = 0.0f;
-    g_ramp += SPEEDCTL_RAMP_KMH_PER_S * k * lim * dt;
-    if (g_ramp > g_target) g_ramp = g_target;
-    // ... and never more than SPEEDCTL_LEAD_KMH ahead of the drum (config.h).
-    const float lead = (actualKmh > 0.0f ? actualKmh : 0.0f) + SPEEDCTL_LEAD_KMH;
-    if (g_ramp > lead && lead < g_target) g_ramp = lead;
+    g_plan.step(g_target, dt, g_aLim.val * lim, tune::v(tune::JERK));
+    // ... and never more than the lead ahead of the drum (a guard: stalled or heavy drum).
+    const float lead = (actualKmh > 0.0f ? actualKmh : 0.0f) + tune::v(tune::LEAD);
+    if (g_plan.v > lead && lead < g_target) g_plan.v = lead;
+    g_ramp = g_plan.v;
   } else if (g_ramp > g_target) {
-    g_ramp -= SPEEDCTL_RAMP_KMH_PER_S * dt;
+    g_ramp -= tune::v(tune::AMAX) * dt;
     if (g_ramp < g_target) g_ramp = g_target;
+    g_plan.reset(g_ramp);
+  } else {
+    g_plan.a = 0.0f;
   }
+  const float aRef = g_plan.a;   // km/h/s, zero except while the planned curve rises
 
   // Clamp from the no-load characteristic of the setpoint (rule 3)
   float clamp = rpmFromKmh(g_ramp) / noLoadRpm() * SPEEDCTL_CLAMP_FACTOR
                  + SPEEDCTL_CLAMP_OFFSET;
   // Start window: while the drum is still standing, the output may rise up to the
   // breakaway -- otherwise it waits under current until the ramp allows it (config.h).
-  if (actualKmh < STANDSTILL_KMH && g_ramp > STANDSTILL_KMH && clamp < SPEEDCTL_START_DUTY)
-    clamp = SPEEDCTL_START_DUTY;
+  clamp = calc::startClamp(clamp, actualKmh, g_target, STANDSTILL_KMH, SPEEDCTL_START_DUTY);
   if (clamp > VESC_MAX_DUTY) clamp = VESC_MAX_DUTY;
 
-  // Trim as PI-D (config.h), change per round limited asymmetrically (rule 2).
+  // Model (2026-12-03): the no-load duty follows the reference directly into the I part, so the
+  // trim integrates only the load; the accelerating duty R·J·α/(kt·Vin) is added on top and not
+  // integrated -- it is gone the moment the planned acceleration is.
+  // Since 2026-12-03 evening the load share of the learned holds too (loadShare): at 40 km/h the
+  // drum needs more holding current than at 28, and the frozen I part did not know it (+0.4 km/h).
+  // Going down it never takes the I part below the no-load duty of the actual speed: below it
+  // the motor regenerates, and the power supply takes nothing back (docs/07-safety.md §3.2d).
+  const float dFf = steadyDuty(g_ramp) - steadyDuty(rampBefore);
+  const float ffActual = (actualKmh > 0.0f ? rpmFromKmh(actualKmh) : 0.0f) / noLoadRpm();
+  g_duty = dFf >= 0.0f ? g_duty + dFf : fmaxf(g_duty + dFf, fminf(g_duty, ffActual));
+  const float vin = vesc::values().vIn;
+  const float ffAcc = tune::v(tune::FF) * calc::accelDuty(aRef * KMH_TO_MS, jEffKgm2(),
+      settings::drumCircumferenceM() / (2.0f * PI_F), MOTOR_R_OHM, MOTOR_KT_NM_PER_A, vin > NOLOAD_VIN_FLOOR_V ? vin : NOLOAD_VIN_FLOOR_V);
+
+  // Trim as PI-D (config.h, tune.h), change per round limited asymmetrically (rule 2).
   // g_duty is the I part including the preset; P and D are added on top each round
   // and are not integrated.
   const float err  = g_ramp - actualKmh;
   const float dvdtNow = revsrc::dvdtKmhS();
-  // D only on the acceleration BEYOND the ramp: while the ramp rises, accelerating
-  // is intended, and a D against it only increased the lag and with it the
-  // overshoot (2.1 km/h on 2026-11-23).
-  const float wanted = (g_ramp < g_target - RAMP_AT_TARGET_KMH) ? SPEEDCTL_RAMP_KMH_PER_S : 0.0f;
-  const float dTerm = isnan(dvdtNow) ? 0.0f : -SPEEDCTL_KD * (dvdtNow - wanted);
-  const float pTerm = SPEEDCTL_KPP * err;
-  float       step = SPEEDCTL_KI * err * dt;
+  // D only on the acceleration BEYOND the planned one (2.1 km/h overshoot on 2026-11-23 with a D
+  // against all acceleration; +1.0 km/h at 30 on 2026-12-03 with a D against the full ramp slope).
+  const float dTerm = isnan(dvdtNow) ? 0.0f : -tune::v(tune::KD) * (dvdtNow - aRef);
+  // Settling in (2026-12-03): the reference has arrived, the drum is still below it and still
+  // rising (the motor follows the duty with about J·R/kt² = 3 s). The I part waits while the drum
+  // would arrive within SPEEDCTL_SETTLE_S at its present rate: integrating over that creep carried
+  // it 0.005 duty past the steady one, +0.2-0.3 km/h at 15, 40 and 60. Waiting for as long as it
+  // rose at all made the last bit take ages. P stays on -- P alone does not overshoot here.
+  const bool settlingIn = aRef <= 0.0f && g_ramp >= g_target - RAMP_AT_TARGET_KMH && err > 0.0f
+                          && !isnan(dvdtNow) && dvdtNow * tune::v(tune::SETTLE) > err;
+  const float pTerm = tune::v(tune::KPP) * err;
+  float       step = tune::v(tune::KI) * err * dt;
   const float up   = SPEEDCTL_DUTY_UP_PER_S   * dt;
   // Down fast as long as the duty stays above the no-load duty of the ACTUAL speed: there
   // the motor still drives, nothing regenerates (2026-11-28: the slow way down held the
   // accelerating share of the duty and the drum overshot +0.9 km/h at 28.8).
-  const float ffNow = (actualKmh > 0.0f ? rpmFromKmh(actualKmh) : 0.0f) / noLoadRpm();
+  const float ffNow = ffActual;
   const float down = (g_duty > ffNow + SPEEDCTL_DUTY_UP_PER_S * dt ? SPEEDCTL_DUTY_UP_PER_S : SPEEDCTL_DUTY_DOWN_PER_S) * dt;
   if (step >  up)   step =  up;
   if (step < -down) step = -down;
@@ -444,10 +549,26 @@ void service() {
   // upwards, the I part does not integrate -- otherwise there is a surplus on
   // reaching the setpoint that has to be worked off first.
   const bool saturated = (g_duty >= clamp - SPEEDCTL_SAT_EPS_DUTY) && err > 0.0f;
-  if (!saturated) g_duty += step;
+  // No integration while the planned curve accelerates a turning drum (2026-12-03): the measured
+  // speed lags about 0.3 s, at 2 km/h/s a phantom error of 0.8 km/h, which the I part wound up over
+  // the run-up and carried past the target (+1.3 to +2.1 km/h at 30). The model accelerates; the
+  // I part only learns the load, and breaks the drum loose from standstill.
+  const bool accelerating = aRef > 0.0f && actualKmh >= STANDSTILL_KMH;
+  // Broken loose: the I part holds the breakaway duty (stiction), more than rolling needs -- small
+  // targets overshot with it (builder 2026-12-03). Back to the model's steady duty once it turns.
+  // Stepping it down at once dropped the current from 4 to 0.2 A at 4 km/h, a jolt (2026-12-03); it
+  // falls at SPEEDCTL_DUTY_DOWN_PER_S instead.
+  if (g_wasStill && actualKmh >= STANDSTILL_KMH) g_brokeLoose = true;
+  if (g_brokeLoose) {
+    const float excess = g_duty - steadyDuty(g_ramp);
+    if (excess > 0.0f) g_duty -= fminf(excess, SPEEDCTL_DUTY_DOWN_PER_S * dt);
+    else               g_brokeLoose = false;
+  }
+  g_wasStill = actualKmh < STANDSTILL_KMH;
+  if (!saturated && !accelerating && !settlingIn) g_duty += step;
   if (g_duty > clamp) g_duty = clamp;
   if (g_duty < 0.0f)   g_duty = 0.0f;
-  float out = g_duty + pTerm + dTerm;
+  float out = g_duty + ffAcc + pTerm + dTerm;
   if (out > clamp) out = clamp;
   if (out < 0.0f)   out = 0.0f;
 
@@ -478,6 +599,11 @@ void service() {
   } else {
     g_openSince = 0;
   }
+
+  // Standing although driven: state.cpp makes a FAULT of it (stalledUnderDuty); without a
+  // sequence running nobody does, so the drive lets go by itself a little later.
+  g_stillMs = g_still.step(now, out > 0.0f && g_target > STANDSTILL_KMH, revsrc::kmh(), STANDSTILL_KMH);
+  if (g_stillMs > START_TIMEOUT_MS + 2 * FAULT_SETTLE_MS) { dropout("Abort: drum not turning"); return; }
 
   g_out = out;
   vesc::setDuty(out * settings::directionSign());
@@ -511,11 +637,13 @@ void stop() {
   applyBrake(fabsf(kmhSigned()));
 }
 
-// "Drives and does not turn": output above STALL_DUTY_MIN, ramp running, drum standing.
+// "Drives and does not turn": output above STALL_DUTY_MIN, ramp running, drum standing; or
+// driven for START_TIMEOUT_MS without turning (2026-12-02: it hung for minutes without a FAULT).
 // ONE finding for FAULT, status line and state output (until 2026-11-25 written out
 // three times, each with its own standstill number).
 bool stalledUnderDuty() {
-  return g_run && g_ramp > STANDSTILL_KMH && g_out > STALL_DUTY_MIN && revsrc::kmh() < STANDSTILL_KMH;
+  return g_run && revsrc::kmh() < STANDSTILL_KMH &&
+         ((g_ramp > STANDSTILL_KMH && g_out > STALL_DUTY_MIN) || (g_out > 0.0f && g_stillMs > START_TIMEOUT_MS));
 }
 
 void coast() {

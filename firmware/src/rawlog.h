@@ -41,6 +41,8 @@ uint32_t bytesWritten();
 uint32_t bytesPending();             // still in the ring
 uint32_t bytesDropped();             // dropped since start
 
+// One sample of the pendulum IMU (pendulum.cpp, main loop): received at us, taken at imuUs.
+void imu(uint32_t us, uint32_t imuUs, const int16_t g[3], const int16_t a[3]);
 void text(const char* s);            // message as a note line (main loop)
 
 }  // namespace rawlog

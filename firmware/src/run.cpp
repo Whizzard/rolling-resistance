@@ -34,6 +34,8 @@
 #include "tirepressure.h"
 #include "live.h"
 #include "calc/armcheck.h"
+#include "calc/bleed.h"
+#include "bleeder.h"
 
 namespace run {
 namespace {
@@ -44,7 +46,7 @@ namespace {
 // The number stays so the step numbers in UI and protocols do not shift.
 enum Step : uint8_t { S_OFF = 0, S_META = 1, S_VISUAL, S_CHECKS, S_TARE, S_CTRL, S_BASE,
                       S_WHEEL, S_READY, S_WARMUP, S_PLATEAUS, S_ANCHOR, S_STOP, S_POST,
-                      S_REPORT, S_PRESSURE, S_ABORT = 99 };   // S_PRESSURE: pressure series (2026-11-30)
+                      S_REPORT, S_PRESSURE, S_BLEED, S_ABORT = 99 };   // S_PRESSURE: pressure series (2026-11-30), S_BLEED: automatic (2026-12-03)
 Step     g_step = S_OFF;
 uint8_t  g_sub = 0;
 uint32_t g_subMs = 0;          // since when in the sub-step
@@ -95,6 +97,7 @@ struct Record {
   float    turnDeg = NAN;                 // turned so far, degrees (NAN without controller)
   uint32_t turnStandstillMs = 0;               // since when still after the quarter turn
   bool     turnReady = false;                  // quarter turn done and still long enough: button shown
+  float    stRatio = NAN, stPeakPct = NAN;   // end-stop test, all spin-ups of this pressure: lowest cell/motor block, highest cell load
   float    stopPeakPct = NAN;             // end-stop check: peak in % of the cell's full scale
   bool     stopSkipped = false;
   float    stopZeroN = NAN;               // zero point after the end-stop press, N on F_roll (overload bias)
@@ -139,7 +142,12 @@ struct Record {
   bool     series = false;                // ticked in step 1
   uint8_t  seriesK = 0;                   // index of this pressure in the series
   char     seriesId[RUN_ID_LEN] = "";     // id of the series' first run
-  float    zeroMidN = NAN;                // zero check of the current pressure change
+  // Automatic series (2026-12-03, calc/bleed.h): with an end pressure the servo lets the air out
+  // while the wheel turns; without one each pressure is set by hand with the drum stopped.
+  float    endBar = NAN, stepBar = BLEED_STEP_BAR, winBar = BLEED_WIN_BAR;   // step 1
+  float    nomBar = NAN;                  // nominal pressure of this stage: start pressure, then the targets
+  bool     byServo = false;               // this stage was set by the servo
+  char     bleedWhy[64] = "";             // why the automatic gave up; the rest of the series is by hand
 };
 // Finished pressures of the series, waiting for the idle loss after the last one (PSRAM).
 struct SeriesStore { Record r[RUN_SERIES_MAX]; uint8_t n = 0; };
@@ -435,6 +443,9 @@ void finishRun() {
       g_r = g_ser.r[i];
       memcpy(g_r.post, last.post, sizeof(g_r.post)); g_r.postN = last.postN;
       g_r.meta.tempEndC = last.meta.tempEndC;
+      // Left by servo: the wheel was not lifted, its zero check is the one after the series.
+      if (isnan(g_r.zeroEndN)) { g_r.zeroEndN = last.zeroEndN;
+        if (!isnan(g_r.zeroEndN) && fabsf(g_r.zeroEndN) > RUN_ZERO_LIMIT_N) warn("W14", "Zero point shifted by %.3f N on F_roll over the rest of the series", g_r.zeroEndN); }
       postDriftCheck();
       writeAndQueue();
     }
@@ -444,13 +455,10 @@ void finishRun() {
   go(S_REPORT);
   pushDone();
 }
-// Next pressure of a series: this one is done (with the zero check of the change); the next one
+// Next pressure of a series: this one is done (the zero is checked once, after the series); the next one
 // shares tare, idle loss and wheel model and gets its own id, warm-up and measurement.
 void nextPressure() {
   if (g_ser.n >= RUN_SERIES_MAX) { logger::fail("Series full: end it"); return; }
-  if (!isnan(g_r.zeroMidN) && fabsf(g_r.zeroMidN) > RUN_ZERO_LIMIT_N)
-    warn("W14", "Zero point shifted by %.3f N on F_roll after this pressure", g_r.zeroMidN);
-  g_r.zeroEndN = g_r.zeroMidN;
   g_r.meta.tempEndC = tirepressure::tempC();
   g_r.endMs = millis(); g_r.readsEnd = torque::readsTotal();
   g_ser.r[g_ser.n++] = g_r;
@@ -458,20 +466,21 @@ void nextPressure() {
   g_r.seriesK++;
   g_r.measN = g_r.anchorPreN = g_r.anchorN = g_r.midN = g_r.warmN = 0;
   g_r.warmSettledMin = 0; g_r.warmCut = false; g_r.barWarm = g_r.tTireWarm = NAN;
-  g_r.zeroEndN = g_r.zeroMidN = NAN; g_r.meta.tempEndC = NAN;
+  g_r.zeroEndN = g_r.stRatio = g_r.stPeakPct = NAN; g_r.meta.tempEndC = NAN;
   g_r.armBad = g_r.armPtWarned = false;
+  g_r.byServo = g_step == S_BLEED;
   // Warnings of the measurement are this pressure's own; those of the preparation stay (W02, W20, W24, W26 ...).
   { uint8_t k = 0;
     for (uint8_t i = 0; i < g_r.warnN; i++)
       if (strncmp(g_r.warn[i], "W03", 3) && strncmp(g_r.warn[i], "W04", 3) && strncmp(g_r.warn[i], "W11", 3) &&
-          strncmp(g_r.warn[i], "W14", 3) && strncmp(g_r.warn[i], "W25", 3) && strncmp(g_r.warn[i], "W23", 3)) {
+          strncmp(g_r.warn[i], "W14", 3) && strncmp(g_r.warn[i], "W28", 3) && strncmp(g_r.warn[i], "W25", 3) && strncmp(g_r.warn[i], "W23", 3)) {
         if (k != i) memcpy(g_r.warn[k], g_r.warn[i], sizeof(g_r.warn[0]));
         k++; }
     g_r.warnN = k; }
   g_r.startMs = millis(); g_r.readsStart = torque::readsTotal();
   g_r.meta.epoch = wallclock::now(); g_r.meta.epochMs = millis();
   g_r.meta.tempC = tirepressure::tempC();
-  g_r.meta.bar = (tirepressure::source() == tirepressure::SRC_BLE && tirepressure::fresh()) ? tirepressure::bar() : NAN;
+  g_r.meta.bar = tirepressure::liveBar();
   if (g_r.meta.epoch) calc::runId(g_r.id, sizeof(g_r.id), g_r.meta.tire, g_r.meta.etrto, g_r.meta.epoch);
   else snprintf(g_r.id + strnlen(g_r.id, sizeof(g_r.id) - 4), 4, "-p%u", static_cast<unsigned>(g_r.seriesK + 1));
   rawNote("event series_next k=%u id=%s bar=%.2f", static_cast<unsigned>(g_r.seriesK), g_r.id, g_r.meta.bar);
@@ -479,7 +488,86 @@ void nextPressure() {
   // The pressure was lowered on purpose: the tire watch takes this pressure and circumference as
   // its new reference (2026-11-30: the first series stopped at once with "tire pressure drop").
   state::tireWatchNewRun();
+  go(S_WARMUP);   // first: a refused start must repeat the warm-up, not change the pressure again (2026-12-03)
   startWarmup();
+}
+
+// ---- Automatic pressure change (S_BLEED, 2026-12-03). Sub-steps: 0 slowing to BLEED_KMH,
+// 1 waiting for the AirSpy (first reading, then after every dose), 2 waiting for the next wheel
+// pulse, 3 valve pushed for the dose.
+calc::Bleed g_bl;
+uint32_t    g_blRev = 0;   // wheel revolution at the start of sub 2 and 3
+constexpr calc::BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
+                                      BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR};
+// Window at most half the floor: "too much" must be told from the floor.
+constexpr calc::BleedLim BLEED_LIM = {BLEED_MIN_END_BAR, BLEED_MIN_DROP_BAR, TIRE_DROP_BAR / 2.0f, RUN_SERIES_MAX};
+bool bleedAuto() { return g_r.series && !isnan(g_r.endBar) && !g_r.bleedWhy[0]; }
+// Nominal next pressure, by servo or by hand; NAN = none (end reached, or too low).
+float seriesNext() {
+  if (!isnan(g_r.endBar)) return calc::bleedMore(g_r.nomBar, g_r.endBar, g_r.winBar) ? calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar) : NAN;
+  const float n = g_r.nomBar - g_r.stepBar;
+  return g_r.stepBar > 0.0f && n >= BLEED_MIN_END_BAR ? n : NAN;
+}
+// Set by hand, wheel down: straight on with the warm-up (builder 2026-12-03). In the window the
+// target stays the nominal pressure, else the one read.
+void pressureSet() {
+  const float t = seriesNext(), bar = tirepressure::liveBar();
+  const float nom = isnan(bar) || fabsf(bar - t) <= g_r.winBar ? t : bar;
+  nextPressure();
+  if (g_step == S_WARMUP) g_r.nomBar = nom;
+}
+bool bleedPending() { return bleedAuto() && calc::bleedMore(g_r.nomBar, g_r.endBar, g_r.winBar); }
+// Longest time for n wheel turns: the largest wheel at BLEED_KMH, one turn spare.
+uint32_t bleedMaxMs(uint16_t n) { return static_cast<uint32_t>((n + 1) * WHEEL_CIRC_MAX_M / (BLEED_KMH * KMH_TO_MS) * 1000.0f); }
+// The tire watch is off in this step (go()); the floor of calc/bleed.h stands in for it, and
+// nextPressure() gives it the new pressure as its reference. Also the Repeat: the target stays.
+void startBleed() {
+  go(S_BLEED);
+  if (!state::startHold(BLEED_KMH)) stepStop(logger::lastNote());
+}
+// Give up: drum stops, the finished pressures stay, the page "Next pressure" takes over by hand.
+void bleedGiveUp(const char* why) {
+  bleeder::zero();
+  snprintf(g_r.bleedWhy, sizeof(g_r.bleedWhy), "%s", why);
+  const float bar = tirepressure::liveBar();
+  warn("W28", "Automatic pressure change given up: %s (%.2f bar, target %.2f)", why, bar, calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar));
+  rawNote("event bleed_giveup why=%s", why);
+  evlog::add("event bleed_giveup bar=%.2f why=%s", bar, why);
+  notify::send(notify::URGENT, "warning", "Pressure change given up", "%s. Set the next pressure by hand or end the series.", why);
+  go(S_STOP); g_r.stopMs = millis();
+  state::stopRun();
+  logger::fail(g_r.bleedWhy);
+}
+void serviceBleed() {
+  if (state::phase() != state::HOLD) { stepStop("STOP pressed"); return; }
+  const uint32_t now = millis(), rev = wheel::revCount();
+  const float bar = tirepressure::liveBar();
+  if (g_sub >= 2 && calc::bleedFloor(g_bl, BLEED_CFG, bar)) { bleedGiveUp(calc::bleedWhy(calc::BLEED_TOO_MUCH)); return; }
+  switch (g_sub) {
+    case 0:
+      if (fabsf(revsrc::kmh() - BLEED_KMH) < SPEED_TOLERANCE_KMH) {
+        calc::bleedArm(g_bl, calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar), g_r.winBar, now);
+        sub(1);
+      } else if (inSubMs() >= SETTLE_GIVEUP_MS) bleedGiveUp("speed not reached");
+      break;
+    case 1: {
+      const calc::BleedOut o = calc::bleedStep(g_bl, BLEED_CFG, now, bar);
+      if (o == calc::BLEED_WAIT) break;
+      rawNote("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", g_bl.tries, g_bl.turns, bar, g_bl.target, static_cast<unsigned>(o));
+      evlog::add("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", g_bl.tries, g_bl.turns, bar, g_bl.target, static_cast<unsigned>(o));
+      if (o == calc::BLEED_PRESS) { g_blRev = rev; sub(2); }
+      else if (o == calc::BLEED_DONE) { const float t = g_bl.target; nextPressure(); g_r.nomBar = t; }
+      else bleedGiveUp(calc::bleedWhy(o));
+      break; }
+    case 2:   // start on a wheel pulse
+      if (rev != g_blRev) { g_blRev = rev; bleeder::press(bleedMaxMs(g_bl.turns)); sub(3); }
+      else if (inSubMs() >= bleedMaxMs(1)) bleedGiveUp("no wheel pulse");
+      break;
+    case 3:   // and end on one
+      if (rev - g_blRev >= g_bl.turns) { bleeder::zero(); calc::bleedReleased(g_bl, now); sub(1); }
+      else if (!bleeder::pressed()) bleedGiveUp("no wheel pulse");   // ended by its own time limit
+      break;
+  }
 }
 
 // Sequence over all plateaus, idle loss (one point per plateau).
@@ -545,6 +633,7 @@ void seqDone(bool completed) {
       if (have && fabsf(d) / rDrum() > RUN_ANCHOR_WARN_N)
         warn("W04", refOnly() ? "Anchor drift %.3f N on F_roll between first and last third of the reference block"
                               : "Anchor drift %.3f N on F_roll between reference point before and after the plateaus", fabsf(d) / rDrum());
+      if (bleedPending()) { startBleed(); break; }   // the drum keeps turning (2026-12-03)
       go(S_STOP);
       g_r.stopMs = millis();
       state::stopRun();
@@ -642,7 +731,7 @@ void writeBuild(Print& o) {
   o.print("Stand revision: "); o.println(settings::standRev()[0] ? settings::standRev() : "not entered (Setup)");
   o.println();
   o.println("| Item | Value |"); o.println("|---|---|");
-  o.print("| Firmware | commit " FW_COMMIT ", built " __DATE__ " " __TIME__ " |\n");
+  o.print("| Firmware | commit " FW_COMMIT ", built " FW_BUILD " |\n");
   o.print("| Drum | circumference "); o.print(u, 4); o.print(" m, Ø "); o.print(u / PI * 1000.0f, 1); o.print(" mm, J "); o.print(CELL_INERTIA_KGM2, 3); o.print(" kg·m² (measured from the ramps; calculated "); o.print(DRUM_INERTIA_KGM2, 3); o.println(") |");
   o.print("| Drum marks | "); o.print(MARKS_PER_REV); o.print(" per revolution, "); o.print(speed::pulsesPerRev()); o.print(" seen, revolution from ");
   o.print(speed::revSource() == speed::REV_INDEX_HALL ? "index Hall" : speed::revSource() == speed::REV_PATTERN ? "intermediate magnet" : "counting only (no index)");
@@ -694,7 +783,7 @@ void writeMd(Print& o) {
   o.print(" °C · after warm-up: "); pf(o, g_r.tTireWarm, 1); o.print(" °C · start ");
   fmtTime(g_r.meta.epoch, t, sizeof(t), true); o.print(t); o.print(" · end ");
   fmtTime(epochNow(), t, sizeof(t), true); o.print(t);
-  o.print(" · duration "); o.print((g_r.endMs - g_r.startMs) / 60000); o.print(" min · firmware " __DATE__ " " __TIME__);
+  o.print(" · duration "); o.print((g_r.endMs - g_r.startMs) / 60000); o.print(" min · firmware " FW_BUILD);
   o.print(" · controller FW "); o.print(vesc::fwMajor()); o.print("."); o.print(vesc::fwMinor());
   o.print(" · speed source "); o.println(revsrc::sourceName());
   o.print("Tire state: "); o.print(g_r.meta.tireNew == 1 ? "new" : g_r.meta.tireNew == 0 ? "already ridden" : "not stated");
@@ -703,7 +792,12 @@ void writeMd(Print& o) {
   if (g_r.series) {
     o.print("Pressure series "); o.print(g_r.seriesId); o.print(": pressure "); o.print(g_r.seriesK + 1);
     o.println(" (high to low). Zeroing, idle loss before, wheel model and the idle loss after the last pressure are shared;"
-              " warm-up, measurement and zero check are this pressure's own. \"Pressure cold\" is the pressure set before this warm-up.  "); }
+              " warm-up, measurement and zero check are this pressure's own. \"Pressure cold\" is the pressure set before this warm-up.  ");
+    if (!isnan(g_r.endBar)) {
+      o.print("Automatic series to "); o.print(g_r.endBar, 2); o.print(" bar, step "); o.print(g_r.stepBar, 2); o.print(" bar, window ±"); o.print(g_r.winBar, 2);
+      o.print(" bar. This pressure: "); o.print(g_r.byServo ? "let out by the valve servo at " : "set by hand");
+      if (g_r.byServo) { o.print(BLEED_KMH, 1); o.print(" km/h, nominal "); pf(o, g_r.nomBar, 2); o.print(" bar, wheel not lifted"); }
+      o.println(". Where the wheel was not lifted before the next pressure, the zero check is the one after the series.  "); } }
   o.print("Raw data: "); o.println(g_r.rawFile[0] ? g_r.rawFile : "none (no SD card ready)");
   o.print("Online: " REPORT_URL_BASE); o.print(g_r.id); o.println("  ");
   if (g_r.abortWhy[0]) { o.println(); o.print("**ABORTED: "); o.print(g_r.abortWhy); o.println("**"); }
@@ -718,6 +812,10 @@ void writeMd(Print& o) {
   }
   o.print("| Zeroing, wheel lifted | ok | tare "); if (g_r.tareTaken) o.print(g_r.tareRaw); else o.print("—");
   o.print(" counts · peak-to-peak "); o.print(g_r.tarePp); o.print(" counts ("); pf(o, countsToFrollN(g_r.tarePp), 4); o.print(" N) · noise σ = "); pf(o, countsToFrollN(g_r.tareSigma), 4); o.print(" N on F_roll ("); pf(o, g_r.tareSigma, 0); o.println(" counts) |");
+  { const float q = g_r.stRatio;
+    o.print("| End-stop test, spin-ups | "); o.print(isnan(q) ? "not judged" : q < STOPTEST_RATIO_MIN ? "LOW" : "ok"); o.print(" | ");
+    if (!isnan(q)) { o.print("cell/motor at least "); pf(o, q, 2); o.print(" (limit "); o.print(STOPTEST_RATIO_MIN, 2); o.print("), cell up to "); o.print(g_r.stPeakPct, 0); o.print(" % FS"); }
+    o.println(" |"); }
   o.print("| Zero point after the run | "); o.print(isnan(g_r.zeroEndN) ? "not checked" : (fabsf(g_r.zeroEndN) <= RUN_ZERO_LIMIT_N ? "ok" : "DRIFT (W14)"));
   o.print(" | "); if (!isnan(g_r.zeroEndN)) { pf(o, g_r.zeroEndN, 3); o.print(" N on F_roll"); } o.println(" |");
   o.println();
@@ -993,6 +1091,7 @@ void abortRun(const char* why) {
   if (g_ser.n) warn("W27", "Pressure series cancelled: %u finished pressures without post-run, not written", static_cast<unsigned>(g_ser.n));
   g_ser.n = 0;
   warn("W06", "Run aborted in step %u: %s", static_cast<unsigned>(g_step), g_r.abortWhy);
+  bleeder::zero();
   go(S_ABORT);   // first, so that the sequence callback (seqDone) does not land here again
   if (state::phase() != state::IDLE && state::phase() != state::FAULT) state::stopRun();
   state::wizardAck();
@@ -1009,6 +1108,7 @@ void abortRun(const char* why) {
 void stepStop(const char* why) {
   if (g_r.stopped || g_step == S_OFF || g_step == S_ABORT || g_step == S_REPORT) return;
   g_r.stopped = true;
+  bleeder::zero();
   snprintf(g_r.stopWhy, sizeof(g_r.stopWhy), "%s", why && *why ? why : "STOP pressed");
   warn("W23", "Step %u stopped: %s", static_cast<unsigned>(g_step), g_r.stopWhy);
   rawNote("event step_stopped step=%u sub=%u why=%s", static_cast<unsigned>(g_step), static_cast<unsigned>(g_sub), g_r.stopWhy);
@@ -1121,7 +1221,7 @@ void startRun() {
     strncpy(g_r.meta.tube, rm.tube, sizeof(g_r.meta.tube) - 1);
     g_r.meta.tempC = rm.tempC; g_r.meta.posMm = rm.posMm;
     if (!isnan(rm.loadKg) && rm.loadKg > 0) { g_r.meta.loadKg = rm.loadKg; g_r.loadN = rm.loadKg * GRAVITY_MS2; }
-    g_r.meta.bar = (tirepressure::source() == tirepressure::SRC_BLE && tirepressure::fresh()) ? tirepressure::bar() : rm.bar; }
+    g_r.meta.bar = tirepressure::fresh() ? tirepressure::liveBar() : rm.bar; }
   g_r.a0Old = settings::baselineA0(); g_r.b0Old = settings::baselineB0();
   g_r.anchorKmh = WARMUP_KMH;
   buildSeq();
@@ -1171,6 +1271,10 @@ void setMeta(char key, const char* val) {
       if (!isnan(n) && isnan(m.loadMeasKg)) { m.loadKg = m.loadCalcKg; g_r.loadN = n; state::setLoadN(n); }
       break; }
     case 'z': if (g_step == S_META) g_r.series = val[0] == '1'; break;   // pressure series (2026-11-30)
+    // Automatic series: f end pressure (empty = by hand), g step, j window +-, all bar (2026-12-03).
+    case 'f': if (g_step == S_META) g_r.endBar = f > 0 ? f : NAN; break;
+    case 'g': if (g_step == S_META) g_r.stepBar = f; break;
+    case 'j': if (g_step == S_META) g_r.winBar = f; break;
     case 'v': if (g_step == S_META) selectPlateaus(static_cast<uint32_t>(strtoul(val, nullptr, 10))); break;   // speeds
     // Browser time: only the time base. The id is fixed when step 1 is committed (tire +
     // time, calc/runid.h); overwriting it here later split run and raw log into two
@@ -1278,7 +1382,7 @@ bool needsStill() {
     case S_BASE:  return g_sub == 1;                                       // starts the wizard from rest
     case S_READY: return true;                                             // starts the warm-up from rest
     case S_POST:  return g_sub == 0;                                       // post-run zero at rest
-    case S_PRESSURE: return g_sub == 0 || g_sub == 3;                      // zero at rest; warm-up starts from rest
+    case S_PRESSURE: return true;                                          // starts the warm-up from rest
     default: return false;                                                 // the rest may be pressed while the drum turns
   }
 }
@@ -1296,13 +1400,18 @@ void onOk() {
       // Temperature from the AirSpy (sits in the room at the valve); there has been no
       // separate room temperature since 2026-11-25.
       g_r.meta.tempC = tirepressure::tempC();
-      if (tirepressure::source() == tirepressure::SRC_BLE && tirepressure::fresh()) g_r.meta.bar = tirepressure::bar();
+      if (tirepressure::fresh()) g_r.meta.bar = tirepressure::liveBar();
       // Wheel profile (2026-11-26): chosen in step 1, everything about the wheel was
       // entered beforehand in Setup. Only a complete profile goes on.
       if (profiles::missing(g_r.profile).length()) break;
       // Entries the run cannot do without (moved here from the system check, 2026-11-29).
       if (isnan(g_r.loadN) || g_r.loadN <= 0.0f) { logger::fail("Wheel load missing"); break; }
       if (isnan(g_r.meta.bar)) { logger::fail("Tire pressure missing"); break; }
+      if (g_r.series && !isnan(g_r.endBar)) {
+        if (!bleeder::positionsKnown()) { logger::fail("Valve servo not set up: leave the end pressure empty"); break; }
+        if (const char* e = calc::bleedPlanError(g_r.meta.bar, g_r.endBar, g_r.stepBar, g_r.winBar, BLEED_LIM)) { logger::fail(e); break; }
+      }
+      g_r.nomBar = g_r.meta.bar;
       { profiles::Profile p;
         profiles::get(g_r.profile, p);
         if (p.hasModel()) { g_r.a1Old = p.a1; g_r.b1Old = p.b1; g_r.woOld = profileOrigin(p); g_r.prevSame = true; }
@@ -1360,9 +1469,7 @@ void onOk() {
       if (g_sub == 0) { torque::sampleBegin(); sub(1); }              // wheel lifted -> check zero point
       break;
     case S_PRESSURE:
-      if (g_sub == 0) { torque::sampleBegin(); sub(1); }              // wheel lifted, pressure set -> zero check
-      else if (g_sub == 2) sub(3);                                     // zero seen -> lower the wheel
-      else if (g_sub == 3) nextPressure();                             // wheel down -> warm-up
+      pressureSet();
       break;
     case S_REPORT: case S_ABORT: go(S_OFF); break;
     default: break;
@@ -1410,6 +1517,7 @@ void onAlt() {
       g_r.warmCut = true;
       sub(1);   // -> plateaus
       break;
+    case S_BLEED: bleedGiveUp("stopped by the operator"); break;
     case S_POST: if (g_sub == 0) { warn("W05", "Post-run skipped: idle-loss drift and zero point unchecked"); finishRun(); } break;
     case S_PRESSURE: if (g_sub == 0) { evlog::add("event series_end n=%u", static_cast<unsigned>(g_ser.n + 1)); go(S_POST); } break;   // end the series: post-run for all
     default: break;
@@ -1472,6 +1580,7 @@ void repeatStep() {
     case S_STOP:     go(S_STOP); break;
     case S_POST:     go(S_POST, 0); break;
     case S_PRESSURE: go(S_PRESSURE, 0); break;
+    case S_BLEED:    startBleed(); break;
     default:         go(g_step, g_sub); break;
   }
 }
@@ -1493,10 +1602,18 @@ void begin(LiveFn live) {
 }
 
 void service() {
+  static uint32_t spinSeq = 0;   // followed outside a run too: a manual spin-up is not the run's
+  const bool spinNew = live::spin().seq != spinSeq;
+  spinSeq = live::spin().seq;
   if (g_step == S_OFF || g_step == S_ABORT || g_step == S_REPORT) return;
   // A fault of the state machine aborts, whatever the step.
   // While stopped nothing runs: the step waits for Repeat, Back or Cancel.
   if (g_r.stopped) return;
+  if (spinNew) {   // end-stop test: into the record of this pressure
+    const live::Spin& q = live::spin();
+    if (!isnan(q.ratio) && !(g_r.stRatio <= q.ratio)) g_r.stRatio = q.ratio;
+    if (!isnan(q.peakPct) && !(g_r.stPeakPct >= q.peakPct)) g_r.stPeakPct = q.peakPct;
+  }
   // A fault of the state machine ends the current step (since 2026-11-29 not the whole run).
   // Not in step 1 and the system check: nothing of the run drives there, the error line shows
   // the fault and the check turns red (review 2026-11-29).
@@ -1639,19 +1756,12 @@ void service() {
       }
       break;
     case S_STOP:
-      if (state::phase() == state::IDLE && g_r.series) { go(S_PRESSURE); g_r.zeroMidN = NAN;
-        notify::send(notify::HIGH_PRIO, "arrow_up", "Lift wheel", "Pressure %u done. Lift, set the next pressure, or end the series.", static_cast<unsigned>(g_r.seriesK + 1)); }
-      else if (state::phase() == state::IDLE) { go(S_POST);
+      if (state::phase() == state::IDLE && g_r.series && !bleedAuto()) { go(S_PRESSURE);
+        notify::send(notify::HIGH_PRIO, "arrow_down", "Next pressure", "Pressure %u done. Set the next pressure or end the series.", static_cast<unsigned>(g_r.seriesK + 1)); }
+      else if (state::phase() == state::IDLE) { go(S_POST);   // also an automatic series at its end pressure
         notify::send(notify::HIGH_PRIO, "arrow_up", "Lift wheel", "Plateaus done. Lift for the post-run."); }
       break;
-    case S_PRESSURE:
-      if (g_sub == 1 && inSubMs() >= RUN_ZERO_AVG_MS) {
-        torque::sampleStop();
-        g_r.zeroMidN = zeroDeviationN();
-        rawNote("zero_series k=%u f_roll_n=%.4f", static_cast<unsigned>(g_r.seriesK), g_r.zeroMidN);
-        sub(2);
-      }
-      break;
+    case S_BLEED: serviceBleed(); break;
     case S_POST:
       if (g_sub == 1 && inSubMs() >= RUN_ZERO_AVG_MS) {
         torque::sampleStop();
@@ -1717,13 +1827,16 @@ float etaS() {
   const float vNow = speedctl::kmh();
   const bool inSeq = state::seqLength() > 0 && (state::phase() == state::SPINUP || state::phase() == state::SETTLE || state::phase() == state::POINT);
   const float elPl = since(state::plateauChangeMs());
-  enum { ST_TARE, ST_BASE, ST_WARM, ST_MEAS, ST_ANCHOR, ST_STOP, ST_POST, ST_N };
+  enum { ST_TARE, ST_BASE, ST_WARM, ST_MEAS, ST_ANCHOR, ST_BLEED, ST_STOP, ST_POST, ST_N };
   float full[ST_N];
   full[ST_TARE]   = RUN_TARE_SETTLE_MS / 1000.0f + static_cast<float>(TARE_SAMPLES) / HX711_RATE_SPS;
   full[ST_BASE]   = g_r.baseTaken ? 0.0f : m.s[calc::TK_WIZUP] + calc::seqRemainS(m, WIZ_KMH, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
   full[ST_WARM]   = m.s[calc::TK_WARMUP];
   full[ST_MEAS]   = calc::seqRemainS(m, g_r.anchorKmh, g_r.seq, g_r.seqN, ppM, true, 0, NAN);
   full[ST_ANCHOR] = refOnly() ? 0.0f : calc::transS(m, lastSeq, g_r.anchorKmh, true) + ppM * calc::pointS(m, g_r.anchorKmh);
+  // Pressures still to come in an automatic series: change, settle, measure.
+  full[ST_BLEED]  = !bleedPending() ? 0.0f : (calc::bleedStages(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar) - 1)
+                    * (BLEED_EST_S + WARMUP_SERIES_MIN_MS / 1000.0f + full[ST_MEAS] + full[ST_ANCHOR]);
   full[ST_STOP]   = calc::stopS(m, g_r.anchorKmh);
   full[ST_POST]   = RUN_ZERO_AVG_MS / 1000.0f + calc::seqRemainS(m, 0.0f, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
   int st; float cur;
@@ -1746,6 +1859,7 @@ float etaS() {
     case S_PLATEAUS: st = ST_MEAS;
       cur = (g_r.stopped || !inSeq) ? full[ST_MEAS] : calc::seqRemainS(m, g_r.anchorKmh, g_r.seq, g_r.seqN, ppM, true, state::plateauIndex(), elPl); break;
     case S_ANCHOR: st = ST_ANCHOR; cur = (g_r.stopped || !inSeq) ? full[ST_ANCHOR] : left(full[ST_ANCHOR], elPl); break;
+    case S_BLEED: st = ST_BLEED; cur = full[ST_BLEED]; break;
     case S_STOP: st = ST_STOP; cur = calc::stopS(m, vNow); break;
     case S_POST: st = ST_POST;
       if (g_r.stopped || g_sub == 0) cur = full[ST_POST];
@@ -1770,7 +1884,59 @@ void jpoint(char* buf, size_t len, size_t& p, const Point& x, bool withCrr) {
   if (withCrr) { J(","); JN(crrKor(x.v, x.m) * g_r.loadN * x.v / 3.6f, 1); J(","); JN(x.bar, 2); J(","); JN(x.tTire, 1); J(","); JN(x.tfet, 0); J(","); JN(x.tmot, 0); }
   J("]");
 }
+// Progress where something is measured: fraction 0..1 (NAN = none) and one line of text with it.
+constexpr size_t PROG_TXT = 120;
+float progress(char* ptxt, size_t n) {
+  float prog = NAN;
+  ptxt[0] = '\0';
+  const bool seqStep = (g_step == S_BASE && g_sub == 2) || g_step == S_PLATEAUS || g_step == S_ANCHOR || (g_step == S_POST && g_sub == 2);
+  if (g_step == S_TARE && g_sub == 1) {
+    // The tare ends after TARE_SAMPLES values OR after TARE_TIMEOUT_MS; the bar follows
+    // whichever comes first, otherwise it jumps from 25 % to done with a slow cell.
+    const float byCount = static_cast<float>(torque::tareCount()) / TARE_SAMPLES, byTime = static_cast<float>(inSubMs()) / TARE_TIMEOUT_MS;
+    prog = byCount > byTime ? byCount : byTime;
+    snprintf(ptxt, n, "Zeroing: %u of %u values", torque::tareCount(), static_cast<unsigned>(TARE_SAMPLES)); }
+  else if (g_step == S_TARE && g_sub == 2 && !isnan(g_r.turnDeg)) { prog = g_r.turnDeg / RUN_TURN_DEG;
+    snprintf(ptxt, n, g_r.turnReady ? "%.0f degrees, still" : g_r.turnDeg >= RUN_TURN_DEG - RUN_TURN_TOL_DEG ? "%.0f degrees, still moving" : "%.0f of %.0f degrees turned", g_r.turnDeg, RUN_TURN_DEG); }
+  else if ((g_step == S_TARE && g_sub == 3) || (g_step == S_POST && g_sub == 1) || (g_step == S_CTRL && g_sub == 4)) { prog = static_cast<float>(inSubMs()) / RUN_ZERO_AVG_MS; snprintf(ptxt, n, "Reading zero point, %lu s", static_cast<unsigned long>(RUN_ZERO_AVG_MS / 1000)); }
+  else if (g_step == S_BASE && g_sub == 2 && state::wizardStep() < state::WS_COAST) { snprintf(ptxt, n, state::wizardStep() == state::WS_SPINUP ? "Drum running up to %.0f km/h with wheel" : "Lift wheel now (%.0f km/h)", WIZ_KMH); }
+  else if (g_step == S_BLEED) {
+    if (g_sub == 0) snprintf(ptxt, n, "Slowing down to %.0f km/h", BLEED_KMH);
+    else if (g_sub == 1) { prog = static_cast<float>(inSubMs()) / BLEED_WAIT_MIN_MS;
+      snprintf(ptxt, n, "Waiting for the AirSpy, %lu s of at least %lu s", static_cast<unsigned long>(inSubMs() / 1000), static_cast<unsigned long>(BLEED_WAIT_MIN_MS / 1000)); }
+    else { prog = g_sub == 3 ? static_cast<float>(wheel::revCount() - g_blRev) / g_bl.turns : 0.0f;
+      snprintf(ptxt, n, "Letting air out: %u wheel turn%s", g_bl.turns, g_bl.turns == 1 ? "" : "s"); }
+  }
+  else if (seqStep) {
+    const uint8_t sn = state::seqLength(), pi = state::plateauIndex(), pp = state::pointsPerPlateau(), k = state::pointIndex();
+    const state::Phase ph = state::phase();
+    float within = 0.0f; const char* what = "";
+    if (ph == state::SPINUP) { what = "spin-up"; within = 0.0f; }
+    else if (ph == state::SETTLE) { what = "settling"; within = 0.5f * (static_cast<float>(state::settleElapsedMs()) / SETTLE_MS); if (within > 0.5f) within = 0.5f; }
+    else if (ph == state::POINT) { what = "measuring"; within = 0.5f + 0.5f * ((k + static_cast<float>(state::revsInPoint()) / AVG_REVS_PER_POINT) / (pp ? pp : 1)); }
+    if (sn) prog = (pi + within) / sn;
+    const bool isRef = (g_step == S_PLATEAUS && pi < g_r.seqN && g_r.seqPl[pi] < 0) || g_step == S_ANCHOR;
+    if (ph == state::POINT) snprintf(ptxt, n, "%s %s %.1f km/h: point %u of %u, revolution %u of %u", isRef ? "Reference" : (g_step == S_PLATEAUS ? "Plateau" : "Idle"), what, speedctl::targetKmh(), k + 1, pp, state::revsInPoint() + 1, static_cast<unsigned>(AVG_REVS_PER_POINT));
+    else if (ph == state::SETTLE) snprintf(ptxt, n, "%s %.1f km/h: settling, %lu s of at least %lu s", isRef ? "Reference" : (g_step == S_PLATEAUS ? "Plateau" : "Idle"), speedctl::targetKmh(), static_cast<unsigned long>(state::settleElapsedMs() / 1000), static_cast<unsigned long>(SETTLE_MS / 1000));
+    else { const bool down = speedctl::slowingDown() || speedctl::kmh() > speedctl::targetKmh() + SPEED_TOLERANCE_KMH;   // coming from above: braking
+      snprintf(ptxt, n, "%s: %s to %.1f km/h (%u of %u)", g_step == S_PLATEAUS ? "Plateaus" : (g_step == S_ANCHOR ? "Reference" : "Idle"), down ? "slowing down" : "spin-up", speedctl::targetKmh(), pi + 1, sn); }
+  }
+  return isnan(prog) ? NAN : (prog < 0 ? 0 : (prog > 1 ? 1 : prog));
+}
 }  // namespace
+
+// For the viewers (/api/status): where the run is, no buttons, no points.
+void statusJson(char* buf, size_t len) {
+  size_t p = 0;
+  char ptxt[PROG_TXT];
+  const float prog = progress(ptxt, sizeof(ptxt)), e = etaS();
+  J("{\"step\":%u,\"id\":", static_cast<unsigned>(g_step)); JS(id());
+  J(",\"tire\":"); JS(g_step != S_OFF ? g_r.meta.tire : "");
+  J(",\"stopped\":"); JS(g_r.stopped ? g_r.stopWhy : "");
+  J(",\"eta\":"); JN(e, 0); J(",\"prog\":"); JN(prog, 3); J(",\"progTxt\":"); JS(ptxt);
+  J(",\"subMs\":%lu,\"warmMs\":%lu}", static_cast<unsigned long>(inSubMs()), static_cast<unsigned long>(WARMUP_MS));
+  if (p >= len) snprintf(buf, len, "null");
+}
 
 void json(char* buf, size_t len) {
   size_t p = 0;
@@ -1863,22 +2029,20 @@ void json(char* buf, size_t len) {
     case S_PLATEAUS: title = (state::plateauIndex() < g_r.seqN && g_r.seqPl[state::plateauIndex()] < 0) ? "Reference point" : "Plateaus"; break;
     case S_ANCHOR: title = "Reference point after"; break;
     case S_STOP:   title = "Stopping"; break;
+    case S_BLEED:  title = "Letting air out"; alt = "By hand"; break;
     case S_POST:   title = "Idle-loss post-run";
       if (g_sub == 0) { txt = "Then the zero point is checked first, then the idle loss is repeated warm."; ok = "Wheel lifted"; alt = "Skip"; wheelCue = "up"; }
       else if (g_sub == 1) { title = "Zero point"; txt = "Hands off, measuring."; }
       else if (g_sub == 3) title = "Stopping";
       break;
     case S_PRESSURE: {
-      static char tp[200];
+      static char tp[200]; const float t = seriesNext();
       title = "Next pressure";
-      if (g_sub == 0) { snprintf(tp, sizeof(tp), "Pressure %u done. Lift the wheel, let air out to the next pressure (live below), then the zero is checked. Or end the series: post-run for all %u.",
-                                 static_cast<unsigned>(g_r.seriesK + 1), static_cast<unsigned>(g_ser.n + 1));
-                        txt = tp; ok = "Wheel lifted, pressure set"; alt = "End series"; wheelCue = "up"; }
-      else if (g_sub == 1) { title = "Zero point"; txt = "Hands off, measuring."; }
-      else if (g_sub == 2) { const bool zok = !isnan(g_r.zeroMidN) && fabsf(g_r.zeroMidN) <= RUN_ZERO_LIMIT_N;
-        snprintf(tp, sizeof(tp), zok ? "Zero unchanged (%.3f N)." : "Zero shifted by %.3f N: noted in this pressure's report (W14).", g_r.zeroMidN);
-        txt = tp; ok = "Next"; wheelCue = "up"; }
-      else { title = "Wheel down"; txt = "Wheel onto the drum. The warm-up starts; the tire is warm, so it only has to settle."; ok = "Start warm-up"; wheelCue = "down"; }
+      size_t k = 0; tp[0] = '\0';
+      if (g_r.bleedWhy[0]) k = snprintf(tp, sizeof(tp), "Automatic given up: %s. ", g_r.bleedWhy);
+      if (!isnan(t) && k < sizeof(tp)) snprintf(tp + k, sizeof(tp) - k, "Reduce pressure to %.2f bar. Wheel stays down.", t);
+      else if (k < sizeof(tp)) snprintf(tp + k, sizeof(tp) - k, "Set the next pressure or end the series. Wheel stays down.");
+      txt = tp; ok = "Pressure set, start"; alt = "End series";
       break; }
     case S_REPORT: title = "Report"; ok = "Close"; break;
     case S_ABORT:  title = "Aborted"; txt = g_r.abortWhy; ok = "Close"; break;
@@ -1892,7 +2056,7 @@ void json(char* buf, size_t len) {
     snprintf(stx, sizeof(stx), "Stopped: %s. %s", g_r.stopWhy,
              idle ? "Repeat runs the whole step again." : (state::phase() == state::FAULT ? "Wait until the drum stands and the fault clears." : "Wait until the drum stands."));
     txt = stx; ok = ""; alt = ""; redo = idle ? "Repeat" : ""; act = idle ? "" : "Keep clear";
-    wheelCue = (idle && (g_step == S_WARMUP || g_step == S_PLATEAUS || g_step == S_ANCHOR)) ? "down" : "";
+    wheelCue = (idle && (g_step == S_WARMUP || g_step == S_PLATEAUS || g_step == S_ANCHOR || g_step == S_BLEED)) ? "down" : "";
     if (g_step == S_BASE && g_sub >= 2) title = "Idle-loss model";
     if (g_step == S_POST && g_sub >= 1) title = "Idle-loss post-run";
   }
@@ -1914,33 +2078,7 @@ void json(char* buf, size_t len) {
   { LiveVals lv; const bool ok = g_live && g_live(lv);   // live values for the display, NAN while not steady
     J(",\"lvP\":"); JN(ok ? lv.pW : NAN, 1); J(",\"lvCrr\":"); JN(ok ? lv.crr : NAN, 5); J(",\"lvM\":"); JN(ok ? lv.mNm : NAN, 4); }
   // PROGRESS where something is measured: fraction 0..1 and one line of text with it.
-  { float prog = NAN; char ptxt[120] = "";
-    const bool seqStep = (g_step == S_BASE && g_sub == 2) || g_step == S_PLATEAUS || g_step == S_ANCHOR || (g_step == S_POST && g_sub == 2);
-    if (g_step == S_TARE && g_sub == 1) {
-      // The tare ends after TARE_SAMPLES values OR after TARE_TIMEOUT_MS; the bar follows
-      // whichever comes first, otherwise it jumps from 25 % to done with a slow cell.
-      const float byCount = static_cast<float>(torque::tareCount()) / TARE_SAMPLES, byTime = static_cast<float>(inSubMs()) / TARE_TIMEOUT_MS;
-      prog = byCount > byTime ? byCount : byTime;
-      snprintf(ptxt, sizeof(ptxt), "Zeroing: %u of %u values", torque::tareCount(), static_cast<unsigned>(TARE_SAMPLES)); }
-    else if (g_step == S_TARE && g_sub == 2 && !isnan(g_r.turnDeg)) { prog = g_r.turnDeg / RUN_TURN_DEG;
-      snprintf(ptxt, sizeof(ptxt), g_r.turnReady ? "%.0f degrees, still" : g_r.turnDeg >= RUN_TURN_DEG - RUN_TURN_TOL_DEG ? "%.0f degrees, still moving" : "%.0f of %.0f degrees turned", g_r.turnDeg, RUN_TURN_DEG); }
-    else if ((g_step == S_TARE && g_sub == 3) || (g_step == S_POST && g_sub == 1) || (g_step == S_CTRL && g_sub == 4)) { prog = static_cast<float>(inSubMs()) / RUN_ZERO_AVG_MS; snprintf(ptxt, sizeof(ptxt), "Reading zero point, %lu s", static_cast<unsigned long>(RUN_ZERO_AVG_MS / 1000)); }
-    else if (g_step == S_BASE && g_sub == 2 && state::wizardStep() < state::WS_COAST) { snprintf(ptxt, sizeof(ptxt), state::wizardStep() == state::WS_SPINUP ? "Drum running up to %.0f km/h with wheel" : "Lift wheel now (%.0f km/h)", WIZ_KMH); }
-    else if (seqStep) {
-      const uint8_t n = state::seqLength(), pi = state::plateauIndex(), pp = state::pointsPerPlateau(), k = state::pointIndex();
-      const state::Phase ph = state::phase();
-      float within = 0.0f; const char* what = "";
-      if (ph == state::SPINUP) { what = "spin-up"; within = 0.0f; }
-      else if (ph == state::SETTLE) { what = "settling"; within = 0.5f * (static_cast<float>(state::settleElapsedMs()) / SETTLE_MS); if (within > 0.5f) within = 0.5f; }
-      else if (ph == state::POINT) { what = "measuring"; within = 0.5f + 0.5f * ((k + static_cast<float>(state::revsInPoint()) / AVG_REVS_PER_POINT) / (pp ? pp : 1)); }
-      if (n) prog = (pi + within) / n;
-      const bool isRef = (g_step == S_PLATEAUS && pi < g_r.seqN && g_r.seqPl[pi] < 0) || g_step == S_ANCHOR;
-      if (ph == state::POINT) snprintf(ptxt, sizeof(ptxt), "%s %s %.1f km/h: point %u of %u, revolution %u of %u", isRef ? "Reference" : (g_step == S_PLATEAUS ? "Plateau" : "Idle"), what, speedctl::targetKmh(), k + 1, pp, state::revsInPoint() + 1, static_cast<unsigned>(AVG_REVS_PER_POINT));
-      else if (ph == state::SETTLE) snprintf(ptxt, sizeof(ptxt), "%s %.1f km/h: settling, %lu s of at least %lu s", isRef ? "Reference" : (g_step == S_PLATEAUS ? "Plateau" : "Idle"), speedctl::targetKmh(), static_cast<unsigned long>(state::settleElapsedMs() / 1000), static_cast<unsigned long>(SETTLE_MS / 1000));
-      else { const bool down = speedctl::slowingDown() || speedctl::kmh() > speedctl::targetKmh() + SPEED_TOLERANCE_KMH;   // coming from above: braking
-        snprintf(ptxt, sizeof(ptxt), "%s: %s to %.1f km/h (%u of %u)", g_step == S_PLATEAUS ? "Plateaus" : (g_step == S_ANCHOR ? "Reference" : "Idle"), down ? "slowing down" : "spin-up", speedctl::targetKmh(), pi + 1, n); }
-    }
-    J(",\"prog\":"); JN(isnan(prog) ? NAN : (prog < 0 ? 0 : (prog > 1 ? 1 : prog)), 3); J(",\"progTxt\":"); JS(ptxt); }
+  { char ptxt[PROG_TXT]; const float prog = progress(ptxt, sizeof(ptxt)); J(",\"prog\":"); JN(prog, 3); J(",\"progTxt\":"); JS(ptxt); }
   // Live raw-value trace while zeroing (step 4) and at the zero point after the run
   // (step 13, sub 1): deviations from the trace mean in counts, plus the scale to N
   // on F_roll. The UI draws it with a scale, so that fine flutter is visible.
@@ -1969,7 +2107,13 @@ void json(char* buf, size_t len) {
     J(",\"stopPeak\":"); JN(g_r.stopPeakPct, 1); J(",\"stopZero\":"); JN(g_r.stopZeroN, 3);
     J(",\"stopMin\":%.0f,\"stopMax\":%.0f,\"stopBar\":%.0f", RUN_STOP_MIN_PCT, RUN_STOP_MAX_PCT, RUN_STOP_BAR_PCT); }
   J(",\"bar\":"); JN(tirepressure::bar(), 2); J(",\"barWarm\":"); JN(g_r.barWarm, 2); J(",\"tTire\":"); JN(tirepressure::tempC(), 1);
-  J(",\"ser\":%s,\"serK\":%u,\"serN\":%u,\"zeroMid\":", g_r.series ? "true" : "false", static_cast<unsigned>(g_r.seriesK), static_cast<unsigned>(g_ser.n)); JN(g_r.zeroMidN, 3);
+  J(",\"ser\":%s,\"serK\":%u,\"serN\":%u", g_r.series ? "true" : "false", static_cast<unsigned>(g_r.seriesK), static_cast<unsigned>(g_ser.n));
+  // Automatic series: entries, and the pressure change under way (nominal next pressure, doses given, last dose).
+  J(",\"serEnd\":"); JN(g_r.endBar, 2); J(",\"serStep\":"); JN(g_r.stepBar, 2); J(",\"serWin\":"); JN(g_r.winBar, 2);
+  J(",\"serOk\":%s", bleeder::positionsKnown() ? "true" : "false");
+  { const bool on = g_step == S_BLEED;   // dose only once given
+    J(",\"blTgt\":"); JN(on || g_step == S_PRESSURE ? seriesNext() : NAN, 2);
+    J(",\"blTry\":%u,\"blTurns\":%u", on && g_sub ? g_bl.tries : 0, on && g_sub ? g_bl.turns : 0); }
   J(",\"meta\":{\"t\":"); JS(g_r.meta.tire); J(",\"w\":"); JS(g_r.meta.rim); J(",\"h\":"); JS(g_r.meta.hub);
   J(",\"u\":%d,\"k\":", g_r.meta.tireNew); JN(g_r.meta.treadMm, 2);
   J(",\"q\":%d,\"qmiss\":", g_r.profile); JS(profiles::missing(g_r.profile).c_str()); J(",\"n\":"); JS(g_r.meta.note);

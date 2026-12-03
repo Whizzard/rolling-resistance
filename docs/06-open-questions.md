@@ -284,6 +284,13 @@ times as dense, to get rid of the waves or reduce them. Long term: a new, stiffe
 drum. **Short term done 2026-11-29** (drum revision 0.2, between runs 1157 and 1615): plate
 screwed again with more screws, smoother surface.
 
+**New drum, plan 2026-12-03** (builder): two discs of 15 mm plywood, finished Ø 1000 mm, between
+them rings 30 mm wide at the rim, glued from segments. One sheet 2500 × 1250 mm gives both discs and
+25 segments: 5 rings of 5, 105 mm wide. Cutting layout [drum-sheet.pdf](../hardware/drum-sheet.pdf)
+([drum_sheet.py](../hardware/drum_sheet.py)). Open: running surface, hub and motor flange, whether
+Ø 1000 mm fits the frame (now Ø 905 mm), then circumference, J and the release per
+[07-safety](07-safety.md) §5 again. **TBD**, on the stand.
+
 ### E3 Vibrations
 There are vibrations on the stand, source not yet identified (E1, E2, motor cogging,
 resonance of the balance, see [A7](#a7-natural-frequency-of-the-balance--measure-dont-weigh)).

@@ -15,3 +15,7 @@ constexpr char UPLOAD_TOKEN[]  = "";
 // ntfy.sh topic for push messages (notify.h, 2026-11-30); the name is the password, give it a
 // random part. Empty = no messages.
 constexpr char NTFY_TOPIC[]    = "";
+// Key for the firmware update over WLAN (ota.h, tools/flash_wlan.py, 2026-12-02): at least 16
+// random characters, e.g. from `openssl rand -hex 24`. Whoever has it can replace the firmware
+// that drives the motor: its own secret, not the WLAN password. Empty = no update over WLAN.
+constexpr char OTA_KEY[]       = "";

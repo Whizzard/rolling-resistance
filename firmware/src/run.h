@@ -38,7 +38,8 @@
 //              e room °C (end), p position of the sliding weight mm (-> wheel load from
 //              the lever balance, settings::loadFromPosN), l wheel load MEASURED kg
 //              (hanging scale, overrides the calculation, empty = calculation), n note,
-//              d Unix time s
+//              d Unix time s, z pressure series 0/1, f end pressure bar (automatic series,
+//              empty = by hand), g pressure step bar, j window +- bar
 //
 #include <Arduino.h>
 
@@ -61,5 +62,6 @@ uint8_t step();                       // 0 off, 1..14, 99 aborted
 
 // State of the run for /api/run, JSON into the buffer.
 void json(char* buf, size_t len);
+void statusJson(char* buf, size_t len);   // short, for the viewers (/api/status)
 
 }  // namespace run

@@ -20,6 +20,7 @@
 #include "vesc/packet.h"
 #include "wheel.h"
 #include "run.h"
+#include "rawlog.h"
 
 namespace live {
 namespace {
@@ -43,13 +44,47 @@ calc::ArmBlock g_arm;
 uint32_t g_armT0 = 0;
 Arm      g_armRes = {NAN, NAN, false, 0};
 uint8_t  g_armBadN = 0;
+calc::StopTest g_stopTest;
+Spin     g_spin = {SPIN_NONE, NAN, NAN, 0, 0};
+// Raw cell torque, not loss-corrected; NAN without calibration.
+float rawTorqueNm() {
+  if (!settings::calibrated()) return NAN;
+  return (static_cast<float>(torque::lastRaw()) - static_cast<float>(torque::tareOffset()))
+         * settings::loadcellNPerCount() * settings::torqueArmM();
+}
+void spinDone(SpinState st) {
+  g_spin.st = st; g_spin.seq++;
+  char t[96];
+  snprintf(t, sizeof(t), "event stop_test st=%u ratio=%.3f blocks=%u peak_pct=%.0f", static_cast<unsigned>(st), g_spin.ratio, static_cast<unsigned>(g_spin.blocks), g_spin.peakPct);
+  rawlog::text(t);
+}
+// Starts and ends by itself. Also judged with the zero stored before a restart: its drift (0.2 N)
+// is about 1 % of the cell force while accelerating; requiring a fresh zero left every spin-up
+// after a power-on unjudged (2026-12-03).
+void spinService(bool newSample) {
+  const float v = revsrc::kmh(), tg = speedctl::targetKmh();
+  const bool driven = speedctl::running() && !speedctl::slowingDown();
+  if (!g_stopTest.on) {
+    if (!driven || !(tg - v > STOPTEST_START_KMH)) return;
+    g_stopTest.start();
+    g_spin = {SPIN_RUNNING, NAN, NAN, 0, g_spin.seq};
+  }
+  if (newSample && driven && !g_stopTest.bad && v >= STOPTEST_MIN_KMH) {
+    g_stopTest.step(millis(), rawTorqueNm(), vesc::values().currentMotor, MOTOR_KT_NM_PER_A, STOPTEST_MIN_A, STOPTEST_BLOCK_MS, STOPTEST_RATIO_MIN, STOPTEST_BAD_N);
+    const float pct = (torque::newtons() + CELL_PRELOAD_N) / LOADCELL_CAPACITY_N * 100.0f;
+    if (!isnan(pct) && !(g_spin.peakPct >= pct)) g_spin.peakPct = pct;
+    g_spin.ratio = g_stopTest.worst; g_spin.blocks = g_stopTest.blocks;
+    if (g_stopTest.bad) spinDone(SPIN_BAD);
+  }
+  if (driven && (g_stopTest.bad || v < tg - STOPTEST_END_KMH)) return;   // bad: until state.cpp has stopped the drive
+  if (!g_stopTest.bad) spinDone(g_spin.blocks >= STOPTEST_BAD_N ? SPIN_OK : SPIN_NOT_JUDGED);
+  g_stopTest.on = false;
+}
 void armSample() {
   const uint32_t now = millis();
   if (!g_armT0) { g_arm.reset(); g_armT0 = now; }
   if (!settings::calibrated()) return;
-  const float m = (static_cast<float>(torque::lastRaw()) - static_cast<float>(torque::tareOffset()))
-                  * settings::loadcellNPerCount() * settings::torqueArmM();
-  g_arm.add(m, vesc::values().currentMotor);
+  g_arm.add(rawTorqueNm(), vesc::values().currentMotor);
   if (now - g_armT0 < ARM_WINDOW_MS) return;
   const float r = g_arm.ratio(MOTOR_KT_NM_PER_A, ARM_MIN_A);
   if (!isnan(r)) {
@@ -66,6 +101,7 @@ void armSample() {
 // Steady here only means: drive running, ramp arrived, actual value within the tolerance band.
 // liveResult() checks the acceleration NET over the window (config.h, STEADY_*).
 void service(bool newSample) {
+  spinService(newSample);
   const bool steadyNow = speedctl::running()
       && fabsf(revsrc::kmh() - speedctl::targetKmh()) < STEADY_TOL_KMH
       && speedctl::rampKmh() >= speedctl::targetKmh() - RAMP_AT_TARGET_KMH;   // ramp arrived
@@ -87,6 +123,8 @@ void service(bool newSample) {
 
 bool steady() { return g_steady; }
 Arm arm() { return g_armRes; }
+const Spin& spin() { return g_spin; }
+bool armOnStop() { return g_stopTest.on && g_stopTest.bad; }
 void armClear() { g_armRes = {NAN, NAN, false, g_armRes.seq}; g_armBadN = 0; g_armT0 = 0; }
 
 // Result: all NAN while not steady, not calibrated or window empty.

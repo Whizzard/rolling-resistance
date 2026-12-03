@@ -67,9 +67,38 @@ joystick breakouts: they output a voltage, not five contacts.
 | W1 | M | The stand serves the web UI **itself**, via its own access point. No internet, no router, no app ([04-hardware](04-hardware.md) §13). |
 | W2 | M | **The same command vocabulary as the serial console.** `/api/cmd?c=…` passes the string on to the same parser; there is only one list of commands (G5). |
 | W3 | M | **Dead-man switch**: without a heartbeat from the operator's computer, the drum coasts and the guided run stops the current step ([07-safety](07-safety.md) §4, §4.y). |
+| W7 | M | **One operator, any number of viewers** (builder, 2026-12-02): a new client sees a status page only (speed, pressure, run step, progress, time left, sync). *Take control here* at the bottom takes the control lease while it is free and opens the full UI; a taken lease stays taken. Below. |
 | W4 | S | The same file runs as a draft in the browser (simulated) and on the device (live). If `/api/state` answers, the test stand leads; otherwise the page simulates itself. |
 | W5 | S | Refresh display values at most **5 times per second**. The HX711 delivers 80 SPS; the display shows the moving average over 40 values. A number jittering at 80 Hz is neither readable nor meaningful. |
 | W6 | K | Designed for an **iPad in landscape** in kiosk mode, but usable down to phone width. |
+
+**Control lease, since 2026-12-02** (`calc/lease.h`, `webui.cpp`). `POST /api/control` hands out a
+token, which the page stores and sends as header `X-Ctl` (download links: argument `k`; a cookie did
+not come back from the iPad); a page whose
+token is no longer valid gets 403 and drops to the status page. **The lease is for the UI only, no
+security** (builder): a request without a token is an API client. It reads everything (state, run,
+files, profiles, calibration book) and writes settings, calibration and wheel data
+(`calc::settingsCmd`, `/api/profiles`) without the control. While a run is open or the drum is
+driven it gets 409 for writes and for large downloads, because a download holds the single-client
+server and the operator's polls would wait. Driving, runs, formatting, reset and the network need
+the control; STOP (`s`) is taken from anybody. The holder checks in with every request;
+silent for `CONTROL_FREE_MS` the lease is free for others, until then and as long as nobody takes
+it the old holder goes on. Viewers see who holds it (device and browser from the User-Agent, IP); *Override*, small under the
+button, takes it after a question in the page. Closing the page gives it back after
+`CONTROL_BYE_MS` (a reload keeps it; not while the drum is driven). *Release control* in Setup → Network, refused while the drum is driven.
+An iPad takes a free lease by itself (builder 2026-12-03, `autoTake` in index.html): the first one gets it, it never overrides, and not again after *Release control* until the page is reloaded.
+The token lies in the page's `localStorage` (key `ctl`).
+The holder keeps the lease over a restart or an update (copy in RTC memory, `calc::LeaseKeep`, no flash write); a power-off clears it. USB and the WLAN update do not need it. Viewers see the "Updating" box too, without Cancel.
+
+Viewers must not disturb a measurement:
+
+- `/api/status` is small, built at most once per `WEBUI_VIEW_POLL_MS` for all viewers together,
+  touches neither SD nor flash files, and does not count for the dead-man check.
+- While somebody measures or drives, others get only text files up to `TEXT_VIEW_MAX_BYTES`.
+- The library serves one client at a time. A connection without a request gives way after
+  `WEBUI_SILENT_MS` when another client waits (library: 5 s), and the page itself is dropped after
+  `WEBUI_PAGE_SEND_MS` if a client does not take it (library: up to 10 s).
+- As before the web server has its own task on core 0; control and measurement run on core 1.
 
 **Web server in its own task, since 2026-11-23.** The Arduino library blocks for up
 to 5 s when a browser opens a connection but sends nothing, which iOS does as a
@@ -150,6 +179,19 @@ mass have to be entered again once — accepted during development.
 **Run files as one archive.** `/fs/<medium>/vmrr/<id>?zip=1` delivers all files of the run's
 session directory (protocol, points, raw log) as a stored (uncompressed) ZIP built on the
 fly (`calc/zip.h`, `calc/crc32.h`); the report step links to it (§11.7).
+
+### Drive model and tunable control values (as of 2026-12-03)
+`speedctl` plans the reference speed (calc/accel.h `Planner`): the acceleration changes by at most
+`SPEEDCTL_JERK_KMH_S2` per second, stays below a limit that starts from the model (force target
+over J) and is trimmed along the force and current headroom, and fades to zero on the target. The
+no-load duty of the reference goes straight into the I part, the accelerating duty
+R·J·α/(kt·Vin) is added on top; the PI-D trim only corrects. J is `CELL_INERTIA_KGM2` plus the
+wheel seen from the drum.
+
+The control values can be changed on the stand without flashing (`tune.h`, NVS namespace `tune`):
+console or `/api/cmd` `K<key>=<value>`, `K<key>=` resets to the config.h default; the state JSON
+lists them as `tune` ([key, value, default, unit]). Keys: `ki`, `kpp`, `kd`, `jerk`, `amax`,
+`ftgt`, `ff`, `aup`, `adown`, `lead`, `settle`; range per [03-parameters](03-parameters.md) `TUNE_RANGE`.
 
 ## 5 Diagnostic Pages
 
@@ -298,10 +340,10 @@ For perspective: over an averaging window of 10 revolutions at 60 km/h (1.7 s),
 has to stand more precisely than one would assume, which is why the value belongs on the page and not
 in the analysis afterwards.
 
-### 7.2 Guided run window (as of 2026-11-29)
+### 7.2 Guided run window (as of 2026-12-02)
 
-Started with *Start measurement* on the Manual page, next to the recording button (*Back to
-measurement* while a run is active). One page per step: title, the steps of the run as a bar
+Started with *Measure* at the top right, set apart from the tabs and present on both (*Back to
+run* while a run is active). One page per step: title, the steps of the run as a bar
 (done green, with a warning orange, current blue, stopped or aborted red), "Step k of N" and the
 remaining machine time. Pages: create run, system check, zero, no-load + wheel coast-down, wheel
 down/load, warm-up, reference + plateaus, reference after, stop, after-run; the wheel-model page
@@ -318,6 +360,10 @@ of a completed run the per-key means go into a window of the last three runs (NV
 **STOP and FAULT** end only the current step (`stepStop`, W23); see
 [07-safety](07-safety.md) §4.y.
 
+**Automatic pressure series** (2026-12-03): step 16 `S_BLEED`, decisions in `calc/bleed.h` (host tests
+`test_bleed_*`), servo in `bleeder.cpp`, console `V<us>` / `V0`; entries `Rmf` end pressure, `Rmg`
+step, `Rmj` window. Procedure [05-test-procedure](05-test-procedure.md) §B9b, events `bleed` and `bleed_giveup`.
+
 **Events** in the console (`# event ...`) and as notes in the raw log: `plateau`, `settled` /
 `settle_giveup` (with the plateau change time), `point_begin`, `point_end` (M, duration), `wheel_model` (with `m_cmp_nm` at `WHEEL_CMP_KMH`),
 `step_stopped`, `step_repeat`, `step_back`. Not through `logger::note`, which is the
@@ -329,7 +375,7 @@ Via the serial console, single-line, and included in the CSV header.
 
 | Command | Quantity | Example | Purpose |
 |---|---|---|---|
-| `l<N>` | Wheel load | `l416.9` | Crr; also under *Setup → Measurement* |
+| `l<N>` | Wheel load | `l416.9` | Crr outside a guided run. The UI has no entry for it since 2026-12-02: wheel load = load without wheel (`An<kg>`, *Setup → Measurement*) + weighed wheel of the profile; after a restart this applies again |
 | `h<kmh>` / `h-<kmh>` | Add / remove measurement speed | `h28.8` | List in NVS, always sorted; the Measurement page shows exactly these points, *Measurement*/*Idle* run through them in order |
 | `p<bar>` | Tire pressure | `p4.0` | report only |
 | `r<m>` | Tire radius | `r0.339` | **fallback only**; normally measured from the speed ratio, L12 |
@@ -539,6 +585,7 @@ order):
 | `T` | `torque::update` | 80 /s | raw count of cell 1 (24 bit) |
 | `M` | each values packet | 5 /s (`VESC_POLL_MS`) | ERPM, tachometer, duty, motor and input current, voltage, both temperatures, fault, status — in the controller's own resolution |
 | `P` | AirSpy / manual entry | on each new value | pressure, temperature, battery |
+| `B` | Pendulum IMU (§13) | 104 Hz while connected | XIAO time stamp, gyro and accelerometer counts |
 | `C` | `speedctl`, `brake`, `state` | on change and with each `S` | target speed, duty command, brake, phase |
 | `N` | `logger` notes | on each note | text |
 | `S` | — | every `RAWLOG_SYNC_MS` | `micros()` and local Unix time |
@@ -585,6 +632,7 @@ type; the number of fields depends on the type (that is intended):
 | `M` | erpm (1/min electrical), tacho (steps), duty (0..1), i_motor_A (A), i_in_A (A), v_in_V (V), t_fet_C (°C), t_motor_C (°C), fault (code), status (code) | motor controller (VESC) packet as received |
 | `C` | target_kmh (km/h), duty_cmd (0..1), brake (1 = relays dropped out), phase (index into `ctrl_phases`) | control: speed controller, on change and with every sync |
 | `P` | p_tire_bar (bar), t_tire_C (°C), battery_pct (%) | tire pressure sensor, empty = unknown |
+| `B` | imu_us (µs), gx, gy, gz, ax, ay, az (counts) | pendulum IMU; t_us = packet received, imu_us = sample taken |
 | `G` | dropped_bytes (B) | gap: ring buffer was full, bytes of records dropped before this line |
 | `N` | text (CSV-quoted, `""` for a quote, line breaks become spaces) | note: message of the firmware |
 | `L` | | axle load cells (planned): reserved, not yet written |
@@ -670,7 +718,7 @@ shorter, but large downloads belong to standstill as well.
 ### 11.6 Operation
 
 - **Automatic** while a guided run is active **from step 2 on** (since 2026-11-26; step 1
-  only creates the run, and *Start measurement* alone must not start a recording), on the
+  only creates the run, and *Measure* alone must not start a recording), on the
   SD. Without a ready card: no raw log, the run still works.
   The whole run is recorded continuously, waiting times between steps included. Every
   step change writes an `N` (note) line `run <step>.<sub>` into the file, and the results of
@@ -801,5 +849,48 @@ filled from the run record in `run.cpp` `writePdf()`.
   `secrets.h`); `tools/vmrr_api` on the server builds `report.pdf` and the zip with
   `tools/build_run.sh`, the same script `publish_run.sh` uses, and publishes at once. Deployed
   with `tools/vmrr_api/deploy.sh`. Constants and rules in
-  [04-hardware](04-hardware.md) §13.1.
+  [04-hardware](04-hardware.md) §13.1. While it sends, the page shows "Upload n %" on the left of
+  the version line (2026-12-02): bytes of the current run, all files; at 100 % the server builds
+  the report. Otherwise always one of "All data synced" (card searched since boot, nothing pending, no
+  error; aborted runs and the run in progress are not uploaded and do not count), "Upload: n
+  pending", "Not synced: reason", "Sync not checked", "Upload off".
 
+## 13 IMU Pendulum
+
+As of 2026-12-02. Builds and passes the host tests; **not yet tried on hardware** (XIAO ordered).
+
+- **XIAO** (`pendulum/xiao`, `pendulum/build.sh [upload]`): Seeed XIAO nRF52840 Sense on the hub of
+  the hanging wheel. Streams raw gyro and accelerometer samples with time stamps over BLE (own
+  service; battery level also in the standard Battery Service 0x180F). Battery on BAT+/BAT−,
+  charged over USB-C. P0.14 is held LOW at all times (Seeed wiki: HIGH can overload P0.31).
+- **Stand** (`src/pendulum.cpp`, `calc/pendulum.h`): Setup → profile → IMU. The stand has one BLE
+  connection, so the AirSpy is off meanwhile; not during a run. It finds the swings, fits the period
+  over the amplitude and shows T₀ at zero amplitude; "Use" puts n and n·T₀ into the profile form.
+- **Raw data:** type `B` in the raw stream, recorded automatically while the XIAO is connected.
+- **Open:** the swing is drawn live in Setup, not yet in the test report. The added mass of board
+  and battery is not corrected.
+
+## 14 Firmware Update over WLAN
+
+As of 2026-12-02. First update on the stand 2026-12-02 15:35: 1.58 MB in 11 s, restarted, confirmed
+(`events.log`). The fall back to the previous firmware is **not yet tried on the stand**.
+
+- **Once over USB:** set `OTA_KEY` in `firmware/src/secrets.h` (at least 16 random characters, e.g.
+  `openssl rand -hex 24`), then `cd firmware && pio run -e esp32s3 -t upload`. The partition table
+  (`default_16MB.csv`, two slots of 6.25 MB) stays; settings and reports are kept.
+- **From then on:** `python3 tools/flash_wlan.py` builds, sends, waits for the restart and confirms.
+  `--check` shows what is running, `--no-build` sends the last build, `--host <ip>` if `tire.local`
+  does not resolve.
+- **Transport:** own TCP port `OTA_PORT`, protocol in `firmware/src/ota.h`, line parsing in
+  `calc/otaline.h` (host test). The web server's library cannot take raw bodies. Bluetooth is off
+  during the transfer. Between the blocks the web task answers the web UI, which shows "Updating"
+  with a bar for the transfer (received bytes, `ota::json`) and one for the restart (time,
+  `OTA_REBOOT_MS`). No answer for `OTA_CONFIRM_MS`: the overlay goes, "Link lost" stays.
+  **Cancel** (`POST /api/ota-cancel`, no key) stops the transfer: the image is dropped, the running firmware
+  stays, the tool says "refused: cancelled". Once the image is complete there is no way to cancel.
+- **Build date:** `FW_BUILD` (`web/embed_pio.py`, `src/build_id.h`) is one for the whole firmware and moves only
+  when sources or commit change. Web UI (next to the link dot), protocol and raw log use it; a page
+  from another build reloads itself.
+- **Refusals** come with the reason ("run open", "drum turning", "recording", ...). Safety rules:
+  [07-safety](07-safety.md) §4.z.
+- **After a fall back** settings written by the newer firmware stay in NVS.

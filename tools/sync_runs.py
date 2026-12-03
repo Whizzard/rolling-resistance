@@ -18,6 +18,8 @@
    measured J in the Wheels section of wheels.md: --j-wheel as well (calc/wheelmodel.h).
    A wrong hub entry on the stand: data/reports/<id>-hub.md (one line, the hub as the protocol
    writes it) goes in with --hub.
+   A missing air temperature (AirSpy off): data/reports/<id>-temp.md (one line, "<°C> (<origin>)") goes
+   in with --temp. Never edit a revision.md by hand, it is written anew with every PDF.
    The builder's photos of the tire (data/photos/, tools/add_photo.py) go in as page 3.
    Aborted runs (no result) get no PDF but are published too (builder 2026-11-30), vmrr.de
    marks them.
@@ -171,6 +173,9 @@ def pdfs(dry):
         rim = os.path.join(REPORTS, rid + "-rim.md")   # corrected rim entry, one line (2026-12-02)
         if os.path.exists(rim):
             args += ["--rim", open(rim).read().strip()]
+        temp = os.path.join(REPORTS, rid + "-temp.md")   # air temperature of a run without the AirSpy, one line (2026-12-03)
+        if os.path.exists(temp):
+            args += ["--temp", open(temp, encoding="utf-8").read().strip()]
         ph = photos(rid)
         for f in ph:
             args += ["--photo", f]
@@ -186,6 +191,7 @@ def pdfs(dry):
                      os.path.getmtime(note) if os.path.exists(note) else 0,
                      os.path.getmtime(hub) if os.path.exists(hub) else 0,
                      os.path.getmtime(rim) if os.path.exists(rim) else 0,
+                     os.path.getmtime(temp) if os.path.exists(temp) else 0,
                      *[os.path.getmtime(f) for f in ph])
         if not os.path.exists(pdf) or os.path.getmtime(pdf) < newest:
             print(f"  {rid}: R4" + (f", J_wheel {j:.4f} measured" if estimated and j else ""))
@@ -213,16 +219,31 @@ def digest(paths):
     return h.hexdigest()[:16]
 
 
+def raw_dir(d):
+    """Directory with the raw stream of run d. Usually its own; a recording started by hand before
+    the run lies in a directory of its own (no protocol.md there), named in the protocol's "Raw data:"
+    line (2026-12-02). The later pressures of a series point to the first run's stream, which is
+    published there: they stay without."""
+    own = os.path.join(RUNS, d)
+    if any(f.startswith("raw_") for f in os.listdir(own)):
+        return own
+    m = re.search(r"^Raw data: /vmrr/([^/\s]+)/", open(os.path.join(own, "protocol.md"), encoding="utf-8").read(), re.M)
+    ref = os.path.join(RUNS, m.group(1)) if m else own
+    return ref if os.path.isdir(ref) and not os.path.exists(os.path.join(ref, "protocol.md")) else own
+
+
 def publish(runs, dry):
     print("publish")
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     for d, rid in runs:
+        raw = raw_dir(d)
         files = [os.path.join(RUNS, d, f) for f in ("protocol.md", "points.csv")] + \
-                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md")] + photos(rid) + \
-                sorted(os.path.join(RUNS, d, f) for f in os.listdir(os.path.join(RUNS, d)) if f.startswith("raw_"))
+                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md", "-temp.md")] + photos(rid) + \
+                sorted(os.path.join(raw, f) for f in os.listdir(raw) if f.startswith("raw_"))
         h = digest(files)
         if state.get(rid) == h:
             continue
+        os.environ["RAW_DIR"] = raw   # read by publish_run.sh
         sh([os.path.join(ROOT, "tools", "publish_run.sh"), os.path.join(RUNS, d), rid] + photos(rid), dry)
         state[rid] = h
     if not dry:

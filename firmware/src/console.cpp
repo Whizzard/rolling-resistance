@@ -6,6 +6,7 @@ extern "C" {
 #include "net.h"
 #include "upload.h"
 #include "notify.h"
+#include "ota.h"
 #include "console.h"
 #include "calc/bifilar.h"
 #include "calib.h"
@@ -17,6 +18,7 @@ extern "C" {
 #include "calc/linfit.h"
 #include "calc/loss.h"
 #include "calc/json.h"
+#include "tune.h"
 #include "settings.h"
 #include "webui.h"
 #include "live.h"
@@ -33,6 +35,7 @@ extern "C" {
 #include "vesc/packet.h"
 #include "wheel.h"
 #include "run.h"
+#include "bleeder.h"
 #include "storage.h"
 #include "rawlog.h"
 #include "calc/crc32.h"
@@ -148,6 +151,7 @@ void printHelp() {
   Serial.println("#   C0 / Cm<kg> / Cz / Ce / Ca / Cx  calibration: zero, load with mass, zero, evaluate, accept, cancel");
   Serial.println("#   X<n>    relay pulse test at standstill: n drop/pull-in cycles, edges and load cell per cycle");
   Serial.println("#   B<text> stand revision (free text into every protocol), B alone clears");
+  Serial.println("#   V<us>   valve bleeder servo: pulse width, V0 signal off (find BLEED_ZERO_US, BLEED_PRESS_US)");
   Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now, Nq<id> queue a run again, Nt test push message, Ns0/Ns1 Wi-Fi sleep off/on (test, Qp first)");
   Serial.println("#   n<A0> <B0>  set baseline model (m0 fits it itself)");
   Serial.println("#   w<A1> <B1>  set wheel loss model   y<kg>  wheel mass");
@@ -555,6 +559,8 @@ void fileGet(const String& cmd) {
 
 void handleCommand(const String& cmd) {
   if (cmd.length() == 0) return;
+  // Firmware update over WLAN running or not confirmed yet (ota.h): nothing may start.
+  if (ota::locked() && cmd != "s" && cmd != "c" && cmd != "i") { fail("Firmware update"); return; }
   const float arg = cmd.substring(1).toFloat();
 
   // Pass-through to the controller, only sensible from the console (vesc.h).
@@ -567,6 +573,13 @@ void handleCommand(const String& cmd) {
   if (cmd[0] == 'Z') {
     if (cmd == "Zx") { autozero::stop(); note("Auto zero stopped"); return; }
     if (autozero::start(false)) note("Auto zero: drum spins both ways, keep clear"); else fail(autozero::why());
+    return;
+  }
+  if (cmd[0] == 'V') {   // servo of the valve bleeder (bleeder.h): find the two positions
+    if (run::busy()) { fail("Not during a run"); return; }
+    const long us = cmd.substring(1).toInt();
+    if (us >= 0 && us <= BLEED_US_MAX && bleeder::testUs(static_cast<uint16_t>(us))) note("");
+    else fail("Servo pulse out of range");
     return;
   }
   if (cmd[0] == 'G') { fileGet(cmd); return; }
@@ -615,6 +628,13 @@ void handleCommand(const String& cmd) {
     const char* why = "";
     if (cmd.length() == 2 && net::requestMode(static_cast<uint8_t>(cmd[1] - '0'), &why)) note("");
     else fail(why[0] ? why : "N0 autark, N1 home");
+    return;
+  }
+  if (cmd[0] == 'K') {   // control values without flashing (tune.h): K, K<key>=<value>, K<key>=
+    const char* why = "";
+    if (tune::command(cmd.c_str() + 1, &why)) {
+      char t[tune::N * 48 + 4]; tune::json(t, sizeof(t)); Serial.printf("# Tune %s\n", t); note("");
+    } else fail(why);
     return;
   }
   if (cmd[0] == 'B') {   // stand revision, free text; "B" alone clears it
@@ -760,7 +780,7 @@ void handleCommand(const String& cmd) {
       break;
     }
     case 'y':
-      if (settings::setWheelMassKg(arg)) note("Wheel mass set");
+      if (settings::setWheelMassKg(arg)) { state::setLoadN(settings::loadN()); note("Wheel mass set"); }
       else                                fail("Wheel mass implausible");
       break;
     case 'P': {   // P<T|U|R|H>| name | ... |  list entry as a wheels.md row (profiles.h)
@@ -777,7 +797,7 @@ void handleCommand(const String& cmd) {
       bool ok = false;
       switch (cmd.length() > 1 ? cmd[1] : '?') {
         case 'e': ok = settings::setLoadEmptyKg(v);  break;
-        case 'n': ok = settings::setLoadNoWheelKg(v); break;   // An<kg>: load without wheel, measured; An0 clears
+        case 'n': ok = settings::setLoadNoWheelKg(v); if (ok) state::setLoadN(settings::loadN()); break;   // An<kg>: load without wheel, measured; An0 clears
         case 'w': ok = settings::setLoadWeightKg(v); break;
         case 'a': ok = settings::setLoadArmM(v);     break;
         case 'p': { const float n = settings::loadFromPosN(v);

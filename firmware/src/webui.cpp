@@ -1,3 +1,5 @@
+#include "pendulum.h"
+#include "ota.h"
 #include "profiles.h"
 #include "psram.h"
 #include "webui.h"
@@ -9,7 +11,15 @@
 #include <DNSServer.h>
 #include <LittleFS.h>
 
+#include <esp_random.h>
+#include <lwip/sockets.h>
+
 #include "calc/crc32.h"
+#include "calc/lease.h"
+#include "build_id.h"
+#include "state.h"
+#include "evlog.h"
+#include "vesc/vesc.h"
 #include "calc/zip.h"
 #include "calc/rawlog.h"
 
@@ -31,11 +41,28 @@ struct CmdMsg { char text[160]; };   // run metadata (Rm...) needs room
 QueueHandle_t g_cmdQueue = nullptr;
 TaskHandle_t  g_task = nullptr;
 
-WebServer     g_server(WEBUI_PORT);
+// The library serves one client at a time and waits 5 s for the request of a silent one
+// (browsers open connections in advance); with several viewers that could keep the operator's
+// polls out until the dead-man check acts. Here a silent connection gives way as soon as another
+// client waits.
+class Server : public WebServer {
+ public:
+  using WebServer::WebServer;
+  void serve() {
+    handleClient();
+    if (_currentStatus == HC_WAIT_READ && millis() - _statusChange > WEBUI_SILENT_MS &&
+        !_currentClient.available() && _server.hasClient()) {
+      _currentClient = WiFiClient();
+      _currentStatus = HC_NONE;
+    }
+  }
+};
+Server        g_server(WEBUI_PORT);
 DNSServer     g_dns;
 CommandFn     g_cmd     = nullptr;
 StateJsonFn   g_state   = nullptr;
 StateJsonFn   g_runJson = nullptr;
+StateJsonFn   g_status  = nullptr;
 const uint8_t* g_html   = nullptr;
 size_t        g_htmlLen = 0;
 
@@ -46,7 +73,43 @@ bool     g_inWebCmd = false;
 bool     g_webOperator = false;
 uint32_t g_lastSeen = 0;
 
-void touch() { g_seen = true; g_lastSeen = millis(); }
+bool     g_byHolder = false;   // the request being served comes from the holder of the control
+void touch() { if (g_byHolder) { g_seen = true; g_lastSeen = millis(); } }   // only the operator counts
+
+// ------------------------------------------------------------- Control lease
+// The page keeps the token itself and sends it as a header, a download link as argument k.
+// Not a cookie: the iPad (iOS 12, http://tire.local./) never sent it back (2026-12-02).
+constexpr char CTL_HEADER[] = "X-Ctl";
+calc::Lease g_lease;   // web task only
+char g_ctlBy[sizeof(calc::LeaseKeep::by)] = "";  // who holds it, for the viewers: device, browser, IP
+RTC_NOINIT_ATTR calc::LeaseKeep g_keep;   // the holder keeps the control over a restart or update (builder 2026-12-02); not over a power-off
+
+bool holder() { return g_lease.owns(g_server.header(CTL_HEADER).c_str()) || g_lease.owns(g_server.arg("k").c_str()); }
+
+// The lease guards the UI against two people getting in each other's way, it is no security
+// (builder 2026-12-02). The page always sends its token; a request without one is an API client
+// (curl, tools) and may read, and write settings (calc::settingsCmd), at any time outside a run.
+bool foreignUi() { return (g_server.hasHeader(CTL_HEADER) || g_server.hasArg("k")) && !holder(); }
+bool inUse() { return run::busy() || state::phase() != state::IDLE || vesc::driving(); }
+bool refusedInUse() {   // a client without the control, while somebody measures or drives
+  if (g_byHolder || !inUse()) return false;
+  g_server.send(409, "text/plain", "Run open or drum driven");
+  return true;
+}
+
+template <void (*Handler)()> void ctl() {
+  g_byHolder = holder();
+  if (foreignUi()) {
+    // With the build id: a page from before an update, still polling /api/state, sees it and
+    // reloads (2026-12-02: the iPad hung on "Updating" because it could not read the plain text).
+    g_server.sendHeader("Cache-Control", "no-store");
+    g_server.send(403, "application/json; charset=utf-8", "{\"err\":\"No control\",\"build\":\"" FW_BUILD "\"}");
+    return;
+  }
+  if (g_byHolder) g_lease.seen(millis());
+  Handler();
+  if (g_byHolder) g_lease.seen(millis());   // a long download
+}
 
 // --------------------------------------------------------------- Log
 // Purpose is tracing at the USB port: which address does the phone query
@@ -148,8 +211,73 @@ void sendIndex() {
   // charset MUST be included: without it iOS reads the page as Latin-1 and "±0.5 °C"
   // becomes "Â±0.5 Â°C". The <meta charset> in the document comes too late when the
   // header claims something else.
-  g_server.send_P(200, "text/html; charset=utf-8",
-                  reinterpret_cast<const char*>(g_html), g_htmlLen);
+  g_server.setContentLength(g_htmlLen);
+  g_server.send(200, "text/html; charset=utf-8", "");
+  // Own loop instead of send_P: the library waits up to 10 s for a client that takes nothing
+  // (phone at the edge of the WLAN), and the operator's polls would wait with it.
+  WiFiClient c = g_server.client();
+  const uint32_t t0 = millis();
+  for (size_t done = 0; done < g_htmlLen;) {
+    const int k = lwip_send(c.fd(), g_html + done, g_htmlLen - done, MSG_DONTWAIT);
+    if (k > 0) { done += k; continue; }
+    if ((errno != EAGAIN && errno != EWOULDBLOCK) || millis() - t0 > WEBUI_PAGE_SEND_MS) { c.stop(); return; }
+    vTaskDelay(1);
+  }
+}
+
+// Status for everybody: small, built at most once per WEBUI_VIEW_POLL_MS however many ask, no
+// SD or flash access, does not count as an operator.
+void handleStatus() {
+  g_other++;
+  static auto& body = psram<char[2400]>();   // 2026-12-03: + load cell and controller (statejson liveFields)
+  static uint32_t at = 0;
+  if (!body[0] || millis() - at >= WEBUI_VIEW_POLL_MS) { at = millis(); body[0] = '\0'; if (g_status) g_status(body, sizeof(body)); }
+  if (strlen(body) < 3) snprintf(body, sizeof(body), "{\"ok\":0}");
+  static auto& out = psram<char[sizeof(body) + sizeof(g_ctlBy) + 40]>();
+  snprintf(out, sizeof(out), "{\"ctl\":\"%s\",\"by\":\"%s\",%s", holder() ? "me" : g_lease.isFree(millis(), CONTROL_FREE_MS) ? "free" : "taken", g_ctlBy, body + 1);
+  g_server.sendHeader("Cache-Control", "no-store");
+  g_server.send(200, "application/json; charset=utf-8", out);
+}
+
+// POST /api/control: take the lease (answer = token), with op=release give it back,
+// with op=bye the page is being closed,
+// with op=override take it from whoever holds it (the page asks first). A repeated POST is harmless.
+void handleControl() {
+  g_other++;
+  g_server.sendHeader("Cache-Control", "no-store");
+  const bool mine = holder();
+  if (g_server.arg("op") == "bye") {
+    // Not while the drum is driven: then the dead-man check comes first, as for a lost holder.
+    if (mine && state::phase() == state::IDLE && !vesc::driving()) g_lease.leave(millis(), CONTROL_FREE_MS, CONTROL_BYE_MS);
+    g_server.send(200, "text/plain", "ok");
+    return;
+  }
+  if (g_server.arg("op") == "release") {
+    if (!mine) { g_server.send(403, "text/plain", "No control"); return; }
+    // With the drum driven the dead-man check would stop it a few seconds later.
+    if (state::phase() != state::IDLE || vesc::driving()) { g_server.send(409, "text/plain", "Drum is driven"); return; }
+    g_lease.release();
+    g_ctlBy[0] = '\0';
+    g_keep.save(g_lease, g_ctlBy);
+    evlog::add("control released by %s", g_server.client().remoteIP().toString().c_str());
+    g_server.send(200, "text/plain", "ok");
+    return;
+  }
+  if (!mine) {
+    char t[calc::LEASE_TOKEN_LEN + 1];
+    for (size_t i = 0; i < calc::LEASE_TOKEN_LEN; i += 8) snprintf(t + i, sizeof(t) - i, "%08lx", static_cast<unsigned long>(esp_random()));
+    const bool force = g_server.arg("op") == "override";
+    if (!g_lease.take(t, millis(), CONTROL_FREE_MS, force)) { g_server.send(409, "text/plain", "Control taken"); return; }
+    char dev[28];
+    calc::deviceName(g_server.header("User-Agent").c_str(), dev, sizeof(dev));
+    snprintf(g_ctlBy, sizeof(g_ctlBy), "%s %s", dev, g_server.client().remoteIP().toString().c_str());
+    g_keep.save(g_lease, g_ctlBy);
+    evlog::add("control %s by %s", force ? "override" : "taken", g_ctlBy);
+  }
+  g_lease.seen(millis());
+  g_byHolder = true;
+  touch();
+  g_server.send(200, "text/plain", g_lease.token);
 }
 
 void handleState() {
@@ -188,6 +316,21 @@ void handleRun() {
   g_server.send(200, "application/json; charset=utf-8", buf);
 }
 
+// IMU pendulum (pendulum.h). GET = state as JSON; op=on|off|clear. Asking keeps it on.
+void handlePend() {
+  touch();
+  g_other++;
+  const String op = g_server.arg("op");
+  if (op.length() && refusedInUse()) return;
+  if (op == "on") pendulum::request(true);
+  else if (op == "off") pendulum::request(false);
+  else if (op == "clear") pendulum::clear();
+  static auto& buf = psram<char[16384]>();
+  pendulum::json(buf, sizeof(buf));
+  g_server.sendHeader("Cache-Control", "no-store");
+  g_server.send(200, "application/json; charset=utf-8", buf);
+}
+
 // Wheel profiles (profiles.h): GET = everything as JSON; with op= an edit from Setup,
 // answered with the new state or {"err":"..."}.
 //   op=ren&l=t|s|r|h&o=<old>&n=<new>   op=del&l=..&n=<name>   op=etrto&n=<tire>&e=<etrto>
@@ -197,6 +340,7 @@ void handleProfiles() {
   g_other++;
   String out;
   if (g_server.hasArg("op")) {
+    if (refusedInUse()) return;
     const String op = g_server.arg("op");
     const String ls = g_server.arg("l");
     const profiles::List l = ls == "s" ? profiles::TUBE : ls == "r" ? profiles::RIM : ls == "h" ? profiles::HUB : profiles::TIRE;
@@ -551,6 +695,7 @@ void sendPlain(storage::Media m, const String& path, bool view) {
   const size_t size = in ? in.size() : 0;
   if (sd) storage::unlockSd();
   if (!in || in.isDirectory()) { if (in) in.close(); g_server.send(404, "text/plain", "not found"); return; }
+  if ((!view || size > TEXT_VIEW_MAX_BYTES) && refusedInUse()) { if (sd) storage::lockSd(); in.close(); if (sd) storage::unlockSd(); return; }
   // Small text for the viewer in one piece through the normal send() path (2026-11-26: a
   // 713 B info.md came out empty in the viewer on the iPad with the streamed variant).
   if (view && size <= TEXT_VIEW_MAX_BYTES) {
@@ -709,6 +854,9 @@ void handleFs() {
   while (path.length() > 1 && path.endsWith("/")) path.remove(path.length() - 1);
   if (!pathOk(path)) { g_server.send(404, "text/plain", "not found"); return; }
   if (storage::info(m).formatting) { g_server.send(503, "text/plain", "formatting"); return; }
+  // While this task streams, the operator's polls wait and the dead-man check would act: others get
+  // only small text files then (sendPlain).
+  if ((g_server.hasArg("info") || g_server.hasArg("zip") || g_server.hasArg("csv")) && refusedInUse()) return;
   if (g_server.hasArg("info")) { sendRawInfo(m, path); return; }
   const bool zip = g_server.hasArg("zip"), csv = g_server.hasArg("csv");
   if (!zip && !csv) { sendPlain(m, path, g_server.hasArg("view")); return; }
@@ -729,9 +877,15 @@ void handleFs() {
 // because of it. See CMD_MAX_AGE_MS in config.h -- this is not
 // theoretical, it happened on 2026-11-18 on the running stand.
 void handleCmd() {
-  touch();
   g_cmds++;
   const String c = g_server.arg("c");
+  // STOP is taken from anybody: an operator who just lost the lease must still be able to stop.
+  g_byHolder = holder();
+  if (g_byHolder) { g_lease.seen(millis()); touch(); }
+  else if (c != "s") {
+    if (foreignUi() || !calc::settingsCmd(c.c_str())) { g_server.send(403, "text/plain", "No control"); return; }
+    if (refusedInUse()) return;
+  }
   const bool stopping = c.length() && (c[0] == 's' || c[0] == 'c');
 
   if (!stopping) {
@@ -769,7 +923,8 @@ void webTask(void*) {
   for (;;) {
     net::service();
     g_dns.processNextRequest();
-    g_server.handleClient();
+    g_server.serve();
+    ota::netService([]() { g_server.serve(); });
     summary();
     vTaskDelay(1);   // one tick, so that WLAN and idle task on core 0 get their turn
   }
@@ -778,7 +933,7 @@ void webTask(void*) {
 // Every unknown address shows the UI. The DNS answers everything with its own
 // address anyway -- whatever someone types, they want to come here.
 void handleNotFound() {
-  if (g_server.uri().startsWith("/fs/")) { handleFs(); return; }
+  if (g_server.uri().startsWith("/fs/")) { ctl<handleFs>(); return; }
   g_other++;
   if (redirectedToName()) return;
   sendIndex();
@@ -804,13 +959,15 @@ void handleProbeMsft()  { probe("Microsoft Connect Test", 200, "text/plain"); }
 
 }  // namespace
 
-void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson,
+void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonFn status,
            const uint8_t* htmlGz, size_t htmlGzLen) {
   g_cmd     = handler;
   g_state   = state;
   g_runJson = runJson;
+  g_status  = status;
   g_html    = htmlGz;
   g_htmlLen = htmlGzLen;
+  g_keep.restore(g_lease, g_ctlBy, sizeof(g_ctlBy), millis());
 
   net::begin();   // access point or home WLAN (net.h), mDNS included
 
@@ -821,13 +978,21 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson,
   // otherwise the UI right away. "/ui" is always the UI.
   g_server.on("/", []() { if (!redirectedToName()) sendIndex(); });
   g_server.on("/ui", sendIndex);   // always the UI, never redirected
-  g_server.on("/api/state", handleState);
+  g_server.on("/api/status", handleStatus);
+  g_server.on("/api/control", HTTP_POST, handleControl);
+  g_server.on("/api/state", ctl<handleState>);
   // POST only. A GET repeated by the browser thus ends up in onNotFound and
   // shows the UI -- instead of starting the drive.
   g_server.on("/api/cmd", HTTP_POST, handleCmd);
-  g_server.on("/api/run", handleRun);
-  g_server.on("/api/profiles", handleProfiles);
-  g_server.on("/api/files", handleFiles);
+  g_server.on("/api/ota-cancel", HTTP_POST, []() {   // not a console command: only the web task can stop its own transfer
+    if (foreignUi()) { g_server.send(403, "text/plain", "No control"); return; }
+    const bool ok = ota::cancel();
+    g_server.send(ok ? 200 : 409, "text/plain", ok ? "ok" : "no transfer");
+  });
+  g_server.on("/api/run", ctl<handleRun>);
+  g_server.on("/api/profiles", ctl<handleProfiles>);
+  g_server.on("/api/pend", ctl<handlePend>);
+  g_server.on("/api/files", ctl<handleFiles>);
 
   g_server.on("/hotspot-detect.html", handleProbeApple);     // iOS, macOS
   g_server.on("/library/test/success.html", handleProbeApple);
@@ -836,8 +1001,8 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson,
   g_server.on("/connecttest.txt", handleProbeMsft);          // Windows
   g_server.on("/ncsi.txt", handleProbeMsft);
 
-  const char* collect[] = {"User-Agent", "Host"};
-  g_server.collectHeaders(collect, 2);
+  const char* collect[] = {"User-Agent", "Host", CTL_HEADER};
+  g_server.collectHeaders(collect, sizeof(collect) / sizeof(collect[0]));
   g_server.onNotFound(handleNotFound);
   g_server.begin();
   Serial.print("# Control panel: http://"); Serial.print(net::ip());

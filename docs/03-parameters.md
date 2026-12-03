@@ -336,6 +336,29 @@ typed in. *Earlier versions of this document called everything a
 | `TIRE_MIN_KMH` | 10 | km/h | est | Tire watch: below this no circumference and no still check. |
 | `TIRE_HOLD_MS` | 2000 | ms | est | Tire watch: a pressure or circumference criterion must hold this long (AirSpy sends at 2 Hz). |
 | `TIRE_STILL_MS` | 2000 | ms | est | Tire watch: FAULT when no wheel revolution comes this long above `TIRE_MIN_KMH` (one revolution takes 0.55 s at 10 km/h). |
+| `BLEED_KMH` | 12.0 | km/h | spec | Automatic pressure series (2026-12-03): builder: 10 to 15 km/h; a little above V_MIN_KMH |
+| `BLEED_STEP_BAR` | 1.0 | bar | spec | Automatic pressure series (2026-12-03): default pressure step, set in step 1 (builder) |
+| `BLEED_WIN_BAR` | 0.1 | bar | spec | Automatic pressure series (2026-12-03): default window around the target, +- (builder) |
+| `BLEED_MIN_END_BAR` | 1.5 | bar | est | Automatic pressure series (2026-12-03): lowest end pressure accepted |
+| `BLEED_MIN_DROP_BAR` | 0.02 | bar | est | Automatic pressure series (2026-12-03): a smaller drop counts as none; also the smallest window |
+| `BLEED_GAIN` | 0.7 | – | est | Automatic pressure series (2026-12-03): share of the missing drop aimed at per dose |
+| `BLEED_GROW` | 4.0 | – | est | Automatic pressure series (2026-12-03): a dose is at most this many times the last one |
+| `BLEED_TURNS_MAX` | 40 | turns | est | Automatic pressure series (2026-12-03): longest dose, wheel turns with the valve pushed |
+| `BLEED_TRIES_MAX` | 15 | – | est | Automatic pressure series (2026-12-03): doses per pressure, then give up |
+| `BLEED_NO_DROP_MAX` | 4 | – | est | Automatic pressure series (2026-12-03): doses in a row without a drop (1, 4, 16, 40 turns), then give up |
+| `BLEED_WAIT_MIN_MS` | 30000 | ms | spec | Automatic pressure series (2026-12-03): wait for the AirSpy after a dose (builder: at least 30 to 60 s) |
+| `BLEED_WAIT_MAX_MS` | 120000 | ms | est | Automatic pressure series (2026-12-03): no steady value by then: give up |
+| `BLEED_STABLE_MS` | 10000 | ms | est | Automatic pressure series (2026-12-03): the value stands still this long ... |
+| `BLEED_STABLE_BAR` | 0.02 | bar | est | Automatic pressure series (2026-12-03): ... within this |
+| `BLEED_EST_S` | 240.0 | s | est | Automatic pressure series (2026-12-03): one pressure change, for the remaining time only |
+| `BLEED_ZERO_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): bearing concentric, valve not touched. Console `V<us>` on the mounted slider, [04-hardware](04-hardware.md) §16.1 |
+| `BLEED_PRESS_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): valve pushed once per turn. Console `V<us>` on the mounted slider, [04-hardware](04-hardware.md) §16.1 |
+| `BLEED_US_MIN` | 800 | µs | est | Automatic pressure series (2026-12-03): range of the console test |
+| `BLEED_US_MAX` | 2200 | µs | est | Automatic pressure series (2026-12-03):  |
+| `BLEED_SERVO_HZ` | 50 | Hz | spec | Automatic pressure series (2026-12-03): analog servo frame rate |
+| `BLEED_SERVO_OFF_MS` | 1000 | ms | est | Automatic pressure series (2026-12-03): at zero the signal goes off after this (longer than the travel) |
+| `BLEED_LEDC_CH` | 0 | – | spec | Automatic pressure series (2026-12-03): only LEDC user |
+| `BLEED_LEDC_BITS` | 14 | bit | spec | Automatic pressure series (2026-12-03): highest resolution of the S3: 1.2 us at 50 Hz |
 | `RUN_REF_MATCH_KMH` | 0.5 | spec | A plateau this close to the reference speed counts as the reference: no extra reference point beside it (2026-11-28, named 2026-11-29). |
 | `WHEEL_CMP_KMH` | 30 | spec | Speed at which a fresh wheel model is compared with the previous one of the same wheel (loss at the wheel in Nm; event `wheel_model`, wheel-model page). |
 | `RT_SAME_KMH` | 1.0 | spec | Remaining-time model: a plateau change with \|Δv\| below this is "same speed" (settle only); also the floor for v in `RT_POINT_KMH_S` / v. |
@@ -377,7 +400,7 @@ typed in. *Earlier versions of this document called everything a
 | Lever balance, sliding weight | `LOAD_WEIGHT_KG` | 10.46 | kg | meas | `Aw<kg>`. 10.4 kg until 2026-11-26. |
 | Lever balance, wheel arm a | `LOAD_ARM_A_M` | 0.205 | m | meas | Pivot to wheel axle, horizontal. `Aa<m>`. 0.202 m until 2026-11-26. |
 | Sliding-weight position, default | `LOAD_POS_DEFAULT_M` | 0.84 | m | meas | Position b of the sliding weight as of 2026-11-23. In the guided run the operator enters b; the firmware computes N = (m_empty + m_weight · b / a) · g (`settings::loadFromPosN`, `Ap<m>`). A hanging-scale measurement entered as well overrides the calculation and its deviation goes into the report as a check of the lever model. |
-| Load without wheel | `LOAD_NO_WHEEL_KG` | **47.72** | kg | **meas** | Hanging scale at the axle, wheel removed, lever as set on 2026-11-26 (sliding weight at 84 cm), builder 2026-12-01. Wheel load of a run = this + the weighed wheel of its profile ([06-open-questions](06-open-questions.md) E4). On the stand a runtime setting (Setup → Load without wheel, `An<kg>`); the constant is the value `tools/sync_runs.py` re-evaluates every run with (revision R4, `report_pdf --load0`). Until 2026-12-01 every run had 49.8 kg entered: with wheels of 1.245 to 1.835 kg the real load was 48.97 to 49.56 kg, so the stand's Crr was 0.5 to 1.7 % too low. Valid as long as the lever setting stays. |
+| Load without wheel | `LOAD_NO_WHEEL_KG` | **47.72** | kg | **meas** | Hanging scale at the axle, wheel removed, lever as set on 2026-11-26 (sliding weight at 84 cm), builder 2026-12-01. Wheel load of a run = this + the weighed wheel of its profile ([06-open-questions](06-open-questions.md) E4). On the stand the default since 2026-12-02, overridden in Setup → Load without wheel (`An<kg>`); also the value `tools/sync_runs.py` re-evaluates every run with (revision R4, `report_pdf --load0`). Until 2026-12-02 every run had 49.8 kg entered (the value was never set on the stand): with wheels of 1.245 to 1.835 kg the real load was 48.97 to 49.56 kg, so the stand's Crr was 0.5 to 1.7 % too low. Valid as long as the lever setting stays. |
 | Wheel load, default | `LOAD_DEFAULT_N` | **488.7** | N | **calc** | From the four rows above. **49.8 kg, as of 2026-11-26:** (10.46 kg + 1.7 kg fork preload) at 84 cm over the wheel arm of 20.5 cm, lever ratio 4.10. Until 2026-11-26: 494.3 N = 50.4 kg from 7.2 kg empty plus 10.4 kg at 84 cm over 20.2 cm, lever ratio 4.16 — **calculated from the lever geometry**, not weighed ([11-review](11-review.md) D4). Default for the setting, changeable at the stand; for 416.9 N (42.5 kg) the weight would have to hang at 69.7 cm. **Since 2026-11-24 the load is weighed with gantry and hanging scale at the wheel axle** (next row); the weighed value replaces the calculation. |
 | Plausibility, drum circumference | `DRUM_CIRC_MIN_M` | 0.30 | m | est | Plausibility limits of entered settings (`settings.cpp`), deliberately wide: they catch typos by powers of ten. Lower end. |
 | | `DRUM_CIRC_MAX_M` | 6.00 | m | est | Upper end. |
@@ -490,23 +513,29 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 
 | Constant | Value | Unit | Origin | Note |
 |---|---|---|---|---|
-| `SPEEDCTL_RAMP_KMH_PER_S` | 4.0 | km/h/s | spec | Ramp of the inner setpoint; since 2026-11-28 4.0 (was 2.0, builder: "accelerates timidly"). The real acceleration is set by `SPEEDCTL_LEAD_KMH` and held back by `SPEEDCTL_ACCEL_IIN_A` / `SPEEDCTL_ACCEL_FORCE_N`; measured without wheel 2026-11-28: 1 → 27.3 km/h in 14.6 s (before 19.4 s), 30 → 57 km/h in 14.4 s (before 19.2 s). |
+| `SPEEDCTL_RAMP_KMH_PER_S` | 4.0 | km/h/s | spec | Upper limit of the planned acceleration since 2026-12-03 (tunable `amax`); before, ramp of the inner setpoint; since 2026-11-28 4.0 (was 2.0, builder: "accelerates timidly"). The real acceleration is set by `SPEEDCTL_LEAD_KMH` and held back by `SPEEDCTL_ACCEL_IIN_A` / `SPEEDCTL_ACCEL_FORCE_N`; measured without wheel 2026-11-28: 1 → 27.3 km/h in 14.6 s (before 19.4 s), 30 → 57 km/h in 14.4 s (before 19.2 s). |
 | `SPEEDCTL_ACCEL_IIN_A` | 4.0 | A | spec | Input current above which the ramp holds, from 80 % of it it slows. Builder 2026-11-28: power supply 5 A, "4 A with reserve". Measured peak 2.8 A at 60 km/h without wheel. |
 | `SPEEDCTL_ACCEL_SOFT_REL` | 0.8 | – | est | From this fraction of `SPEEDCTL_ACCEL_IIN_A` the ramp slows linearly, to zero at the limit ([07-safety](07-safety.md) §4). |
-| `SPEEDCTL_ACCEL_FORCE_N` | 41.7 | N | est | Absolute cell force (tared + `CELL_PRELOAD_N`) above which the ramp holds (85 % FS, below `MAX_FORCE_N`): the accelerating torque J dω/dt is in the cell. From 90 % of it the ramp slows. Measured peak 35.7 N (73 % FS) without wheel 2026-11-28. |
-| `SPEEDCTL_FORCE_SOFT_REL` | 0.9 | – | est | The same for `SPEEDCTL_ACCEL_FORCE_N`. |
-| `SPEEDCTL_KI` | 0.008 | 1/(km/h·s) | est | I term of the trim; does not integrate while the duty cycle is at the clamp (anti-windup). Until 2026-11-23 the trim was a pure integrator with 0.02: under 494 N wheel load the drum oscillated by ±0.8 km/h with a period of about 10 s. |
-| `SPEEDCTL_KPP` | 0.008 | 1/(km/h) | est | P term on the deviation. |
-| `SPEEDCTL_KD` | 0.015 | 1/(km/h/s) | est | D term on the acceleration **beyond the ramp** (`revsrc::dvdtKmhS` minus ramp slope). A D term against the intended acceleration only increased the lag: 2.1 km/h overshoot at 0.03. |
+| `SPEEDCTL_ACCEL_FORCE_N` | 44.1 | N | est | Absolute arm force (tared cell + `CELL_PRELOAD_N`, or kt·I if larger: an arm on its stop) above which the ramp holds (90 % FS, below `MAX_FORCE_N`): the accelerating torque J dω/dt is in the cell. From 90 % of it (81 % FS) the ramp slows; the lead is trimmed to that point. Was 41.7 (85 %) until 2026-12-03, builder: "at 80–90 % when possible". Measured peak 35.7 N (73 % FS) without wheel 2026-11-28. |
+| `SPEEDCTL_FORCE_SOFT_REL` | 0.9 | – | est | The same for `SPEEDCTL_ACCEL_FORCE_N`. Tunable (`ftgt`). |
+| `SPEEDCTL_KI` | 0.008 | 1/(km/h·s) | est | I term of the trim; does not integrate while the duty cycle is at the clamp (anti-windup). Until 2026-11-23 the trim was a pure integrator with 0.02: under 494 N wheel load the drum oscillated by ±0.8 km/h with a period of about 10 s. Tunable (`ki`). |
+| `SPEEDCTL_KPP` | 0.008 | 1/(km/h) | est | P term on the deviation. Tunable (`kpp`). |
+| `SPEEDCTL_KD` | 0.015 | 1/(km/h/s) | est | D term on the acceleration **beyond the ramp** (`revsrc::dvdtKmhS` minus ramp slope). A D term against the intended acceleration only increased the lag: 2.1 km/h overshoot at 0.03. Tunable (`kd`). |
 | `SPEEDCTL_HOLD_N` | 8 | – | spec | Hold preset (2026-11-29, external review): targets remembered per context (manual, baseline, measurement run). While the drum holds a target, its steady duty is learned; when the ramp next arrives there, the I part starts at it instead of creeping up. Never below the no-load duty of the actual speed (no brake command). RAM only. |
 | `SPEEDCTL_HOLD_LEARN_KMH` | 0.2 | km/h | est | Learn only this close to the target … |
 | `SPEEDCTL_HOLD_LEARN_DVDT` | 0.05 | km/h/s | est | … and below this \|dv/dt\| (1 s window). |
 | `SPEEDCTL_HOLD_TAU_S` | 10 | s | est | Averaging time of the learned duty. |
 | `SPEEDCTL_HOLD_CTX_N` | 3 | – | spec | Contexts of the hold preset: 0 manual, 1 baseline, 2 measurement run. |
 | `SPEEDCTL_HOLD_MATCH_KMH` | 0.05 | km/h | est | A remembered hold target this close counts as the same target. |
-| `SPEEDCTL_LEAD_KMH` | 2.3 | km/h | est | **2026-11-28: 2.3** (1.5 throttled the acceleration to about 1.4 km/h/s; 4.0 gave 90 % FS at the cell and +2.2 km/h overshoot; builder: a third of the way). Before: The ramp runs ahead of the drum by at most this much. Otherwise the trim integrates against a large deviation during the whole run-up and arrives at the target with a surplus. Tuning 2026-11-23: 2.0 → 1.2–1.5 km/h overshoot; 1.0 → none, but 40 km/h only after 42 s; **1.5 → 0.8–1.0 km/h, target after 17–22 s, then ±0.2.** |
-| `SPEEDCTL_APPROACH_KMH` | 8.0 | km/h | est | Ramp flattens over the last 8 km/h (was 4, raised 2026-11-28 with the larger lead: overshoot 30.1 → 29.8 at 28.8). |
-| `SPEEDCTL_APPROACH_MIN` | 0.25 | – | est | … down to a quarter of the slope. |
+| `SPEEDCTL_LEAD_KMH` | 1.0 | km/h | est | The reference runs at most this far ahead of the drum (2026-12-03: 1.0 tuned at the stand, 2.3 wound the I part up against the measurement lag; 2026-11-28: 2.3, was 1.5; 4.0 gave 90 % FS and +2.2 km/h overshoot). Since 2026-12-03 only a guard for a stalled or heavy drum: the planned curve and the model keep the drum close to the reference. Tunable (`lead`). |
+| `SPEEDCTL_JERK_KMH_S2` | 0.6 | km/h/s² | est | Planned speed curve (calc/accel.h, 2026-12-03): the acceleration changes by at most this per second and fades to zero on the target; 2 km/h/s fade over about 3.3 km/h and 3.3 s. Replaces the linear flattening over the last 12 km/h and the force-trimmed lead (+0.7 to +1.0 km/h overshoot at 30). Tunable (`jerk`). |
+| `SPEEDCTL_FF_SCALE` | 1.0 | – | est | Weight of the model's accelerating duty R·J·α/(kt·Vin), J = `CELL_INERTIA_KGM2` plus the wheel seen from the drum (2026-12-03). Tunable (`ff`). |
+| `SPEEDCTL_ALIM_UP_PER_S` | 1.0 | 1/s | est | Acceleration limit, starting from the model (force target over J): grows per second by this fraction of `SPEEDCTL_RAMP_KMH_PER_S` per unit of relative headroom to the force/current target, only while it limits (2026-12-03). Tunable (`aup`). |
+| `SPEEDCTL_ALIM_DOWN_PER_S` | 5.0 | 1/s | est | The same for shrinking above a target (2026-12-03). Tunable (`adown`). |
+| `SPEEDCTL_SETTLE_S` | 7.0 | s | est | 7 tuned at the stand 2026-12-03 (3: +0.2–0.3 km/h, 4.5: +0.2, 7: +0.1, the rest was the mark offset). Settling in after the planned curve has arrived: the I part holds off while the drum, still below the target, would reach it within this time at its present rate; P stays on (2026-12-03: integrating over the creep gave +0.2–0.3 km/h, holding off for as long as it rose made the last bit take ages). Tunable (`settle`). |
+| `SPEEDCTL_MARK_TAU_S` | 5.0 | s | est | Time constant for learning the difference drum marks minus controller speed at steady speed (\|dv/dt\| below `SPEEDCTL_HOLD_LEARN_DVDT`); the control adds it to the controller speed. 2026-12-03: without it the drum stood +0.1 km/h off the target at 15, 40 and 60. |
+| `SPEEDCTL_MARK_OFS_MAX_KMH` | 0.5 | km/h | est | Limit of that learned difference, so bad marks cannot steer the drum. |
+| `TUNE_RANGE` | 4.0 | – | est | Tuned control values (tune.h, console `K<key>=<value>`) may lie between the default divided and multiplied by this (2026-12-03). |
 | `BRAKE_MAX_KMH` | 45 | km/h | est | **With the power supply on the bus:** above this there is no braking but release until the drum has coasted below it. Entering braking from motion in FOC always crosses the regeneration zone (source code FW 7.01, [07-safety](07-safety.md) §3.2d); the surge grows roughly with the square of the speed. Measured 2026-11-23: entry at 54 km/h clean, at 56/58/59 km/h fault 1 (overvoltage). 45 leaves margin. Raise only in 2-km/h steps with an eye on `vin`. |
 | `RUN_POINTS_PER_PLATEAU` | 3 | – | spec | Guided measurement run (`run.h`, [11-review](11-review.md) R4): three points of `AVG_REVS_PER_POINT` revolutions each per plateau, from which mean and scatter. Costs about a minute per run. |
 | `RUN_REF_ONLY_POINTS` | 9 | – | spec | Run at the reference speed only (builder 2026-11-30): one block of 9 points instead of reference before + plateau + reference after (3 × 3, the same speed three times, two extra settles). First, middle and last third are the drift samples; last minus first third is the anchor comparison (W04). |
@@ -566,6 +595,13 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `ARM_RATIO_MIN` | 0.90 | – | est | Lower limit of M_cell / (kt·I). Run 2026-11-29-1615: 0.81 with the arm on its stop, 0.96–0.98 after it was freed; all runs 2026-11-28/29 with I > 2 A 0.98–1.12, each within ±3 %. To be checked over further runs. |
 | `ARM_RATIO_MAX` | 1.25 | – | est | Upper guard; highest good run 1.12 (2026-11-29-1157). Nothing seen above yet. |
 | `ARM_BAD_WINDOWS` | 2 | – | est | Windows in a row outside the band before warning W25 (40 s). |
+| `STOPTEST_MIN_A` | 4.0 | A | est | End-stop test in every spin-up, manual too (2026-12-03, calc/armcheck.h `StopTest`): judged above this motor current; a spin-up runs at about 6 A |
+| `STOPTEST_BLOCK_MS` | 3000 | ms | est | End-stop test: block over which cell torque and kt·I_motor are compared |
+| `STOPTEST_RATIO_MIN` | 0.95 | – | est | End-stop test: `STOPTEST_BAD_N` blocks in a row below this are a FAULT. Replayed over the raw logs (`data/sd/vmrr/*/raw_*.csv`), 201 spin-ups between 0 and 100 km/h: lowest block of the good ones 0.96; run 2026-11-29-1615 (arm on its stop) found in all three spin-ups from standstill, 0.92 ... 0.52 |
+| `STOPTEST_BAD_N` | 2 | – | est | End-stop test: blocks in a row; with fewer blocks in all the spin-up is not judged |
+| `STOPTEST_START_KMH` | 3.0 | km/h | est | End-stop test: a spin-up is driving this far below the target |
+| `STOPTEST_END_KMH` | 1.0 | km/h | est | End-stop test: ends this far below the target, as replayed |
+| `STOPTEST_MIN_KMH` | 2.0 | km/h | est | End-stop test: not judged below it. Run 2026-11-28-1319 stood under current at 0.8 (false alarm in the replay without it) |
 | `LIVE_MIN_MS` | 1500 | ms | est | the window must span at least this before a live value appears. A fixed count would be chance: with a browser polling, the main loop sees only 20 to 40 of the 80 cell values per second. |
 | `WHEEL_J_FACTOR` | 0.85 | – | lit | **Estimate** J_wheel = 0.85 · m · r_wheel², [08-stand](08-stand.md) §6: rim, tire and tube almost all sit at the same radius; ±10 %. Mass via `y<kg>`, r_wheel from the measured circumference. An error on J goes 1:1 into the wheel-loss model (A₁ and B₁ both), which is up to 35 % of the racing-tire signal at 60 km/h. Enter **measured J** (bifilar pendulum, [09-measurement-theory](09-measurement-theory.md) §9.2) via `Y<kgm2>` or *Setup → J_wheel measured*; it takes precedence, and the uncertainty drops from `UNC_WHEEL_EST_REL` to `UNC_WHEEL_REL`. |
 | `SPINDOWN_MIN_REVS` | 30 | – | est | fewer wheel revolutions in the spin-down are no fit. |
@@ -584,7 +620,8 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `WIZ_SLIP_RATIO` | 0.90 | – | est | if the ratio of wheel to drum speed falls below 90 % of the value with the wheel resting, it counts as lifted off. |
 | `SPEEDCTL_DUTY_UP_PER_S` | 0.30 | 1/s | spec | Maximum change of the duty cycle **upward**. |
 | `SPEEDCTL_DUTY_DOWN_PER_S` | 0.06 | 1/s | spec | …and **downward**, a fifth of that. **The asymmetry is the core:** stepping down is a brake command. A duty cycle below what the current speed needs makes the controller regenerate — on the power supply that ends in overvoltage ([07-safety](07-safety.md) §3.3). **Since 2026-11-28 only below the no-load duty of the actual speed;** above it the duty falls at `SPEEDCTL_DUTY_UP_PER_S` (no regeneration there: the motor still drives). The slow way down held the accelerating share and the drum overshot. |
-| `SPEEDCTL_START_DUTY` | 0.16 | – | meas | Starting window: while the drum is stationary the duty cycle may go up to here, independent of the ramp. Breakaway under 494 N at 0.139 / 8.3 A (2026-11-23); without the window it stood under current for 10 s. |
+| `SPEEDCTL_START_DUTY` | 0.16 | – | meas | Starting window: while the drum is stationary the duty cycle may go up to here, independent of the ramp. Breakaway under 494 N at 0.139 / 8.3 A (2026-11-23); without the window it stood under current for 10 s. Since 2026-12-02 opened by the target, not the ramp: `SPEEDCTL_LEAD_KMH` kept the ramp below `STANDSTILL_KMH` and the window shut since 2026-11-28. |
+| `START_TIMEOUT_MS` | 10000 | ms | est | **Safety limit** (2026-12-02): driven and still below `STANDSTILL_KMH` after this: FAULT "drum not turning". The start window is reached after about 5 s (calculated). |
 | `SPEEDCTL_CLAMP_FACTOR` | 1.08 | – | spec | Clamp against runaway of the duty cycle, as a multiple of the idle-loss curve of the **setpoint**. |
 | `SPEEDCTL_CLAMP_OFFSET` | **0.08** | – | meas | **0.08 since 2026-11-23:** with 494 N wheel load the clamp at setpoint 15 stood at 0.139, the drum stayed at 11.9 km/h — the voltage drop under load was missing. Overshoot at 60 km/h not yet checked with this. Load allowance of the same clamp. Without this clamp the trim integrates up to the stop as long as the current limit determines the acceleration — and the drum shoots past the setpoint as soon as the current is freed. Happened exactly like that on 2026-11-17: duty cycle 0.95 at an actual 0.26. |
 | `SPEEDCTL_SAT_EPS_DUTY` | 0.0001 | – | est | The duty counts as at the clamp within this; then the I part does not integrate upwards (anti-windup). |
@@ -645,6 +682,49 @@ controller every 150 ms).
 | `AIRSPY_LIST_MS` | 30000 | est | Several sensors (builder 2026-11-29): an AirSpy counts as in range while heard within this. With more than one in range and none chosen nothing is connected, the UI warns ("Several AirSpy: choose one", red system-check row) and lists them; the choice (`Q<name>`) is stored in the NVS and survives a settings reset. Scanning continues while connected. |
 | `AIRSPY_LIST_MAX` | 6 | spec | Room in that list. |
 | `AIRSPY_NAME_LEN` | 23 | spec | Longest sensor name kept ("AIRSPY-<serial>"). |
+
+### 9.1 IMU pendulum (XIAO nRF52840 Sense, 2026-12-02)
+
+A Seeed XIAO nRF52840 Sense on the hub of the wheel hanging on the bifilar pendulum streams its raw
+gyro and accelerometer samples over BLE; the stand finds the swings, records the raw stream on the SD,
+fits the period over the amplitude and extrapolates to zero amplitude ([09-measurement-theory](09-measurement-theory.md) §9.2). Sketch in
+`pendulum/xiao/`, stand side `src/pendulum.cpp`, maths `src/calc/pendulum.h`.
+
+| Constant | Value | Origin | Determination |
+|---|---|---|---|
+| `PEND_NAME` | VMRR-PEND | spec | Advertised name of the XIAO. |
+| `PEND_SVC_UUID` | 6b1e0001-… | spec | Own 128-bit service (random); there is no standard BLE profile for an IMU. Battery level goes through the standard Battery Service 0x180F as well. |
+| `PEND_RAW_UUID` | 6b1e0002-… | spec | Notify: raw samples, `PEND_PKT_SAMPLES` per packet. |
+| `PEND_STAT_UUID` | 6b1e0003-… | spec | Notify/read: battery voltage, level, charging, packets sent; 8 bytes. |
+| `PEND_IMU_ADDR` | 0x6A | DS | LSM6DS3TR-C I2C address on the XIAO Sense. |
+| `PEND_ODR_HZ` | 104 | spec | Gyro and accelerometer output rate set in the sketch; each sample is time-stamped with the XIAO's clock, not counted at this rate (the IMU's own clock is only good to a few %). About 40 samples per swing of 0.4 s or more, plenty for interpolated zero crossings. |
+| `PEND_PKT_HDR` | 8 | spec | Raw packet header: micros of the first sample (uint32), sequence (uint16), sample count, reserved. |
+| `PEND_SAMPLE_BYTES` | 14 | spec | Per sample: micros since the previous one (uint16), gx gy gz ax ay az (int16, raw counts). |
+| `PEND_PKT_SAMPLES` | 16 | spec | Samples per packet: 8 + 16·14 = 232 bytes, within the 244 of an MTU of 247. |
+| `PEND_PKT_MAX_AGE_MS` | 300 | est | A packet goes out at the latest this long after its first sample. |
+| `PEND_GYRO_MDPS_LSB` | 8.75 | DS | LSM6DS3TR-C gyro sensitivity at ±250 dps (the swing peaks below 100 dps). |
+| `PEND_ACC_MG_LSB` | 0.061 | DS | Accelerometer sensitivity at ±2 g; only the direction of gravity is used. |
+| `PEND_HYST_RAD_S` | 0.035 | est | A zero crossing of the rate counts once it is this far past zero (about 2 °/s). |
+| `PEND_STILL_RAD_S` | 0.02 | est | Rate within ± this of its mean for `PEND_STILL_MS`: at rest, the mean is the gyro offset (the offset itself can be several °/s). |
+| `PEND_STILL_MS` | 2000 | est | See above. |
+| `PEND_GAP_S` | 10 | est | No crossing this long: the swing is over; the next one starts afresh. |
+| `PEND_VBAT_DIV` | 1510/510 | DS | Battery divider 1 MΩ / 510 kΩ on the XIAO (Seeed schematic; measured as 999 k / 508 k in the Seeed forum). |
+| `PEND_ADC_FS_V` | 3.6 | DS | nRF52840 SAADC full scale with the internal 0.6 V reference and gain 1/6. |
+| `PEND_BAT_FULL_V` | 4.2 | DS | End-of-charge voltage of the single Li-ion/LiPo cell (BQ25101). |
+| `PEND_BAT_EMPTY_V` | 3.3 | est | Counted as 0 %; the level is linear in between, a rough figure. |
+| `PEND_BAT_LOW_V` | 3.5 | est | Below this the UI asks for charging. |
+| `PEND_STATUS_MS` | 1000 | est | Status notification period. |
+| `PEND_SLEEP_MS` | 600000 | est | At rest and not connected this long, the XIAO switches off; its reset button wakes it. |
+| `PEND_SKIP_CYCLES` | 1 | est | First swings after the release are dropped (sideways wobble). |
+| `PEND_FIT_PP_MIN_DEG` | 2 | est | Narrower swings (end to end) are noise. |
+| `PEND_FIT_PP_MAX_DEG` | 60 | est | Wider ones are left out: T over amplitude² is no longer a line (+1.6 % in T at 60°, computed 2026-12-02 for 22 cm / 59 cm). |
+| `PEND_FIT_MIN_N` | 5 | est | Fewer usable swings: no result. |
+| `PEND_EXTRAP_PP_RATIO` | 2 | est | Widest / narrowest swing at least this: extrapolation to zero amplitude; otherwise the mean period, marked. |
+| `PEND_MAX_CYCLES` | 300 | spec | Swings kept on the stand. |
+| `PEND_RING` | 1024 | spec | Samples between the BLE task and the main loop, about 10 s; power of two. |
+| `PEND_WAVE_N` | 300 | spec | Points of the live curve in the UI. |
+| `PEND_WAVE_DECIM` | 4 | spec | Every 4th sample goes into the live curve: 300 points = 11.5 s. |
+| `PEND_REQ_TIMEOUT_MS` | 30000 | est | The UI has not asked for the pendulum this long: pendulum mode off, the AirSpy gets the BLE back. |
 | `AIRSPY_CONNECT_TIMEOUT_MS` | 5000 | est | Connection attempt only if the sensor was heard in the last 3 s — then it answers in under a second. |
 
 **[INFERRED]** The pressure is gauge pressure (0.2 to 0.8 bar on a tube that was let bleed),
@@ -659,6 +739,7 @@ driven via `neopixelWrite()`, which internally uses RMT.
 
 | Constant | Value | Unit | Origin | Note |
 |---|---|---|---|---|
+| `PIN_BLEED_SERVO` | 14 | – | spec | Servo of the valve bleeder, reserved 2026-12-03, not wired yet |
 | `PIN_STATUS_LED` | 48 | – | **meas** | Confirmed on the installed board (2026-11-15). On DevKitC-1 v1.1 the LED would sit at GPIO 38 — this board has it at 48, as the Arduino core for the S3 also assumes (`RGB_BUILTIN`). |
 | `STATUS_LED_DIV` | 6 | – | spec | Brightness divider. At full drive the LED is blinding on the desk. |
 | `STATUS_BLINK_MS` | 600 | ms | spec | Half period of the blue blink while the stand looks for the home WLAN. Since 2026-11-30 the LED shows the network only: green browser connected, red network fault (home WLAN without internet, fallback access point, AP failed), blue blinking looking, blue steady WLAN up. Until 2026-11-30 1200 ms, waiting blink by network and red for raw data. |

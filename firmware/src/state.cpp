@@ -16,6 +16,7 @@
 #include "tirepressure.h"
 #include "webui.h"
 #include "wheel.h"
+#include "live.h"
 
 namespace state {
 namespace {
@@ -174,7 +175,7 @@ const char* tireCheck() {
   static const calc::TireCfg cfg = {TIRE_DROP_BAR, TIRE_CIRC_REL, TIRE_MIN_KMH, TIRE_HOLD_MS, TIRE_STILL_MS};
   const bool steady = fabsf(speedctl::rampKmh() - speedctl::targetKmh()) < RAMP_AT_TARGET_KMH
                       && fabsf(revsrc::dvdtKmhS()) < STEADY_DVDT_KMH_S;
-  const float bar = (tirepressure::source() == tirepressure::SRC_BLE && tirepressure::fresh()) ? tirepressure::bar() : NAN;
+  const float bar = tirepressure::liveBar();
   switch (calc::tireStep(g_tire, cfg, millis(), bar, wheel::revCount(), wheel::revCircM(),
                          wheel::circumferenceM(), revsrc::kmh(), steady)) {
     case calc::TIRE_PRESSURE: return "FAULT: tire pressure drop";
@@ -403,6 +404,12 @@ void service() {
   deliverPending();   // sequence end from the last pass
 
   if (g_phase != IDLE && g_phase != FAULT && g_phase != TARE) checkFaults();   // also WIZ_*
+  // Every drive, the manual one (IDLE) too; already debounced by its blocks (2026-12-03).
+  if (g_phase != FAULT && live::armOnStop()) {
+    static char why[80];
+    snprintf(why, sizeof(why), "FAULT: load arm on its stop (cell/motor %.2f, cell %.0f %%)", live::spin().ratio, live::spin().peakPct);
+    enterFault(why);
+  }
 
   switch (g_phase) {
     case IDLE:

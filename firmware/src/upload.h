@@ -27,7 +27,8 @@ constexpr const char* UPLOAD_MARK = "upload.pending";
 
 void begin();                                   // own task on core 0
 void queue(const char* dir, storage::Media m);  // run.cpp, end of a completed run
+bool busy();                                    // sending right now
 void retryNow();                                // console Nu
-size_t json(char* out, size_t n);               // {"on":..,"pend":..,"busy":..,"last":"..","err":".."}
+size_t json(char* out, size_t n);               // {"on":..,"pend":..,"busy":..,"p":percent sent,"all":nothing pending on the card,"last":"..","err":".."}
 
 }  // namespace upload

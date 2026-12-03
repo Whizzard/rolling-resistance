@@ -814,6 +814,11 @@ geometry (2.07 kg·m² calculated).
 
 ### 9.2 Bifilar Pendulum — Yields J_wheel
 
+**With an IMU** (2026-12-02, [10-firmware](10-firmware.md) §13): the period grows with the amplitude.
+Computed for 22 cm spacing and 59 cm length, end to end: +0.17 % at 20°, +0.87 % at 45°, +1.56 % at
+60°; J is twice as far off. The IMU gives period and amplitude per swing, and T is extrapolated to
+zero amplitude.
+
 Once per wheel. Hang the wheel horizontally on two threads of equal length, at two
 opposite points of the rim:
 

@@ -43,6 +43,7 @@ Source source();
 const char* sourceName();   // "none" | "manual" | "ble"
 const char* name();         // "AIRSPY-14203" or ""
 bool connected();           // connection up and notifications subscribed
+float liveBar();            // fresh AirSpy value, else NAN (never the manual entry)
 bool fresh();               // last pressure value younger than AIRSPY_STALE_MS
 uint32_t ageMs();           // age of the last pressure value, UINT32_MAX without a value
 float bleBar();             // last AirSpy value whatever its age and any manual entry; NAN if none came

@@ -29,7 +29,14 @@
 #include "calc/report_pdf.h"
 #include "calc/armcheck.h"
 #include "calc/markspeed.h"
+#include "calc/pendulum.h"
+#include "calc/otaline.h"
+#include "calc/lease.h"
+#include "calc/start.h"
+#include "calc/accel.h"
+#include "calc/bleed.h"
 #include <string>
+#include <vector>
 
 void setUp() {}
 void tearDown() {}
@@ -547,6 +554,69 @@ void test_wheel_loss_delta_run_1709() {
 // from the end of the wheel spin-down (lifted wheel faster than the coasting drum).
 
 // ---- Tire watch (calc/tirewatch.h, 2026-11-28, before the first 6 bar run)
+// Automatic pressure change (calc/bleed.h). Constants of the firmware, as config.h on 2026-12-03.
+static const calc::BleedCfg BCFG = {0.5f, 0.02f, 0.7f, 4.0f, 40, 15, 4, 30000, 120000, 10000, 0.02f};
+static const calc::BleedLim BLIM = {1.5f, 0.02f, 0.25f, 8};
+void test_stop_test() {
+  const float kt = 0.389f;
+  calc::StopTest t; t.start();                                     // good: 1.08 all the way
+  for (uint32_t ms = 0; ms < 24000; ms += 25) TEST_ASSERT_FALSE(t.step(ms, 1.08f * kt * 6.0f, 6.0f, kt, 4.0f, 3000, 0.95f, 2));
+  TEST_ASSERT_TRUE(t.blocks >= 7); TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.08f, t.worst);
+  t.start(); uint32_t hit = 0;                                     // the arm touches after 3 s, as in run 1615
+  for (uint32_t ms = 0; ms < 24000 && !hit; ms += 25) if (t.step(ms, (ms < 3000 ? 0.97f : 0.85f) * kt * 6.0f, 6.0f, kt, 4.0f, 3000, 0.95f, 2)) hit = ms;
+  TEST_ASSERT_TRUE(hit > 6000 && hit < 9500); TEST_ASSERT_TRUE(t.bad);
+  t.start();                                                       // a single low block is no finding
+  for (uint32_t ms = 0; ms < 24000; ms += 25) TEST_ASSERT_FALSE(t.step(ms, (ms < 3000 ? 0.90f : 1.08f) * kt * 6.0f, 6.0f, kt, 4.0f, 3000, 0.95f, 2));
+  t.start();                                                       // too little current: not judged
+  for (uint32_t ms = 0; ms < 24000; ms += 25) t.step(ms, 0.1f, 3.0f, kt, 4.0f, 3000, 0.95f, 2);
+  TEST_ASSERT_TRUE(t.blocks == 0 && std::isnan(t.worst) && !t.bad);
+}
+void test_bleed_plan() {
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 5.0f, calc::bleedNext(6.0f, 3.0f, 1.0f, 0.1f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 3.0f, calc::bleedNext(4.15f, 3.0f, 1.0f, 0.1f));   // remainder 0.15: no stage of its own
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 3.3f, calc::bleedNext(4.3f, 3.0f, 1.0f, 0.1f));
+  TEST_ASSERT_EQUAL(4, calc::bleedStages(6.0f, 3.0f, 1.0f, 0.1f));
+  TEST_ASSERT_FALSE(calc::bleedMore(3.0f, 3.0f, 0.1f));
+  TEST_ASSERT_NULL(calc::bleedPlanError(6.0f, 3.0f, 1.0f, 0.1f, BLIM));
+  TEST_ASSERT_NOT_NULL(calc::bleedPlanError(3.0f, 4.0f, 1.0f, 0.1f, BLIM));    // end above the start
+  TEST_ASSERT_NOT_NULL(calc::bleedPlanError(6.0f, 1.0f, 1.0f, 0.1f, BLIM));    // too low
+  TEST_ASSERT_NOT_NULL(calc::bleedPlanError(6.0f, 3.0f, 0.2f, 0.1f, BLIM));    // windows touch
+  TEST_ASSERT_NOT_NULL(calc::bleedPlanError(6.0f, 2.0f, 0.3f, 0.1f, BLIM));    // too many
+  TEST_ASSERT_NOT_NULL(calc::bleedPlanError(6.0f, 3.0f, 0.0f, NAN, BLIM));
+}
+// Tire losing perTurn bar per wheel turn; the AirSpy follows with 8 s time constant (assumed).
+static calc::BleedOut bleedRun(calc::Bleed& b, float& real, float perTurn, float target, float leakPerS = 0.0f, float sensor = 1.0f) {
+  uint32_t t = 1000; float seen = real;
+  calc::bleedArm(b, target, 0.1f, t);
+  for (int i = 0; i < 100000; i++) {
+    t += 500; real -= leakPerS * 0.5f; seen += (real - seen) * 0.5f / 8.0f;
+    const calc::BleedOut o = calc::bleedStep(b, BCFG, t, sensor > 0 ? seen : NAN);
+    if (o == calc::BLEED_WAIT) continue;
+    if (o != calc::BLEED_PRESS) return o;
+    real -= perTurn * b.turns; t += b.turns * 500;
+    calc::bleedReleased(b, t);
+  }
+  return calc::BLEED_WAIT;
+}
+void test_bleed_reaches_window() {
+  const float rate[] = {0.002f, 0.01f, 0.03f, 0.1f, 0.15f};
+  for (float q : rate) {
+    calc::Bleed b; float real = 6.0f;
+    TEST_ASSERT_EQUAL(calc::BLEED_DONE, bleedRun(b, real, q, 5.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.13f, 5.0f, real);
+  }
+  calc::Bleed b; float real = 5.05f;   // already there (Repeat after a stop): no dose
+  TEST_ASSERT_EQUAL(calc::BLEED_DONE, bleedRun(b, real, 0.1f, 5.0f));
+  TEST_ASSERT_EQUAL(0, b.tries);
+}
+void test_bleed_gives_up() {
+  { calc::Bleed b; float real = 6.0f; TEST_ASSERT_EQUAL(calc::BLEED_NO_AIR, bleedRun(b, real, 0.0f, 5.0f)); TEST_ASSERT_EQUAL(4, b.tries); TEST_ASSERT_EQUAL(40, b.turns); }
+  { calc::Bleed b; float real = 6.0f; TEST_ASSERT_EQUAL(calc::BLEED_TOO_MUCH, bleedRun(b, real, 1.3f, 5.0f)); TEST_ASSERT_EQUAL(1, b.tries); }
+  { calc::Bleed b; float real = 6.0f; TEST_ASSERT_EQUAL(calc::BLEED_TOO_MUCH, bleedRun(b, real, 0.0f, 5.0f, 0.02f)); }   // valve stays open: the floor
+  { calc::Bleed b; float real = 6.0f; TEST_ASSERT_EQUAL(calc::BLEED_UNSTEADY, bleedRun(b, real, 0.0f, 5.0f, 0.006f)); }
+  { calc::Bleed b; float real = 6.0f; TEST_ASSERT_EQUAL(calc::BLEED_NO_SENSOR, bleedRun(b, real, 0.1f, 5.0f, 0.0f, 0.0f)); }
+}
+
 static const calc::TireCfg TCFG = {0.5f, 0.08f, 10.0f, 2000, 2000};
 // 28.8 km/h, 1.513 m wheel: one revolution every 189 ms. Runs `ms` from t, returns the first trip.
 static calc::TireTrip tireRun(calc::TireWatch& w, uint32_t& t, uint32_t& revs, uint32_t ms, float bar,
@@ -829,6 +899,174 @@ void test_nu_eff() {
   TEST_ASSERT_TRUE(std::isnan(calc::nuEff(0.02f, 0.0f, 0)));
 }
 
+// IMU pendulum (2026-12-02): a damped pendulum whose period grows with the amplitude
+// (theta'' = -w0^2 sin theta - 2 zeta w0 theta'), sampled at the IMU rate with a gyro offset
+// and noise; the detector plus fitT0 must give the small-amplitude period.
+static void simPendulum(float biasRad, std::vector<calc::pend::Cycle>& out, calc::pend::Detector& d) {
+  const double T0 = 2.4, w0 = 2 * M_PI / T0, zeta = 0.004, h = 1e-4, ts = 1.0 / PEND_ODR_HZ;
+  double th = 30 * M_PI / 180, om = 0, t = 0, next = 0;
+  unsigned seed = 1;
+  auto f = [&](double a, double b) { return -w0 * w0 * std::sin(a) - 2 * zeta * w0 * b; };
+  while (t < 240) {
+    if (t >= next) {
+      seed = seed * 1103515245u + 12345u;
+      const float noise = (static_cast<int>((seed >> 16) % 2001) - 1000) * 1e-5f;   // +-0.01 rad/s
+      calc::pend::Cycle c;
+      if (d.feed(t + ((seed >> 8) % 100) * 1e-6, static_cast<float>(om) + biasRad + noise, c)) out.push_back(c);
+      next += ts;
+    }
+    const double k1a = om, k1b = f(th, om), k2a = om + h / 2 * k1b, k2b = f(th + h / 2 * k1a, om + h / 2 * k1b);
+    const double k3a = om + h / 2 * k2b, k3b = f(th + h / 2 * k2a, om + h / 2 * k2b), k4a = om + h * k3b, k4b = f(th + h * k3a, om + h * k3b);
+    th += h / 6 * (k1a + 2 * k2a + 2 * k3a + k4a); om += h / 6 * (k1b + 2 * k2b + 2 * k3b + k4b); t += h;
+  }
+}
+void test_pendulum_t0() {
+  const double Td = 2.4 / std::sqrt(1 - 0.004 * 0.004);
+  for (float bias : {0.0f, 0.02f}) {
+    calc::pend::Detector d; d.setBias(0);   // the 0.02 rad/s offset is left in: the up/down mean copes
+    std::vector<calc::pend::Cycle> cy;
+    simPendulum(bias, cy, d);
+    TEST_ASSERT_TRUE(cy.size() > 80);
+    TEST_ASSERT_FLOAT_WITHIN(3.0f, 58.5f, cy[0].pp);               // starts near 60 deg end to end, decaying
+    const auto r = calc::pend::fitT0(cy.data(), static_cast<int>(cy.size()));
+    TEST_ASSERT_TRUE(r.extrap);
+    TEST_ASSERT_FLOAT_WITHIN(Td * 5e-4, Td, r.T0);                 // within 0.05 %
+    TEST_ASSERT_TRUE(cy[1].T > Td * 1.01f);                         // the wide swings are slower
+  }
+}
+void test_pendulum_packet() {
+  calc::pend::Raw in[3] = {{0, {1, -2, 3}, {-4, 5, -32768}}, {0, {7, 8, 9}, {10, 11, 32767}}, {0, {0, 0, 0}, {0, 0, 0}}};
+  in[0].us = 4294967196u; in[1].us = in[0].us + 9615u; in[2].us = in[1].us + 9615u;   // across the micros() wrap
+  uint8_t p[PEND_PKT_HDR + 3 * PEND_SAMPLE_BYTES];
+  TEST_ASSERT_EQUAL(sizeof(p), calc::pend::encode(p, 513, in, 3));
+  calc::pend::Raw out[4]; uint16_t seq = 0;
+  TEST_ASSERT_EQUAL(3, calc::pend::decode(p, sizeof(p), seq, out, 4));
+  TEST_ASSERT_EQUAL(513, seq);
+  for (int i = 0; i < 3; i++) { TEST_ASSERT_EQUAL_UINT32(in[i].us, out[i].us); TEST_ASSERT_EQUAL(in[i].g[1], out[i].g[1]); TEST_ASSERT_EQUAL(in[i].a[2], out[i].a[2]); }
+  TEST_ASSERT_EQUAL(-1, calc::pend::decode(p, sizeof(p) - 1, seq, out, 4));
+  TEST_ASSERT_EQUAL(-1, calc::pend::decode(p, sizeof(p), seq, out, 2));
+}
+void test_pendulum_still() {
+  calc::pend::StillTracker st; bool got = false;
+  for (int i = 0; i < 400; i++) got |= st.feed(i * 0.01, 0.05f + ((i % 3) - 1) * 0.005f);
+  TEST_ASSERT_TRUE(got); TEST_ASSERT_TRUE(st.still());
+  TEST_ASSERT_FLOAT_WITHIN(0.002f, 0.05f, st.mean());
+  st.feed(4.01, 0.5f);
+  TEST_ASSERT_FALSE(st.still());
+}
+void test_pendulum_vertical() {
+  const float g[3] = {0.1f, 0.2f, 1.0f}, a1[3] = {0, 0, 9.8f}, a2[3] = {0, 0, -1};
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.0f, calc::pend::verticalRate(g, a1));
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, -1.0f, calc::pend::verticalRate(g, a2));
+}
+
+// Request lines of the firmware update over WLAN (ota.h).
+static void test_accel() {
+  // kt 0.389 Nm/A, arm 0.084 m: 5 A = 23.2 N + preload 9.8
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 33.0f, calc::accelForceN(25.0f, -5.0f, 0.389f, 0.084f, 9.8f));   // on the stop: motor wins
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 36.0f, calc::accelForceN(36.0f, 5.0f, 0.389f, 0.084f, 9.8f));    // normal: cell above kt·I
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 33.0f, calc::accelForceN(NAN, 5.0f, 0.389f, 0.084f, 9.8f));      // uncalibrated
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.5f, calc::accelHeadroom(20.0f, 40.0f, 1.0f, 3.2f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, -0.25f, calc::accelHeadroom(20.0f, 40.0f, 4.0f, 3.2f));       // current over
+  calc::LimCtl l; l.reset(2.0f);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.0f, l.step(0.5f, false, 0.1f, 1.0f, 5.0f, 4.0f));            // not limiting: no windup
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.2f, l.step(0.5f, true, 0.1f, 1.0f, 5.0f, 4.0f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.0f, l.step(-0.1f, false, 0.1f, 1.0f, 5.0f, 4.0f));          // over: shrinks anyway
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, l.step(-5.0f, true, 1.0f, 1.0f, 5.0f, 4.0f));
+  // Planner: 0 -> 30 km/h, limit 2 km/h/s, jerk 0.6: no overshoot, jerk kept, a = 0 at the end
+  calc::Planner p; p.reset(0.0f);
+  float aPrev = 0.0f, aMax = 0.0f, t = 0.0f; bool jerkOk = true;
+  while (p.v < 30.0f && t < 100.0f) {
+    p.step(30.0f, 0.05f, 2.0f, 0.6f); t += 0.05f;
+    if (p.a - aPrev > 0.6f * 0.05f + 1e-5f) jerkOk = false;
+    aPrev = p.a; if (p.a > aMax) aMax = p.a;
+    TEST_ASSERT_TRUE(p.v <= 30.0f);
+  }
+  TEST_ASSERT_TRUE(jerkOk);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.0f, aMax);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, p.a);
+  TEST_ASSERT_TRUE(t > 15.0f && t < 25.0f);                                                       // 15 s at 2 km/h/s plus the fades
+  p.step(30.0f, 0.05f, 2.0f, 0.6f); TEST_ASSERT_FLOAT_WITHIN(1e-6f, 30.0f, p.v);                 // stays
+  // Accelerating duty: 1 m/s2 on R 0.4523 m, J 1.82, R 0.2387 ohm, kt 0.389, 36 V
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.2387f * (1.82f / 0.4523f / 0.389f) / 36.0f, calc::accelDuty(1.0f, 1.82f, 0.4523f, 0.2387f, 0.389f, 36.0f));
+}
+
+static void test_start() {
+  TEST_ASSERT_EQUAL_FLOAT(0.16f, calc::startClamp(0.10f, 0.0f, 40.0f, 3.0f, 0.16f));   // standing, meant to turn
+  TEST_ASSERT_EQUAL_FLOAT(0.10f, calc::startClamp(0.10f, 3.1f, 40.0f, 3.0f, 0.16f));   // turns: normal clamp
+  TEST_ASSERT_EQUAL_FLOAT(0.10f, calc::startClamp(0.10f, 0.0f, 0.0f, 3.0f, 0.16f));    // no target
+  TEST_ASSERT_EQUAL_FLOAT(0.30f, calc::startClamp(0.30f, 0.0f, 40.0f, 3.0f, 0.16f));   // never lowered
+  calc::StillTimer t;
+  TEST_ASSERT_EQUAL_UINT32(0, t.step(0xFFFFFF00u, true, 0.0f, 3.0f));
+  TEST_ASSERT_EQUAL_UINT32(512, t.step(0x100, true, 0.5f, 3.0f));                      // across the wrap
+  TEST_ASSERT_EQUAL_UINT32(0, t.step(0x200, true, 4.0f, 3.0f));                        // turns
+  TEST_ASSERT_EQUAL_UINT32(0, t.step(0x300, true, 0.0f, 3.0f));                        // counts anew
+  TEST_ASSERT_EQUAL_UINT32(0, t.step(0x400, false, 0.0f, 3.0f));                       // not driven
+}
+
+static void test_lease() {
+  const std::string a(calc::LEASE_TOKEN_LEN, 'a'), b(calc::LEASE_TOKEN_LEN, 'b');
+  calc::Lease l;
+  TEST_ASSERT_FALSE(l.owns(""));                                  // nobody holds it, no cookie is no key
+  TEST_ASSERT_FALSE(l.take("short", 0, 100));
+  TEST_ASSERT_TRUE(l.take(a.c_str(), 0xFFFFFFF0u, 100));
+  TEST_ASSERT_FALSE(l.take(b.c_str(), 0x20, 100));                // 48 ms later, across the wrap
+  l.seen(0x20);
+  TEST_ASSERT_FALSE(l.isFree(0x20 + 100, 100));
+  TEST_ASSERT_TRUE(l.isFree(0x20 + 101, 100));
+  TEST_ASSERT_TRUE(l.owns(a.c_str()));                            // silent, but nobody took it
+  TEST_ASSERT_TRUE(l.take(b.c_str(), 0x20 + 101, 100));
+  TEST_ASSERT_FALSE(l.owns(a.c_str())); TEST_ASSERT_TRUE(l.owns(b.c_str()));
+  TEST_ASSERT_FALSE(l.take(a.c_str(), 0x20 + 102, 100));
+  TEST_ASSERT_TRUE(l.take(a.c_str(), 0x20 + 102, 100, true));     // override
+  TEST_ASSERT_TRUE(l.owns(a.c_str())); TEST_ASSERT_FALSE(l.owns(b.c_str()));
+  for (const char* c : {"C0", "Cm1.0", "Ca", "Y0.07", "An47.72", "W|a|b", "y1.4", "t", "e1", "e-1", "Kjerk=0.6"}) TEST_ASSERT_TRUE(calc::settingsCmd(c));
+  for (const char* c : {"", "v20", "m1", "R", "Rx", "u", "x", "X3", "Z", "e", "ed", "c", "z", "Fs", "L1", "N0", ":faults", ">05", "q", "Gb", "j5"}) TEST_ASSERT_FALSE(calc::settingsCmd(c));
+  char d[32];
+  calc::deviceName("Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1", d, sizeof(d));
+  TEST_ASSERT_EQUAL_STRING("iPad Safari", d);
+  calc::deviceName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36", d, sizeof(d));
+  TEST_ASSERT_EQUAL_STRING("Mac Chrome", d);
+  calc::deviceName("curl/8", d, sizeof(d)); TEST_ASSERT_EQUAL_STRING("unknown device", d);
+  l.seen(1000); l.leave(1000, 100, 20);                           // page closed
+  TEST_ASSERT_FALSE(l.isFree(1020, 100)); TEST_ASSERT_TRUE(l.isFree(1021, 100));
+  l.seen(1010); TEST_ASSERT_FALSE(l.isFree(1100, 100));           // it was a reload
+  calc::LeaseKeep k; calc::Lease r; char who[48] = "";             // over a restart
+  memset(&k, 0xA5, sizeof(k));
+  TEST_ASSERT_FALSE(k.restore(r, who, sizeof(who), 5));           // power-up: noise
+  memset(&k, 0, sizeof(k));
+  TEST_ASSERT_FALSE(k.restore(r, who, sizeof(who), 5));
+  k.save(l, "iPad Safari");
+  TEST_ASSERT_TRUE(k.restore(r, who, sizeof(who), 5));
+  TEST_ASSERT_TRUE(r.owns(a.c_str())); TEST_ASSERT_EQUAL_STRING("iPad Safari", who);
+  TEST_ASSERT_FALSE(r.isFree(105, 100)); TEST_ASSERT_TRUE(r.isFree(106, 100));
+  k.token[3] ^= 1; TEST_ASSERT_FALSE(k.restore(r, who, sizeof(who), 5));
+  l.release();
+  k.save(l, ""); TEST_ASSERT_FALSE(k.restore(r, who, sizeof(who), 5));   // released: nobody to restore
+  TEST_ASSERT_TRUE(l.isFree(0, 100)); TEST_ASSERT_FALSE(l.owns(b.c_str())); TEST_ASSERT_FALSE(l.owns(""));
+}
+
+static void test_ota_line() {
+  const std::string sha(64, 'a'), mac = "0123456789abcdef" + std::string(48, '0');
+  calc::OtaCmd c;
+  TEST_ASSERT_TRUE(calc::otaParse(("PUT 1567936 " + sha + " " + mac).c_str(), c));
+  TEST_ASSERT_TRUE(c.put); TEST_ASSERT_EQUAL_UINT32(1567936, c.size);
+  TEST_ASSERT_EQUAL_HEX8(0xaa, c.sha[31]); TEST_ASSERT_EQUAL_HEX8(0x01, c.mac[0]); TEST_ASSERT_EQUAL_HEX8(0xef, c.mac[7]);
+  char m[160];
+  calc::otaSigned(m, sizeof(m), "00ff", c);
+  TEST_ASSERT_EQUAL_STRING(("00ff:PUT:1567936:" + sha).c_str(), m);
+  calc::OtaCmd k;
+  TEST_ASSERT_TRUE(calc::otaParse(("CONFIRM " + sha + " " + mac).c_str(), k));
+  TEST_ASSERT_FALSE(k.put);
+  calc::otaSigned(m, sizeof(m), "00ff", k);
+  TEST_ASSERT_EQUAL_STRING(("00ff:CONFIRM:" + sha).c_str(), m);
+  const std::string bad[] = { "", "PUT", "PUT 0 " + sha + " " + mac, "PUT 5 " + sha, "PUT 5 " + sha + " " + mac + "0", "PUT 5 " + sha + " " + mac + " x",
+    "PUT 5 " + sha.substr(1) + " " + mac, "PUT 5 " + std::string(64, 'g') + " " + mac, "GET 5 " + sha + " " + mac };
+  for (const std::string& b : bad) { calc::OtaCmd x; TEST_ASSERT_FALSE_MESSAGE(calc::otaParse(b.c_str(), x), b.c_str()); }
+  uint8_t x[2] = {1, 2}, y[2] = {1, 3};
+  TEST_ASSERT_TRUE(calc::otaSame(x, x, 2)); TEST_ASSERT_FALSE(calc::otaSame(x, y, 2));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc32_catalog_value);
@@ -884,5 +1122,17 @@ int main(int, char**) {
   RUN_TEST(test_mark_echo_ref_capped);
   RUN_TEST(test_idle_one_speed);
   RUN_TEST(test_nu_eff);
+  RUN_TEST(test_pendulum_t0);
+  RUN_TEST(test_pendulum_vertical);
+  RUN_TEST(test_pendulum_packet);
+  RUN_TEST(test_pendulum_still);
+  RUN_TEST(test_start);
+  RUN_TEST(test_accel);
+  RUN_TEST(test_lease);
+  RUN_TEST(test_ota_line);
+  RUN_TEST(test_stop_test);
+  RUN_TEST(test_bleed_plan);
+  RUN_TEST(test_bleed_reaches_window);
+  RUN_TEST(test_bleed_gives_up);
   return UNITY_END();
 }

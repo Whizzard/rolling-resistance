@@ -4,6 +4,7 @@
 // Part of main.cpp until 2026-11-25.
 #include <Arduino.h>
 
+#include "calc/armcheck.h"
 #include "run.h"
 
 namespace live {
@@ -18,6 +19,12 @@ bool   steady();                  // speed counts as steady
 // seq counts the evaluated windows.
 struct Arm { float ratio, sdNm; bool bad; uint32_t seq; };
 Arm    arm();
+// End-stop test (calc::StopTest) in every spin-up, guided or manual (builder 2026-12-03).
+// Result of the last or current one; seq counts the finished ones.
+enum SpinState : uint8_t { SPIN_NONE, SPIN_RUNNING, SPIN_OK, SPIN_BAD, SPIN_NOT_JUDGED };
+struct Spin { SpinState st; float ratio, peakPct; uint16_t blocks; uint32_t seq; };   // ratio: lowest block cell/motor
+const Spin& spin();
+bool   armOnStop();               // finding of the spin-up under way: state.cpp stops the drive
 void   armClear();                // forget (start of a run)
 bool   forRun(run::LiveVals& out);// live values for the guided measurement run (run.h)
 

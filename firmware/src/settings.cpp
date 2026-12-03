@@ -92,7 +92,7 @@ calc::Timing g_timing;           // learned run times (calc/runtime.h), start va
 RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
 WheelOrigin g_wo = {};
 float   g_ldEmpty = LOAD_EMPTY_KG, g_ldWeight = LOAD_WEIGHT_KG, g_ldArm = LOAD_ARM_A_M;
-float   g_ld0 = NAN;   // load without wheel, measured (loadNoWheelKg)
+float   g_ld0 = LOAD_NO_WHEEL_KG;   // load without wheel, measured (loadNoWheelKg)
 float   g_plat[PLATEAU_MAX];
 uint8_t g_platN = 0;
 
@@ -185,7 +185,7 @@ void begin() {
       }
     }
     if (g_nvs.isKey(K_LD_EMPTY))  g_ldEmpty  = g_nvs.getFloat(K_LD_EMPTY,  LOAD_EMPTY_KG);
-    if (g_nvs.isKey(K_LD0))       g_ld0      = g_nvs.getFloat(K_LD0, NAN);
+    if (g_nvs.isKey(K_LD0))       g_ld0      = g_nvs.getFloat(K_LD0, LOAD_NO_WHEEL_KG);
     if (g_nvs.isKey(K_LD_WEIGHT)) g_ldWeight = g_nvs.getFloat(K_LD_WEIGHT, LOAD_WEIGHT_KG);
     if (g_nvs.isKey(K_LD_ARM))    g_ldArm    = g_nvs.getFloat(K_LD_ARM,    LOAD_ARM_A_M);
     if (g_nvs.isKey(K_RM_TIRE))  g_nvs.getString(K_RM_TIRE, g_rm.tire, sizeof(g_rm.tire));
@@ -372,12 +372,12 @@ bool  setWheelJKgm2(float j) {
 float armAtCalM() { return g_armCal; }
 
 // Load at the axle without the wheel (builder 2026-11-30): measured once with the hanging scale;
-// the run adds the weighed wheel of its profile. NAN = not measured, the entered load applies.
+// the run adds the weighed wheel of its profile. Default LOAD_NO_WHEEL_KG (2026-12-02).
 float loadNoWheelKg() { return g_ld0; }
 uint32_t loadNoWheelEpoch() { const int i = stampIndex(K_LD0); return i < 0 ? UINT32_MAX : g_stamp[i]; }
 bool setLoadNoWheelKg(float kg) {
-  if (kg == 0.0f) {   // clear
-    g_ld0 = NAN;
+  if (kg == 0.0f) {   // clear: back to the measured value of config.h
+    g_ld0 = LOAD_NO_WHEEL_KG;
     if (!g_nvs.begin(NS, false)) return false;
     char tk[16]; snprintf(tk, sizeof(tk), "t_%s", K_LD0);
     g_nvs.remove(K_LD0); g_nvs.remove(tk); g_nvs.end(); g_stamp[stampIndex(K_LD0)] = UINT32_MAX;
@@ -427,7 +427,8 @@ bool  setWheelCircM(float m) {
   return store1(K_UWHEEL, m);
 }
 
-float loadN() { return g_load; }
+// Load without wheel + the wheel in use, weighed; the entered value only without a wheel mass.
+float loadN() { return isnan(g_ld0) || isnan(g_mWheel) || g_mWheel <= 0.0f ? g_load : (g_ld0 + g_mWheel) * GRAVITY_MS2; }
 bool setLoadN(float n) {
   if (!(n > 0.0f && n < LOAD_MAX_N)) return false;
   g_load = n;
@@ -546,7 +547,7 @@ void reset() {
   g_armCal = NAN;
   g_rm = RunMeta{"", "", "", "", "", "", NAN, NAN, NAN, 0};
   g_wo = WheelOrigin{};
-  g_ldEmpty = LOAD_EMPTY_KG; g_ldWeight = LOAD_WEIGHT_KG; g_ldArm = LOAD_ARM_A_M; g_ld0 = NAN;
+  g_ldEmpty = LOAD_EMPTY_KG; g_ldWeight = LOAD_WEIGHT_KG; g_ldArm = LOAD_ARM_A_M; g_ld0 = LOAD_NO_WHEEL_KG;
   defaultPlateaus();
   for (size_t i = 0; i < STAMP_N; i++) g_stamp[i] = UINT32_MAX;
 }

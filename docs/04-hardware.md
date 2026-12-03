@@ -127,7 +127,7 @@ that the firmware does not yet touch.
 | 11 | `PIN_SD_MOSI` | microSD, MOSI (SD contact 2, CMD) | out | SPI2 via IO-MUX, §15 (since 2026-11-25; D-pad up until 2026-11-22) |
 | 12 | `PIN_SD_SCK` | microSD, clock (SD contact 5) | out | §15 |
 | 13 | `PIN_SD_MISO` | microSD, MISO (SD contact 7, DAT0) | in | 10 kΩ pull-up at the adapter, §15 |
-| ~~14~~ | ~~`PIN_BTN_OUT`~~ | ~~D-pad out~~ | — | **free since 2026-11-22** |
+| 14 | `PIN_BLEED_SERVO` | servo of the valve bleeder (§16.1) | out, PWM 50 Hz | reserved 2026-12-03, not wired yet; 10 kΩ to GND (D-pad out until 2026-11-22) |
 | 15 | `PIN_HX711_DOUT` | HX711 #1 DOUT (torque) | in | |
 | 16 | `PIN_HX711_SCK` | HX711 SCK | out | **shared clock of both HX711** |
 | 17 | `PIN_HX7112_DOUT` | HX711 #2 DOUT (wheel load) | in | second cell not yet fitted |
@@ -152,7 +152,7 @@ the S3 fell almost entirely on pins that either do not exist or are occupied:
 | 43, 44 | UART0, serial console |
 | 38 | RGB LED of the DevKit |
 
-That leaves **GPIO 1, 14, 39, 41, 42 and 47** free (as of 2026-11-25). The microSD took
+That leaves **GPIO 1, 39, 41, 42 and 47** free (as of 2026-12-03). The microSD took
 GPIO 11…13 when the D-pad was dropped, not three of the last free pins: 10…13 are the
 IO-MUX pins of SPI2 (FSPICS0/FSPID/FSPICLK/FSPIQ), §15. If anything else is added later,
 the I²C bus is already there.
@@ -1304,15 +1304,15 @@ above and marks its vertical centre plane. As of 2026-11-27, not printed yet.
 For measurements at the drum circumference the drum must not turn back (builder
 2026-11-28). A pawl on the calibration tube swings about an M6 into the path of a latch
 bolt in the drum motor; the bolt passes perpendicular to the top of the tube, beside it.
-As of 2026-11-28, not printed yet.
+As of 2026-12-03: 1.5 mm shorter, 2 mm more reach swung out, ramp without a step, sector shape (builder).
 
 | | |
 |---|---|
-| Body | fan about the M6, 49.5 × 40 × 12 mm, top flat, half round at the screw: the union of the tube top over every swing angle 0 to 35°, so the tube stays covered in full in every position. Corner on the motor side 34.4 mm from the pivot, from there a facet slanted 35°: swung out it lies parallel to the motor face, 20.0 mm off the arm edge; arc R 40 about the pivot |
+| Body | seen from above a plain sector about the M6 (builder 2026-12-03): round R 9.9 about the screw, two straight sides tangent to it, arc R 38.5 in front; 48.4 × 39.4 × 12 mm (16 with the stop rib), top flat. The tube stays covered in full in every position, 0 to 35.2°. Swung out, the corner of motor side and arc is the outermost point, 22.0 mm off the arm edge |
 | Reverse | bolt comes from above onto the flat top of the nose: blocked |
-| Forward | bolt comes from below onto a 45° ramp under the facet (10.5 mm wide band square to it) and swings the pawl back. The bolt must overlap the facet by no more than that band |
-| Detent | the underside is a 1 mm pad over the whole fan, out to the stop; only along the rest position is it a groove (0.2 mm clearance per side, 45° flanks) that takes the tube. At rest the pawl sits low, swinging out it climbs the flank and rides on the pad up to the stop: lift 1 mm, disc spring or rubber under the screw head. Contact on the tube 84 % at rest, 74 % swung out (the groove crosses the tube), down to 30 % at 15° |
-| Stop | 4 mm deep rib under the far fan edge: at 35° it lies flat against the tube side away from the motor. A short lug on the motor side ahead of the pivot reaches its side face at the same angle and stops overshoot at rest after 1.5° |
+| Forward | bolt comes from below onto a 45° ramp under the corner (10.5 mm wide band, running out through the motor side without a step) and swings the pawl back. The bolt must overlap the corner by no more than that band |
+| Detent | the underside is a 1 mm pad over the whole fan, out to the stop; only along the rest position is it a groove (0.2 mm clearance per side, 45° flanks) that takes the tube. At rest the pawl sits low, swinging out it climbs the flank and rides on the pad up to the stop: lift 1 mm, disc spring or rubber under the screw head. Contact on the tube (share of the 15 × 46 mm top under the pawl, hole included) 80 % at rest, 51 % swung out, down to 21 % at 15° |
+| Stop | 4 mm deep rib under the far fan edge: at 35.2° it lies flat against the tube side away from the motor. A short lug on the motor side ahead of the pivot reaches its side face at the same angle and stops overshoot at rest after 1.5° |
 | Print | on its back, top on the bed; no support |
 | `hardware/drum_pawl.py` | builds the part, checks both stop angles, exports `.step` |
 
@@ -2160,6 +2160,11 @@ cannot go stale. No LittleFS, no second flash operation.
 | `WEBUI_TOUCH_BLOCKS` | 64 | est. A long file pass checks in as web link every this many read blocks. |
 | `WEBUI_ZIP_MAX_FILES` | 32 | est. Files per run ZIP. |
 | `WEBUI_POLL_MS` | 200 ms | spec. The page polls /api/state this often, 5 Hz, the display rate ([10-firmware](10-firmware.md) W5); sent in its `ui` field. |
+| `CONTROL_FREE_MS` | 30000 ms | est. Control lease: holder silent longer, somebody else can take it; above `LINK_TIMEOUT_MS` ([07-safety](07-safety.md) §4.w) |
+| `CONTROL_BYE_MS` | 5000 ms | est. Control lease: the holder closed the page, free after this; a reload checks in before and keeps it |
+| `WEBUI_VIEW_POLL_MS` | 1000 ms | est. A viewer polls /api/status this often; built at most this often for all viewers together |
+| `WEBUI_SILENT_MS` | 300 ms | est. A connection without a request gives way after this if another client waits |
+| `WEBUI_PAGE_SEND_MS` | 4000 ms | est. The page must be sent within this, otherwise the connection is dropped; below `LINK_TIMEOUT_MS` |
 | `WEBUI_PORT` | 80 | 443 stays **closed**: the HTTPS checks of iOS and Android cannot be answered anyway, and a refused connection is faster than a timeout |
 | `WEBUI_HOSTNAME` | `tire` | mDNS → `tire.local`. **Short, because it is typed** — on a phone every character is one too many. Convenience, not a reliable path: Android cannot do mDNS in the browser (§13.5). |
 | `LINK_TIMEOUT_MS` | 2000 ms | **safety limit**, see [07-safety](07-safety.md) §4 |
@@ -2175,6 +2180,17 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `NET_TZ` | `CET-1CEST,M3.5.0,M10.5.0/3` | POSIX time zone for the NTP time; the browser's time still wins |
 | `NET_NTP_SERVER` | `pool.ntp.org` | |
 | `NET_NTP_RESYNC_MS` | 3600000 ms | est. NTP time handed to the wall clock this often |
+| `OTA_PORT` | 3232 | spec. TCP port of the firmware update over WLAN (`ota.h`, `tools/flash_wlan.py`, [10-firmware](10-firmware.md) §14). `OTA_KEY` is in `secrets.h` |
+| `OTA_KEY_MIN_LEN` | 16 | spec. A shorter `OTA_KEY` keeps the port closed |
+| `OTA_NONCE_LEN` | 16 bytes | spec. Random number per connection |
+| `OTA_CHUNK` | 4096 bytes | est. Receive buffer, one flash sector |
+| `OTA_LINE_MS` | 2000 ms | est. Wait for the request line; only at standstill, with a run open the connection is refused at once |
+| `OTA_GRANT_MS` | 2000 ms | est. Wait for the main loop to grant or confirm |
+| `OTA_STALL_MS` | 10000 ms | est. No data this long: given up, the running firmware stays |
+| `OTA_DENY_MS` | 1000 ms | est. Pause after a wrong key |
+| `OTA_RESTART_MS` | 1500 ms | est. From the complete image to the restart |
+| `OTA_REBOOT_MS` | 11000 ms | meas. From the complete image to the confirmation, first update over WLAN 2026-12-02 (events.log 15:35:14 to 15:35:25). Only the length of the restart bar in the web UI |
+| `OTA_CONFIRM_MS` | 180000 ms | est. **Safety limit**, [07-safety](07-safety.md) §4.z: new firmware not confirmed this long after boot, back to the previous one |
 | `UPLOAD_HOST`, `UPLOAD_PORT` | `vmrr.de`, 443 | HTTPS, Let's Encrypt roots ISRG X1 and X2 pinned in `upload_ca.h`; server side `tools/vmrr_api` |
 | `UPLOAD_CHECK_MS` | 10000 ms | est. Looks for a pending run this often |
 | `UPLOAD_RETRY_MS` | 120000 ms | est. Wait after a failed attempt |
@@ -2650,3 +2666,51 @@ the default SPI pins of the DevKitC-1. The signals go straight to the peripheral
 through the GPIO matrix. GPIO 10 was reserved for CS from the start; 11…13 became free
 with the D-pad on 2026-11-22.
 
+
+## 16 Valve bleeder for the pressure series (draft)
+
+As of 2026-12-02, nothing printed or tested. Builder's idea: after the run at the higher pressure a
+model servo lets air out through the AirSpy's own valve in short pushes while the drum turns slowly;
+the firmware waits for the AirSpy reading and repeats. Parts and parameters:
+[valve_bleeder.py](../hardware/valve_bleeder.py).
+
+A plain eccentric on the standing axle would push the pin once per wheel turn in **every** position,
+also during the measurement. Hence a slider that takes the bearing from concentric (no push) to
+off-centre.
+
+| Part | Content |
+|---|---|
+| Slider | 7.9 mm (sleeve length minus 0.1 mm air, no recess), directly on the plate that clamps the thru-axle. Slot for the 15 mm shaft out to the bore edge of the bearing; on the same side the 8 mm guide slot, M6 hole in the plate **29 mm** from the shaft centre (34 until 2026-12-03), slot 1 mm longer at both ends for its position; past it the M3 hole for the servo rod. Mounted with this side and the servo **below** the axle: the servo pushes up to press, weight and valve push back to zero. Travel 1.5 mm, set by the servo, hard stop on the shaft at about 1.85 mm. Bearing seat 19.15 mm (18.95 was too loose on the print, 19.10 still a touch), shoulder 5.2 mm high under the bearing, so that the ring passes 0.8 mm above the M6 head; snap lip 0.6 mm larger than the seat on the diameter, its underside a 45° flank that prints without support and starts 0.1 mm before the bearing face, so it meets the rounded bore edge (builder 2026-12-03: less axial play, snap better; the open U gives the spring travel) |
+| Sleeve (on hand, not printed) | 8 mm outside, 8.0 mm long, for a flat-head M6 that also holds the slider on. 0.1 mm longer than the slider is thick, so the slider moves with the screw tight |
+| Bearing | MR19285, 19 × 28 × 5 mm (builder 2026-12-03, replaces the 6805); wall of the boss 1.8 mm, open at the bottom |
+| Ring | on the outer ring, 36 mm outside, lip on the plate side, bearing put in from the wheel side, where the boss points (builder 2026-12-03). One ring for wheels from 349 to 622: the spoke is bent to suit. Three 1.6 mm pilots for M2 screws in the open face, 1.4 mm outside the bearing edge [est], on both ring versions: their heads hold the outer ring (builder 2026-12-03; drawn for pan head 4.0 mm). Boss with a 2.0 mm pilot for the normal spoke thread (trial value), 11 mm long, pointing at a circle of 120 mm diameter in 80 mm distance from the ring (builder 2026-12-03): 61.7° from the radial direction, 28.3° from the axle. Stack height with the boss 27.2 mm |
+| Cap | screwed on the spoke, loose over the Schwalbe Clik Valve (SCV) of the AirSpy (builder): valve 5.5 mm, bore 6.0 mm, slides 14 mm over it plus 2 mm room. The skirt centres the spoke tip on the spring-loaded pin, two opposite windows (4 × 5 mm) show the tip and let the air out. The tip stays clear of the pin at zero. Opening and depth of the pin, free space around the valve: **TBD**, caliper |
+| Two-part slider (variant, 2026-12-03, not printed) | `valve-bleeder-slider2.step` and `valve-bleeder-clip.step`, builder's idea: a C clip holds the bearing between its shoulder and a square rim (both 21 mm, inner ring only [est]), seat 19.15 mm as above, 0.05 mm axial play [est]. The clip is squeezed through the bearing from the wheel side, goes down to 0.2 mm above the plate and is held by two M2 × 6 from the sides, 2.6 mm thread in the clip. The builder asked for 23 mm at the bottom: to pass the 19 mm bore it would be strained by about 8.7 %, with 21 mm 2.9 % (calculated, elastic, strip model). A tongue in the slider keeps the hard stop and stops the clip from turning |
+| Clip ring (V variant, trial) | `valve-bleeder-ringv.step`: ring as above, instead of the thread a clip for a spoke nipple, open towards the axle and the wheel, so centrifugal force seats the nipple (builder 2026-12-03); round neck, tangent to the ring and full down to the print bed, prints lying on the lip side; head near the bearing, 63.7° from the radial direction. For a normal nipple 2.0 × 12 mm (builder 2026-12-03: "normal nipple"; 2.0 × 12 mm assumed). Drawn for shank 4.0 mm, head 6.3 × 3.5 mm, snap opening 3.5 mm: estimates, no drawing found, **TBD** with a caliper. Stack height 30.1 mm |
+| Joint (V variant, trial) | `valve-bleeder-joint.step`: bottom of the V, a flat star 4.8 mm thick with 0.6 mm chamfers, as light as possible against centrifugal force (builder 2026-12-03). Two arms with a 2.0 mm pilot, 10 mm thread each, for the legs; through the middle a channel 25 mm long (2.1 mm, opening 1.9 mm, estimates) into which the long rolled thread of the spoke to the valve snaps, no spring slots; turning it adjusts |
+| Servo bracket | two M6, servo lying flat, body of a Hitec HS-225MG as a stand-in, screw slots 36 to 43 mm [est]. Real servo: **TBD** |
+
+The spoke has a thread at both ends, the second one rolled on by the builder (idea of 2026-12-02), the tip ground
+thinner if needed. Turning it in the ring sets the distance to the pin. Two spokes joined by a
+sliding clamp fit every wheel size (builder 2026-12-03). V variant (builder 2026-12-03, trial): slider and
+clip ring on both sides of the wheel, the V passes between the wheel spokes and is clipped in at each
+wheel change. Both sliders must move; with one alone the joint moves about half as far and tilts. Rings about
+160 mm apart (builder 2026-12-03, exact value **TBD**: caliper or rule, ring to ring with the wheel
+mounted); the 15 mm shaft and the space are there on the second side too. Bearing, spokes, clamp and cap turn with the wheel: they have to be mounted when the wheel is weighed, swung and spun down.
+
+### 16.1 Servo and firmware
+
+As of 2026-12-03, firmware on the stand, bleeding not tried there, nothing wired.
+
+- **Signal** GPIO 14 (`PIN_BLEED_SERVO`), 10 kΩ to GND, so the line is low during reset. 3.3 V level;
+  whether the servo takes it: **TBD**, with the servo on the bench. For the V variant both servos
+  hang on the same signal.
+- **Supply** 5 V of its own, not from the ESP32 board; GND in common. Source and current: **TBD**,
+  from the servo's datasheet.
+- **Positions:** `BLEED_ZERO_US` and `BLEED_PRESS_US` are **TBD** (0); until both are entered the
+  firmware refuses the automatic series. Slider mounted, drum standing: `V1500` on the console
+  moves the servo, `V0` switches the signal off. Zero = bearing concentric, the spoke tip clear of
+  the pin over a whole turn; press = the pin is pushed. Range `BLEED_US_MIN` to `BLEED_US_MAX`.
+- **At zero the signal is off** (`BLEED_SERVO_OFF_MS` after the move): no hum next to the load cell.
+  Every press ends by itself after the longest time the dose can take.
+- **Procedure:** [05-test-procedure](05-test-procedure.md) §B9b.

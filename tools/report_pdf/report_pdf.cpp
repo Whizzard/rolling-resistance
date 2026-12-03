@@ -6,7 +6,7 @@
 //   tools/report_pdf/build.sh
 //   tools/report_pdf/report_pdf <run dir> [--id <id>] [--out <file.pdf>]
 //                                     [--j-wheel <kgm2>] [--idle-one-speed <tol_kmh>] [--revision <revision.md>] [--note <text>]
-//                                     [--uniform] [--hub <text>] [--rim <text>] [--load0 <kg>]
+//                                     [--uniform] [--hub <text>] [--rim <text>] [--temp <text>] [--load0 <kg>]
 //                                     [--photo <file.jpg>]... [--photo-caption <text>]
 //
 // --id overrides the run id (and with it the URL in the QR code): runs from before
@@ -33,6 +33,8 @@
 // after the plateaus), and the full type B budget incl. UNC_REMOUNT_REL and UNC_DRIFT_FRAC, with
 // nu_eff. Combine with --j-wheel for runs with the estimated J_wheel. --hub <text> corrects the
 // hub entry of the protocol (a wrong parts entry on the stand), shown in the revision.
+// --temp "<°C> (<origin>)" (2026-12-03) fills in the air temperature after warm-up of a run without the
+// AirSpy; the protocol stays as it is, vmrr.de reads the value from the "Correction: " line.
 //
 // --photo (repeatable, up to calc::report::MAX_PHOTO) adds page 3 with the builder's photos of
 // the tire as tested (data/photos/, baseline JPEG; 2026-12-02), --photo-caption the line above them.
@@ -102,13 +104,14 @@ static std::vector<std::string> cells(const std::string& row) {
 
 int main(int argc, char** argv) {
   if (argc < 2) { fprintf(stderr, "usage: report_pdf <run dir> [--id <id>] [--out <file>]\n"); return 2; }
-  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix, rimFix; float jNew = NAN, load0 = NAN, wheelKg = NAN; bool idleOne = false; float idleTol = NAN;
+  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix, rimFix, tempFix; float jNew = NAN, load0 = NAN, wheelKg = NAN; bool idleOne = false; float idleTol = NAN;
   bool uniform = false;
   std::vector<std::string> photoFiles, photoData; std::string photoCaption;
   for (int i = 2; i < argc; i++) if (!strcmp(argv[i], "--uniform")) { uniform = true; for (int j = i; j + 1 < argc; j++) argv[j] = argv[j + 1]; argc--; i--; }
   for (int i = 2; i + 1 < argc; i += 2) {
     if (!strcmp(argv[i], "--hub")) hubFix = argv[i + 1];
     if (!strcmp(argv[i], "--rim")) rimFix = argv[i + 1];
+    if (!strcmp(argv[i], "--temp")) tempFix = argv[i + 1];
     if (!strcmp(argv[i], "--photo")) photoFiles.push_back(argv[i + 1]);
     if (!strcmp(argv[i], "--photo-caption")) photoCaption = argv[i + 1];
     if (!strcmp(argv[i], "--id")) idOver = argv[i + 1]; else if (!strcmp(argv[i], "--out")) out = argv[i + 1];
@@ -372,6 +375,7 @@ int main(int argc, char** argv) {
     steps += ", full uncertainty budget";
     if (!hubFix.empty()) steps += ", hub entry corrected";
     if (!rimFix.empty()) steps += ", rim entry corrected";
+    if (!tempFix.empty()) steps += ", air temperature added";
     if (!loadFix.empty()) steps += ", measured wheel load";
     // Drift criterion of config.h as it is now (RUN_DRIFT_LIMIT_N, 0.02 N until 2026-11-30):
     // a W08 of the stand whose drift lies within it is lifted, the run counts as valid.
@@ -400,6 +404,13 @@ int main(int argc, char** argv) {
                                 "speed: the bearings run warm), not by noise; docs/09-measurement-theory.md §8.8 of the stand repository.";
     if (!hubFix.empty()) { revWhy += "\n\nCorrection: the stand's parts list had the wrong hub entry for this wheel. Hub: " + hubFix; cp(d.hub, sizeof(d.hub), hubFix.substr(0, hubFix.find(" ("))); }
     if (!rimFix.empty()) { revWhy += "\n\nCorrection: the stand's parts list had the wrong rim entry for this wheel. Rim: " + rimFix; cp(d.rim, sizeof(d.rim), rimFix.substr(0, rimFix.find(" ("))); }
+    if (!tempFix.empty()) {
+      char* e; const float t = strtof(tempFix.c_str(), &e);
+      if (e == tempFix.c_str() || !std::isfinite(t)) { fprintf(stderr, "--temp: no number: %s\n", tempFix.c_str()); return 2; }
+      d.tTireWarm = t;
+      char v[16]; snprintf(v, sizeof(v), "%.1f", t);
+      revWhy += "\n\nCorrection: no air temperature in the protocol. Air temperature: " + std::string(v) + " °C" + e;
+    }
     if (!loadFix.empty()) revWhy += "\n\nCorrection: " + loadFix + ".";
     revWhy += "\n\nEvaluated with tools/report_pdf, commit " TOOL_COMMIT ".";
   }

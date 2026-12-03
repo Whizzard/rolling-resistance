@@ -12,6 +12,7 @@ judging numbers.
 
 STOP ("s") ends the current step of a run as on the stand since 2026-11-29 (Repeat, Back,
 Cancel); "!f" through /api/cmd simulates a FAULT the same way (tire pressure drop).
+"!p" simulates an upload to vmrr.de. "!u" simulates a firmware update over WLAN: transfer, restart (no answer), confirmation.
 
 The page is re-read on every request: edit index.html, reload the browser.
 """
@@ -63,7 +64,8 @@ WIZ_KMH = _cfg("WIZ_KMH")
 # /api/state "ui": the constants the web UI takes from the stand (statejson.cpp)
 UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battLow": _cfg("AIRSPY_BATT_LOW_PCT"),
       "tmotWarn": _cfg("MOTOR_TEMP_WARN_C"), "tfetWarn": _cfg("FET_TEMP_WARN_C"), "sensMs": _cfg("SENSOR_ACTIVE_MS"),
-      "pendKB": _cfg("RAWLOG_PEND_WARN_KB"), "bifN": _cfg("BIFILAR_N_DEFAULT"), "calMasses": [int(m) for m in _cfg_list("CAL_MASSES_G")],
+      "pendKB": _cfg("RAWLOG_PEND_WARN_KB"), "bifN": _cfg("BIFILAR_N_DEFAULT"), "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"),
+      "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "calMasses": [int(m) for m in _cfg_list("CAL_MASSES_G")],
       "calMax": _cfg("CAL_MAX_POINTS"), "calWaitMs": _cfg("CAL_READ_TIMEOUT_MS"),
       "spin": {"dt": _cfg("SPIN_ETA_SAMPLE_S"), "n": _cfg("SPIN_ETA_MIN_PTS"), "s": _cfg("SPIN_ETA_MIN_S"),
                "half": _cfg("SPIN_ETA_HALF_S"), "loc": _cfg("SPIN_ETA_LOCAL_N"), "fit": _cfg("SPIN_ETA_FIT_N")}}
@@ -196,19 +198,20 @@ class Stand:
             "a1": self.set["a1"], "b1": self.set["b1"], "mWheel": self.set["m_wheel"], "jWheel": 0.098,
             "jMeas": self.set["j_wheel"], **self.spin_json(), "tTire": 21.5, "pSrc": "ble",
             "pBatt": 88, "pAge": 2, "revSrc": "drum", **self.air_list(),
+            "spin": [2, 1.04, 84] if v > 0.5 else [0, None, None],   # end-stop test (live.h SpinState)
             "relayBrake": False, "wiz": 0, "wizKmh": WIZ_KMH, "taring": False, "descending": False, "uWheelMem": 2105,
             "err": self.err or ("Several AirSpy: choose one" if self.air_list()["pMulti"] else ""), "cal": True, "saturated": False, "cellOk": True, "dir": getattr(self, "dir", 1), "learning": False,
             "brk": time.time() < getattr(self, "jog_until", 0), "brkDuty": (0.042 if getattr(self, "jog_until", 0) and time.time() >= self.jog_until else 0),
             "brkAmps": 0, **self.dir_json(), "up": self.up_ms(),
             "sensors": [[1200 + int(v * 40), 12, False]] * 4, "mSrc": "hall", "mPpr": 90, "mRes": 0.1, "mMiss": 0,
-            "mGl": 0, "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "ld0": getattr(self, "ld0", None), "nDrum": 8, "uWheel": 2105,
+            "mGl": 0, "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "ld0": getattr(self, "ld0", _cfg("LOAD_NO_WHEEL_KG")), "nDrum": 8, "uWheel": 2105,
             "uWheelN": 10, "uWheelMin": 10, "plateaus": self.set["plateaus"], "phase": "SETTLE" if v > 0.5 and not steady else ("POINT" if steady else "IDLE"),
             "run": 0, "plateau": 0, "sfault": "", "load": self.set["load_n"], "motorOpen": False, "estop": False,
             "drumU": self.set["drum_u"], "arm": self.set["arm"], "npc": self.set["npc"],
             "vmax": _cfg("V_MAX_KMH"), "vmin": _cfg("V_MIN_KMH"), "still": STANDSTILL_KMH, "step": _cfg("SPEED_STEP_KMH"), "fsN": FS_N, "preN": _cfg("CELL_PRELOAD_N"), "g": G, "jMin": _cfg("WHEEL_J_MIN_KGM2"), "jMax": _cfg("WHEEL_J_MAX_KGM2"),
             "bifTMin": _cfg("BIFILAR_T_MIN_S"), "bifTMax": _cfg("BIFILAR_T_MAX_S"), "uncWEst": _cfg("UNC_WHEEL_EST_REL"), "tared": True, "maxN": _cfg("MAX_FORCE_N"), "mMin": _cfg("MEAS_TORQUE_MIN_NM"), "mMax": _cfg("MEAS_TORQUE_MAX_NM"),
             "stopMin": _cfg("RUN_STOP_MIN_PCT"), "stopMax": _cfg("RUN_STOP_MAX_PCT"), "stopBar": _cfg("RUN_STOP_BAR_PCT"), "ui": UI,
-            "rs": self.run.step if self.run.step else 0, "build": "fake", "mRad": self.set["m_wheel"],
+            "rs": self.run.step if self.run.step else 0, "build": "FAKE build", "commit": "FAKE", "mRad": self.set["m_wheel"],
             "sto": {"sd": self.sd, "sdPct": sd_pct, "sdMB": 30436, "sdFmt": bool(self.sd_fmt_until), "sdFmtRes": "" if self.sd_fmt_until else self.sd_fmt_res, "sdFmtN": self.sd_fmt_n, "sdFs": "FAT32" if self.sd in (1, 2) else "", "flFs": "LittleFS", "fl": self.fl,
                     "flPct": 2, "flMB": 3, "flFmt": False, "rec": self.rec, "recMan": self.rec_man,
                     "recOn": "sd", "recKB": int(self.rec_kb), "recPend": 3, "recDrop": 0},
@@ -216,8 +219,8 @@ class Stand:
                     "ip": "192.168.178.40" if self.net_mode else _cfg_text("WEBUI_AP_IP").replace(" ", "").replace(",", "."),
                     "home": True, "ssid": self.net_ssid, "fail": False,
                     "rssi": -61 if self.net_mode else 0, "host": _cfg_text("WEBUI_HOSTNAME"),
-                    "up": {"on": True, "pend": 0, "busy": False, "last": "schwalbe-sx-r-42-406-2026-11-29-1911", "err": ""}},
-            "chg": self.chg,
+                    "up": {"on": True, **self.upload(), "last": "schwalbe-sx-r-42-406-2026-11-29-1911", "err": ""}},
+            "chg": self.chg, "ota": self.ota(),
             "calV": 1, "calWhy": f"{self.set['npc'] * 1e6:.3f} \u00b5N/count \u00b7 direct (FAKE)",
         })
         c = self.cal_json()
@@ -303,10 +306,33 @@ class Stand:
         names = ["AIRSPY-14203"] + (["AIRSPY-20871"] if two else [])
         lst = [[n, -58 if n.endswith("203") else -71, 1, 1 if n == con else 0] for n in names]
         return {"pList": lst, "pPick": pick, "pMulti": two and not pick and not con,
-                "pName": con, "pConn": bool(con), "pFresh": bool(con), "bar": (5.0 if con.endswith("203") else 6.1) if con else None}
+                "pName": con, "pConn": bool(con), "pFresh": bool(con), "bar": (self.tire_bar if con.endswith("203") else 6.1) if con else None}
+
+    OTA_SEND_S, OTA_SILENT_S, OTA_BOOT_S = 10, 6, 4   # fake: transfer, restart without an answer, unconfirmed
+
+    def upload(self):
+        """Simulated upload to vmrr.de ("!p"): 20 s, two runs pending."""
+        t = time.time() - getattr(self, "up_at", 0)
+        return {"pend": 2, "busy": True, "all": False, "p": int(100 * t / 20)} if t < 20 else {"pend": 0, "busy": False, "all": True, "p": 0}
+
+    def ota(self):
+        """ "ota" of /api/state (ota::json); "silent" while the stand restarts."""
+        t = time.time() - getattr(self, "ota_t0", 0)
+        boot = t - self.OTA_SEND_S - _cfg("OTA_RESTART_MS") / 1000
+        if t < self.OTA_SEND_S or boot < 0:
+            return {"p": min(100, int(100 * t / self.OTA_SEND_S)), "boot": False}
+        if boot < self.OTA_SILENT_S:
+            return "silent"
+        return {"p": 0, "boot": True} if boot < self.OTA_SILENT_S + self.OTA_BOOT_S else None
 
     def cmd(self, c):
         self.note = ""
+        if c == "!p":
+            self.up_at = time.time()
+            return 200, "ok"
+        if c == "!u":
+            self.ota_t0 = time.time()
+            return 200, "ok"
         arg = None
         m = re.match(r"^([A-Za-z]+?)(-?[0-9.,]+)?$", c)
         if c.startswith("R"):
@@ -321,7 +347,7 @@ class Stand:
         if c.startswith("An"):   # load without wheel, measured (settings.h loadNoWheelKg); An0 clears
             try: v = float(c[2:].replace(",", "."))
             except ValueError: return 400, "bad"
-            self.ld0 = v if v > 0 else None
+            self.ld0 = v if v > 0 else _cfg("LOAD_NO_WHEEL_KG")
             return 200, "ok"
         if c.startswith("Q"):   # AirSpy choice (tirepressure.h); "Q" alone = automatic, Qx release, Qr rescan
             if c == "Qr":
@@ -424,6 +450,17 @@ class Run:
         self.k = 0
         self.prog = None
         self.prog_txt = ""
+        # automatic pressure series (run.cpp S_BLEED): entries, nominal pressure, pressures done
+        self.ser = {"z": 0, "f": None, "g": _cfg("BLEED_STEP_BAR"), "j": _cfg("BLEED_WIN_BAR")}
+        self.ser_k, self.nom, self.bl_try, self.bl_turns = 0, None, 0, 0
+        self.s.tire_bar = 5.0
+
+    def ser_auto(self):
+        return self.ser["z"] and self.ser["f"] is not None
+
+    def ser_next(self):   # calc/bleed.h bleedNext
+        n = self.nom - self.ser["g"]
+        return self.ser["f"] if n <= self.ser["f"] + 2 * self.ser["j"] else n
 
     def el(self):
         return (time.time() - self.t_sub) * self.s.fast
@@ -563,7 +600,32 @@ class Run:
             if e >= 4 and not self.anchor:
                 self.anchor.append(self.point(WARMUP_KMH, 0))
                 self.anchor_dn = round(self.anchor[0][2] / R_DRUM - self.anchor_pre[0][2] / R_DRUM, 3)
-                self.go(12)
+                if self.ser_auto() and self.nom > self.ser["f"] + self.ser["j"]:
+                    self.bl_try = self.bl_turns = 0
+                    self.go(16)
+                else:
+                    self.go(12)
+        elif st == 16:   # doses 1, 4, then most of the rest; the wait is shortened
+            S.target, tgt = _cfg("BLEED_KMH"), self.ser_next()
+            self.prog, self.prog_txt = None, f"Slowing down to {S.target:.0f} km/h"
+            if sub == 0 and abs(S.kmh - S.target) < _cfg("SPEED_TOLERANCE_KMH"):
+                self.next_sub()
+            elif sub == 1:
+                self.prog, self.prog_txt = min(1, e / 4), "Waiting for the AirSpy"
+                if e >= 4:
+                    if S.tire_bar <= tgt + self.ser["j"]:
+                        self.nom, self.ser_k = tgt, self.ser_k + 1
+                        self.warm, self.anchor_pre, self.pts, self.mid, self.anchor, self.seq_done = [], [], [], [], [], 0
+                        self.go(9)
+                    else:
+                        self.bl_turns = min(int(_cfg("BLEED_TURNS_MAX")), max(1, int(self.bl_turns * _cfg("BLEED_GROW"))))
+                        self.next_sub()
+            elif sub == 2:
+                self.prog, self.prog_txt = min(1, e / 2), f"Letting air out: {self.bl_turns} wheel turns"
+                if e >= 2:
+                    S.tire_bar -= min(0.03 * self.bl_turns, S.tire_bar - tgt)
+                    self.bl_try += 1
+                    self.go(16, 1)
         elif st == 12:
             S.target = 0
             self.prog, self.prog_txt = 1 - S.kmh / 30, "Braking"
@@ -635,6 +697,12 @@ class Run:
             return 200, "ok"
         if c.startswith("Rm"):
             k, _, v = c[2:].partition("=")
+            if k in self.ser:   # pressure series, as run.cpp setMeta
+                try:
+                    self.ser[k] = float(v.replace(",", "."))
+                except ValueError:
+                    self.ser[k] = None
+                return 200, "ok"
             if k in ("b", "c", "l", "lc", "p", "k", "u"):   # numbers in the firmware JSON (run.cpp json())
                 try:
                     v = float(v.replace(",", "."))
@@ -729,6 +797,10 @@ class Run:
             elif st == 13 and sub == 0:
                 self.finish()
                 self.go(14)
+            elif st == 16:
+                self.warns.append("W28 Automatic pressure change given up: stopped by the operator")
+                self.ser["f"] = None
+                self.go(12)
             elif st == 9:
                 self.sub_ms = 60000
                 self.go(10)
@@ -743,6 +815,7 @@ class Run:
             if not self.meta.get("l") or self.meta.get("b") is None:   # as run.cpp: load and pressure needed
                 S.note = "Wheel load missing" if not self.meta.get("l") else "Tire pressure missing"
                 return 200, "ok"
+            self.nom = self.meta["b"]
             self.make_checks()
             self.go(3, 1)   # visual check dropped 2026-11-29 (run.cpp)
             if S.sd == 1:
@@ -840,6 +913,8 @@ class Run:
             txt, ok = "Sliding weight in position, beam level, wheel centred.", "Start measurement"
         elif st == 9:
             alt = "Skip rest"
+        elif st == 16:
+            alt = "By hand"
         elif st == 13:
             if sub == 0:
                 txt, ok, alt = "Lift the wheel off the drum.", "Wheel lifted", "Skip"
@@ -858,7 +933,7 @@ class Run:
     # Remaining machine time, scaled to look like the stand (the fake clock is much faster).
     def eta(self):
         st, sub, e = self.step, self.sub, self.el()
-        if st in (0, 14, 99):
+        if st in (0, 14, 16, 99):
             return None
         n_pl = len(self.s.set["plateaus"])
         n_seq = 2 * n_pl
@@ -915,7 +990,7 @@ class Run:
                                                   "Wait until the drum stands and the fault clears." if S.err else "Wait until the drum stands.")
             ok, alt, redo, back = None, None, "Repeat" if idle else None, idle and self.step <= 10
             act = "" if idle else "Keep clear"
-            cue = "down" if idle and self.step in (9, 10, 11) else ""
+            cue = "down" if idle and self.step in (9, 10, 11, 16) else ""
         live = self.step == 9 and abs(S.kmh - WARMUP_KMH) < _cfg("WARMUP_TOL_KMH")
         md = f"/fs/sd/vmrr/{self.id}/protocol.md" if self.step in (14, 99) else None
         if md:
@@ -934,7 +1009,10 @@ class Run:
             "tareAgeS": (time.time() - S.chg["tare"]) if S.chg.get("tare") else None,
             "calEpoch": S.chg.get("n_per_count", 0), "nowEpoch": S.wall or int(time.time()),
             "stopLive": self.stop_live, "stopPeak": self.stop_peak, "stopMin": _cfg("RUN_STOP_MIN_PCT"), "stopMax": _cfg("RUN_STOP_MAX_PCT"), "stopBar": _cfg("RUN_STOP_BAR_PCT"),
-            "bar": 5.0, "barWarm": 5.0, "tTire": 21.5, "meta": self.meta, "checks": self.checks,
+            "bar": S.tire_bar, "barWarm": S.tire_bar,
+            "ser": bool(self.ser["z"]), "serK": self.ser_k, "serN": self.ser_k, "serOk": True,
+            "serEnd": self.ser["f"], "serStep": self.ser["g"], "serWin": self.ser["j"],
+            "blTgt": self.ser_next() if self.step in (15, 16) else None, "blTry": self.bl_try, "blTurns": self.bl_turns, "tTire": 21.5, "meta": self.meta, "checks": self.checks,
             "pre": self.pre, "a0": self.a0, "b0": self.b0, "a0Old": 0.05, "post": self.post, "warm": self.warm,
             "anchorPre": self.anchor_pre, "mid": self.mid, "pts": self.pts, "wheel": cue, "act": act,
             "stopped": bool(self.stopped), "eta": self.eta(), "anchor": self.anchor, "stat": self.stat,
@@ -963,6 +1041,24 @@ class Run:
 
 
 # ------------------------------------------------------------------- HTTP
+class Lease:
+    """Control lease as firmware/src/calc/lease.h + webui.cpp: one token operates, the others watch."""
+    token, last, by = "", 0.0, ""
+
+    def free(self):
+        return not self.token or time.time() - self.last > _cfg("CONTROL_FREE_MS") / 1000
+
+    def owns(self, h):
+        k = parse_qs(urlparse(h.path).query).get("k", [""])[0]
+        ok = bool(self.token) and self.token in (h.headers.get("X-Ctl"), k)
+        if ok:
+            self.last = time.time()
+        return ok
+
+
+LEASE = Lease()
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -982,14 +1078,36 @@ class H(BaseHTTPRequestHandler):
         with LOCK:
             if u.path in ("/", "/index.html"):
                 return self.out(200, PAGE.read_text(), "text/html")
+            if u.path == "/api/status":
+                if STAND.ota() == "silent":
+                    self.close_connection = True
+                    return None
+                s, r = STAND.state(KEYS), STAND.run.json()
+                return self.out(200, json.dumps({
+                    "ctl": "me" if LEASE.owns(self) else "free" if LEASE.free() else "taken", "by": LEASE.by,
+                    "pollMs": _cfg("WEBUI_VIEW_POLL_MS"), "linkMs": _cfg("LINK_TIMEOUT_MS"), "ms": STAND.up_ms(),
+                    "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"), "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "tTire": s.get("tTire"),
+                    **{k: s.get(k) for k in ("build", "commit", "kmh", "target", "driving", "phase", "bar", "nWheel", "uWheel", "uWheelMem", "err", "ota")},
+                    **{k: s.get(k) for k in ("cal", "taring", "pct", "kg", "ripple", "counts", "npc", "arm", "fsN", "maxN", "preN", "g", "mMin", "mMax",
+                                             "stopMin", "stopMax", "stopBar", "link", "imot", "iin", "watt", "vin", "tmot", "tfet")},   # statejson liveFields
+                    "up": s["net"]["up"],
+                    "run": {**{k: r.get(k) for k in ("step", "id", "eta", "prog", "progTxt", "subMs", "warmMs")},
+                            "tire": (r.get("meta") or {}).get("t", ""), "stopped": STAND.run.stopped or ""}}))
+            if (u.path.startswith("/api/") or u.path.startswith("/fs/")) and not LEASE.owns(self) and (self.headers.get("X-Ctl") or "k" in q):
+                return self.out(403, json.dumps({"err": "No control", "build": STAND.state(KEYS)["build"]}))
             if u.path == "/api/state":
                 if "now" in q:
                     STAND.wall = int(float(q["now"][0]))
+                if STAND.ota() == "silent":
+                    self.close_connection = True   # no answer at all, as the real one
+                    return None
                 return self.out(200, json.dumps(STAND.state(KEYS)))
             if u.path == "/api/run":
                 return self.out(200, json.dumps(STAND.run.json()))
             if u.path == "/api/profiles":
                 return self.out(200, json.dumps(PROFILES.out()))
+            if u.path == "/api/pend":
+                return self.out(200, json.dumps(fake_pend(q.get("op", [""])[0])))
             if u.path == "/api/files":
                 return self.out(200, json.dumps(FILES.listing(q.get("m", ["sd"])[0], q.get("p", ["/vmrr"])[0])))
             if u.path.startswith("/fs/"):
@@ -999,9 +1117,35 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        mine, cmd = LEASE.owns(self), parse_qs(u.query).get("c", [""])[0]
+        if u.path == "/api/control":
+            if "op=bye" in u.query:
+                if mine and STAND.kmh < STANDSTILL_KMH:
+                    LEASE.last = time.time() - (_cfg("CONTROL_FREE_MS") - _cfg("CONTROL_BYE_MS")) / 1000
+                return self.out(200, "ok", "text/plain")
+            if "op=release" in u.query:
+                if not mine:
+                    return self.out(403, "No control", "text/plain")
+                if STAND.kmh >= STANDSTILL_KMH:
+                    return self.out(409, "Drum is driven", "text/plain")
+                LEASE.token = ""
+                return self.out(200, "ok", "text/plain")
+            if mine:
+                return self.out(200, LEASE.token, "text/plain")
+            if not LEASE.free() and "op=override" not in u.query:
+                return self.out(409, "Control taken", "text/plain")
+            LEASE.token, LEASE.last = f"{random.getrandbits(128):032x}", time.time()
+            LEASE.by = f"{'curl' if 'curl' in (self.headers.get('User-Agent') or '') else 'browser'} {self.client_address[0]}"
+            return self.out(200, LEASE.token, "text/plain")
+        api = not self.headers.get("X-Ctl") and (u.path != "/api/cmd" or cmd[:1] in "CPYAWQBhdalpnwytgi?" or cmd in ("e1", "e-1"))
+        if not mine and not api and cmd != "s" and not cmd.startswith("!"):   # "!": simulation commands of this tool
+            return self.out(403, "No control", "text/plain")
         if u.path == "/api/profiles":
             with LOCK:
                 return self.out(200, json.dumps(PROFILES.op(parse_qs(u.query))))
+        if u.path == "/api/ota-cancel":
+            STAND.ota_t0 = 0
+            return self.out(200, "ok", "text/plain")
         if u.path == "/api/cmd":
             c = parse_qs(u.query).get("c", [""])[0]
             with LOCK:
@@ -1010,6 +1154,25 @@ class H(BaseHTTPRequestHandler):
             print("cmd", c, code)
             return self.out(code, msg, "text/plain")
         self.out(404, "not found", "text/plain")
+
+
+PEND = {"on": 0, "t0": 0.0}
+
+
+def fake_pend(op):
+    """IMU pendulum (/api/pend, pendulum.cpp): invented swings, 2.1 s at zero amplitude."""
+    if op in ("on", "off"):
+        PEND["on"] = int(op == "on")
+    if op in ("on", "clear"):
+        PEND["t0"] = time.time()
+    el, hz = time.time() - PEND["t0"], _cfg("PEND_ODR_HZ") / _cfg("PEND_WAVE_DECIM")
+    pp = [50 * math.exp(-i / 10) for i in range(int(el / 2.1))] if PEND["on"] else []
+    cyc = [[round(2.1 * (1 + 0.057 * math.radians(a / 2) ** 2), 4), round(a, 1)] for a in pp]
+    ok = len(cyc) > _cfg("PEND_FIT_MIN_N")
+    return {"on": PEND["on"], "conn": PEND["on"], "mv": 3900, "pct": 67, "low": 0, "chg": 0, "imu": 1, "rest": 0, "bias": 1,
+            "smp": int(el * _cfg("PEND_ODR_HZ")), "lost": 0, "raw": 1, "n": len(cyc), "fitN": max(0, len(cyc) - 1), "extrap": 1,
+            "T0": 2.1 if ok else None, "u": 0.0002, "ppMin": min(pp or [0]), "ppMax": max(pp or [0]), "cyc": cyc, "waveHz": hz,
+            "wave": [round(math.sin(2 * math.pi * (el + i / hz) / 2.1), 2) for i in range(int(_cfg("PEND_WAVE_N")))] if PEND["on"] else []}
 
 
 class Files:

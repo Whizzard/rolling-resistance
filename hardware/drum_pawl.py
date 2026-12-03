@@ -18,11 +18,10 @@ is the top of the tube = underside of the pawl. Opening turns the nose towards +
     Plan        a FAN about the M6 (builder 2026-11-28): the union of the tube top over
                 every swing angle 0 .. `open`, so the tube stays covered in full whatever
                 the position. Bounded by the +y edge along the tube (at rest), the -y edge
-                along the tube when swung out (plus the stop), an arc R about the pivot,
-                and a short front FACET from corner A (+y, x = -nose_x) slanted by `open`:
-                swung out it lies parallel to the motor face, about 20 mm off the arm
-                edge. The end at the screw is a half round, radius w/2. At the left end the
-                fan is about 20 mm + tube width + stop wide.
+                along the tube when swung out (plus the stop), an arc R about the pivot.
+                Seen from above a plain SECTOR (builder 2026-12-03): round about the screw, two
+                straight sides tangent to it, arc in front, no facet. Swung out, corner A (+y
+                edge and arc) is the outermost point, `out` off the arm edge.
     Detent      the underside is a pad lip_d thick over the whole fan, out to the stop;
                 only along the rest position it is a groove with 45 deg flanks that takes
                 the tube. At rest the pawl sits low, swinging out it climbs the flank and
@@ -32,12 +31,12 @@ is the top of the tube = underside of the pawl. Opening turns the nose towards +
                 inner face is the tube's -y side face at `open`: it comes up flat against
                 that face. A short lug on the +y edge ahead of the pivot reaches the +y
                 face at the same angle and, at rest, stops overshoot after 1.5 deg.
-    Ramp        45 deg under the facet (the edge that faces the motor when swung out),
+    Ramp        45 deg under corner A and the motor side (faces the motor when swung out),
                 ramp_b wide square to it. The bolt has to hit inside that band. Only
                 there: every ramp costs contact area on the tube.
 
-`nose_x` is set so that the front face, swung out, stands about 20 mm off the arm edge
-(builder: about 20 mm).
+The opening angle follows from `out`: corner A, swung out, stands that far off the arm
+edge (builder: 20 mm, 22 mm since 2026-12-03).
 
 PRINT on its back (top flat on the bed): lips, lugs and the ramp face upwards, no support.
 
@@ -56,30 +55,33 @@ from FreeCAD import Vector as V
 P = dict(
     tube_w=15.0,          # calibration tube width (stated 2026-11-24)
     fit=0.2,              # clearance lip/lug to the tube side face, per side
-    w=19.0,               # width at the screw (half round)
     h=12.0,               # pawl height above the tube top
-    nose_x=34.4,          # pivot to the outer nose corner A (+y side)
-    R=40.0,               # fan radius about the pivot
+    R=38.5,               # fan radius about the pivot; 1.5 shorter 2026-12-03
     hole_d=6.5,           # M6 clearance
     lip_d=1.0,            # detent groove depth = lift when swinging out
-    lip_t=1.8,            # +y edge past the groove
+    lip_t=2.2,            # +y edge past the groove; same as stop_t, so both sides run tangent into the round
     stop_d=4.0,           # stop depth below the tube top
-    stop_t=2.5,           # -y stop rib thickness
+    stop_t=2.2,           # -y stop rib thickness
     stop_r0=12.0,         # -y stop rib from this radius out to R
-    open=35.0,            # opening angle, deg
+    out=22.0,             # swung out: corner A this far off the arm edge (builder 2026-12-03, 20 before)
     stop_l=6.0,           # +y overshoot / open lug length
     ramp_b=10.5,          # ramp band width; leaves h - ramp_b on top
 )
 p = type('P', (), P)
 yt = p.tube_w / 2                  # tube side face
 yi = yt + p.fit                    # lip / stop inner face
-yo = yi + p.lip_t                  # +y edge
-th = math.radians(p.open)
+yo = yi + p.lip_t                  # +y edge = radius of the round at the screw
+assert p.lip_t == p.stop_t
+p.w = 2 * yo
+p.nose_x = math.sqrt(p.R ** 2 - yo ** 2)   # corner A: +y edge meets the arc
+# opening angle from `out`: nose_x sin + yo cos = out + yt
+th = math.asin((p.out + yt) / math.hypot(p.nose_x, yo)) - math.atan2(yo, p.nose_x)
+p.open = math.degrees(th)
 c, s_ = math.cos(th), math.sin(th)
 x_open = (yi * c - yt) / s_        # right end of the +y lug, back at the tube face at `open`
 A = (-p.nose_x, yo)
-nf = (-s_, c)                      # outward normal of the facet (pawl frame)
-d = (-c, -s_)                      # along the facet
+nf = (-s_, c)                      # towards the motor when swung out (pawl frame)
+d = (-c, -s_)                      # along the arm when swung out
 n35 = (-s_, c)                     # y' at `open` = n35 . P
 BIG = 300.0
 ZL = -p.stop_d - 1
@@ -104,10 +106,10 @@ def prism_x(pts_yz, x0, x1):
 def plan(z0, z1):
     fan = Part.makeCylinder(p.R, z1 - z0, V(0, 0, z0))
     for hs in (half(0, 1, yo, z0, z1),                        # +y edge at rest
-               half(-n35[0], -n35[1], yi + p.stop_t, z0, z1),  # -y edge when swung out
-               half(1, 0, 0, z0, z1),                          # left of the pivot
-               half(nf[0], nf[1], nf[0] * A[0] + nf[1] * A[1], z0, z1)):   # facet
+               half(-n35[0], -n35[1], yi + p.stop_t, z0, z1)):  # -y edge when swung out
         fan = fan.common(hs)
+    # ahead of the pivot at rest or swung out: both straight sides start tangent at the round
+    fan = fan.common(half(1, 0, 0, z0, z1)).fuse(fan.common(half(c, s_, 0, z0, z1)))
     return fan.fuse(Part.makeCylinder(p.w / 2, z1 - z0, V(0, 0, z0)))
 
 
@@ -125,10 +127,10 @@ rib = rib.common(Part.makeCylinder(p.R, p.stop_d, V(0, 0, -p.stop_d))).cut(
 body = body.fuse(rib.common(foot))
 # +y lug ahead of the pivot
 body = body.fuse(Part.makeBox(p.stop_l, yo - yi, p.stop_d, V(x_open - p.stop_l, yi, -p.stop_d)))
-# ramp, 45 deg, under the facet
+# ramp, 45 deg, under corner A
 def at(u, v, z): return V(A[0] + d[0] * u - nf[0] * v, A[1] + d[1] * u - nf[1] * v, z)
 tri = [(-2, p.ramp_b + 2), (-2, ZL - 1), (p.ramp_b - ZL + 3, ZL - 1)]
-u0, u1 = -3.0, 2 * p.R
+u0, u1 = -BIG, 2 * p.R    # runs out through the +y side, no step at the inner end (builder 2026-12-03)
 wire = Part.makePolygon([at(u0, v, z) for v, z in tri] + [at(u0, *tri[0])])
 body = body.cut(Part.Face(wire).extrude(V(d[0] * (u1 - u0), d[1] * (u1 - u0), 0)))
 body = body.cut(Part.makeCylinder(p.hole_d / 2, p.h + 20, V(0, 0, -10)))
@@ -160,7 +162,7 @@ for r in xs(p.stop_r0, p.R - 1, 10):
     q = (q[0] - n35[0] * yi, q[1] - n35[1] * yi)
     if math.hypot(*q) < p.R and body.isInside(V(q[0] - n35[0] * 0.3, q[1] - n35[1] * 0.3, -2), 1e-6, True):
         assert abs(yw(*q, p.open) + yi) < 1e-6 and q[1] < -yt
-# full cover: tube top under the pawl at every swing angle, out to the facet corner
+# full cover: tube top under the pawl at every swing angle, out to corner A
 for deg in range(0, int(p.open) + 1, 5):
     a = math.radians(deg)
     for X in xs(-p.nose_x + 1, -p.w / 2, 12):
@@ -169,9 +171,10 @@ for deg in range(0, int(p.open) + 1, 5):
             assert body.isInside(V(x, y, p.h - 0.5), 1e-6, True), (deg, X, Y)
 ga = yw(*A, p.open) - yt
 print("open stop at %.1f deg (-y rib flat on the tube, +y lug end x = %.2f); rest overshoot stop at %.1f deg" % (a_open, x_open, a_rest))
-print("open: facet parallel to the tube, %.1f mm off the arm edge" % ga)
+assert abs(ga - p.out) < 1e-6
+print("open: corner A %.1f mm off the arm edge" % ga)
 print("tube covered in full at 0..%.0f deg out to %.1f mm from the pivot" % (p.open, p.nose_x - 1))
-print("ramp: 45 deg, %.1f mm band under the facet, %.1f mm face left on top" % (p.ramp_b, p.h - p.ramp_b))
+print("ramp: 45 deg, %.1f mm band under the corner, %.1f mm face left on top" % (p.ramp_b, p.h - p.ramp_b))
 print("engagement: stops %.1f mm below the tube top, %.1f mm left after the %.1f mm lift" % (p.stop_d, p.stop_d - p.lip_d, p.lip_d))
 
 out = os.path.dirname(os.path.abspath(__file__))

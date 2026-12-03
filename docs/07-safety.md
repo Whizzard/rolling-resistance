@@ -73,6 +73,11 @@ not count.
 > the wrong reason. The hand emergency stop stays detected as before. The relays are
 > energized whenever the firmware runs and drop only for such a stop; details in
 > [04-hardware](04-hardware.md) §9.4.
+> A new target during a STOP braked by the relays (2026-12-03, builder) turns the stop into a
+> descent: the relays let go at the target (at once if it lies above), then the drive picks up
+> from the turning drum -- only once the controller speed matches the drum marks again (no
+> regeneration on a stale controller speed). A target of 0 or STOP keeps braking. The model's
+> feed-forward never takes the duty below the no-load duty of the actual speed.
 
 **Braking is done by shorting the three phases** — circuit in
 [04-hardware](04-hardware.md) §9. Measured: **25 s** from above 400 rpm. Two paths,
@@ -317,6 +322,7 @@ keeps driving" it is effective, against "drum is still turning" it is not.
 | Criterion | Limit | Reaction |
 |---|---|---|
 | No speed pulses despite setpoint > 0 | `STALL_TIMEOUT_MS` = 2000 ms | FAULT, drive off |
+| Driven, drum not turning (2026-12-02) | below `STANDSTILL_KMH` for `START_TIMEOUT_MS` = 10 s with output and a target, at any duty | FAULT "drum not turning", drive off; without a sequence the drive lets go by itself 1 s later |
 | n_motor vs n_drum implausible | `SLIP_TOLERANCE` = 5 %; judged only above `SLIP_MIN_RPS` = 0.2 1/s on both, the motor Hall counts as standing after `MOTOR_HALL_STALE_US` = 0.5 s without an edge | FAULT, drive off |
 | Force at the load cell | `MAX_FORCE_N` = 45 N, absolute: tared force + arm preload `CELL_PRELOAD_N` 9.81 N (since 2026-11-28; before only the tared force, the cell could reach about 110 % FS) | FAULT, drive off |
 | Load cell saturated or HX711 not responding | — | FAULT, drive off |
@@ -332,7 +338,7 @@ Limits that hold the drive back without a FAULT (named in `config.h` 2026-11-30,
 | Limit | Value | Effect |
 |---|---|---|
 | Acceleration, power supply | `SPEEDCTL_ACCEL_IIN_A` = 4 A input current, soft from `SPEEDCTL_ACCEL_SOFT_REL` = 80 % of it | the ramp slows linearly and holds at the limit |
-| Acceleration, load cell | `SPEEDCTL_ACCEL_FORCE_N` = 41.7 N absolute, soft from `SPEEDCTL_FORCE_SOFT_REL` = 90 % of it | the same; stays below `MAX_FORCE_N` |
+| Acceleration, load cell | `SPEEDCTL_ACCEL_FORCE_N` = 44.1 N absolute (90 % FS, 41.7 until 2026-12-03), soft from `SPEEDCTL_FORCE_SOFT_REL` = 90 % of it; force = larger of cell and kt·I, so an arm on its stop does not raise the torque; since 2026-12-03 the acceleration limit of the planned curve is trimmed to the soft start and the acceleration fades to zero up to the limit (calc/accel.h); the target fraction is tunable (`ftgt`, at most 1.0 = the limit itself) | the same; stays below `MAX_FORCE_N` |
 | Drum does not follow the ramp | `SPEED_TOLERANCE_KMH` = 0.5 km/h ends SPINUP; × `SETTLE_RESPIN_FACTOR` = 2 in SETTLE | back to SPINUP, no point taken |
 | Strict standstill | `STILL_STRICT_KMH` = 0.5 km/h | relay pulse test (`X<n>`, at most `RELAYTEST_MAX_CYCLES` = 20 cycles) and console file transfer refused or aborted above it |
 
@@ -428,6 +434,22 @@ A sudden burst raises the drag; the first line against it stays the force limit 
 (at 28.8 km/h it trips at about 2.4 times the rolling resistance of the SX-R at 4 bar).
 A slow leak below 0.5 bar is not stopped; it shows as anchor drift (W04) and in the pressure column.
 
+**Load arm on its stop (2026-12-03).** Found by the end-stop test of a spin-up (`live::armOnStop`,
+`STOPTEST_*`): FAULT, the drum is braked, in manual driving too. The force limit reads the same cell and
+reads too little then. No existing limit changed. Judged with the stored zero too: a fresh zero was required until the evening of 2026-12-03 and left every spin-up after a power-on unjudged.
+
+**Pressure set by hand between two pressures (2026-12-03).** The wheel stays on the drum. *Pressure set,
+start* starts the drive from standstill at once: hands off the valve first.
+
+**Pause while air is let out (2026-12-03).** In the automatic pressure series (`S_BLEED` in `run.cpp`,
+`calc/bleed.h`) the tire watch is off, all three criteria; the wheel turns at `BLEED_KMH` = 12 km/h.
+In its place: the drum stops as on STOP and the servo goes to zero when the AirSpy falls more than
+`TIRE_DROP_BAR` below the **target** pressure, or when no wheel pulse comes during a dose. STOP, every
+FAULT and Cancel also take the servo to zero, and a press ends by itself after its longest time.
+With the next warm-up the watch is armed again, with the new pressure and circumference as its reference.
+**Not covered:** a valve that stays open above that floor (it ends as "pressure does not settle" or
+"too much air let out"); the AirSpy lags.
+
 ### 4.y STOP and FAULT in the guided run end the step, not the run (2026-11-29)
 
 Builder's decision. What the drum does is unchanged: STOP brakes as before, a FAULT brakes or
@@ -443,6 +465,38 @@ pressure and circumference reference kept**: a repeat after a pressure drop does
 another `TIRE_DROP_BAR` (review 2026-11-29). Back is offered only up to the plateaus, never
 when it would throw away measured plateaus. Cancel run ends it as before. In the run window the STOP bar is shown only while the drum turns or is driven; outside
 the run it is always there.
+
+### 4.z Firmware update over WLAN (2026-12-02)
+
+Whoever can replace the firmware controls the motor. Hence (`firmware/src/ota.h`):
+
+| Rule | How |
+|---|---|
+| Nobody without the key | `OTA_KEY` (own secret, not the WLAN password) signs a fresh random number and the image hash; no key, port closed. Only in the home WLAN |
+| Only with the drive off | The main loop grants it: idle or coasting, nothing driven or braked, no run, test, recording or upload, controller answering. Since 2026-12-03 also while the drum coasts (builder): the restart only lets it coast on; until then at most `STILL_STRICT_KMH` |
+| Nothing starts meanwhile | Every command except `s`, `c` and `i` is refused until the new firmware is confirmed |
+| A dead update does no harm | The running firmware stays until the new image is complete and its hash is right |
+| A firmware that cannot be reached goes away | Not confirmed over WLAN within `OTA_CONFIRM_MS`, or any reset before that: the bootloader starts the previous one |
+
+On the restart the relays drop as at every power-up (motor shorted), the drum stands anyway.
+**Not covered:** a firmware that boots and answers but controls wrongly. After a change to drive,
+brake or shutdown criteria somebody is at the stand before the motor turns.
+
+### 4.w Control lease (2026-12-02)
+
+| Rule | How |
+|---|---|
+| One operator | Driving and runs only with the lease; settings also from API clients, but not while a run is open or the drum is driven (`calc/lease.h`); a taken one only by *Override* after a question that names the holder and an open run or a driven drum; the old holder drops to the status page, the new one takes over the dead-man duty |
+| STOP always works | `s` is accepted from every client, also without the lease. The viewer page has no STOP button; the button of an operator who just lost the lease still works |
+| The dead-man check follows the operator | Only the holder's requests count. A viewer who keeps the page open does not keep a drive alive |
+| No handover while driving | *Release control* is refused while the drum is driven; a lost holder first trips the dead-man check (`LINK_TIMEOUT_MS`), then the lease becomes free (`CONTROL_FREE_MS`) |
+
+An iPad takes a **free** lease by itself when its page is open (builder, 2026-12-03): the first one gets
+it, it never overrides. Not again after *Release control* until that page is reloaded.
+
+**Not covered:** the lease is no login. Whoever is in the WLAN can take it while it is free and
+start the motor from another room. Remote operation only with somebody at the stand, or with the
+stand cleared and the mechanical emergency stop within reach of whoever may come near.
 
 ## 5 Clearance for higher speeds
 

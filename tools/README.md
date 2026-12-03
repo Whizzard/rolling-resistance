@@ -92,3 +92,14 @@ conversion: a guessed pole count would give an invented speed.
 
 Reads `mcconf` and `appconf` raw and stores them with a plain-text dump in
 `hardware/vesc-backup/`. Read only. The backup from 2026-11-17 lies there.
+
+## `flash_wlan.py` — firmware update over WLAN
+
+Builds the firmware and sends it to the stand (standard library only). Needs a firmware with
+`ota.h` on the stand and `OTA_KEY` in `firmware/src/secrets.h`; see
+[10-firmware](../docs/10-firmware.md) §14.
+
+```sh
+python3 tools/flash_wlan.py            # build, send, confirm
+python3 tools/flash_wlan.py --check    # what is running
+```

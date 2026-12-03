@@ -13,18 +13,22 @@
 #include "run.h"
 #include "state.h"
 #include "rawlog.h"
+#include "ota.h"
 #include "tirepressure.h"
 #include "calc/json.h"
 
 namespace upload {
 namespace {
 
-constexpr size_t  NAME_LEN  = 48;   // file name in a run directory: "raw_" + id + "-b.json" fits
+constexpr size_t  NAME_LEN  = RUN_ID_LEN + sizeof("raw_-b.json");   // longest file name in a run directory; 48 until 2026-12-02 silently left out the raw files of long ids
 constexpr size_t  PATH_LEN  = sizeof("/vmrr/") + RUN_ID_LEN + NAME_LEN;
 constexpr size_t  MSG_LEN   = 64;   // status texts for the UI
 
 volatile bool     g_busy = false;
 volatile uint8_t  g_pend = 0;
+volatile bool     g_scanned = false;   // the card has been searched for pending runs since boot
+volatile uint8_t  g_pct = 0;        // bytes of the current run handed to the connection, %
+uint64_t g_total = 0, g_sent = 0;   // upload task only
 volatile uint32_t g_retryAt = 0;    // millis() before which no new attempt starts (0 = now)
 char g_last[RUN_ID_LEN] = "";               // id of the last run published
 char g_err[MSG_LEN]  = "";               // why the last attempt failed, "" = fine
@@ -33,7 +37,7 @@ void setErr(const char* e) { snprintf(g_err, sizeof(g_err), "%s", e); evlog::add
 
 // No measurement may suffer: checked before every chunk.
 bool mayRun() {
-  return net::online() && !run::busy() && state::phase() == state::IDLE && !rawlog::active() && !rawlog::draining();
+  return net::online() && !run::busy() && state::phase() == state::IDLE && !rawlog::active() && !rawlog::draining() && !ota::locked();
 }
 
 bool idOk(const char* s) {
@@ -69,6 +73,7 @@ bool findPending(storage::Media& m, char* id, size_t n) {
     }
   }
   g_pend = cnt;
+  g_scanned = true;
   return found;
 }
 
@@ -115,6 +120,8 @@ int sendFile(WiFiClientSecure& c, fs::FS& f, storage::Media m, const char* id, c
     { Lock l(m); got = h.read(buf, left < sizeof(buf) ? left : sizeof(buf)); }
     if (!got || c.write(buf, got) != got) { Lock l(m); h.close(); setErr("Send failed"); return -1; }
     left -= got;
+    g_sent += got;
+    if (g_total) g_pct = static_cast<uint8_t>(g_sent >= g_total ? 100 : 100 * g_sent / g_total);
     vTaskDelay(1);
   }
   { Lock l(m); h.close(); }
@@ -137,13 +144,16 @@ void uploadRun(storage::Media m, const char* id) {
   fs::FS* f = storage::fs(m);
   if (!f) return;
   char names[UPLOAD_MAX_FILES][NAME_LEN]; uint8_t nf = 0;
+  g_total = g_sent = 0;
   {
     Lock l(m);
     char dir[PATH_LEN]; snprintf(dir, sizeof(dir), "%s/%s", storage::ROOT_DIR, id);
     File d = f->open(dir);
     for (File e = d ? d.openNextFile() : File(); e && nf < UPLOAD_MAX_FILES; e = d.openNextFile())
-      if (!e.isDirectory() && strcmp(e.name(), UPLOAD_MARK) != 0 && strlen(e.name()) < sizeof(names[0]))
+      if (!e.isDirectory() && strcmp(e.name(), UPLOAD_MARK) != 0 && strlen(e.name()) < sizeof(names[0])) {
         snprintf(names[nf++], sizeof(names[0]), "%s", e.name());
+        g_total += e.size();
+      }
   }
   evlog::add("upload start %s files=%u", id, static_cast<unsigned>(nf));
   WiFiClientSecure c;
@@ -183,6 +193,7 @@ void task(void*) {
     storage::Media m; char id[RUN_ID_LEN];
     if (!findPending(m, id, sizeof(id))) continue;
     if (g_retryAt && static_cast<int32_t>(millis() - g_retryAt) < 0) continue;
+    g_pct = 0;
     g_busy = true;
     g_err[0] = '\0';
     // BLE off for the TLS session: with it on only about 6 KB of internal RAM are free, mbedTLS
@@ -227,15 +238,17 @@ void queue(const char* dir, storage::Media m) {
   if (g_pend < 255) g_pend++;
 }
 
+bool busy() { return g_busy; }
 void retryNow() { g_retryAt = 0; }
 
 size_t json(char* out, size_t n) {
   char last[2 * sizeof(g_last) + 4], err[2 * sizeof(g_err) + 4];
   calc::jsonStr(last, sizeof(last), g_last);
   calc::jsonStr(err, sizeof(err), g_err);
-  const int k = snprintf(out, n, "{\"on\":%s,\"pend\":%u,\"busy\":%s,\"last\":%s,\"err\":%s}",
+  const int k = snprintf(out, n, "{\"on\":%s,\"pend\":%u,\"busy\":%s,\"p\":%u,\"all\":%s,\"last\":%s,\"err\":%s}",
                          UPLOAD_TOKEN[0] ? "true" : "false", static_cast<unsigned>(g_pend),
-                         g_busy ? "true" : "false", last, err);
+                         g_busy ? "true" : "false", static_cast<unsigned>(g_pct),
+                         g_scanned && !g_busy && !g_pend && !g_err[0] && storage::fs(storage::SD_CARD) ? "true" : "false", last, err);
   return k > 0 && static_cast<size_t>(k) < n ? static_cast<size_t>(k) : 0;
 }
 

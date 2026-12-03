@@ -11,6 +11,8 @@
 #
 # Photos (2026-12-02, data/photos/, tools/add_photo.py) go along as wheel-1.jpg, wheel-2.jpg, ...
 #
+# RAW_DIR: directory of the raw_* files when it is not the run directory (tools/sync_runs.py).
+#
 # <id> defaults to the directory name; runs from before 2026-11-28 had the bare time stamp as
 # id, give the tire + date + time id then (calc/runid.h).
 # Server: machineum.com (87.106.34.39), nginx vhost vmrr.de, files in /var/www/vmrr/logs/
@@ -33,7 +35,7 @@ fi
 # Builder's note after the run (one line), shown on the report page.
 [ -f "data/reports/$ID-note.md" ] && cp "data/reports/$ID-note.md" "$TMP/note.md"
 n=0; for p in "$@"; do n=$((n + 1)); cp "$p" "$TMP/wheel-$n.jpg"; done
-for f in "$DIR"/raw_*; do [ -f "$f" ] && cp "$f" "$TMP/"; done
+for f in "${RAW_DIR:-$DIR}"/raw_*; do [ -f "$f" ] && cp "$f" "$TMP/"; done
 # report.pdf if still missing, and the zip: the same script the upload from the stand uses.
 tools/build_run.sh "$TMP" "$ID"
 ssh "$HOST" "mkdir -p /var/www/vmrr/logs/$ID"

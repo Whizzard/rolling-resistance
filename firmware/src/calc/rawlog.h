@@ -47,16 +47,16 @@ constexpr size_t      LEGEND_MAX = 3072;  // the legend Markdown
 constexpr size_t      COLS_MAX = 12;      // type + t_us + 10 fields of vesc
 
 enum Kind : uint8_t { K_NONE = 0, K_SYNC, K_DRUM, K_INDEX, K_WHEEL, K_MOTOR, K_HX, K_VESC, K_CTRL,
-                     K_TIRE, K_GAP, K_NOTE, K_N };
+                     K_TIRE, K_GAP, K_NOTE, K_IMU, K_N };
 // Letter in the file.
 inline const char* kindKey(Kind k) {
-  static const char* const K[K_N] = {"", "S", "D", "I", "W", "H", "T", "M", "C", "P", "G", "N"};
+  static const char* const K[K_N] = {"", "S", "D", "I", "W", "H", "T", "M", "C", "P", "G", "N", "B"};
   return k < K_N ? K[k] : "";
 }
 // Short name (JSON "types", events.csv).
 inline const char* kindName(Kind k) {
   static const char* const K[K_N] = {"", "sync", "drum", "index", "wheel", "motor_hall", "torque", "vesc",
-                                     "control", "tire", "gap", "note"};
+                                     "control", "tire", "gap", "note", "imu"};
   return k < K_N ? K[k] : "";
 }
 inline Kind kindOf(const char* k, size_t n) {
@@ -91,11 +91,14 @@ inline const Col* columns(Kind k, size_t* n) {
   static const Col tire[] = {{"p_tire_bar", "bar"}, {"t_tire_C", "degC"}, {"battery_pct", "%"}};
   static const Col gap[]  = {{"dropped_bytes", "B"}};
   static const Col note[] = {{"text", "CSV-quoted"}};
+  static const Col imu[]  = {{"imu_us", "us, micros() of the IMU board"}, {"gx", "counts"}, {"gy", "counts"}, {"gz", "counts"},
+                             {"ax", "counts"}, {"ay", "counts"}, {"az", "counts"}};
   if (isEdge(k)) { *n = 1; return edge; }
   switch (k) {
     case K_SYNC: *n = 2; return sync;  case K_HX: *n = 1; return hx;
     case K_VESC: *n = 10; return vesc; case K_CTRL: *n = 4; return ctrl;  case K_TIRE: *n = 3; return tire;
     case K_GAP: *n = 1; return gap;    case K_NOTE: *n = 1; return note;
+    case K_IMU: *n = 7; return imu;
     default: *n = 0; return nullptr;
   }
 }
@@ -112,6 +115,7 @@ inline const char* kindText(Kind k) {
     case K_TIRE:  return "tire pressure sensor, empty = unknown";
     case K_GAP:   return "gap: ring buffer was full, bytes of records dropped before this line";
     case K_NOTE:  return "note: message of the firmware; 'run <step>.<sub>' at every step change; 'event <name> key=value ...' (2026-11-29): plateau, settled, settle_giveup, point_begin, point_end, wheel_model, step_stopped, step_repeat, step_back";
+    case K_IMU:   return "bifilar pendulum IMU (LSM6DS3TR-C): t_us = packet received, imu_us = sample time; gyro and accel counts, scale PEND_GYRO_MDPS_LSB, PEND_ACC_MG_LSB in config.h";
     default:      return "";
   }
 }
@@ -216,6 +220,13 @@ struct Encoder {
     l.s(","); if (batt != 0xFF) l.u(batt);
     return l.end();
   }
+  size_t imu(char* o, size_t n, uint32_t us, uint32_t imuUs, const int16_t g[3], const int16_t a[3]) {
+    Line l = head(o, n, us, K_IMU);
+    l.s(","); l.u(imuUs);
+    for (int k = 0; k < 3; k++) { l.s(","); l.i(g[k]); }
+    for (int k = 0; k < 3; k++) { l.s(","); l.i(a[k]); }
+    return l.end();
+  }
   size_t gap(char* o, size_t n, uint32_t us, uint32_t bytes) {
     Line l = head(o, n, us, K_GAP); l.s(","); l.u(bytes); return l.end();
   }
@@ -305,7 +316,7 @@ inline const char* csvName(Kind k) {
   switch (k) {
     case K_DRUM: case K_INDEX: case K_WHEEL: case K_MOTOR: return "edges.csv";
     case K_HX: return "loadcell.csv"; case K_VESC: return "vesc.csv";
-    case K_CTRL: return "control.csv"; case K_TIRE: return "tire.csv";
+    case K_CTRL: return "control.csv"; case K_TIRE: return "tire.csv"; case K_IMU: return "imu.csv";
     case K_GAP: case K_NOTE: case K_SYNC: return "events.csv";
     default: return "";
   }
@@ -326,7 +337,7 @@ inline bool csvBelongs(Kind file, Kind rec) {
   if (isEdge(file)) return isEdge(rec);
   return file == rec;
 }
-constexpr Kind CSV_FILES[] = {K_HX, K_DRUM, K_VESC, K_CTRL, K_TIRE, K_NOTE};   // K_DRUM = edges.csv
+constexpr Kind CSV_FILES[] = {K_HX, K_DRUM, K_VESC, K_CTRL, K_TIRE, K_NOTE, K_IMU};   // K_DRUM = edges.csv
 constexpr size_t CSV_FILE_N = sizeof(CSV_FILES) / sizeof(CSV_FILES[0]);
 
 // Row (with \n) of the per-type CSV for a parsed record: the line without its type; for

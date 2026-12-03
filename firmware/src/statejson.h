@@ -5,4 +5,5 @@
 
 namespace statejson {
 void build(char* buf, size_t len);
+void status(char* buf, size_t len);   // /api/status: what a viewer without control sees
 }

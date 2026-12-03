@@ -8,6 +8,43 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-03
+
+**Speed control rebuilt on a drive model.** Jerk-limited planned acceleration along 90 % of the load
+cell and the input current, feed-forward from drum and wheel inertia, control values tunable without
+flashing; tuned at the stand to 15, 40 and 60 km/h within about +0.1 km/h (builder). Model and
+tunables: [10-firmware](10-firmware.md), parameters: [03-parameters](03-parameters.md).
+
+**Wheel alignment (track) tested.** Minimal changes of the wheel axle make the tire scrub audibly and
+the wheel move sideways on the drum; presumably the measured values rise with it (builder, not yet
+measured separately). A way to adjust the alignment correctly and to validate it is in work.
+
+**New drum begun.** Resonances of the old drum lead to noticeably higher measured values (builder).
+Cutting plan: [06-open-questions](06-open-questions.md) E2.
+
+## 2026-12-02
+
+**First series with the GP5000 completed.** Continental GP5000 S TR 30-584 (builder). In the
+repository so far: run continental-gp5000-s-tr-30-584-2026-12-02-1134 (data/reports/); the later
+runs follow with the next sync.
+
+**Load cell recalibrated, now up to 2 kg.** 17:27, directly at the cell: 23.695 µN/count, before
+23.696; linearity 0.022 % of the load (data/sd/vmrr/calibration.md). The factor is confirmed up to
+2 kg, the results stay as they are.
+
+**Wheel load on the stand corrected.** The 47.72 kg without the wheel, measured on 2026-12-01, had
+not been entered on the stand; the GP5000 runs of today still have 49.8 kg in their protocols
+instead of 48.80 kg. The revision of the 11:34 run corrects it
+(data/reports/continental-gp5000-s-tr-30-584-2026-12-02-1134-revision.md); the later runs get theirs
+with the next sync.
+
+**Hubs for 19 mm axles fit.** The stand can now take wheels with hubs for 19 mm axles (builder).
+
+**Firmware updates over WLAN.** The stand takes its firmware over the home WLAN, signed with a key
+of its own, and goes back to the previous one if nobody confirms the new one (the fallback is not
+tested yet); the USB cable is no longer needed for it ([10-firmware](10-firmware.md) §14,
+[07-safety](07-safety.md) §4.z).
+
 ## 2026-12-01
 
 **Pro One rim identified: Kinlin TL-21.** The unknown 36-hole rim entered as "Schwer" is a

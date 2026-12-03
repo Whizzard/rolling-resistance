@@ -158,6 +158,10 @@ with schemdraw.Drawing(show=False) as d:
         'Operation:  no D-pad and no LCD any more — operated via WLAN from the phone. Decided on 2026-11-22, docs/04-hardware.md §13.',
         fontsize=7.5, color='#4a5560', halign='left')
 
+    d += elm.Label().at((-12.0, -16.95)).label(
+        'Valve bleeder servo (reserved 2026-12-03, not wired):  signal GPIO14, 10 kohm to GND, 5 V of its own, common ground. docs/04-hardware.md §16.1.',
+        fontsize=7.5, color='#4a5560', halign='left')
+
     d.save('hardware/schematic.pdf')
     d.save('hardware/schematic.png', dpi=130)
 print('ok')

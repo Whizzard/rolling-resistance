@@ -68,7 +68,7 @@ As of 2026-11-28: **directly at the cell**, Setup → Calibration (console `C…
 
 Since 2026-11-30: with the wheel removed, measure the load at the axle once with the hanging
 scale and enter it in Setup → *Load without wheel* (console `An<kg>`). Every run adds the
-weighed wheel of its profile; measure again after moving the sliding weight.
+weighed wheel of its profile, step 1 only shows the sum (since 2026-12-02); measure again after moving the sliding weight.
 
 1. Measure distance `a` horizontally, ±0.5 mm (current value 0.202 m).
 2. Stick a tape measure onto the beam, zero **on the pivot axis**. Punch an index mark on
@@ -119,8 +119,8 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 > from the AirSpy ([11-review](11-review.md)). The steps below
 > remain the reference for what the human does meanwhile. **Not yet run on the stand.**
 >
-> **As of 2026-11-29:** *Start measurement* sits on the Manual page next to the recording
-> button (the Measurement tab is gone). The run shows one page per step: title, the steps as a
+> **As of 2026-11-29:** the Measurement tab is gone; since 2026-12-02 the button *Measure*
+> sits at the top right, set apart from the tabs. The run shows one page per step: title, the steps as a
 > bar, "Step k of N" and the remaining machine time (learned from the last three runs,
 > `firmware/src/calc/runtime.h`, `/vmrr/timing.md`). No visual-check page (B0 is the
 > operator's), the wheel-model page only when the model is missing. STOP is shown in the run
@@ -204,9 +204,18 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 1. Lower the wheel.
 2. **30 min at 28.8 km/h** (`WARMUP_MS`). (17)
 
+**End-stop test (2026-12-03, builder).** Every spin-up tests it by itself, in the run and in manual
+driving: the cell torque must follow the motor current (`STOPTEST_*`), from `STOPTEST_MIN_KMH` until
+`STOPTEST_END_KMH` below the target. If the load arm is on its stop, the cell falls behind: FAULT "load arm on
+its stop", the drum is braked; in a run the step waits (W23). Free the arm or move the stop out, then
+*Repeat*. The page shows the test and then its finding: lowest cell/motor ratio and highest cell load.
+"Not judged": too short or too little current.
+The cell goes to about 85 % of full scale, not to 100 %: the ramp is held there and `MAX_FORCE_N` ends
+every drive at 92 %, so a stop above that never disturbs a measurement. At steady speed W25 goes on watching.
+
 ### B6 Measurement run
 
-1. *Start measurement* on the Manual page (console `m1`), enter the wheel load first.
+1. *Measure* at the top right (console `m1`), enter the wheel load first.
    **The same list** as in B4 — there is only one. The guided run first drives the
    reference point 28.8 km/h straight out of the warm-up, then the list with 28.8 km/h
    again between two plateaus, then 28.8 km/h once more; the difference is the drift of the
@@ -256,14 +265,40 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 As of 2026-11-30. One wheel at several pressures, **high to low** (lower pressure heats the tire
 more, so each step warms it further instead of waiting for it to cool). Tick *Pressure series* in
 step 1. Zeroing, idle loss before and wheel model run once as usual. After each measurement the
-drum stops and the page *Next pressure* shows the pressure live: lift the wheel, let air out to
-the next pressure, *Wheel lifted, pressure set*: the zero is checked (W14 in this pressure's
-report if it moved), lower the wheel, the warm-up starts again with a minimum of
+drum stops and the page *Next pressure* shows the next pressure (one *Step* lower), what is still to
+go and the pressure live. The wheel stays down (builder 2026-12-03; until then it was lifted for a
+zero check between the pressures). *Pressure set, start*: the warm-up starts at once, with a minimum of
 `WARMUP_SERIES_MIN_MS` and the usual settle test, then the measurement. *End series* instead
-of the next pressure runs the post-run (zero, idle loss) once for all pressures; each pressure
+of the next pressure runs the post-run (zero, idle loss) once for all pressures (a shifted zero: W14 in every report); each pressure
 gets its own report and upload, with the shared idle loss before and after (W08 applies to the
 whole series). Cancel run drops the finished pressures (W27). Raw data of the whole series lie in
 the first pressure's directory.
+
+### B9b Automatic pressure series
+
+As of 2026-12-03, not yet run on the stand; needs the valve bleeder ([04-hardware](04-hardware.md)
+§16) and a live AirSpy. Enter an *End pressure* under *Pressure series* in step 1; empty = by hand
+as in B9a. *Step* (`BLEED_STEP_BAR`) and *Window* (`BLEED_WIN_BAR`) can be changed per run. The
+targets are counted down from the start pressure of step 1, the last one is the end pressure.
+
+1. Warm-up and measurement at the first pressure as usual. The drum then does not stop; it slows
+   down to `BLEED_KMH`, the wheel stays down.
+2. The AirSpy is read: at least `BLEED_WAIT_MIN_MS`, until the value has stood still for
+   `BLEED_STABLE_MS`, at most `BLEED_WAIT_MAX_MS`.
+3. Dose: the slider is pressed for a whole number of wheel turns, from wheel pulse to wheel pulse.
+   The servo's travel time delays both ends alike and cancels out. First one turn, then step 2 again;
+   the next dose follows from the measured drop per turn (`BLEED_GAIN` of what is missing, at most
+   `BLEED_GROW` times the last dose).
+4. In the window: next pressure. No new full warm-up, but at least `WARMUP_SERIES_MIN_MS` at 28.8 km/h
+   and the usual settle test: the tire has cooled at low speed and works harder at the lower
+   pressure ([09-measurement-theory](09-measurement-theory.md) §7.1). *Skip rest* cuts it short (W11).
+5. At the end pressure the drum stops; post-run once for all. The zero is checked there, not
+   between the pressures (the wheel is not lifted); W14 then goes into every report it applies to.
+
+**Given up (W28, push message)** when too much air went out, none after `BLEED_NO_DROP_MAX` doses,
+the target is not reached after `BLEED_TRIES_MAX`, the value does not settle, no AirSpy value or no
+wheel pulse comes, or on *By hand*. The drum stops, the finished pressures stay, and the series goes on
+by hand on the page *Next pressure* (B9a).
 
 ### B10 What a change entails
 
