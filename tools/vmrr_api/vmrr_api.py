@@ -15,7 +15,12 @@ back by itself, and the stand counts the run as done.
   GET  /admin/stats[/all]       access statistics, goaccess HTML of tools/vmrr_monitor (14 days
                                 with full IPs, or every archived day with shortened IPs)
   POST /admin/<hide|show|delete>  form field id: hide moves the run to HIDDEN (not served, gone
-                                from list and chart), show moves it back, delete removes it
+                                from list and chart), show moves it back, delete removes it;
+                                optional field back=/logs/<id> returns to the report instead of /admin
+  GET  /admin/me                200 with a valid login, else 204 -- never asks for one (2026-12-03:
+                                the report page shows its hide/show button only to the admin)
+  GET  /admin/hidden/<id>[/<file>]  a hidden run's files for the report page, the bare id lists them
+                                as nginx's autoindex JSON does
 
 Auth: "Authorization: Bearer <token>", the token in TOKEN_FILE equals UPLOAD_TOKEN in the
 firmware's secrets.h. Python 3.9 standard library only (AlmaLinux 9). Listens on localhost,
@@ -25,6 +30,8 @@ nginx forwards /api/ (sites/vmrr.de/vmrr-de.conf in the hosts repo).
 import base64
 import hmac
 import html
+import json
+import mimetypes
 import http.server
 import os
 import pathlib
@@ -55,6 +62,7 @@ def _cfg(name):
 
 MAX_BYTES = _cfg("UPLOAD_MAX_BYTES")
 ID_RE = re.compile(r"^[a-z0-9-]{1,%d}$" % (_cfg("RUN_ID_LEN") - 1))
+FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")   # one file name, no path, no dot file
 FILE_RE = re.compile(r"^(protocol\.md|points\.csv|note\.md|raw_[a-z0-9-]+\.(csv|json|md))$")
 PATH_RE = re.compile(r"^/api/runs/([^/]+)/([^/]+)$")
 
@@ -128,13 +136,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     # ---- /admin (2026-11-30): hide, show or delete runs by hand
 
     def admin_ok(self):
-        auth = self.headers.get("Authorization", "")
-        try:
-            user, _, pw = base64.b64decode(auth[6:]).decode().partition(":") if auth.startswith("Basic ") else ("", "", "")
-        except ValueError:
-            user, pw = "", ""
-        secret = pathlib.Path(ADMIN_FILE).read_text().strip()
-        if user == "admin" and hmac.compare_digest(pw.encode(), secret.encode()):
+        if self.admin_login():
             return True
         body = b"login\n"
         self.send_response(401)
@@ -143,6 +145,38 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
         return False
+
+    def admin_login(self):
+        auth = self.headers.get("Authorization", "")
+        try:
+            user, _, pw = base64.b64decode(auth[6:]).decode().partition(":") if auth.startswith("Basic ") else ("", "", "")
+        except ValueError:
+            user, pw = "", ""
+        secret = pathlib.Path(ADMIN_FILE).read_text().strip()
+        return user == "admin" and hmac.compare_digest(pw.encode(), secret.encode())
+
+    def send_body(self, body, ctype):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def hidden_get(self, rest):
+        rid, _, name = rest.partition("/")
+        d = HIDDEN / rid
+        if not ID_RE.match(rid) or not d.is_dir():
+            return self.reply(404, "id")
+        if not name:
+            items = [{"name": p.name, "type": "directory" if p.is_dir() else "file"} for p in sorted(d.iterdir())]
+            return self.send_body(json.dumps(items).encode(), "application/json")
+        if not FILE_RE.match(name) or not (d / name).is_file():
+            return self.reply(404, "file")
+        ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        if ctype.startswith("text/"):
+            ctype += "; charset=utf-8"
+        self.send_body((d / name).read_bytes(), ctype)
 
     def runs(self, where):
         out = []
@@ -162,6 +196,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/")
+        if path == "/admin/me":
+            if self.admin_login():
+                return self.send_body(b"admin\n", "text/plain; charset=utf-8")
+            self.send_response(204)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        if path.startswith("/admin/hidden/"):
+            return self.hidden_get(path[len("/admin/hidden/"):]) if self.admin_ok() else None
         stats = {"/admin/stats": "recent.html", "/admin/stats/all": "all.html"}.get(path)
         if path != "/admin" and not stats:
             return self.reply(404, "path")
@@ -227,8 +270,9 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
             dst.mkdir(parents=True, exist_ok=True)
             (src / rid).rename(dst / rid)
         sys.stderr.write(f"admin {what} {rid}\n")
+        back = (urllib.parse.parse_qs(form).get("back") or [""])[0]
         self.send_response(303)
-        self.send_header("Location", "/admin")
+        self.send_header("Location", back if back == "/logs/" + rid else "/admin")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
