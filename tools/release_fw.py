@@ -86,6 +86,8 @@ def main():
         sys.exit("uncommitted changes: commit first, a release is built from a commit")
     k = key()
     subprocess.run([PIO, "run", "-e", "esp32s3"], cwd=os.path.join(ROOT, "firmware"), check=True)
+    if git("status", "--porcelain", "--untracked-files=no"):   # the build re-embeds web/index.html into src/webui_html.h
+        sys.exit("the build changed tracked files (src/webui_html.h): commit them, then release again")
     version, build, commit = build_id()
     if commit.endswith("-dirty") or commit != git("rev-parse", "--short=8", "HEAD"):
         sys.exit(f"image is from {commit}, not from HEAD: build again")
