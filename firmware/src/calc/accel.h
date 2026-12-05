@@ -1,7 +1,7 @@
 #pragma once
 // Acceleration along the load cell with a planned speed curve (speedctl.cpp, builder 2026-12-03):
 // the reference speed rises with a jerk-limited acceleration that ends at zero on the target, and
-// the acceleration limit is trimmed until the arm force or the input current sits at its target.
+// the acceleration limit is trimmed until the arm force or the supply voltage drop sits at its target.
 #include <cmath>
 
 namespace calc {
@@ -13,9 +13,16 @@ inline float accelForceN(float cellN, float iMotA, float kt, float armM, float p
   return std::isnan(cellN) ? motN : std::fmax(cellN, motN);
 }
 
-// Relative headroom to the nearer target: > 0 below both, < 0 above one.
-inline float accelHeadroom(float fN, float fTargetN, float iinA, float iTargetA) {
-  return std::fmin((fTargetN - fN) / fTargetN, (iTargetA - iinA) / iTargetA);
+// Supply headroom (builder 2026-12-04, fixed voltages as for a 10S battery): 0 at softV, -1 at
+// holdV, > 0 above softV. A lab supply in constant current and a battery both show it in vin.
+inline float supplyHeadroom(float vinV, float softV, float holdV) {
+  return (vinV - softV) / (softV - holdV);
+}
+
+// Relative headroom to the nearer target: > 0 below the force target and above the soft voltage,
+// < 0 past one of them.
+inline float accelHeadroom(float fN, float fTargetN, float hSupply) {
+  return std::fmin((fTargetN - fN) / fTargetN, hSupply);
 }
 
 // A value trimmed along the headroom: grows only while it actually limits (no windup), shrinks

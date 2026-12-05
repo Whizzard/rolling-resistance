@@ -16,6 +16,7 @@
 #include "notify.h"
 #include "calc/drift.h"
 #include <LittleFS.h>
+#include "refruns.h"
 #include "storage.h"
 #include "rawlog.h"
 #include "profiles.h"
@@ -1080,6 +1081,17 @@ void writeFiles() {
   // made on the PC when the run is pulled off the card (tools/report_pdf, same layout code).
   g_r.filePdf[0] = '\0'; (void)writePdf;
   if (m == storage::SD_CARD && fsp) writeTimingMd(*fsp);
+  // Into the index of reference runs for later warm-ups (refruns.h, 2026-12-05).
+  if (fsp && g_r.warmN) {
+    calc::refruns::Run rr;
+    snprintf(rr.id, sizeof(rr.id), "%s", g_r.id);
+    calc::refruns::put(rr.tire, sizeof(rr.tire), g_r.meta.tire, strlen(g_r.meta.tire));
+    calc::refruns::put(rr.etrto, sizeof(rr.etrto), g_r.meta.etrto, strlen(g_r.meta.etrto));
+    fmtTime(g_r.meta.epoch, rr.start, sizeof(rr.start), true);
+    calc::refruns::drumLabel(settings::standRev(), rr.drum, sizeof(rr.drum));
+    rr.bar = g_r.meta.bar; rr.w = g_r.warm[g_r.warmN - 1].p;
+    refruns::append(*fsp, rr);
+  }
   if (m == storage::SD_CARD) storage::unlockSd();
   Serial.print("# Report ("); Serial.print(storage::name(m)); Serial.print("): "); Serial.print(g_r.fileMd);
   Serial.print("  Data: "); Serial.println(g_r.fileCsv);
@@ -1804,6 +1816,14 @@ bool command(const char* t) {
 bool active() { return g_step != S_OFF; }
 bool busy()   { return g_step != S_OFF && g_step != S_REPORT && g_step != S_ABORT; }
 const char* id() { return g_step != S_OFF ? g_r.id : ""; }
+void refsJson(char* buf, size_t n) {
+  const storage::Media m = storage::protocolMedia();
+  if (g_step == S_OFF) { snprintf(buf, n, "{\"r\":[]}"); return; }
+  if (m == storage::SD_CARD) storage::lockSd();
+  fs::FS* f = storage::fs(m);
+  if (f) refruns::json(*f, buf, n, g_r.meta.tire, g_r.meta.etrto, g_r.meta.bar, g_r.id); else snprintf(buf, n, "{\"r\":[]}");
+  if (m == storage::SD_CARD) storage::unlockSd();
+}
 uint8_t step() { return static_cast<uint8_t>(g_step); }
 
 // ------------------------------------------------------------- JSON

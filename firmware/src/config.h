@@ -315,7 +315,7 @@ constexpr float LOADCELL_N_PER_COUNT = 0.00002668f;
 
 // -------------------------------------------------------------- Measurement operation
 
-constexpr float V_MIN_KMH = 10.0f;   // [spec]
+constexpr float V_MIN_KMH = 5.0f;    // [spec] builder 2026-12-04 (10 until then); the tire watch still starts at TIRE_MIN_KMH
 constexpr float V_MAX_KMH = 100.0f;  // [spec] builder 2026-11-25, entry docs/07-safety.md §5; 60 until then
 
 // [spec] Support points, DEFAULT. Since 2026-11-23 the valid list lives in
@@ -438,6 +438,11 @@ constexpr float    WARMUP_TTIRE_K_PER_MIN = 0.2f;
 // WARMUP_KMH is PLATEAUS_KMH[1] — the same support point, for the same reason.
 constexpr float WARMUP_KMH = 28.8f;
 constexpr float WARMUP_TOL_KMH = 1.0f;        // [est] band in which time counts
+// [est] Earlier runs as a reference in the warm-up (calc/refruns.h, builder 2026-12-05): same tire,
+// cold pressure within REFRUN_BAR_TOL; at most REFRUN_MAX of them, newest first. Index on the card.
+constexpr float    REFRUN_BAR_TOL = 0.15f;
+constexpr uint8_t  REFRUN_MAX     = 8;
+constexpr const char* REFRUN_FILE = "/vmrr/refruns.csv";   // [spec] under storage::ROOT_DIR
 
 // [spec] Window over which dv/dt is calculated. At a 5 Hz display that is
 // five support points; revsrc.cpp stores eight samples in it and fits a straight line.
@@ -1014,7 +1019,7 @@ constexpr uint8_t  WEBUI_AP_IP[4] = {4, 3, 2, 1};
 // home WLAN (HOME_SSID / HOME_PASSWORD in secrets.h, git-ignored) and fall back to the access
 // point when it is not there. In both the stand answers as tire.local. Online, every completed run is
 // pushed to vmrr.de (upload.h) and published there at once.
-constexpr uint8_t  NET_MODE_DEFAULT   = 0;        // [spec] 0 autark, 1 home; Setup → Network, console N0/N1
+constexpr uint8_t  NET_MODE_DEFAULT   = 1;        // [spec] 0 autark, 1 home WLAN with fallback to the access point (builder 2026-12-04: no switch in the page); console N0/N1
 constexpr uint32_t NET_STA_CONNECT_MS = 15000;    // [est] wait this long for the home WLAN, then the access point
 constexpr uint32_t NET_STA_LOST_MS    = 30000;    // [est] home WLAN gone this long: logged and reconnect forced (no access point since 2026-11-30)
 constexpr uint32_t NET_STA_RETRY_MS   = 300000;   // [est] from the fallback try the home WLAN again, only without an AP client and at standstill
@@ -1036,6 +1041,16 @@ constexpr uint32_t OTA_DENY_MS        = 1000;     // [est] pause after a wrong k
 constexpr uint32_t OTA_RESTART_MS     = 1500;     // [est] from the complete image to the restart
 constexpr uint32_t OTA_REBOOT_MS      = 11000;    // [meas] image complete to confirmed, first update over WLAN 2026-12-02 (events.log 15:35:14 to 15:35:25); only the web UI's restart bar
 constexpr uint32_t OTA_CONFIRM_MS     = 180000;   // [est] a new firmware not confirmed this long after boot: back to the previous one
+// Pull update from vmrr.de (ota.h, 2026-12-05): the newest release, published by tools/release_fw.py.
+// Host = UPLOAD_HOST. Plain HTTP: the image is signed with OTA_KEY (calc/otapull.h).
+constexpr uint16_t OTA_PULL_PORT      = 80;       // [spec]
+constexpr char     OTA_PULL_LATEST[]  = "/firmware/latest.json";   // [spec] tools/release_fw.py reads it here
+constexpr uint32_t OTA_PULL_CHECK_MS  = 90000;    // [spec] builder: every 1-2 min while idle, and right after joining the home WLAN
+constexpr uint32_t OTA_PULL_TICK_MS   = 2000;     // [est] the pull task looks this often whether a check is due
+constexpr uint32_t OTA_PULL_TIMEOUT_MS = 10000;   // [est] connect and answer of the server; also the stall limit of the download
+constexpr size_t   OTA_PULL_JSON_MAX  = 1024;     // [est] latest.json is about 400 bytes
+constexpr uint32_t OTA_PULL_STACK     = 6144;     // [est] task stack: plain HTTP, no TLS
+constexpr uint8_t  OTA_PULL_TASK_PRIO = 1;        // [spec] as the web task, above the upload (idle priority)
 
 constexpr char     UPLOAD_HOST[]      = "vmrr.de";        // [spec] tools/vmrr_api, behind nginx
 constexpr uint16_t UPLOAD_PORT        = 443;              // [spec] HTTPS only; CA pinned in upload_ca.h
@@ -1260,14 +1275,18 @@ constexpr float NOLOAD_VIN_FLOOR_V = 10.0f;       // [est]
 
 // [spec] Ramp of the inner setpoint. 2 km/h per second is 30 s from 0 to 60
 // and slow enough that a mistake becomes apparent before it gets fast.
-// 2026-11-28: 4.0, held back by SPEEDCTL_ACCEL_IIN_A and SPEEDCTL_ACCEL_FORCE_N (builder:
+// 2026-11-28: 4.0, held back by the supply limit (SPEEDCTL_ACCEL_VIN_*) and SPEEDCTL_ACCEL_FORCE_N (builder:
 // "accelerates timidly, the power supply has more"). Was 2.0. Since 2026-12-03 the upper limit of
 // the planned acceleration (calc/accel.h); the arm force usually limits below it.
 constexpr float SPEEDCTL_RAMP_KMH_PER_S = 4.0f;
-// [spec] Builder 2026-11-28: power supply 5 A, "4 A with reserve". Input current (VESC,
-// computed on HW 4.x) above which the ramp holds; from 80 % of it the ramp slows.
-constexpr float SPEEDCTL_ACCEL_IIN_A = 4.0f;
-constexpr float SPEEDCTL_ACCEL_SOFT_REL = 0.8f;   // [est] from this fraction of SPEEDCTL_ACCEL_IIN_A the ramp slows linearly to 0 at the limit
+// [spec] Builder 2026-12-04: the supply limits by its voltage, fixed limits as for a 10S battery, not
+// by a fixed input current (until then SPEEDCTL_ACCEL_IIN_A 4 A). The lab supply runs in constant
+// current (up to 5.1 A, soft), a 10S battery sags by its internal resistance -- both work. Below the
+// soft voltage the ramp slows linearly, at the hold voltage it holds. Hold: 1 V above the
+// controller's undervoltage throttle l_battery_cut_start 32 V (10S at 3.2 V per cell,
+// hardware/vesc-config-fw7.01), so the drive never pulls the supply into the controller's own cut.
+constexpr float SPEEDCTL_ACCEL_VIN_SOFT_V = 35.0f;   // [est] 3.5 V per cell
+constexpr float SPEEDCTL_ACCEL_VIN_HOLD_V = 33.0f;   // [est] 3.3 V per cell
 // [est] Arm force above which the ramp holds (90 % FS, below MAX_FORCE_N 45 N = 92 %):
 // the accelerating torque J dω/dt is in the cell. From 90 % of it (81 % FS) the ramp slows.
 // 2026-12-03: 44.1 (was 41.7 = 85 %), builder: "at 80-90 % when possible". The force is the larger

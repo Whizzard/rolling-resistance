@@ -35,6 +35,8 @@
 #include "calc/start.h"
 #include "calc/accel.h"
 #include "calc/bleed.h"
+#include "calc/refruns.h"
+#include "calc/otapull.h"
 #include <string>
 #include <vector>
 
@@ -609,6 +611,59 @@ void test_bleed_reaches_window() {
   TEST_ASSERT_EQUAL(calc::BLEED_DONE, bleedRun(b, real, 0.1f, 5.0f));
   TEST_ASSERT_EQUAL(0, b.tries);
 }
+// Reference runs (2026-12-05): protocol lines -> index line -> back, and the match.
+void test_refruns() {
+  using namespace calc::refruns;
+  ProtoParser p;
+  const char* lines[] = {
+    "# Measurement run continental-gp5000-s-tr-30-584-2026-12-02-1134",
+    "Tire: Continental GP5000 S TR · ETRTO: 30-584 · Tube: Tubeless · Pressure cold: 6.06 bar · after warm-up: 6.07 bar",
+    "AirSpy temperature start: 13.0 °C · start 2026-12-02 11:34 · end 2026-12-02 11:58",
+    "Stand revision: Drum 0.2: plate screwed again with more screws (2026-11-29)",
+    "## Warm-up 28.8 km/h", "| min | M Nm | P W | Crr corr. |", "|---|---|---|---|",
+    "| 1 | 0.9368 | 16.6 | 0.00424 |", "| 10 | 0.9832 | 17.4 | 0.00445 |",
+    "## Measurement points", "| 1 | 9 | 99.9 |"};
+  for (const char* l : lines) p.feed(l);
+  TEST_ASSERT_EQUAL_STRING("continental-gp5000-s-tr-30-584-2026-12-02-1134", p.r.id);
+  TEST_ASSERT_EQUAL_STRING("Continental GP5000 S TR", p.r.tire);
+  TEST_ASSERT_EQUAL_STRING("30-584", p.r.etrto);
+  TEST_ASSERT_EQUAL_STRING("2026-12-02 11:34", p.r.start);
+  TEST_ASSERT_EQUAL_STRING("Drum 0.2", p.r.drum);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 6.06f, p.r.bar);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 17.4f, p.r.w);
+  char b[256]; line(p.r, b, sizeof(b));
+  Run r; TEST_ASSERT_TRUE(parse(b, r));
+  TEST_ASSERT_FALSE(parse(HEADER, r));
+  TEST_ASSERT_TRUE(parse(b, r));
+  TEST_ASSERT_TRUE(matches(r, "continental gp5000 s tr", "30-584", 6.2f, 0.15f));
+  TEST_ASSERT_FALSE(matches(r, "Continental GP5000 S TR", "30-584", 6.25f, 0.15f));
+  TEST_ASSERT_FALSE(matches(r, "Continental GP5000 S TR", "28-584", 6.06f, 0.15f));
+  char d[24]; drumLabel("not entered (Setup)", d, sizeof(d)); TEST_ASSERT_EQUAL_STRING("", d);
+}
+
+// Pull update (2026-12-05): latest.json, the signed text, newer only.
+void test_ota_pull() {
+  const char* js = "{\"version\": 1764930000, \"build\": \"2026-12-05 10:00:00\", \"commit\": \"8bb1cd88\", \"date\": \"2026-12-05\", "
+                   "\"size\": 1523456, \"sha256\": \"00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\", "
+                   "\"mac\": \"ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100\", \"bin\": \"/firmware/vmrr-fw-2026-12-05.bin\"}";
+  calc::PullInfo r;
+  TEST_ASSERT_TRUE(calc::pullParse(js, r));
+  TEST_ASSERT_EQUAL_UINT32(1764930000UL, r.version);
+  TEST_ASSERT_EQUAL_UINT32(1523456UL, r.size);
+  TEST_ASSERT_EQUAL_STRING("/firmware/vmrr-fw-2026-12-05.bin", r.bin);
+  TEST_ASSERT_EQUAL_STRING("2026-12-05", r.date);
+  TEST_ASSERT_EQUAL_HEX8(0x11, r.sha[1]);
+  TEST_ASSERT_EQUAL_HEX8(0xee, r.mac[1]);
+  char m[128]; calc::pullSigned(m, sizeof(m), r);
+  TEST_ASSERT_EQUAL_STRING("PULL:1764930000:1523456:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff", m);
+  TEST_ASSERT_TRUE(calc::pullWanted(r, 1764900000UL, 0));
+  TEST_ASSERT_FALSE(calc::pullWanted(r, 1764930000UL, 0));   // the same build
+  TEST_ASSERT_FALSE(calc::pullWanted(r, 1764990000UL, 0));   // a newer one sent by hand stays
+  TEST_ASSERT_FALSE(calc::pullWanted(r, 1764900000UL, 1764930000UL));   // fell back before
+  calc::PullInfo bad;
+  TEST_ASSERT_FALSE(calc::pullParse("{\"version\":1,\"size\":2,\"sha256\":\"00\",\"mac\":\"00\",\"bin\":\"/x\"}", bad));
+}
+
 void test_bleed_gives_up() {
   { calc::Bleed b; float real = 6.0f; TEST_ASSERT_EQUAL(calc::BLEED_NO_AIR, bleedRun(b, real, 0.0f, 5.0f)); TEST_ASSERT_EQUAL(4, b.tries); TEST_ASSERT_EQUAL(40, b.turns); }
   { calc::Bleed b; float real = 6.0f; TEST_ASSERT_EQUAL(calc::BLEED_TOO_MUCH, bleedRun(b, real, 1.3f, 5.0f)); TEST_ASSERT_EQUAL(1, b.tries); }
@@ -966,8 +1021,11 @@ static void test_accel() {
   TEST_ASSERT_FLOAT_WITHIN(0.1f, 33.0f, calc::accelForceN(25.0f, -5.0f, 0.389f, 0.084f, 9.8f));   // on the stop: motor wins
   TEST_ASSERT_FLOAT_WITHIN(0.1f, 36.0f, calc::accelForceN(36.0f, 5.0f, 0.389f, 0.084f, 9.8f));    // normal: cell above kt·I
   TEST_ASSERT_FLOAT_WITHIN(0.1f, 33.0f, calc::accelForceN(NAN, 5.0f, 0.389f, 0.084f, 9.8f));      // uncalibrated
-  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.5f, calc::accelHeadroom(20.0f, 40.0f, 1.0f, 3.2f));
-  TEST_ASSERT_FLOAT_WITHIN(1e-4f, -0.25f, calc::accelHeadroom(20.0f, 40.0f, 4.0f, 3.2f));       // current over
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, calc::supplyHeadroom(35.0f, 35.0f, 33.0f));              // at the soft voltage
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, -1.0f, calc::supplyHeadroom(33.0f, 35.0f, 33.0f));             // at the hold voltage
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.5f, calc::supplyHeadroom(40.0f, 35.0f, 33.0f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.5f, calc::accelHeadroom(20.0f, 40.0f, 2.5f));                // force nearer
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, -0.25f, calc::accelHeadroom(20.0f, 40.0f, -0.25f));            // supply past soft
   calc::LimCtl l; l.reset(2.0f);
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.0f, l.step(0.5f, false, 0.1f, 1.0f, 5.0f, 4.0f));            // not limiting: no windup
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 2.2f, l.step(0.5f, true, 0.1f, 1.0f, 5.0f, 4.0f));
@@ -1134,5 +1192,7 @@ int main(int, char**) {
   RUN_TEST(test_bleed_plan);
   RUN_TEST(test_bleed_reaches_window);
   RUN_TEST(test_bleed_gives_up);
+  RUN_TEST(test_refruns);
+  RUN_TEST(test_ota_pull);
   return UNITY_END();
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fake test stand for UI work: serves firmware/web/index.html and simulates the firmware.
 
-No ESP32 needed. Endpoints as on the stand: /api/state, /api/cmd, /api/run, /api/profiles, /api/files, /fs.
+No ESP32 needed. Endpoints as on the stand: /api/state, /api/cmd, /api/run, /api/refs, /api/profiles, /api/files, /fs.
 The guided measurement run (14 steps) runs on a shortened clock, so a whole run takes
 a few minutes. Physics is a rough stand-in -- good enough to see every screen, not for
 judging numbers.
@@ -66,7 +66,7 @@ UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battL
       "tmotWarn": _cfg("MOTOR_TEMP_WARN_C"), "tfetWarn": _cfg("FET_TEMP_WARN_C"), "sensMs": _cfg("SENSOR_ACTIVE_MS"),
       "pendKB": _cfg("RAWLOG_PEND_WARN_KB"), "bifN": _cfg("BIFILAR_N_DEFAULT"), "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"),
       "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "calMasses": [int(m) for m in _cfg_list("CAL_MASSES_G")],
-      "calMax": _cfg("CAL_MAX_POINTS"), "calWaitMs": _cfg("CAL_READ_TIMEOUT_MS"),
+      "calMax": _cfg("CAL_MAX_POINTS"), "calWaitMs": _cfg("CAL_READ_TIMEOUT_MS"), "uncK": _cfg("UNC_K_REL"),
       "spin": {"dt": _cfg("SPIN_ETA_SAMPLE_S"), "n": _cfg("SPIN_ETA_MIN_PTS"), "s": _cfg("SPIN_ETA_MIN_S"),
                "half": _cfg("SPIN_ETA_HALF_S"), "loc": _cfg("SPIN_ETA_LOCAL_N"), "fit": _cfg("SPIN_ETA_FIT_N")}}
 CHECK_ALIVE_S = _cfg("RUN_CHECK_ALIVE_MS") / 1000
@@ -1104,6 +1104,9 @@ class H(BaseHTTPRequestHandler):
                 return self.out(200, json.dumps(STAND.state(KEYS)))
             if u.path == "/api/run":
                 return self.out(200, json.dumps(STAND.run.json()))
+            if u.path == "/api/refs":   # earlier runs (refruns.h); two real SX-R runs of data/sd as the example
+                return self.out(200, json.dumps({"r": [["2026-12-01 15:04", "Drum 0.2", 5.99, 17.3],
+                                                       ["2026-11-28 19:25", "", 6.07, 18.2]] if STAND.run.id else []}))
             if u.path == "/api/profiles":
                 return self.out(200, json.dumps(PROFILES.out()))
             if u.path == "/api/pend":
@@ -1193,6 +1196,10 @@ class Files:
                    "flash": {"/vmrr": None, "/profiles.tsv": ("RRP2\n", now - 7200)}}
 
         self.add_raw("2026-11-25-183012", 1200000, now - 86400, "Recorded by the guided run `2026-11-25-183012`.")
+        # the real calibration book from the SD mirror (data/sd), so Setup -> Calibration -> History has rows
+        book = ROOT / "data" / "sd" / "vmrr" / "calibration.md"
+        if book.exists():
+            self.fs["sd"]["/vmrr/calibration.md"] = (book.read_text(), int(book.stat().st_mtime))
         self.add_raw("2026-11-26-101500", 118562, now - 600, "Started by hand (console `L1` or Manual), not by a run.")
 
     @staticmethod

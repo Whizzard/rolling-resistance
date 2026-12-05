@@ -764,6 +764,14 @@ tab itself is kept as `#setup`, so a refresh stays there.
 | `…?zip=1` | all files of a directory (not recursive) as streamed ZIP |
 | `…?info=1` | overview of a raw file as JSON: time span, records and bytes per type, edges per channel (echo rejected), dropped bytes, `bad` lines, the `.json` next to it as `hdr`, first 30 and last 10 `N` notes; shown by the viewer |
 
+**Reference runs in the warm-up (2026-12-05).** Below the settle line the warm-up lists earlier
+runs of the same tire (name and ETRTO) at the same cold pressure (± `REFRUN_BAR_TOL`): start,
+drum revision, cold pressure and the last warm-up minute in W, newest first, at most `REFRUN_MAX`.
+`GET /api/refs` delivers them for the open run (`{"r": [[start, drum, bar, W], …]}`); the source
+is the index `REFRUN_FILE` on the card, one line per run (calc/refruns.h), appended at the end of
+every run and built once from the protocols when a card is mounted without it. Drum = stand
+revision up to its `:`; empty for runs before it was entered (drum 0.1).
+
 The flags need a value (`?zip=1`, not `?zip`): the Arduino WebServer drops query
 arguments without `=` (`Parsing.cpp`), which made every *.zip* answer 404 until
 2026-11-26.
@@ -894,3 +902,27 @@ As of 2026-12-02. First update on the stand 2026-12-02 15:35: 1.58 MB in 11 s, r
 - **Refusals** come with the reason ("run open", "drum turning", "recording", ...). Safety rules:
   [07-safety](07-safety.md) §4.z.
 - **After a fall back** settings written by the newer firmware stay in NVS.
+
+### 14.1 Pull from vmrr.de (2026-12-05)
+
+Not yet tried on the stand. Besides the push above, the stand fetches releases itself:
+
+- **Release:** `python3 tools/release_fw.py` from a committed tree: builds, signs the image with
+  `OTA_KEY` (HMAC-SHA256 over `PULL:<version>:<size>:<sha256>`, `calc/otapull.h`, host test), tags
+  the commit `fw-YYYY-MM-DD` and pushes the tag, uploads image, `index.json`, the page and last
+  `latest.json` to vmrr.de/firmware. One release per day: a second one the same day replaces the
+  first (archive and tag). Release note = subjects of the commits that touched `firmware/` since
+  the previous tag. `--dry-run` shows it without tagging or sending.
+- **Version:** `FW_EPOCH` = build time in Unix seconds (`build_id.h`). The stand takes a release only
+  when it is newer than its own, so a firmware sent by hand after the release stays until the next one.
+- **Check:** right after joining the home WLAN and every `OTA_PULL_CHECK_MS` while the stand is idle
+  (drive off, no run, upload or update), `GET http://vmrr.de/firmware/latest.json`. Plain HTTP on
+  purpose: the signature protects the image, and without TLS a check needs no Bluetooth pause.
+  Pull task on core 0 (`ota.cpp`); the event log gets a reason once, not every check.
+- **Update:** newer and signed right: the same grant by the main loop as for the push, the same
+  overlay with transfer and restart bar, Cancel works the same. Size and SHA-256 are checked
+  before the slot is switched.
+- **Confirmation:** a pulled (or pushed) firmware confirms itself once it reaches vmrr.de again with
+  the controller answering: it can be updated again. Otherwise the bootloader falls back after
+  `OTA_CONFIRM_MS`, and the old firmware notes that release as bad (NVS `ota/bad`) and never takes
+  it again, so a broken release cannot loop.

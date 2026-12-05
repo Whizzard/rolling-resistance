@@ -2173,7 +2173,7 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 
 | Constant | Value | Note |
 |---|---|---|
-| `NET_MODE_DEFAULT` | 0 | 0 autark (access point as above), 1 home WLAN. Setup → Network or console `N0`/`N1`, kept in NVS. `HOME_SSID`, `HOME_PASSWORD` and `UPLOAD_TOKEN` are in `secrets.h` (git-ignored) |
+| `NET_MODE_DEFAULT` | 1 | 0 autark (access point as above), 1 home WLAN, falling back to the access point when the home WLAN is not found (since 2026-12-04 the default; no switch in the page any more, builder). Console `N0`/`N1`, kept in NVS. `HOME_SSID`, `HOME_PASSWORD` and `UPLOAD_TOKEN` are in `secrets.h` (git-ignored) |
 | `NET_STA_CONNECT_MS` | 15000 ms | est. Home WLAN not joined within this: access point |
 | `NET_STA_LOST_MS` | 30000 ms | est. Home WLAN lost this long: logged and reconnect forced; since 2026-11-30 no access point, the stand stays in the home WLAN, also during a run |
 | `NET_STA_RETRY_MS` | 300000 ms | est. From the fallback the home WLAN is tried again, only with nobody on the access point and the stand idle (trying takes the access point down) |
@@ -2191,6 +2191,14 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `OTA_RESTART_MS` | 1500 ms | est. From the complete image to the restart |
 | `OTA_REBOOT_MS` | 11000 ms | meas. From the complete image to the confirmation, first update over WLAN 2026-12-02 (events.log 15:35:14 to 15:35:25). Only the length of the restart bar in the web UI |
 | `OTA_CONFIRM_MS` | 180000 ms | est. **Safety limit**, [07-safety](07-safety.md) §4.z: new firmware not confirmed this long after boot, back to the previous one |
+| `OTA_PULL_PORT` | 80 | spec. Pull update from vmrr.de (2026-12-05, [10-firmware](10-firmware.md) §14): plain HTTP to `UPLOAD_HOST`; the image is signed with `OTA_KEY` (HMAC-SHA256, `calc/otapull.h`), so no TLS and no Bluetooth pause for a check |
+| `OTA_PULL_LATEST` | `/firmware/latest.json` | spec. Newest release, written by `tools/release_fw.py` |
+| `OTA_PULL_CHECK_MS` | 90000 ms | spec. Check this often while idle, and right after joining the home WLAN (builder: every 1–2 min) |
+| `OTA_PULL_TICK_MS` | 2000 ms | est. The pull task looks this often whether a check is due |
+| `OTA_PULL_TIMEOUT_MS` | 10000 ms | est. Connect and answer of the server; also the stall limit of the download |
+| `OTA_PULL_JSON_MAX` | 1024 bytes | est. latest.json is about 400 bytes |
+| `OTA_PULL_STACK` | 6144 bytes | est. Stack of the pull task (plain HTTP) |
+| `OTA_PULL_TASK_PRIO` | 1 | spec. As the web task, above the upload (idle priority) |
 | `UPLOAD_HOST`, `UPLOAD_PORT` | `vmrr.de`, 443 | HTTPS, Let's Encrypt roots ISRG X1 and X2 pinned in `upload_ca.h`; server side `tools/vmrr_api` |
 | `UPLOAD_CHECK_MS` | 10000 ms | est. Looks for a pending run this often |
 | `UPLOAD_RETRY_MS` | 120000 ms | est. Wait after a failed attempt |

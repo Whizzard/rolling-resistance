@@ -316,6 +316,15 @@ void handleRun() {
   g_server.send(200, "application/json; charset=utf-8", buf);
 }
 
+// Earlier runs of the same tire at the same pressure, for the warm-up (refruns.h, 2026-12-05).
+void handleRefs() {
+  g_other++;
+  static char buf[REFRUN_MAX * 96 + 16];
+  run::refsJson(buf, sizeof(buf));
+  g_server.sendHeader("Cache-Control", "no-store");
+  g_server.send(200, "application/json; charset=utf-8", buf);
+}
+
 // IMU pendulum (pendulum.h). GET = state as JSON; op=on|off|clear. Asking keeps it on.
 void handlePend() {
   touch();
@@ -990,6 +999,7 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonF
     g_server.send(ok ? 200 : 409, "text/plain", ok ? "ok" : "no transfer");
   });
   g_server.on("/api/run", ctl<handleRun>);
+  g_server.on("/api/refs", ctl<handleRefs>);
   g_server.on("/api/profiles", ctl<handleProfiles>);
   g_server.on("/api/pend", ctl<handlePend>);
   g_server.on("/api/files", ctl<handleFiles>);

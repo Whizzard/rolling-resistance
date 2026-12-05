@@ -282,7 +282,7 @@ typed in. *Earlier versions of this document called everything a
 
 | Constant | Value | Unit | Origin | Note |
 |---|---|---|---|---|
-| `V_MIN_KMH` | 10 | km/h | spec | |
+| `V_MIN_KMH` | 5 | km/h | spec | Lowest test speed and speed button. Builder 2026-12-04 (10 until then). Below `TIRE_MIN_KMH` (10) the tire watch does not check circumference and wheel standstill, and below `MARK_PATTERN_MIN_KMH` (6) the drum marks are not classified. |
 | `V_MAX_KMH` | **100** | km/h | spec | **100 since 2026-11-25**, decision of the builder, entry in [07-safety](07-safety.md) §5; 60 until then. `MAX_DRUM_RPM` and `VESC_ERPM_MAX` follow it. |
 | `PLATEAUS_KMH` | 15, **28.8**, 40, 50, 60 | km/h | spec | **Default** of the measurement speeds; since 2026-11-23 the valid list lives in the settings (NVS) and is maintained via *Setup → Measurement*, sorted, with `h<kmh>` / `h-<kmh>`. 28.8 km/h is the reference speed of the published Crr database — together with 42.5 kg load a directly comparable point; 60 km/h was `V_MAX_KMH` until 2026-11-25, the default list still ends there. Baseline run and measurement run drive the same list. |
 | `PLATEAU_MAX` | 16 | – | spec | Room for measurement speeds in the settings |
@@ -381,6 +381,9 @@ typed in. *Earlier versions of this document called everything a
 | `WARMUP_STABLE_NM` | 0.025 | Nm | est | Settled when max − min of those minute values of the corrected torque M ≤ 0.025 Nm (0.055 N on F_roll, Crr 0.0001 at 49.8 kg). Absolute, since M is the small remainder after the losses. Run 2026-11-26-1542: minutes 8–12 and 13–17 spanned 0.014 Nm, minutes 1–5 0.06 Nm. To be checked over further runs.
 | `WARMUP_TTIRE_K_PER_MIN` | 0.2 | K/min | est | And the AIRSPY tire temperature rises by at most this per minute over the window (skipped without sensor). |
 | `WARMUP_KMH` | 28.8 | km/h | spec | Speed at which the warm-up time counts. Identical to `PLATEAUS_KMH[1]` and for the same reason: it is the support point of the published database. Previously the number only appeared in running text. |
+| `REFRUN_BAR_TOL` | 0.15 | bar | est | Earlier runs of the same tire count as a reference in the warm-up when their cold pressure lies within ± this (calc/refruns.h, 2026-12-05). The pressures set by hand scatter by about 0.1 bar around the nominal one (data/sd/vmrr, e.g. 4.02–4.12 bar). |
+| `REFRUN_MAX` | 8 | – | est | At most this many reference runs in the warm-up, newest first. |
+| `REFRUN_FILE` | /vmrr/refruns.csv | – | spec | Index of the runs for that list, one line per run, appended at the end of every run; built once from the protocols when a card lacks it. |
 | `WARMUP_TOL_KMH` | 1.0 | km/h | est | Band around `WARMUP_KMH` within which time is credited. Wider than `SPEED_TOLERANCE_KMH`, because here we are warming, not measuring. |
 | `DVDT_WINDOW_MS` | 1000 | ms | spec | Window for dv/dt. `revsrc.cpp` stores eight samples in it and fits a straight line — a difference of two samples is too noisy for a validity decision. |
 | `DVDT_N` | 8 | – | spec | Samples of the speed in the dv/dt window (`revsrc.cpp`). |
@@ -513,9 +516,9 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 
 | Constant | Value | Unit | Origin | Note |
 |---|---|---|---|---|
-| `SPEEDCTL_RAMP_KMH_PER_S` | 4.0 | km/h/s | spec | Upper limit of the planned acceleration since 2026-12-03 (tunable `amax`); before, ramp of the inner setpoint; since 2026-11-28 4.0 (was 2.0, builder: "accelerates timidly"). The real acceleration is set by `SPEEDCTL_LEAD_KMH` and held back by `SPEEDCTL_ACCEL_IIN_A` / `SPEEDCTL_ACCEL_FORCE_N`; measured without wheel 2026-11-28: 1 → 27.3 km/h in 14.6 s (before 19.4 s), 30 → 57 km/h in 14.4 s (before 19.2 s). |
-| `SPEEDCTL_ACCEL_IIN_A` | 4.0 | A | spec | Input current above which the ramp holds, from 80 % of it it slows. Builder 2026-11-28: power supply 5 A, "4 A with reserve". Measured peak 2.8 A at 60 km/h without wheel. |
-| `SPEEDCTL_ACCEL_SOFT_REL` | 0.8 | – | est | From this fraction of `SPEEDCTL_ACCEL_IIN_A` the ramp slows linearly, to zero at the limit ([07-safety](07-safety.md) §4). |
+| `SPEEDCTL_RAMP_KMH_PER_S` | 4.0 | km/h/s | spec | Upper limit of the planned acceleration since 2026-12-03 (tunable `amax`); before, ramp of the inner setpoint; since 2026-11-28 4.0 (was 2.0, builder: "accelerates timidly"). The real acceleration is set by `SPEEDCTL_LEAD_KMH` and held back by the supply limit (`SPEEDCTL_ACCEL_VIN_SOFT_V` / `_HOLD_V`, until 2026-12-04 `SPEEDCTL_ACCEL_IIN_A`) / `SPEEDCTL_ACCEL_FORCE_N`; measured without wheel 2026-11-28: 1 → 27.3 km/h in 14.6 s (before 19.4 s), 30 → 57 km/h in 14.4 s (before 19.2 s). |
+| `SPEEDCTL_ACCEL_VIN_SOFT_V` | 35.0 | V | est | Below this supply voltage the ramp slows linearly (3.5 V per cell of a 10S battery). Builder 2026-12-04: fixed voltages as for a 10S battery; the lab supply limits its current softly (constant current, up to 5.1 A). Replaces `SPEEDCTL_ACCEL_IIN_A` (4 A fixed, 2026-11-28 to 2026-12-04; measured peak 2.8 A at 60 km/h without wheel). |
+| `SPEEDCTL_ACCEL_VIN_HOLD_V` | 33.0 | V | est | At this supply voltage the ramp holds: 1 V above the controller's undervoltage throttle `l_battery_cut_start` 32 V (10S, 3.2 V per cell) ([07-safety](07-safety.md) §4). |
 | `SPEEDCTL_ACCEL_FORCE_N` | 44.1 | N | est | Absolute arm force (tared cell + `CELL_PRELOAD_N`, or kt·I if larger: an arm on its stop) above which the ramp holds (90 % FS, below `MAX_FORCE_N`): the accelerating torque J dω/dt is in the cell. From 90 % of it (81 % FS) the ramp slows; the lead is trimmed to that point. Was 41.7 (85 %) until 2026-12-03, builder: "at 80–90 % when possible". Measured peak 35.7 N (73 % FS) without wheel 2026-11-28. |
 | `SPEEDCTL_FORCE_SOFT_REL` | 0.9 | – | est | The same for `SPEEDCTL_ACCEL_FORCE_N`. Tunable (`ftgt`). |
 | `SPEEDCTL_KI` | 0.008 | 1/(km/h·s) | est | I term of the trim; does not integrate while the duty cycle is at the clamp (anti-windup). Until 2026-11-23 the trim was a pure integrator with 0.02: under 494 N wheel load the drum oscillated by ±0.8 km/h with a period of about 10 s. Tunable (`ki`). |
@@ -559,7 +562,7 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `TREAD_MIN_MM` | 0.1 | mm | est | Tread thickness entered in the run header; outside this range it is unknown. In mm, as entered. |
 | `TREAD_MAX_MM` | 20 | mm | est | Upper end of the same range. |
 | `RUN_ZERO_AVG_MS` | 2000 | ms | est | Averaging time of the two zero-point checks, 160 cell values. |
-| `UNC_K_REL` | 0.002 | – | est | Type B share of the calibration factor for u(Crr) (R9): weights, averaging, linearity (the calibration reports linearity in % of load; replace the estimate once a few calibrations exist). |
+| `UNC_K_REL` | 0.002 | – | est | Type B share of the calibration factor for u(Crr) (R9): weights, averaging, linearity (the calibration reports linearity in % of load; replace the estimate once a few calibrations exist). Also the limit of the calibration history in Setup (drift, spread, linearity; web UI via `ui.uncK`, 2026-12-04). |
 | `UNC_ARM_REL` | 0.0012 | – | est | Cell arm `TORQUE_ARM_M`: 0.1 mm on 84 mm. Since the direct calibration (2026-11-28) the arm enters every torque; replaces `UNC_LCAL_REL` (0.001 on the calibration arm, dropped with it). The run CSV writes it as `unc_arm=` (before: `unc_lcal=`). |
 | `UNC_N_REL` | 0.005 | – | est | Wheel load: hanging scale on the gantry, position of the arm while weighing. |
 | `UNC_P_REL` | 0.010 | – | est | Tire pressure: gauge ±0.1 bar, or the open offset of the AirSpy, at about 8 %/bar Crr sensitivity around 6 bar. The pressure rise during warm-up is measured and recorded in the report and is no longer a budget item. |

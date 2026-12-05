@@ -2,6 +2,7 @@
 #include "evlog.h"
 #include "config.h"
 #include "rawlog.h"
+#include "refruns.h"
 #include "run.h"
 #include "wallclock.h"
 #include "calc/timefmt.h"
@@ -155,6 +156,7 @@ void sdAfterMount() {
   setState(SD_CARD, sdWriteProbe() ? READY : READONLY);
   if (getInfo(SD_CARD).state == READY) {
     if (!g_sdFs.exists(ROOT_DIR)) g_sdFs.mkdir(ROOT_DIR);
+    refruns::buildIfMissing(g_sdFs);   // once per card, from its protocols (2026-12-05)
   }
   sdStats();
 }

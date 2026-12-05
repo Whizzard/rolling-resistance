@@ -1,6 +1,7 @@
 #include "ota.h"
 
 #include <atomic>
+#include <Preferences.h>
 #include <Update.h>
 #include <WiFi.h>
 #include <esp_ota_ops.h>
@@ -10,6 +11,7 @@
 #include "brake.h"
 #include "build_id.h"
 #include "calc/otaline.h"
+#include "calc/otapull.h"
 #include "calib.h"
 #include "config.h"
 #include "evlog.h"
@@ -44,6 +46,11 @@ uint8_t           g_pct = 0;           // web task only: image received, percent
 void            (*g_serveWeb)() = nullptr;
 WiFiServer        g_srv(OTA_PORT, 1);
 bool              g_open = false;
+// Pull (2026-12-05). NVS namespace "ota": "try" = version of a pulled image until it is confirmed,
+// "bad" = a pulled version that fell back (never taken again).
+volatile bool     g_pullOk = false;    // pull task: vmrr.de answered since boot (confirms a new firmware)
+uint32_t          g_try = 0, g_bad = 0;
+volatile bool     g_clearTry = false;  // main loop: confirmed, "try" to be cleared
 
 constexpr bool KEY_OK = sizeof(OTA_KEY) > OTA_KEY_MIN_LEN;
 
@@ -95,23 +102,25 @@ bool macOk(const char* nonce, const calc::OtaCmd& cmd) {
 }
 
 // Image into the idle slot. nullptr = complete, hash right, slot set for the next boot.
-const char* receive(WiFiClient& c, const calc::OtaCmd& cmd) {
-  if (!Update.begin(cmd.size, U_FLASH)) return Update.errorString();
-  say(c, "GO");
+// push: from flash_wlan.py over OTA_PORT (web task, keeps the web UI served); otherwise the pull task.
+const char* receive(WiFiClient& c, uint32_t size, const uint8_t* want, bool push) {
+  if (!Update.begin(size, U_FLASH)) return Update.errorString();
+  if (push) say(c, "GO");
   static uint8_t buf[OTA_CHUNK];
   mbedtls_sha256_context h;
   mbedtls_sha256_init(&h);
   mbedtls_sha256_starts_ret(&h, 0);
   const char* why = nullptr;
-  uint32_t left = cmd.size, last = millis();
+  uint32_t left = size, last = millis();
+  const uint32_t stallMs = push ? OTA_STALL_MS : OTA_PULL_TIMEOUT_MS;
   while (left && !why) {
-    g_pct = static_cast<uint8_t>(100ULL * (cmd.size - left) / cmd.size);
-    if (g_serveWeb) g_serveWeb();   // not nested: this task is not in a request here
+    g_pct = static_cast<uint8_t>(100ULL * (size - left) / size);
+    if (push && g_serveWeb) g_serveWeb();   // not nested: this task is not in a request here
     if (g_cancel) { why = "cancelled"; break; }
     const int av = c.available();
     if (av <= 0) {
       if (!c.connected()) why = "connection lost";
-      else if (millis() - last > OTA_STALL_MS) why = "no data";
+      else if (millis() - last > stallMs) why = "no data";
       else vTaskDelay(1);
       continue;
     }
@@ -127,24 +136,27 @@ const char* receive(WiFiClient& c, const calc::OtaCmd& cmd) {
   uint8_t sha[calc::OTA_SHA_LEN];
   mbedtls_sha256_finish_ret(&h, sha);
   mbedtls_sha256_free(&h);
-  if (!why && !calc::otaSame(sha, cmd.sha, sizeof(sha))) why = "checksum wrong";
+  if (!why && !calc::otaSame(sha, want, sizeof(sha))) why = "checksum wrong";
   if (why) { Update.abort(); return why; }
   return Update.end() ? nullptr : Update.errorString();   // checks the image, then switches the slot
 }
 
-void put(WiFiClient& c, const calc::OtaCmd& cmd) {
+// Ask the main loop for the update. nullptr = granted (g_req stays GRANTED: locked), else why not.
+const char* grant() {
+  Req r = NONE;
+  if (!g_req.compare_exchange_strong(r, ASKED)) return "update running";   // push and pull at once
   g_pct = 0;
   g_cancel = false;
-  g_req = ASKED;
   for (const uint32_t t0 = millis(); g_req == ASKED && millis() - t0 < OTA_GRANT_MS;) vTaskDelay(1);
-  Req r = ASKED;
+  r = ASKED;
   g_req.compare_exchange_strong(r, NONE);   // timed out: withdrawn, unless the answer came just now (then r holds it)
-  if (r != GRANTED) {
-    const char* why = r == DENIED ? g_why : "main loop busy";
-    g_req = NONE;
-    err(c, why);
-    return;
-  }
+  if (r == GRANTED) return nullptr;
+  g_req = NONE;
+  return r == DENIED ? g_why : "main loop busy";
+}
+
+void put(WiFiClient& c, const calc::OtaCmd& cmd) {
+  if (const char* why = grant()) { err(c, why); return; }
   evlog::add("ota start %lu bytes from %s", static_cast<unsigned long>(cmd.size), c.remoteIP().toString().c_str());
   g_transfer = true;
   // Bluetooth off as for the upload: internal RAM, and the WLAN gets the radio.
@@ -154,7 +166,7 @@ void put(WiFiClient& c, const calc::OtaCmd& cmd) {
     if (g_serveWeb) g_serveWeb();
     vTaskDelay(pdMS_TO_TICKS(50));
   }
-  const char* why = receive(c, cmd);
+  const char* why = receive(c, cmd.size, cmd.sha, true);
   g_transfer = false;
   if (why) {
     if (!wasPaused) tirepressure::pause(false);
@@ -198,13 +210,127 @@ void client(WiFiClient& c) {
   say(c, "OK");
 }
 
+// ---------------------------------------------------------------- pull from vmrr.de (2026-12-05)
+
+void nvsPut(const char* key, uint32_t v) {
+  Preferences p;
+  if (p.begin("ota", false)) { p.putUInt(key, v); p.end(); }
+}
+
+// GET path on UPLOAD_HOST:OTA_PULL_PORT. Content length, or -1 (logged as why).
+long httpGet(WiFiClient& c, const char* path, const char** why) {
+  if (!c.connect(UPLOAD_HOST, OTA_PULL_PORT, OTA_PULL_TIMEOUT_MS)) { *why = "no connection"; return -1; }
+  c.setTimeout(OTA_PULL_TIMEOUT_MS / 1000);
+  c.printf("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", path, UPLOAD_HOST);
+  String line = c.readStringUntil('\n');
+  if (!line.startsWith("HTTP/1.")) { *why = "no answer"; return -1; }
+  const int code = line.substring(9, 12).toInt();
+  long len = -1;
+  for (;;) {
+    String h = c.readStringUntil('\n'); h.trim();
+    if (!h.length()) break;
+    if (h.substring(0, 15).equalsIgnoreCase("Content-Length:")) len = h.substring(15).toInt();
+  }
+  if (code != 200) { *why = code == 404 ? "no release" : "server error"; return -1; }
+  if (len < 0) { *why = "no length"; return -1; }
+  return len;
+}
+
+bool pullMacOk(const calc::PullInfo& r) {
+  char msg[calc::OTA_HEX_LEN + 48];
+  const int n = calc::pullSigned(msg, sizeof(msg), r);
+  uint8_t mac[calc::OTA_SHA_LEN];
+  return n > 0 && static_cast<size_t>(n) < sizeof(msg)
+      && mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), reinterpret_cast<const uint8_t*>(OTA_KEY), sizeof(OTA_KEY) - 1,
+                         reinterpret_cast<const uint8_t*>(msg), n, mac) == 0
+      && calc::otaSame(mac, r.mac, sizeof(mac));
+}
+
+// Worth a look now? Only in the home WLAN with the drive off and no run, upload or update.
+bool pullIdle() {
+  return net::online() && !run::busy() && (state::phase() == state::IDLE || state::phase() == state::COAST)
+      && !upload::busy() && g_req == NONE && !g_restart;
+}
+
+// The event log gets a pull reason once, not with every check.
+void note(const char* fmt, ...) {
+  static char last[64] = "";
+  char t[64]; va_list ap; va_start(ap, fmt); vsnprintf(t, sizeof(t), fmt, ap); va_end(ap);
+  if (strcmp(t, last)) { snprintf(last, sizeof(last), "%s", t); evlog::add("ota pull %s", t); }
+}
+
+// One check; when a newer signed release is there and the main loop grants it, the update.
+void pullOnce() {
+  static char js[OTA_PULL_JSON_MAX];
+  calc::PullInfo r;
+  {
+    WiFiClient c; const char* why = "";
+    const long len = httpGet(c, OTA_PULL_LATEST, &why);
+    if (len < 0 || len >= static_cast<long>(sizeof(js))) { c.stop(); note("check: %s", len < 0 ? why : "too long"); net::internet(false); return; }
+    const size_t got = c.readBytes(js, len);
+    js[got] = '\0';
+    c.stop();
+    net::internet(true);
+    g_pullOk = true;   // vmrr.de reached: a new firmware may confirm itself (service())
+    if (got != static_cast<size_t>(len) || !calc::pullParse(js, r)) { note("check: unreadable"); return; }
+  }
+  if (!calc::pullWanted(r, FW_EPOCH, g_bad)) return;
+  if (!pullMacOk(r)) { note("%s %lu: signature wrong", r.date, static_cast<unsigned long>(r.version)); return; }
+  if (g_unconfirmed) return;
+  if (const char* why = grant()) { note("%s waiting: %s", r.date, why); return; }
+  evlog::add("ota pull start %s (%lu), %lu bytes", r.date, static_cast<unsigned long>(r.version), static_cast<unsigned long>(r.size));
+  g_transfer = true;
+  const bool wasPaused = tirepressure::pauseRequested();   // as for the push: the WLAN gets the radio
+  tirepressure::pause(true);
+  for (const uint32_t t0 = millis(); !tirepressure::paused() && millis() - t0 < UPLOAD_BLE_PAUSE_MS;) vTaskDelay(pdMS_TO_TICKS(50));
+  WiFiClient c; const char* why = nullptr;
+  const long len = httpGet(c, r.bin, &why);
+  if (len >= 0 && len != static_cast<long>(r.size)) why = "size differs";
+  if (!why) why = receive(c, r.size, r.sha, false);
+  c.stop();
+  g_transfer = false;
+  if (why) {
+    if (!wasPaused) tirepressure::pause(false);
+    evlog::add("ota pull failed: %s", why);
+    g_req = NONE;
+    return;
+  }
+  nvsPut("try", r.version);   // the next boot knows which release this was (fallback: "bad")
+  g_pct = 100;
+  evlog::add("ota pull image complete, restart");
+  g_restart = true;
+}
+
+void pullTask(void*) {
+  bool wasOnline = false;
+  uint32_t lastCheck = 0;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(OTA_PULL_TICK_MS));
+    const bool on = net::online();
+    const bool due = (on && !wasOnline) || !lastCheck || millis() - lastCheck >= OTA_PULL_CHECK_MS;
+    if (!on) { wasOnline = false; continue; }
+    if (!due || !pullIdle()) continue;   // a due check waits until the stand is idle
+    wasOnline = true;
+    lastCheck = millis() | 1;
+    pullOnce();
+  }
+}
+
 }  // namespace
 
 void begin() {
   esp_ota_img_states_t st;
   g_unconfirmed = esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY;
   if (g_unconfirmed) evlog::add("ota new firmware, waiting for confirmation");
-  if (!KEY_OK) Serial.println("# OTA: no OTA_KEY in secrets.h (or too short), off");
+  if (!KEY_OK) { Serial.println("# OTA: no OTA_KEY in secrets.h (or too short), off"); return; }
+  // Pull bookkeeping: a "try" that is not this firmware fell back, so it is never taken again.
+  Preferences p;
+  if (p.begin("ota", false)) {
+    g_try = p.getUInt("try", 0); g_bad = p.getUInt("bad", 0);
+    if (g_try && g_try != FW_EPOCH) { g_bad = g_try; g_try = 0; p.putUInt("bad", g_bad); p.putUInt("try", 0); evlog::add("ota pulled release %lu fell back, not again", static_cast<unsigned long>(g_bad)); }
+    p.end();
+  }
+  xTaskCreatePinnedToCore(pullTask, "otapull", OTA_PULL_STACK, nullptr, OTA_PULL_TASK_PRIO, nullptr, 0);
 }
 
 size_t json(char* out, size_t len) {
@@ -233,8 +359,13 @@ void service() {
     return;
   }
   if (!g_unconfirmed) return;
-  if (g_confirm && vesc::connected()) {
-    if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) { g_unconfirmed = false; evlog::add("ota firmware confirmed"); }
+  // Confirmed by flash_wlan.py, or (2026-12-05) by reaching vmrr.de again: either way it can be updated.
+  if ((g_confirm || g_pullOk) && vesc::connected()) {
+    if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
+      g_unconfirmed = false;
+      evlog::add(g_confirm ? "ota firmware confirmed" : "ota firmware confirmed (vmrr.de reached)");
+      if (g_try) { nvsPut("try", 0); g_try = 0; }
+    }
   } else if (millis() > OTA_CONFIRM_MS) {
     evlog::add("ota not confirmed, back to the previous firmware");
     esp_ota_mark_app_invalid_rollback_and_reboot();

@@ -112,6 +112,11 @@ body {
 /* ---- Section heading (not clickable) ---- */
 h2 { font-size: 14px; letter-spacing: .16em; text-transform: uppercase;
      color: #64737f; margin: 16px 0 6px; font-weight: 700; }
+/* Setup sections (builder 2026-12-04): larger, set off, with an icon. */
+h2.sec { font-size: 19px; letter-spacing: .06em; color: #16202a; margin: 30px 0 10px; padding: 0 0 8px;
+         border-bottom: 2px solid #c3ccd4; }
+h2.sec:first-child { margin-top: 8px; }
+h2.sec svg.bi { width: 24px; height: 24px; margin: 0 10px -5px 0; stroke: #2f6f99; stroke-width: 1.4; }
 
 /* ---- Speed grid ---- */
 .grid { margin: -3px; }
@@ -130,7 +135,7 @@ h2 { font-size: 14px; letter-spacing: .16em; text-transform: uppercase;
                  background: rgba(255,255,255,.8); padding: 0 3px; font-variant-numeric: tabular-nums; }
 .warnsign { width: 1.4em; height: 1.4em; vertical-align: -0.3em; margin-right: 8px; }
 .grid button:active { background: #2f6f99; color: #fff; }
-.grid button.coast { background: #c3ccd4; font-size: 15px; letter-spacing: .04em; }
+/* Coast: colour and size as the speeds (builder 2026-12-04) */
 /* Trend next to the actual speed: up accelerating, down slowing, = steady. */
 .trend { display: inline-block; min-width: 1em; margin-left: 8px; font-size: 26px; color: #2f6f99; }
 .grid button.on { background: #2f6f99; color: #fff; border-bottom-color: #1d4b69; }
@@ -199,6 +204,37 @@ h2 { font-size: 14px; letter-spacing: .16em; text-transform: uppercase;
 .calp .cmpin { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 15px; color: #64737f; margin: 8px 0; }
 .calp .cmpin input { width: 5.5em; font-size: 17px; padding: 6px; margin-left: 4px; }
 .calp .tw { overflow-x: auto; }
+/* Calibration history (builder 2026-12-04): checks, charts with a second unit, table */
+.calp table.calchk { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: 16px; }
+.calp table.calchk td { padding: 7px 4px; border-top: 1px solid #e3e8ec; }
+.calp table.calchk tr:first-child td { border-top: 0; }
+.calp table.calchk td.v { font-weight: 700; text-align: right; white-space: nowrap; }
+.calp table.calchk td.nt { color: #7d8a95; font-size: 14px; text-align: right; }
+.calp .ok-mark { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 8px; vertical-align: 0; }
+.calp .ok-mark.good { background: #1f8a5c; } .calp .ok-mark.warn { background: #d98b00; } .calp .ok-mark.bad { background: #c0392b; }
+.calp td.good { color: #1f8a5c; } .calp td.warn { color: #b57a00; font-weight: 700; }
+.calp svg .band { fill: #1f8a5c; fill-opacity: .10; }
+.calp svg .sf { stroke: #2f6f99; stroke-width: 1.6; } .calp svg circle.sf { fill: #2f6f99; stroke: none; }
+.calp svg circle.sf.h { fill: #fff; stroke: #2f6f99; stroke-width: 1.6; }
+.calp svg .sl { stroke: #9a5bb0; stroke-width: 1.4; stroke-dasharray: 0; } .calp svg circle.sl { fill: #9a5bb0; stroke: none; }
+.calp svg .lim { stroke: #9a5bb0; stroke-width: 1; stroke-dasharray: 4 3; }
+.calp svg text.cf { fill: #2f6f99; } .calp svg text.cl { fill: #9a5bb0; }
+.calp svg .un { font-size: 11px; } .calp svg .un.cf, .calp svg .un.cl { font-weight: 700; font-size: 12px; }
+.calp svg.hp { max-width: 640px; }
+.calp .leg { font-size: 13px; color: #7d8a95; margin: -2px 0 10px; }
+.calp .leg .sw { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin: 0 4px 0 0; border-radius: 3px; }
+.calp .leg .sw.band { background: rgba(31,138,92,.18); } .calp .leg .sw.pth { border: 1.6px solid #2f6f99; border-radius: 50%; }
+.calp .leg .sw.lf { background: #2f6f99; border-radius: 50%; } .calp .leg .sw.ll { background: #9a5bb0; border-radius: 50%; }
+.calp .leg .sw.lm { height: 0; border-top: 2px dashed #9a5bb0; border-radius: 0; vertical-align: 3px; }
+.calp table.calh { border-collapse: collapse; width: 100%; font-size: 14px; }
+.calp table.calh th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #64737f; text-align: left;
+  padding: 6px 6px; border-bottom: 2px solid #c3ccd4; }
+.calp table.calh td { padding: 7px 6px; border-bottom: 1px solid #e3e8ec; vertical-align: top; }
+.calp table.calh tr:nth-child(2) td { background: #f2f7fa; }
+.calp table.calh th .nc { text-transform: none; }
+.calp table.calh .r { text-align: right; font-variant-numeric: tabular-nums; }
+.calp table.calh .tm { display: block; color: #7d8a95; font-size: 12px; }
+.calp table.calh td.fw { color: #7d8a95; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .calp .tw table td, .calp .tw table th { white-space: nowrap; }
 .field .hint { font-size: 15px; color: #7d8a95; margin-top: 6px; clear: both;
                padding-top: 6px; line-height: 1.45; }
@@ -730,29 +766,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
   <!-- ===================== SETUP ===================== -->
   <div id="pageSetup" hidden>
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h6l2.5 2.5v10.5h-8.5zM6.5 1.5v3M8.5 1.5v3M10.5 2v2.5"/></svg>Storage</h2>
     <a class="link fbentry" id="fbOpen" href="#fb:sd/vmrr"></a>
-
-    <h2>Stand</h2>
     <div class="field">
-      <label>Stand revision</label>
-      <div class="view revview"><span id="vRev">—</span>
-        <button type="button" id="eRev">Edit</button></div>
-      <div class="editor" id="edRev" hidden>
-        <textarea id="fRev" rows="3" maxlength="160" placeholder="drum surface, cell mounting, modifications"></textarea>
-        <button type="button" id="bRev">OK</button>
-        <button type="button" class="plain" id="xRev">Cancel</button>
-      </div>
-      <div class="hint">In every protocol. Firmware <span id="vCommit">—</span></div>
+      <table class="stattab" id="sto"></table>
     </div>
 
-    <h2>Network</h2>
-    <div class="field">
-      <div class="seg"><button type="button" id="bNet0">Autark</button><button type="button" id="bNet1">Home WLAN</button></div>
-      <div class="hint" id="netInfo">—</div>
-      <div class="seg"><button type="button" id="bRelease">Release control</button></div>
-    </div>
-
-    <h2>Drum</h2>
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12M8 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3"/></svg>Drum</h2>
     <div class="field">
       <label>Drum circumference</label>
       <div class="view"><span id="vDrum">—</span><small>mm</small>
@@ -765,7 +785,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="hint">Ø <b id="dia">—</b> mm</div>
     </div>
 
-    <h2>Load cell</h2>
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13.5h10l-1.5-7h-7zM6 6.5a2 2 0 1 1 4 0"/></svg>Load cell</h2>
     <div class="field">
       <label>Drum axis – load cell</label>
       <div class="view"><span id="vArm">—</span><small>mm</small>
@@ -785,16 +805,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="calp" id="calCmp" hidden></div>
     </div>
 
-    <h2>Drive direction</h2>
-    <div class="field">
-      <label>Direction</label>
-      <div class="hint" style="padding-top:0;margin-top:0" id="dirNow">—</div>
-      <button type="button" class="plain" id="bDirDet"
-              style="float:none;width:100%;margin:8px 0 0 0">Detect drive direction</button>
-      <div class="hint" id="dirHint">Starts slowly; in measuring direction the load cell counts positive, otherwise the sign is reversed. <b>Keep clear.</b></div>
-    </div>
-
-    <h2>Measurement</h2>
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11a6 6 0 0 1 12 0M8 11l3-4M2 13.5h12"/></svg>Measurement</h2>
     <div class="field">
       <label>Test speeds (km/h)</label>
       <div class="chips" id="chips"></div>
@@ -818,25 +829,21 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="hint">At the axle, wheel off. A run adds its weighed wheel.</div>
     </div>
 
-    <h2>Loss models</h2>
-    <div class="field">
-      <label>No-load</label>
-      <div class="hint" style="padding-top:0;margin-top:0">A0 <b id="a0">—</b> Nm ·
-        B0 <b id="b0">—</b> Nm/(rad/s)² — run no-load with the wheel lifted.</div>
-    </div>
-    <div class="field">
-      <label>Wheel</label>
-      <div class="hint" style="padding-top:0;margin-top:0">Mass, J and the wheel model belong to the wheel profile (Setup → Wheels) since 2026-11-26.</div>
-      <button type="button" class="plain" id="bCoastWiz"
-              style="float:none;width:100%;margin:8px 0 0 0">Wizard coast-down + no-load</button>
-    </div>
-
-    <h2>Wheels</h2>
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg>Wheels</h2>
     <div class="hint" style="margin-top:0">Lists from step 1 of the runs. A profile is one tire + tube + rim + hub
-      and keeps its own wheel model, mass and J. Entries a profile uses cannot be deleted.</div>
+      and keeps its own wheel model, mass and J.</div>
     <div id="profEd">—</div>
 
-    <h2>Hall sensors</h2>
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3"/></svg>Drive direction</h2>
+    <div class="field">
+      <label>Direction</label>
+      <div class="hint" style="padding-top:0;margin-top:0" id="dirNow">—</div>
+      <button type="button" class="plain" id="bDirDet"
+              style="float:none;width:100%;margin:8px 0 0 0">Detect drive direction</button>
+      <div class="hint" id="dirHint">Starts slowly; in measuring direction the load cell counts positive, otherwise the sign is reversed. <b>Keep clear.</b></div>
+    </div>
+
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v6a4 4 0 0 0 8 0v-6M4 5h2.5M9.5 5H12M6.5 2.5v6a1.5 1.5 0 0 0 3 0v-6"/></svg>Hall sensors</h2>
     <div class="field">
       <div class="hint" style="padding-top:0;margin-top:0">Turn drum and wheel
         <b>by hand</b>: every counter must follow. Level <b>low</b> means
@@ -846,11 +853,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="hint" id="markHint">—</div>
       <button type="button" class="plain" id="bSensReset"
               style="float:none;width:100%;margin:8px 0 0 0">Reset counters</button>
-    </div>
-
-    <h2>Storage</h2>
-    <div class="field">
-      <table class="stattab" id="sto"></table>
     </div>
 
   </div>
@@ -1194,17 +1196,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   editor("Arm",  "a", 1000);
   editor("Load0", "An", 1);   /* load without wheel, kg (2026-11-30) */
   function view(key, v, d) { if (!editing[key]) $("v" + key).innerHTML = de(v, d); }
-  /* Stand revision: free text, not a number (console B<text>). */
-  $("eRev").onclick = function () {
-    $("fRev").value = lastJ && lastJ.rev ? lastJ.rev : "";
-    editing.Rev = true; $("edRev").hidden = false; $("eRev").hidden = true; $("fRev").focus();
-  };
-  $("xRev").onclick = function () { editing.Rev = false; $("edRev").hidden = true; $("eRev").hidden = false; };
-  $("bRev").onclick = function () {
-    send("B" + $("fRev").value.replace(/[\r\n]+/g, " ").replace(/^\s+|\s+$/g, ""));
-    editing.Rev = false; $("edRev").hidden = true; $("eRev").hidden = false;
-  };
-
   $("bTare").onclick  = function () { send("t"); };
   /* Calibration procedure (calib.h, console C...), DIRECT at the cell since 2026-11-28: arm
      lifted, stirrup on the Bowden cable -> zero, weights in the stirrup, zero again
@@ -1342,8 +1333,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (!cmpOpen) return;
     var h = '<div class="row">' + '<button type="button" data-k="mA" class="' + (cmpM === "A" ? "on" : "plain") + '">A cable</button>'
       + '<button type="button" data-k="mB" class="' + (cmpM === "B" ? "on" : "plain") + '">B drum</button>';
-    if (cmpM === "B") h += '</div><div class="row"><button type="button" data-k="s+" class="' + (cmpSide === "+" ? "on" : "plain") + '">Side +</button>'
-      + '<button type="button" data-k="s-" class="' + (cmpSide === "−" ? "on" : "plain") + '">Side −</button>';
+    /* B: one side only, against the drive direction -- the cell takes tension, not compression (builder 2026-12-04) */
     h += "</div>";
     h += '<div class="act">' + (cmpBusy ? "Hands off" + (cmpBusy.seen ? " · " + cmpBusy.left + " s" : "")
       : cmpMsg ? esc(cmpMsg) : cmpM === "A" ? "Arm lifted · re-hang each time" : "Arm locked · tap drum each time") + "</div>";
@@ -1390,46 +1380,129 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var k = e.target.getAttribute && e.target.getAttribute("data-i"); if (!k) return;
     cmpIn[k] = e.target.value; cmpSave(); $("cmpRes").innerHTML = cmpEval();
   };
+  /* Calibration book (calib.cpp): every table with a "| Time |" header, columns by name, so the
+     older table (before 2026-11-28) and the direct one read the same. */
   function parseBook(t) {
-    var ls = t.split("\n"), head = null, out = [], i, c, r;
+    var ls = t.split("\n"), head = null, out = [], i, c, r, k;
+    var num = function (v) { var x = parseFloat(v); return isFinite(x) ? x : NaN; };
     for (i = 0; i < ls.length; i++) {
       var l = ls[i].trim();
       if (l.indexOf("| Time |") === 0) { head = l.split("|").map(function (s) { return s.trim(); }); continue; }
       if (!head || l.indexOf("| ") !== 0 || l.indexOf("---") >= 0) continue;
       c = l.split("|").map(function (s) { return s.trim(); });
       r = {};
-      for (var k = 0; k < head.length; k++) r[head[k]] = c[k];
-      var f = parseFloat(r["Factor N/count"]);
+      for (k = 0; k < head.length; k++) r[head[k]] = c[k];
+      var f = num(r["Factor N/count"]);
       if (!(f > 0)) continue;
-      out.push({ t: r["Time"], m: r["Method"], f: f, lin: r["Linearity % of load"] || r["Linearity % FS"] || "—",
-                 linFs: !r["Linearity % of load"], kg: r["Max load kg"] || "" });
+      var sps = /^(\d+)\s*\(([\d.]+)\)/.exec(r["HX711 SPS (measured)"] || "");
+      out.push({ t: r["Time"] || "", ms: Date.parse((r["Time"] || "").replace(" ", "T") + ":00Z"), m: r["Method"] || "", f: f,
+                 lin: num(r["Linearity % of load"]), linFs: num(r["Linearity % FS"]), hyst: num(r["Hysteresis % FS"]),
+                 zr: num(r["Zero return % FS"]), kg: num(r["Max load kg"]), n: num(r["Loads"]), arm: num(r["Cell arm mm"]),
+                 spsSet: sps ? +sps[1] : NaN, sps: sps ? +sps[2] : NaN, fw: r["Firmware"] || "" });
     }
-    return out;
+    return out.sort(function (x, y) { return x.ms - y.ms; });
   }
+  /* Tick values for an axis: steps of 1, 2 or 5 times a power of ten, about n of them. */
+  function ticks(lo, hi, n) {
+    var raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), st = p, out = [], v;
+    [1, 2, 5, 10].some(function (m) { st = m * p; return st >= raw; });
+    for (v = Math.ceil(lo / st) * st; v <= hi + st * 1e-6; v += st) out.push(Math.abs(v) < st * 1e-6 ? 0 : v);
+    return { v: out, d: Math.max(0, -Math.floor(Math.log(st) / Math.LN10 + 1e-9)) };
+  }
+  /* Factor and linearity over time in one chart, two y axes (builder 2026-12-04): left the factor in %
+     against the latest, shaded where it is within ±lim; right the linearity in % of load, its limit
+     dashed. sF/sL: [{x, y, hollow, tip}]. */
+  function histChart(sF, sL, lim, x0, x1) {
+    var W = 640, H = 190, L = 50, R = sL.length ? 50 : 14, T = 34, B = 20, i;
+    var scale = function (vals, extra) {
+      var v = vals.concat(extra), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), pad = Math.max((hi - lo) * 0.15, 1e-3);
+      return [lo - pad, hi + pad];
+    };
+    var fin = isFinite(lim);
+    var sf = scale(sF.map(function (p) { return p.y; }), fin ? [-lim, lim] : []);
+    var sl = sL.length ? scale(sL.map(function (p) { return p.y; }), fin ? [0, lim] : [0]) : null;
+    var fx = function (x) { return x1 > x0 ? L + (W - L - R) * (x - x0) / (x1 - x0) : (L + W - R) / 2; };
+    var fyF = function (y) { return T + (H - T - B) * (sf[1] - y) / (sf[1] - sf[0]); };
+    var fyL = function (y) { return T + (H - T - B) * (sl[1] - y) / (sl[1] - sl[0]); };
+    var s = '<svg class="hp" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Factor and linearity">';
+    if (fin) s += '<rect class="band" x="' + L + '" width="' + (W - L - R) + '" y="' + fyF(lim) + '" height="' + (fyF(-lim) - fyF(lim)) + '"/>';
+    var tk = ticks(sf[0], sf[1], 4);
+    tk.v.forEach(function (v) {
+      s += '<line class="gr" x1="' + L + '" x2="' + (W - R) + '" y1="' + fyF(v) + '" y2="' + fyF(v) + '"/>'
+         + '<text class="cf" x="' + (L - 5) + '" y="' + (fyF(v) + 4) + '" text-anchor="end">' + (v > 0 ? "+" : "") + de(v, tk.d) + '</text>';
+    });
+    s += '<text class="un cf" x="4" y="13">Factor</text><text class="un" x="4" y="27">% vs latest</text>';
+    if (sl) {
+      var tl = ticks(sl[0], sl[1], 4);
+      tl.v.forEach(function (v) { s += '<text class="cl" x="' + (W - R + 5) + '" y="' + (fyL(v) + 4) + '">' + de(v, tl.d) + '</text>'; });
+      if (fin) s += '<line class="lim" x1="' + L + '" x2="' + (W - R) + '" y1="' + fyL(lim) + '" y2="' + fyL(lim) + '"/>';
+      s += '<text class="un cl" x="' + (W - 4) + '" y="13" text-anchor="end">Linearity</text><text class="un" x="' + (W - 4) + '" y="27" text-anchor="end">% of load</text>';
+    }
+    s += '<line class="ax" x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B) + '" y2="' + (H - B) + '"/>';
+    var line = function (pts, fy, cls) {
+      var r = pts.length > 1 ? '<polyline class="' + cls + '" fill="none" points="' + pts.map(function (p) { return fx(p.x) + "," + fy(p.y); }).join(" ") + '"/>' : "";
+      for (var k = 0; k < pts.length; k++)
+        r += '<circle class="' + cls + (pts[k].hollow ? " h" : "") + '" cx="' + fx(pts[k].x) + '" cy="' + fy(pts[k].y) + '" r="4"><title>' + esc(pts[k].tip) + '</title></circle>';
+      return r;
+    };
+    if (sl) s += line(sL, fyL, "sl");
+    s += line(sF, fyF, "sf");
+    var dd = function (x) { return new Date(x).toISOString().slice(0, 10); };
+    s += '<text x="' + L + '" y="' + (H - 4) + '">' + dd(x0) + '</text><text x="' + (W - R) + '" y="' + (H - 4) + '" text-anchor="end">' + dd(x1) + '</text>';
+    return s + "</svg>";
+  }
+  /* History (builder 2026-12-04): checks first, then factor and linearity over time, then the table.
+     The limit is the calibration's share of the uncertainty budget (config.h UNC_K_REL, j.ui.uncK). */
   function paintHist(t) {
     var h = parseBook(t), i, s = "";
     if (!h.length) { $("calHist").innerHTML = '<div class="act">No calibrations</div>'; return; }
-    var last = h[h.length - 1].f, W = 320, L = 44, R = 14, H = 120, mn = 0, mx = 0, d = [];
-    for (i = 0; i < h.length; i++) { var v = (h[i].f / last - 1) * 100; d.push(v); mn = Math.min(mn, v); mx = Math.max(mx, v); }
-    var sp = Math.max(0.05, mx - mn) * 1.15, mid = (mx + mn) / 2;
-    var fy = function (v) { return 8 + (H - 8) * (0.5 - (v - mid) / sp); };
-    var fx = function (k) { return h.length < 2 ? (L + W - R) / 2 : L + (W - L - R) * k / (h.length - 1); };
-    s += '<svg viewBox="0 0 ' + W + ' ' + (H + 18) + '" role="img" aria-label="Calibration history">';
-    s += '<line class="ax" x1="' + L + '" x2="' + (W - R) + '" y1="' + fy(0) + '" y2="' + fy(0) + '"/>'
-       + '<text x="' + (L - 4) + '" y="' + (fy(0) + 4) + '" text-anchor="end">0</text>'
-       + '<text x="' + (L - 4) + '" y="' + (fy(mid + sp / 2.3) + 4) + '" text-anchor="end">' + (mid + sp / 2.3 >= 0 ? "+" : "") + de(mid + sp / 2.3, 2) + '</text>'
-       + '<text x="' + (L - 4) + '" y="' + (fy(mid - sp / 2.3) + 4) + '" text-anchor="end">' + (mid - sp / 2.3 >= 0 ? "+" : "") + de(mid - sp / 2.3, 2) + '</text>'
-       + '<text x="' + (L + 4) + '" y="16">% vs latest</text>';
-    var pl = "";
-    for (i = 0; i < h.length; i++) pl += (i ? " " : "") + fx(i) + "," + fy(d[i]);
-    if (h.length > 1) s += '<polyline class="fit" fill="none" points="' + pl + '"/>';
-    for (i = 0; i < h.length; i++) s += '<circle class="pt" cx="' + fx(i) + '" cy="' + fy(d[i]) + '" r="3.5"><title>' + esc(h[i].t) + '</title></circle>';
-    s += '<text x="' + L + '" y="' + (H + 14) + '">' + esc((h[0].t || "").slice(0, 10)) + '</text><text x="' + (W - R) + '" y="' + (H + 14) + '" text-anchor="end">' + esc((h[h.length - 1].t || "").slice(0, 10)) + '</text>';
-    s += "</svg>";
-    var rows = [];
-    for (i = h.length - 1; i >= 0 && rows.length < 12; i--)
-      rows.push([esc(h[i].t), esc(h[i].m), de(h[i].f * 1e6, 3), (d[i] >= 0 ? "+" : "") + de(d[i], 2), esc(h[i].lin) + (h[i].linFs ? " FS" : ""), esc(h[i].kg)]);
-    s += tbl(["Time", "Method", "µN/count", "%", "Lin. %", "Max kg"], rows);
+    var lim = lastJ && lastJ.ui && lastJ.ui.uncK ? lastJ.ui.uncK * 100 : NaN;
+    var n = h.length, L = h[n - 1], P = n > 1 ? h[n - 2] : null, last = L.f;
+    /* the previous calibration with the same method: a method change is no drift */
+    var prevSame = function (i) { for (var k = i - 1; k >= 0; k--) if (h[k].m === h[i].m) return h[k]; return null; };
+    var PS = prevSame(n - 1);
+    var pc = function (v, d) { return (v > 0 ? "+" : "") + de(v, d); };
+    var verd = function (v) { return !isFinite(v) || !isFinite(lim) ? "" : Math.abs(v) <= lim ? "good" : "warn"; };
+    /* checks */
+    var ck = [], add = function (lab, val, cls, note) { ck.push('<tr><td>' + (cls ? mark(cls) : '<span class="ok-mark"></span>') + lab + '</td><td class="v ' + (cls || "") + '">' + val + '</td><td class="nt">' + (note || "") + '</td></tr>'); };
+    var age = (Date.now() - L.ms) / 864e5;
+    add("Last calibration", age < 1 ? "today" : de(age, 0) + " d ago", "", esc(L.t) + " · " + esc(L.m));
+    if (PS) { var dr = (L.f / PS.f - 1) * 100; add("Drift vs previous", pc(dr, 2) + " %", verd(dr), "limit ±" + de(lim, 2) + " %"); }
+    var same = h.filter(function (x) { return x.m === L.m; });
+    if (same.length > 1) {
+      var fs = same.map(function (x) { return x.f; }), sp = (Math.max.apply(null, fs) - Math.min.apply(null, fs)) / last * 100;
+      add("Spread, " + esc(L.m), de(sp, 2) + " %", verd(sp), same.length + " calibrations");
+    }
+    if (isFinite(L.lin)) add("Linearity", de(L.lin, 3) + " % of load", verd(L.lin), (isFinite(L.n) ? L.n + " loads" : "") + (isFinite(L.kg) ? " up to " + de(L.kg, 1) + " kg" : ""));
+    else if (isFinite(L.linFs)) add("Linearity", de(L.linFs, 3) + " % FS", "", "");
+    if (isFinite(L.hyst)) add("Hysteresis", de(L.hyst, 3) + " % FS", verd(L.hyst), "");
+    if (isFinite(L.zr)) add("Zero return", de(L.zr, 3) + " % FS", verd(L.zr), "");
+    if (isFinite(L.sps)) add("HX711 rate", de(L.sps, 1) + " SPS", "", "set " + L.spsSet);
+    if (P && isFinite(L.arm)) add("Cell arm", de(L.arm, 1) + " mm", L.arm === P.arm ? "good" : "warn", L.arm === P.arm ? "unchanged" : "was " + de(P.arm, 1));
+    s += '<table class="calchk">' + ck.join("") + "</table>";
+    /* charts: x is the real time */
+    var x0 = h[0].ms, x1 = L.ms;
+    var lp = h.filter(function (x) { return isFinite(x.lin); });
+    s += histChart(h.map(function (x) { return { x: x.ms, y: (x.f / last - 1) * 100, hollow: x.m !== L.m, tip: x.t + " " + x.m + " " + de(x.f * 1e6, 3) + " µN/count" }; }),
+      lp.map(function (x) { return { x: x.ms, y: x.lin, tip: x.t + " linearity " + de(x.lin, 3) + " % of load" }; }), lim, h[0].ms, L.ms);
+    s += '<div class="leg"><span class="sw lf"></span>factor · <span class="sw ll"></span>linearity · <span class="sw band"></span>factor within ±' + de(lim, 2)
+      + ' % · <span class="sw lm"></span>linearity limit · <span class="sw pth"></span>other method</div>';
+    /* table, newest first */
+    var rows = "";
+    for (i = n - 1; i >= 0; i--) {
+      var x = h[i], pr = i ? h[i - 1] : null, ps = prevSame(i), d = ps ? (x.f / ps.f - 1) * 100 : NaN;
+      rows += "<tr><td><b>" + esc(x.t.slice(0, 10)) + '</b><span class="tm">' + esc(x.t.slice(11)) + "</span></td>"
+        + "<td>" + esc(x.m) + "</td>"
+        + '<td class="r"><b>' + de(x.f * 1e6, 3) + "</b></td>"
+        + '<td class="r ' + verd(d) + '">' + (isFinite(d) ? pc(d, 2) : pr ? "new method" : "—") + "</td>"
+        + '<td class="r ' + verd(x.lin) + '">' + (isFinite(x.lin) ? de(x.lin, 3) : isFinite(x.linFs) ? de(x.linFs, 3) + " FS" : "—") + "</td>"
+        + '<td class="r">' + (isFinite(x.n) ? x.n : "—") + (isFinite(x.kg) ? " · " + de(x.kg, 1) : "") + "</td>"
+        + '<td class="r">' + (isFinite(x.sps) ? de(x.sps, 1) : "—") + "</td>"
+        + '<td class="r' + (pr && x.arm !== pr.arm ? " warn" : "") + '">' + (isFinite(x.arm) ? de(x.arm, 1) : "—") + "</td>"
+        + '<td class="fw">' + esc(x.fw.replace(/-dirty$/, "*")) + "</td></tr>";
+    }
+    s += '<div class="tw"><table class="calh"><tr><th>Date</th><th>Method</th><th class="r"><span class="nc">µN</span>/count</th><th class="r">Δ %</th>'
+      + '<th class="r">Lin. %</th><th class="r">Loads · kg</th><th class="r">SPS</th><th class="r">Arm mm</th><th>Firmware</th></tr>' + rows + "</table></div>";
     $("calHist").innerHTML = s;
   }
   function calBtn(label, cmd, cls, dis) { return '<button type="button" class="' + (cls || "") + '" data-c="' + esc(cmd) + '"' + (dis ? " disabled" : "") + '>' + label + '</button>'; }
@@ -1685,16 +1758,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var r = $("rAir"), hr = airHtml(j, true);
     if (r && r.getAttribute("data-h") !== hr) { r.innerHTML = hr; r.setAttribute("data-h", hr); r.onclick = airClick; }
   }
-  $("bCoastWiz").onclick = function () { wizOpen = true; paintWiz(lastJ); };
   /* z was r, e was l: 'r' and 'l' are assigned differently since the variants
      were merged (rolling radius and wheel load). docs/04-hardware.md §14.1. */
   /* Drive direction (2026-11-26): detected, not chosen -- slow start, the load cell must
      count positive (speedctl::detectDirection). Only state and result are shown. */
   $("bDirDet").onclick = function () { send("ed"); };
-  /* Network (net.h, 2026-11-30): autark = own access point, home = home WLAN with fallback.
-     Online every completed run goes to vmrr.de (upload.h). */
-  $("bNet0").onclick = function () { send("N0"); };
-  $("bNet1").onclick = function () { send("N1"); };
+  /* Network (net.h): no switch in the page since 2026-12-04 (builder); home WLAN with fallback to
+     the own access point, console N0/N1. Online every completed run goes to vmrr.de (upload.h). */
   /* Version line and viewer page, always one of these (builder 2026-12-02). u.all: upload.cpp. */
   function upText(u) {
     if (!u) return "";
@@ -1708,22 +1778,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var ut = upText(n.up), was = $("upv").textContent;
     $("upv").textContent = ut;
     if (!ut !== !was) layoutPin();   /* on a narrow phone the line may wrap */
-    $("bNet0").className = n.mode === 0 ? "on" : "";
-    $("bNet1").className = n.mode === 1 ? "on" : "";
-    $("bNet1").disabled = !n.home;
-    var l = n.link === "home" ? esc(n.ssid) + " · " + esc(n.ip) + " · " + n.rssi + " dBm"
-          : n.link === "joining" ? "Joining " + esc(n.ssid)
-          : "Access point · " + esc(n.ip);
-    if (n.link === "ap" && n.mode === 1 && n.fail) l += '<br><span class="bad">' + esc(n.ssid) + " not joined</span>";
-    l += " · " + esc(n.host) + ".local";
-    var u = n.up;
-    if (u && u.on) {
-      if (u.busy) l += "<br>" + upText(u);
-      else if (u.err) l += '<br><span class="bad">Upload: ' + esc(u.err) + "</span>";
-      else if (u.pend) l += "<br>" + upText(u);
-      else if (u.last) l += '<br>Last upload <a class="link" href="https://vmrr.de/logs/' + encodeURIComponent(u.last) + '">' + esc(u.last) + "</a>";
-    }
-    $("netInfo").innerHTML = l;
   }
   $("bSensReset").onclick = function () { send("g"); };
 
@@ -1751,8 +1805,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      j.chg maps the NVS key to the browser's local time in s. Missing key = default
      from config.h, 0 = set, time unknown. "label": into the field's label, "after":
      right behind the element (for a second value in the same field). */
-  var CHG = { drum_u: ["vDrum", "label"], arm: ["vArm", "label"], stand_rev: ["vRev", "label"],
-    plateaus: ["chips", "label"], dir_sign: ["dirNow", "label"], a0: ["b0", "after"] };
+  var CHG = { drum_u: ["vDrum", "label"], arm: ["vArm", "label"], 
+    plateaus: ["chips", "label"], dir_sign: ["dirNow", "label"] };
   function chgText(t) {
     if (t === undefined) return "default";
     if (!t) return "time unknown";
@@ -2499,7 +2553,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         + '<button type="button" class="plain" data-edit="' + i + '">' + IC.edit + 'Edit</button>'
         + '<button type="button" class="plain" data-meas="' + i + '"' + (p.miss ? ' disabled' : '') + '>' + IC.play + 'Measure</button>'
         + (p.a1 !== null ? '<button type="button" class="plain" data-op="pclr&i=' + i + '" data-ask="Delete the wheel model of this profile?">' + IC.erase + 'Delete model</button>' : '')
-        + '<button type="button" class="plain" data-op="pdel&i=' + i + '" data-ask="Delete this profile?">' + IC.trash + 'Delete</button></div></div>';
+        + '</div></div>';   /* no Delete: profiles and list entries are removed or archived by hand (builder 2026-12-04) */
     }
     if (profEditIdx !== -1) h += '<button type="button" class="plain" id="pNew" style="float:none;width:100%;margin:10px 0 0 0">' + IC.plus + 'New profile</button>';
     h += '</div>';
@@ -2517,8 +2571,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           : k === 3 ? [it[i].sp > 0 ? it[i].sp + " spokes" : "", it[i].ax, it[i].br ? "brake " + it[i].br : "", it[i].dr === 1 ? "drive wheel" : "", it[i].co].filter(function (x) { return x; }).join(", ") : "";
         h += '<div class="prow"><div><b>' + esc(it[i].n) + '</b>' + (det ? ' <span class="sub">' + esc(det) + '</span>' : '')
           + '<div class="sub">' + (it[i].use ? "in " + it[i].use + " profile" + (it[i].use > 1 ? "s" : "") : "unused") + '</div></div><div class="pbtns">'
-          + '<button type="button" class="plain" data-ren="' + L[k][1] + '" data-n="' + esc(it[i].n) + '">' + IC.rename + 'Rename</button>'
-          + '<button type="button" class="plain" data-op="del&' + q + '" data-ask="Delete ' + esc(it[i].n) + '?"' + (it[i].use ? ' disabled' : '') + '>' + IC.trash + 'Delete</button></div></div>';
+          + '<button type="button" class="plain" data-ren="' + L[k][1] + '" data-n="' + esc(it[i].n) + '">' + IC.rename + 'Rename</button></div></div>';
       }
       h += '</div>';
     }
@@ -2769,6 +2822,23 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var u = j.uWheel, d = (u !== null && u !== undefined && isFinite(u)) ? u / Math.PI : null;
     return '<div class="txt">' + fm(j.bar, 2) + ' bar \u00b7 ' + fm(j.tTire, 1) + ' \u00b0C valve \u00b7 \u00d8 ' + fm(d, 1) + ' mm (U ' + fm(u, 0) + ' mm)</div>';
   }
+  /* Earlier runs of the same tire at the same cold pressure (builder 2026-12-05): last warm-up
+     minute in W, drum revision, start. Asked once per run id (/api/refs, calc/refruns.h). */
+  var refs = null, refsId = null;
+  function warmRefs(r) {
+    if (r.id !== refsId) {
+      refsId = r.id; refs = null;
+      var x = new XMLHttpRequest();
+      x.open("GET", "/api/refs", true);
+      x.timeout = 5000;
+      x.onload = function () { try { if (refsId === r.id) refs = JSON.parse(x.responseText).r || []; } catch (e) {} };
+      x.send();
+    }
+    if (!refs || !refs.length) return "";
+    var rows = [], i;
+    for (i = 0; i < refs.length; i++) rows.push([refs[i][0], refs[i][1] || "—", fm(refs[i][2], 2), fm(refs[i][3], 1) + " W"]);
+    return tbl(["earlier", "drum", "bar", "warm-up"], rows);
+  }
   /* The three settle conditions as one line (2026-11-30, builder: "how do I see whether it holds?"),
      the same test as calc/warmup.h on the last wStMin minute values: time, M span, tire warming. */
   function warmCrit(r) {
@@ -2975,7 +3045,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           + '<div class="txt">' + min + ' of ' + Math.round(r.warmMs / 60000) + ' min</div>'
           + '<div class="tiles"><div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">P live</div><div class="val">' + fm(r.lvP, 1) + '<small>W</small></div><div class="sub">' + (live ? 'steady speed' : 'waiting for steady speed') + '</div></div></div>'
           + '<div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">Crr live</div><div class="val">' + fm(r.lvCrr, 5) + '</div><div class="sub">' + (last ? 'minute ' + last[0] + ': ' + fm(last[1], 1) + ' W · ' + fm(last[2], 5) : 'first minute point pending') + '</div></div></div></div>'
-          + warmTire(lastJ) + warmSvg(r) + warmCrit(r);
+          + warmTire(lastJ) + warmSvg(r) + warmCrit(r) + warmRefs(r);
       }
       if (s === ST.PLATEAUS || s === ST.ANCHOR || s === ST.STOP || s === ST.REPORT || s === ST.ABORT) {
         /* + W / Crr and bar, °C valve / controller / motor per point (builder 2026-11-30), compact. */
@@ -3093,12 +3163,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Closing the report: a state poll already on its way still says rs = 14 and would
      reopen the window at once (2026-11-26); hold reopening off for a few seconds. */
   var runClosedAt = 0;
-  /* STOP bar in the run window: hidden only while the NEWEST state (under 1.5 s old) says the
-     drum stands; a stale or failed poll shows it again (review 2026-11-29: fail towards shown). */
+  /* STOP bar everywhere (builder 2026-12-04; until then only in the run window): hidden only while
+     the NEWEST state (under 1.5 s old) says the drum stands; a stale or failed poll shows it again
+     (review 2026-11-29: fail towards shown). */
   var stillAt = 0;
   function stopVis() {
     var still = stillAt && Date.now() - stillAt < STOP_STALE_MS;
-    $("stopbar").hidden = runOpen && !!still;
+    $("stopbar").hidden = !!still;
     $("run").className = "wiz" + (runOpen && !still ? " turning" : "");
   }
   setInterval(stopVis, STOP_TICK_MS);
@@ -3182,11 +3253,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       else tr = j.target > j.kmh ? "\u2191" : "\u2193";
     }
     $("trend").innerHTML = tr;
-    /* Target: the setpoint while driving; 0 while braking and after every stop by
-       a fault (e-stop, FAULT); a dash only while coasting freely. */
-    var stopped = (j.braking && !j.descending) || j.motorOpen || j.estop || j.phase === "FAULT";
-    /* braking: BRK; coasting freely: a dash (2026-11-26, was "0" while braking) */
-    var brk = j.braking && !j.descending;
+    /* Target: the setpoint while driving; BRK while the controller or the relays brake, 0 after
+       a stop by a fault (e-stop, FAULT); a dash only while coasting freely. Until 2026-12-04 only
+       the controller's braking counted, and "descending" (also true during a STOP) hid it: the
+       relay brake showed a dash. */
+    var brk = j.braking || j.relayBrake === "shorted" || j.relayBrake === "dropping";
+    var stopped = brk || j.motorOpen || j.estop || j.phase === "FAULT";
     $("tgt").innerHTML = j.driving ? de(j.target, 1) : brk ? "BRK" : (stopped ? "0" : "\u2014");
     $("tgt").className  = "val" + ((j.driving || stopped) ? "" : " dim");
     paintGrid(j.driving ? j.target : -1);
@@ -3226,15 +3298,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
     /* Setup */
     if (j.ld0 !== undefined && !editing.Load0) $("vLoad0").innerHTML = j.ld0 === null ? "—" : de(j.ld0, 2);
-    if (!editing.Rev && j.rev !== undefined) $("vRev").innerHTML = j.rev ? esc(j.rev) : "not entered";
-    if (j.commit) $("vCommit").innerHTML = esc(j.commit);
     paintNet(j.net);
     view("Drum", j.drumU * 1000, 1);
     view("Arm",  j.arm * 1000,   1);
     $("dia").innerHTML = de(j.drumU / Math.PI * 1000, 1);
     $("bTare").className = "ico" + (j.taring ? " busy" : "") + (j.taring || !j.driving && !(j.link && j.kmh >= j.still) ? "" : " away");
-    $("a0").innerHTML = fm(j.a0, 5);
-    $("b0").innerHTML = fm(j.b0, 7);   /* fixed decimals, never exponent notation (builder 2026-11-29) */
 
     /* Tire pressure and temperature: AirSpy via BLE, otherwise manual entry.
        Found without data: dash. Data no longer fresh (AIRSPY_STALE_MS): warning. */
@@ -3262,8 +3330,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     }
     if (j.rs > 0 && !runOpen && !runParked && Date.now() - runClosedAt > 4000) { runOpen = true; $("run").hidden = false; pollRun(); }
     if (j.rs === ST.OFF) runParked = false;
-    /* STOP in the run window only while the drum turns or is driven (builder 2026-11-29);
-       outside the run always. */
+    /* STOP only while the drum turns or is driven (builder 2026-11-29 in the run, 2026-12-04 everywhere). */
     var turning = !!(j.driving || j.kmh === null || j.kmh === undefined || Math.abs(j.kmh) >= j.still);   /* config.h STANDSTILL_KMH */
     stillAt = turning ? 0 : Date.now();
     stopVis();
@@ -3361,12 +3428,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   $("vOvrA").onclick = function () { ovrAsk(true); };
   $("vOvrN").onclick = function () { ovrAsk(false); };
   $("vOvrY").onclick = function () { ovrAsk(false); control("override", function (x) { if (x.status === 200) ctlKey(x.responseText); poll(); }); };
-  $("bRelease").onclick = function () {
-    control("release", function (x) {
-      if (x.status === 200) { autoCtl = false; setViewer(true); poll(); }
-      else { localErr = x.responseText; localErrUntil = Date.now() + 4000; }
-    });
-  };
   function pollView() {
     if (busy) return;
     busy = true; clearTimeout(pollTimer);

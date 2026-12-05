@@ -448,21 +448,24 @@ void service() {
   }
 
   // Planned reference (calc/accel.h): jerk-limited, zero acceleration on the target, below the
-  // acceleration limit. That limit is trimmed along the headroom to the force and current targets
-  // (2026-11-28 builder: "4 A with reserve", "up to the cell's full scale"; 2026-12-03 "80-90 %");
+  // acceleration limit. That limit is trimmed along the headroom to the force and supply targets
+  // (2026-11-28 builder: "up to the cell's full scale"; 2026-12-03 "80-90 %"; 2026-12-04 supply voltage);
   // the force is the larger of cell and motor current, so an arm on its stop cannot fool it.
   const float rampBefore = g_ramp;
   if (g_ramp < g_target) {
-    const float iin = vesc::values().currentIn;
+    // Supply (builder 2026-12-04): not a fixed input current but the supply voltage, fixed limits as
+    // for a 10S battery. The lab supply limits its current softly (constant current), a battery sags
+    // by its internal resistance; both show it in vin, which is measured (iin is only computed).
+    const float vin = vesc::values().vIn;
     const float fN  = calc::accelForceN(torque::newtons() + CELL_PRELOAD_N, vesc::values().currentMotor,
                                         MOTOR_KT_NM_PER_A, settings::torqueArmM(), CELL_PRELOAD_N);   // absolute
     const float fTgt = SPEEDCTL_ACCEL_FORCE_N * tune::v(tune::FTGT);
-    const float h = calc::accelHeadroom(fN, fTgt, iin, SPEEDCTL_ACCEL_IIN_A * SPEEDCTL_ACCEL_SOFT_REL);
+    const float h = calc::accelHeadroom(fN, fTgt, calc::supplyHeadroom(vin, SPEEDCTL_ACCEL_VIN_SOFT_V, SPEEDCTL_ACCEL_VIN_HOLD_V));
     const bool limiting = g_plan.a + tune::v(tune::JERK) * dt >= g_aLim.val;   // the limit binds (also when it is 0)
     g_aLim.step(isnan(h) ? 0.0f : h, limiting, dt, tune::v(tune::AUP), tune::v(tune::ADOWN), tune::v(tune::AMAX));
-    // Hard guard above the targets: up to the hold force or SPEEDCTL_ACCEL_IIN_A the acceleration fades to zero.
+    // Hard guard past the targets: down to the hold voltage or up to the hold force the acceleration fades to zero.
     float lim = 1.0f;
-    if (iin > SPEEDCTL_ACCEL_IIN_A * SPEEDCTL_ACCEL_SOFT_REL) lim = fminf(lim, (SPEEDCTL_ACCEL_IIN_A - iin) / (SPEEDCTL_ACCEL_IIN_A * (1.0f - SPEEDCTL_ACCEL_SOFT_REL)));
+    if (!(vin >= SPEEDCTL_ACCEL_VIN_SOFT_V)) lim = (vin - SPEEDCTL_ACCEL_VIN_HOLD_V) / (SPEEDCTL_ACCEL_VIN_SOFT_V - SPEEDCTL_ACCEL_VIN_HOLD_V);
     if (!isnan(fN) && fN > fTgt) lim = fminf(lim, (SPEEDCTL_ACCEL_FORCE_N - fN) / (SPEEDCTL_ACCEL_FORCE_N - fTgt));
     if (lim < 0.0f) lim = 0.0f;
     g_plan.step(g_target, dt, g_aLim.val * lim, tune::v(tune::JERK));

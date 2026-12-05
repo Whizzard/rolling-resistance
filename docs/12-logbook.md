@@ -8,6 +8,22 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-05
+
+**vmrr.de chart: W axis turned over.** 0 W at the top, so good is up and the curves rise instead of
+falling, which reads more positively, although resistance is by nature a loss (builder).
+Hosts repo, sites/vmrr.de/runs.js.
+
+## 2026-12-04
+
+**Building the new drum.** 15 mm film-faced plywood. Today calculated, marked out and rough-cut.
+Next: sanding, gluing the segments of the running surface onto the discs, milling the inside
+true, gluing the halves together, then milling the running surface true (builder). Cutting plan:
+[06-open-questions](06-open-questions.md) E2.
+
+**Drum 0.2 taken apart.** Chequer plate removed again, the two large discs loosened at the spacers
+to get the lateral runout out. Perhaps glued together afterwards for more stiffness (builder).
+
 ## 2026-12-03
 
 **Speed control rebuilt on a drive model.** Jerk-limited planned acceleration along 90 % of the load

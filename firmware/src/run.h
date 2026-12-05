@@ -58,6 +58,8 @@ bool active();                        // step 1..14 or abort visible
 // Downloads, the SD listing, formatting and the raw log go by this (2026-11-26).
 bool busy();
 const char* id();                     // run id = session directory under storage::ROOT_DIR, "" if none
+// Earlier runs of this run's tire at its cold pressure (refruns.h), for /api/refs; web task.
+void refsJson(char* buf, size_t n);
 uint8_t step();                       // 0 off, 1..14, 99 aborted
 
 // State of the run for /api/run, JSON into the buffer.

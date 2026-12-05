@@ -26,7 +26,7 @@ spin-down test), U = 2.842 m (measured 2026-11-23). At 60 km/h (ω = 36.9 rad/s)
 1321 J corresponds to 17 kg at 45 km/h. Surface speed at 60 km/h: 16.7 m/s.
 
 **Standstill threshold (2026-11-29).** Below `STANDSTILL_KMH` = 3.0 km/h the drum counts as
-standing (FAULT clears, Repeat and tare allowed, STOP bar hidden in the run window). With the drum's
+standing (FAULT clears, Repeat and tare allowed, STOP bar hidden). With the drum's
 J = 1.94 kg·m² and U = 2.842 m it holds 3.3 J there (½ · J · ω², ω = 1.84 rad/s; at 1 km/h, the value until that day: 0.4 J).
 
 ## 2 Hazards and measures
@@ -250,6 +250,11 @@ for that, and that is an all-or-nothing switch without intermediate steps.
 > there; the power supply, however, sags to **33.8 V** under load and would thereby
 > throttle itself. When changing the source, `l_battery_cut_start/end` must be carried
 > along — for the power supply 20/18 V. [TBD: add to a checklist]
+>
+> **Since 2026-12-04** the firmware holds the acceleration before the supply sags that far
+> (`SPEEDCTL_ACCEL_VIN_SOFT_V` 35 V, `SPEEDCTL_ACCEL_VIN_HOLD_V` 33 V, §4): 32/30 V then serve the lab
+> supply (constant-current limit, its voltage set above 35 V) and a 10S battery alike. The controller's cut only
+> softens what a steady load beyond the supply's power still pulls down.
 
 > The energy figures stand on weaker ground than the torques. In braking operation the
 > input current is a **computed** quantity of the controller, not a measurement; during
@@ -337,7 +342,7 @@ Limits that hold the drive back without a FAULT (named in `config.h` 2026-11-30,
 
 | Limit | Value | Effect |
 |---|---|---|
-| Acceleration, power supply | `SPEEDCTL_ACCEL_IIN_A` = 4 A input current, soft from `SPEEDCTL_ACCEL_SOFT_REL` = 80 % of it | the ramp slows linearly and holds at the limit |
+| Acceleration, power supply | supply voltage below `SPEEDCTL_ACCEL_VIN_SOFT_V` = 35 V, holds at `SPEEDCTL_ACCEL_VIN_HOLD_V` = 33 V (fixed, as for a 10S battery). Since 2026-12-04 (builder: lab supply with constant-current limit, a battery should work too); until then a fixed 4 A input current (`SPEEDCTL_ACCEL_IIN_A`) | the ramp slows linearly and holds at the limit |
 | Acceleration, load cell | `SPEEDCTL_ACCEL_FORCE_N` = 44.1 N absolute (90 % FS, 41.7 until 2026-12-03), soft from `SPEEDCTL_FORCE_SOFT_REL` = 90 % of it; force = larger of cell and kt·I, so an arm on its stop does not raise the torque; since 2026-12-03 the acceleration limit of the planned curve is trimmed to the soft start and the acceleration fades to zero up to the limit (calc/accel.h); the target fraction is tunable (`ftgt`, at most 1.0 = the limit itself) | the same; stays below `MAX_FORCE_N` |
 | Drum does not follow the ramp | `SPEED_TOLERANCE_KMH` = 0.5 km/h ends SPINUP; × `SETTLE_RESPIN_FACTOR` = 2 in SETTLE | back to SPINUP, no point taken |
 | Strict standstill | `STILL_STRICT_KMH` = 0.5 km/h | relay pulse test (`X<n>`, at most `RELAYTEST_MAX_CYCLES` = 20 cycles) and console file transfer refused or aborted above it |
@@ -428,7 +433,7 @@ host tests `test_tire_*`.
 |---|---|---|
 | Pressure drop | AirSpy value (fresh only) below the run's first value by more than 0.5 bar for 2 s | `TIRE_DROP_BAR`, `TIRE_HOLD_MS` |
 | Circumference jump | single wheel revolutions off the run's reference by more than 8 % at steady speed for 2 s | `TIRE_CIRC_REL`, `TIRE_HOLD_MS` |
-| Wheel not turning | no wheel revolution for 2 s with the drum above 10 km/h (after the first revolution of the run) | `TIRE_STILL_MS`, `TIRE_MIN_KMH` |
+| Wheel not turning | no wheel revolution for 2 s with the drum above 10 km/h (after the first revolution of the run); test speeds go down to 5 km/h since 2026-12-04 (`V_MIN_KMH`), below 10 this check does not run -- a wheel revolution takes up to 1.5 s at 5 km/h | `TIRE_STILL_MS`, `TIRE_MIN_KMH` |
 
 A sudden burst raises the drag; the first line against it stays the force limit `MAX_FORCE_N`
 (at 28.8 km/h it trips at about 2.4 times the rolling resistance of the SX-R at 4 bar).
@@ -463,8 +468,7 @@ controller missing or reporting a fault, or the load cell not responding or satu
 watch is disarmed while stopped and armed again by the repeated step **with the run's first
 pressure and circumference reference kept**: a repeat after a pressure drop does not grant
 another `TIRE_DROP_BAR` (review 2026-11-29). Back is offered only up to the plateaus, never
-when it would throw away measured plateaus. Cancel run ends it as before. In the run window the STOP bar is shown only while the drum turns or is driven; outside
-the run it is always there.
+when it would throw away measured plateaus. Cancel run ends it as before. The STOP bar is shown only while the drum turns or is driven, in the run window and (since 2026-12-04, builder) on every page; a stale or failed poll shows it.
 
 ### 4.z Firmware update over WLAN (2026-12-02)
 
@@ -476,7 +480,8 @@ Whoever can replace the firmware controls the motor. Hence (`firmware/src/ota.h`
 | Only with the drive off | The main loop grants it: idle or coasting, nothing driven or braked, no run, test, recording or upload, controller answering. Since 2026-12-03 also while the drum coasts (builder): the restart only lets it coast on; until then at most `STILL_STRICT_KMH` |
 | Nothing starts meanwhile | Every command except `s`, `c` and `i` is refused until the new firmware is confirmed |
 | A dead update does no harm | The running firmware stays until the new image is complete and its hash is right |
-| A firmware that cannot be reached goes away | Not confirmed over WLAN within `OTA_CONFIRM_MS`, or any reset before that: the bootloader starts the previous one |
+| A firmware that cannot be reached goes away | Not confirmed over WLAN within `OTA_CONFIRM_MS`, or any reset before that: the bootloader starts the previous one. Since 2026-12-05 reaching vmrr.de again confirms it as well |
+| Pull from vmrr.de (2026-12-05) | Only a release signed with `OTA_KEY` and newer than the running build; same grant, same lock. A release that fell back is never taken again. It starts without anybody at the stand: the restart drops the relays, the motor stays off until somebody starts it |
 
 On the restart the relays drop as at every power-up (motor shorted), the drum stands anyway.
 **Not covered:** a firmware that boots and answers but controls wrongly. After a change to drive,

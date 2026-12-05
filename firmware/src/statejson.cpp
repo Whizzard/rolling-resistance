@@ -250,12 +250,12 @@ void build(char* buf, size_t len) {
     if (u < 2 || buf[u - 1] != '}') return;
     const int w = snprintf(buf + u - 1, len - u + 1,
       ",\"ui\":{\"linkMs\":%lu,\"pollMs\":%lu,\"battLow\":%g,\"tmotWarn\":%g,\"tfetWarn\":%g,\"sensMs\":%lu,\"pendKB\":%lu,\"bifN\":%u,"
-      "\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"calMasses\":[%s],\"calMax\":%u,\"calWaitMs\":%lu,"
+      "\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"calMasses\":[%s],\"calMax\":%u,\"calWaitMs\":%lu,\"uncK\":%g,"
       "\"spin\":{\"dt\":%g,\"n\":%u,\"s\":%g,\"half\":%g,\"loc\":%u,\"fit\":%u}}}",
       static_cast<unsigned long>(LINK_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_POLL_MS), AIRSPY_BATT_LOW_PCT, MOTOR_TEMP_WARN_C, FET_TEMP_WARN_C,
       static_cast<unsigned long>(SENSOR_ACTIVE_MS), static_cast<unsigned long>(RAWLOG_PEND_WARN_KB), static_cast<unsigned>(BIFILAR_N_DEFAULT),
       static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS), static_cast<unsigned long>(OTA_CONFIRM_MS),
-      ms, static_cast<unsigned>(CAL_MAX_POINTS), static_cast<unsigned long>(CAL_READ_TIMEOUT_MS),
+      ms, static_cast<unsigned>(CAL_MAX_POINTS), static_cast<unsigned long>(CAL_READ_TIMEOUT_MS), UNC_K_REL,
       SPIN_ETA_SAMPLE_S, static_cast<unsigned>(SPIN_ETA_MIN_PTS), SPIN_ETA_MIN_S, SPIN_ETA_HALF_S,
       static_cast<unsigned>(SPIN_ETA_LOCAL_N), static_cast<unsigned>(SPIN_ETA_FIT_N));
     if (w <= 0 || static_cast<size_t>(w) >= len - u + 1) { buf[u - 1] = '}'; buf[u] = '\0'; return; }
