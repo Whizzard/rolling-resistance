@@ -14,6 +14,9 @@ Days with only design or documentation work are left out.
 falling, which reads more positively, although resistance is by nature a loss (builder).
 Hosts repo, sites/vmrr.de/runs.js.
 
+**First firmware release on vmrr.de.** fw-2026-12-05 (commit 0eb5eab), vmrr.de/firmware. From the
+next flash on the stand fetches releases by itself while idle ([10-firmware](10-firmware.md) §14.1).
+
 ## 2026-12-04
 
 **Building the new drum.** 15 mm film-faced plywood. Today calculated, marked out and rough-cut.

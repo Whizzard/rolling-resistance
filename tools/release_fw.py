@@ -116,7 +116,7 @@ def main():
         for n, b in files.items():
             open(os.path.join(tmp, n), "wb").write(b)
         ssh(f"mkdir -p {WWW}")
-        subprocess.run(["rsync", "-a", tmp + "/", f"{HOST}:{WWW}/"], check=True)
+        subprocess.run(["rsync", "-a", "--no-owner", "--no-group", "--chmod=D755,F644", tmp + "/", f"{HOST}:{WWW}/"], check=True)   # not the temp dir's 0700
         # latest.json last and in one step: a stand never sees it before its image is complete
         ssh(f"cat > {WWW}/.latest.tmp && mv {WWW}/.latest.tmp {WWW}/{os.path.basename(LATEST)}",
             json.dumps(latest).encode())
