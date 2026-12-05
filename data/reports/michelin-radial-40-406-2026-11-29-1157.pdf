@@ -1,7 +1,7 @@
 %PDF-1.4
 %‚„œ”
 7 0 obj
-<< /Length 32624 >>
+<< /Length 32623 >>
 stream
 0.184 0.435 0.600 rg
 61.38 787.02 m 61.38 794.89 l 62.06 794.86 l 62.74 794.77 l 63.41 794.62 l 64.07 794.42 l 64.70 794.15 l 65.31 793.83 l 65.89 793.47 l 66.44 793.05 l 66.94 792.58 l 67.41 792.08 l 67.83 791.53 l 68.19 790.95 l 68.51 790.34 l 68.78 789.71 l 68.98 789.05 l 69.13 788.38 l 69.22 787.70 l 69.25 787.02 l h f
@@ -19,18 +19,18 @@ stream
 63.06 787.02 m 63.06 787.95 62.31 788.70 61.38 788.70 c 60.44 788.70 59.69 787.95 59.69 787.02 c 59.69 786.08 60.44 785.33 61.38 785.33 c 62.31 785.33 63.06 786.08 63.06 787.02 c f
 0 J 0 j
 0.086 0.125 0.165 rg
-BT /F2 15.00 Tf 86.00 789.89 Td (Rolling resistance test report) Tj ET
+BT /F2 15.00 Tf 86.00 791.89 Td (Rolling resistance test report) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 8.00 Tf 86.00 776.89 Td (Drum stand vmrr \267 drum \330 904.6 mm \267 torque at the drum) Tj ET
+BT /F1 8.00 Tf 86.00 779.89 Td (Drum stand vmrr \267 drum \330 904.6 mm \267 torque at the drum) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 541.53 796.89 Td (Run) Tj ET
+BT /F1 7.50 Tf 86.00 767.89 Td (Run) Tj ET
 0.086 0.125 0.165 rg
-BT /F2 9.00 Tf 388.71 783.89 Td (michelin-radial-40-406-2026-11-29-1157) Tj ET
+BT /F2 8.50 Tf 101.84 767.89 Td (michelin-radial-40-406-2026-11-29-1157) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 521.92 772.89 Td (page 1 / 3) Tj ET
+BT /F1 7.50 Tf 521.92 791.89 Td (page 1 / 3) Tj ET
 0.086 0.125 0.165 RG
 1.60 w
-40.00 761.89 m 555.28 761.89 l S
+40.00 759.89 m 555.28 759.89 l S
 0.086 0.125 0.165 rg
 BT /F2 21.00 Tf 40.00 733.89 Td (Michelin Radial 40-406) Tj ET
 0.086 0.125 0.165 rg
@@ -918,7 +918,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
 endobj
 9 0 obj
-<< /Length 15314 >>
+<< /Length 16146 >>
 stream
 0.184 0.435 0.600 rg
 61.38 787.02 m 61.38 794.89 l 62.06 794.86 l 62.74 794.77 l 63.41 794.62 l 64.07 794.42 l 64.70 794.15 l 65.31 793.83 l 65.89 793.47 l 66.44 793.05 l 66.94 792.58 l 67.41 792.08 l 67.83 791.53 l 68.19 790.95 l 68.51 790.34 l 68.78 789.71 l 68.98 789.05 l 69.13 788.38 l 69.22 787.70 l 69.25 787.02 l h f
@@ -936,18 +936,18 @@ stream
 63.06 787.02 m 63.06 787.95 62.31 788.70 61.38 788.70 c 60.44 788.70 59.69 787.95 59.69 787.02 c 59.69 786.08 60.44 785.33 61.38 785.33 c 62.31 785.33 63.06 786.08 63.06 787.02 c f
 0 J 0 j
 0.086 0.125 0.165 rg
-BT /F2 15.00 Tf 86.00 789.89 Td (Uncertainty and measurement data) Tj ET
+BT /F2 15.00 Tf 86.00 791.89 Td (Uncertainty and measurement data) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 8.00 Tf 86.00 776.89 Td (Statistics of this run; type B components from docs/03-parameters.md) Tj ET
+BT /F1 8.00 Tf 86.00 779.89 Td (Statistics of this run; type B components from docs/03-parameters.md) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 541.53 796.89 Td (Run) Tj ET
+BT /F1 7.50 Tf 86.00 767.89 Td (Run) Tj ET
 0.086 0.125 0.165 rg
-BT /F2 9.00 Tf 388.71 783.89 Td (michelin-radial-40-406-2026-11-29-1157) Tj ET
+BT /F2 8.50 Tf 101.84 767.89 Td (michelin-radial-40-406-2026-11-29-1157) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 521.92 772.89 Td (page 2 / 3) Tj ET
+BT /F1 7.50 Tf 521.92 791.89 Td (page 2 / 3) Tj ET
 0.086 0.125 0.165 RG
 1.60 w
-40.00 761.89 m 555.28 761.89 l S
+40.00 759.89 m 555.28 759.89 l S
 0.184 0.435 0.600 rg
 BT /F2 7.20 Tf 40.00 733.89 Td (UNCERTAINTY BUDGET AT 28.8 KM/H \(RELATIVE, K = 1\)) Tj ET
 0.086 0.125 0.165 rg
@@ -1302,21 +1302,37 @@ BT /F1 7.20 Tf 359.64 268.89 Td (/vmrr/michelin-radial-40-406-2026-11-29-1157/po
 0.357 0.420 0.471 rg
 BT /F1 7.60 Tf 306.64 257.89 Td (Raw stream) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 359.64 257.89 Td (/vmrr/michelin-radial-40-406-2026-11-29-1157/raw_michelin-radial-40-406-2026-11-29-1157.csv) Tj ET
+BT /F1 7.20 Tf 359.64 257.89 Td (/vmrr/michelin-radial-40-406-2026-11-29-1157/raw_michelin-) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 359.64 248.89 Td (radial-40-406-2026-11-29-1157.csv) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 306.64 246.89 Td (Online) Tj ET
+BT /F1 7.60 Tf 306.64 237.89 Td (Online) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 359.64 246.89 Td (https://vmrr.de/logs/michelin-radial-40-406-2026-11-29-1157) Tj ET
+BT /F1 7.20 Tf 359.64 237.89 Td (https://vmrr.de/logs/michelin-radial-40-406-2026-11-29-1157) Tj ET
 0.184 0.435 0.600 rg
-BT /F2 7.20 Tf 306.64 221.89 Td (WARNINGS) Tj ET
+BT /F2 7.20 Tf 306.64 212.89 Td (WARNINGS) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 207.89 Td (N1 Tire not seated cleanly: about 1 mm radial runout \(estimated\)?Rim\205) Tj ET
+BT /F1 7.20 Tf 306.64 198.89 Td (N1 Tire not seated cleanly: about 1 mm radial runout \(estimated\)?Rim) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 197.89 Td (R4 Revised 2026-12-01: uniform evaluation \(measured drum inertia 1.8\205) Tj ET
+BT /F1 7.20 Tf 323.44 189.89 Td (too narrow and not within the tire's spec \(Alexrims MD25, 25 mm inner) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 187.89 Td (W04 Anchor drift 0.033 N on F_roll between reference point before an\205) Tj ET
+BT /F1 7.20 Tf 323.44 180.89 Td (width\): the tread is more rounded than designed. On a fitting, wider rim) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 177.89 Td (W08 lifted: idle-loss drift 0.032 N within 0.04 N \(criterion raised \205) Tj ET
+BT /F1 7.20 Tf 323.44 171.89 Td (the values may well be lowe) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 306.64 161.39 Td (R4 Revised 2026-12-01: uniform evaluation \(measured drum inertia 1.82) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 323.44 152.39 Td (kg\267m\262, drift normalisation, full uncertainty budget, hub entry corrected,) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 323.44 143.39 Td (measured wheel load, W08 lifted\)) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 306.64 132.89 Td (W04 Anchor drift 0.033 N on F_roll between reference point before and) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 323.44 123.89 Td (after the plateaus) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 306.64 113.39 Td (W08 lifted: idle-loss drift 0.032 N within 0.04 N \(criterion raised from 0.02) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 323.44 104.39 Td (N on 2026-11-30\), the run counts as valid) Tj ET
 0.835 0.863 0.886 RG
 0.60 w
 40.00 34.00 m 555.28 34.00 l S
@@ -1758,7 +1774,7 @@ qåû1˝¥Ó⁄∏U]µ˛¶≈RAwÌçb≤c5o˛‰@€JNU	`„€˚hV≤ñl˝Qº{ûqÛ°€mM±ËÍà ØÁû⁄ïì¥ú™î§ (á
 endstream
 endobj
 12 0 obj
-<< /Length 1934 >>
+<< /Length 1933 >>
 stream
 0.184 0.435 0.600 rg
 61.38 787.02 m 61.38 794.89 l 62.06 794.86 l 62.74 794.77 l 63.41 794.62 l 64.07 794.42 l 64.70 794.15 l 65.31 793.83 l 65.89 793.47 l 66.44 793.05 l 66.94 792.58 l 67.41 792.08 l 67.83 791.53 l 68.19 790.95 l 68.51 790.34 l 68.78 789.71 l 68.98 789.05 l 69.13 788.38 l 69.22 787.70 l 69.25 787.02 l h f
@@ -1776,18 +1792,18 @@ stream
 63.06 787.02 m 63.06 787.95 62.31 788.70 61.38 788.70 c 60.44 788.70 59.69 787.95 59.69 787.02 c 59.69 786.08 60.44 785.33 61.38 785.33 c 62.31 785.33 63.06 786.08 63.06 787.02 c f
 0 J 0 j
 0.086 0.125 0.165 rg
-BT /F2 15.00 Tf 86.00 789.89 Td (The tire) Tj ET
+BT /F2 15.00 Tf 86.00 791.89 Td (The tire) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 8.00 Tf 86.00 776.89 Td (Documentation photo of the tire as tested) Tj ET
+BT /F1 8.00 Tf 86.00 779.89 Td (Documentation photo of the tire as tested) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 541.53 796.89 Td (Run) Tj ET
+BT /F1 7.50 Tf 86.00 767.89 Td (Run) Tj ET
 0.086 0.125 0.165 rg
-BT /F2 9.00 Tf 388.71 783.89 Td (michelin-radial-40-406-2026-11-29-1157) Tj ET
+BT /F2 8.50 Tf 101.84 767.89 Td (michelin-radial-40-406-2026-11-29-1157) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 521.92 772.89 Td (page 3 / 3) Tj ET
+BT /F1 7.50 Tf 521.92 791.89 Td (page 3 / 3) Tj ET
 0.086 0.125 0.165 RG
 1.60 w
-40.00 761.89 m 555.28 761.89 l S
+40.00 759.89 m 555.28 759.89 l S
 0.184 0.435 0.600 rg
 BT /F2 7.20 Tf 40.00 733.89 Td (TIRE) Tj ET
 0.086 0.125 0.165 rg
@@ -1829,20 +1845,20 @@ endobj
 xref
 0 14
 0000000000 65535 f 
-0000254773 00000 n 
-0000254701 00000 n 
-0000254435 00000 n 
-0000254532 00000 n 
-0000254634 00000 n 
-0000254822 00000 n 
+0000255603 00000 n 
+0000255531 00000 n 
+0000255265 00000 n 
+0000255362 00000 n 
+0000255464 00000 n 
+0000255652 00000 n 
 0000000015 00000 n 
-0000032692 00000 n 
-0000032844 00000 n 
-0000048211 00000 n 
-0000048364 00000 n 
-0000252267 00000 n 
-0000254254 00000 n 
+0000032691 00000 n 
+0000032843 00000 n 
+0000049042 00000 n 
+0000049195 00000 n 
+0000253098 00000 n 
+0000255084 00000 n 
 trailer
 << /Size 14 /Root 1 0 R /Info 6 0 R >>
 startxref
-254969
+255799

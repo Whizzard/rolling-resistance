@@ -8,7 +8,7 @@ W08 lifted: idle-loss drift 0.036 N within 0.04 N (criterion raised from 0.02 N 
 
 Correction: Wheel load: 49.16 kg = 47.72 kg without wheel (hanging scale, 2026-12-01) + wheel 1.435 kg; the run had 49.8 kg entered.
 
-Evaluated with tools/report_pdf, commit 5a5ceba0-dirty.
+Evaluated with tools/report_pdf, commit 8bb1cd88-dirty.
 
 ## Result per plateau
 u(Crr) with k = 1; Crr norm. = Crr corr. · k drift, u of the normalised value = u · k; ν_eff after Welch-Satterthwaite.

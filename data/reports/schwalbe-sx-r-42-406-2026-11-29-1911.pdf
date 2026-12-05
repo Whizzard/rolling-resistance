@@ -1,7 +1,7 @@
 %PDF-1.4
 %‚„œ”
 7 0 obj
-<< /Length 26628 >>
+<< /Length 26627 >>
 stream
 0.184 0.435 0.600 rg
 61.38 787.02 m 61.38 794.89 l 62.06 794.86 l 62.74 794.77 l 63.41 794.62 l 64.07 794.42 l 64.70 794.15 l 65.31 793.83 l 65.89 793.47 l 66.44 793.05 l 66.94 792.58 l 67.41 792.08 l 67.83 791.53 l 68.19 790.95 l 68.51 790.34 l 68.78 789.71 l 68.98 789.05 l 69.13 788.38 l 69.22 787.70 l 69.25 787.02 l h f
@@ -19,18 +19,18 @@ stream
 63.06 787.02 m 63.06 787.95 62.31 788.70 61.38 788.70 c 60.44 788.70 59.69 787.95 59.69 787.02 c 59.69 786.08 60.44 785.33 61.38 785.33 c 62.31 785.33 63.06 786.08 63.06 787.02 c f
 0 J 0 j
 0.086 0.125 0.165 rg
-BT /F2 15.00 Tf 86.00 789.89 Td (Rolling resistance test report) Tj ET
+BT /F2 15.00 Tf 86.00 791.89 Td (Rolling resistance test report) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 8.00 Tf 86.00 776.89 Td (Drum stand vmrr \267 drum \330 904.6 mm \267 torque at the drum) Tj ET
+BT /F1 8.00 Tf 86.00 779.89 Td (Drum stand vmrr \267 drum \330 904.6 mm \267 torque at the drum) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 541.53 796.89 Td (Run) Tj ET
+BT /F1 7.50 Tf 86.00 767.89 Td (Run) Tj ET
 0.086 0.125 0.165 rg
-BT /F2 9.00 Tf 392.21 783.89 Td (schwalbe-sx-r-42-406-2026-11-29-1911) Tj ET
+BT /F2 8.50 Tf 101.84 767.89 Td (schwalbe-sx-r-42-406-2026-11-29-1911) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 521.92 772.89 Td (page 1 / 3) Tj ET
+BT /F1 7.50 Tf 521.92 791.89 Td (page 1 / 3) Tj ET
 0.086 0.125 0.165 RG
 1.60 w
-40.00 761.89 m 555.28 761.89 l S
+40.00 759.89 m 555.28 759.89 l S
 0.086 0.125 0.165 rg
 BT /F2 21.00 Tf 40.00 733.89 Td (Schwalbe SX-R 42-406) Tj ET
 0.086 0.125 0.165 rg
@@ -744,7 +744,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
 endobj
 9 0 obj
-<< /Length 11380 >>
+<< /Length 11686 >>
 stream
 0.184 0.435 0.600 rg
 61.38 787.02 m 61.38 794.89 l 62.06 794.86 l 62.74 794.77 l 63.41 794.62 l 64.07 794.42 l 64.70 794.15 l 65.31 793.83 l 65.89 793.47 l 66.44 793.05 l 66.94 792.58 l 67.41 792.08 l 67.83 791.53 l 68.19 790.95 l 68.51 790.34 l 68.78 789.71 l 68.98 789.05 l 69.13 788.38 l 69.22 787.70 l 69.25 787.02 l h f
@@ -762,18 +762,18 @@ stream
 63.06 787.02 m 63.06 787.95 62.31 788.70 61.38 788.70 c 60.44 788.70 59.69 787.95 59.69 787.02 c 59.69 786.08 60.44 785.33 61.38 785.33 c 62.31 785.33 63.06 786.08 63.06 787.02 c f
 0 J 0 j
 0.086 0.125 0.165 rg
-BT /F2 15.00 Tf 86.00 789.89 Td (Uncertainty and measurement data) Tj ET
+BT /F2 15.00 Tf 86.00 791.89 Td (Uncertainty and measurement data) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 8.00 Tf 86.00 776.89 Td (Statistics of this run; type B components from docs/03-parameters.md) Tj ET
+BT /F1 8.00 Tf 86.00 779.89 Td (Statistics of this run; type B components from docs/03-parameters.md) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 541.53 796.89 Td (Run) Tj ET
+BT /F1 7.50 Tf 86.00 767.89 Td (Run) Tj ET
 0.086 0.125 0.165 rg
-BT /F2 9.00 Tf 392.21 783.89 Td (schwalbe-sx-r-42-406-2026-11-29-1911) Tj ET
+BT /F2 8.50 Tf 101.84 767.89 Td (schwalbe-sx-r-42-406-2026-11-29-1911) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 521.92 772.89 Td (page 2 / 3) Tj ET
+BT /F1 7.50 Tf 521.92 791.89 Td (page 2 / 3) Tj ET
 0.086 0.125 0.165 RG
 1.60 w
-40.00 761.89 m 555.28 761.89 l S
+40.00 759.89 m 555.28 759.89 l S
 0.184 0.435 0.600 rg
 BT /F2 7.20 Tf 40.00 733.89 Td (UNCERTAINTY BUDGET AT 28.8 KM/H \(RELATIVE, K = 1\)) Tj ET
 0.086 0.125 0.165 rg
@@ -1014,17 +1014,23 @@ BT /F1 7.20 Tf 359.64 343.89 Td (/vmrr/schwalbe-sx-r-42-406-2026-11-29-1911/poin
 0.357 0.420 0.471 rg
 BT /F1 7.60 Tf 306.64 332.89 Td (Raw stream) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 359.64 332.89 Td (/vmrr/schwalbe-sx-r-42-406-2026-11-29-1911/raw_schwalbe-sx-r-42-406-2026-11-29-1911.csv) Tj ET
+BT /F1 7.20 Tf 359.64 332.89 Td (/vmrr/schwalbe-sx-r-42-406-2026-11-29-1911/raw_schwalbe-) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 359.64 323.89 Td (sx-r-42-406-2026-11-29-1911.csv) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.60 Tf 306.64 321.89 Td (Online) Tj ET
+BT /F1 7.60 Tf 306.64 312.89 Td (Online) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 359.64 321.89 Td (https://vmrr.de/logs/schwalbe-sx-r-42-406-2026-11-29-1911) Tj ET
+BT /F1 7.20 Tf 359.64 312.89 Td (https://vmrr.de/logs/schwalbe-sx-r-42-406-2026-11-29-1911) Tj ET
 0.184 0.435 0.600 rg
-BT /F2 7.20 Tf 306.64 296.89 Td (WARNINGS) Tj ET
+BT /F2 7.20 Tf 306.64 287.89 Td (WARNINGS) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 282.89 Td (R4 Revised 2026-12-01: uniform evaluation \(measured drum inertia 1.8\205) Tj ET
+BT /F1 7.20 Tf 306.64 273.89 Td (R4 Revised 2026-12-01: uniform evaluation \(measured drum inertia 1.82) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 272.89 Td (W12 Idle-loss model not determinable from the pre-run) Tj ET
+BT /F1 7.20 Tf 323.44 264.89 Td (kg\267m\262, idle loss at one speed, drift normalisation, full uncertainty budget,) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 323.44 255.89 Td (hub entry corrected, measured wheel load\)) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 306.64 245.39 Td (W12 Idle-loss model not determinable from the pre-run) Tj ET
 0.835 0.863 0.886 RG
 0.60 w
 40.00 34.00 m 555.28 34.00 l S
@@ -1520,7 +1526,7 @@ cˇ >5Ç jÆ¢‹Ê8ÀÊ&{<~)¥€Ô\%+c^‹≠k⁄éU«2í˘]Y0V˝;È^≥UˆYÍæ≥’Õíô8å`√ ˘1„∂¨ù¡Ïñ
 endstream
 endobj
 12 0 obj
-<< /Length 1930 >>
+<< /Length 1929 >>
 stream
 0.184 0.435 0.600 rg
 61.38 787.02 m 61.38 794.89 l 62.06 794.86 l 62.74 794.77 l 63.41 794.62 l 64.07 794.42 l 64.70 794.15 l 65.31 793.83 l 65.89 793.47 l 66.44 793.05 l 66.94 792.58 l 67.41 792.08 l 67.83 791.53 l 68.19 790.95 l 68.51 790.34 l 68.78 789.71 l 68.98 789.05 l 69.13 788.38 l 69.22 787.70 l 69.25 787.02 l h f
@@ -1538,18 +1544,18 @@ stream
 63.06 787.02 m 63.06 787.95 62.31 788.70 61.38 788.70 c 60.44 788.70 59.69 787.95 59.69 787.02 c 59.69 786.08 60.44 785.33 61.38 785.33 c 62.31 785.33 63.06 786.08 63.06 787.02 c f
 0 J 0 j
 0.086 0.125 0.165 rg
-BT /F2 15.00 Tf 86.00 789.89 Td (The tire) Tj ET
+BT /F2 15.00 Tf 86.00 791.89 Td (The tire) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 8.00 Tf 86.00 776.89 Td (Documentation photo of the tire as tested) Tj ET
+BT /F1 8.00 Tf 86.00 779.89 Td (Documentation photo of the tire as tested) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 541.53 796.89 Td (Run) Tj ET
+BT /F1 7.50 Tf 86.00 767.89 Td (Run) Tj ET
 0.086 0.125 0.165 rg
-BT /F2 9.00 Tf 392.21 783.89 Td (schwalbe-sx-r-42-406-2026-11-29-1911) Tj ET
+BT /F2 8.50 Tf 101.84 767.89 Td (schwalbe-sx-r-42-406-2026-11-29-1911) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.50 Tf 521.92 772.89 Td (page 3 / 3) Tj ET
+BT /F1 7.50 Tf 521.92 791.89 Td (page 3 / 3) Tj ET
 0.086 0.125 0.165 RG
 1.60 w
-40.00 761.89 m 555.28 761.89 l S
+40.00 759.89 m 555.28 759.89 l S
 0.184 0.435 0.600 rg
 BT /F2 7.20 Tf 40.00 733.89 Td (TIRE) Tj ET
 0.086 0.125 0.165 rg
@@ -1591,20 +1597,20 @@ endobj
 xref
 0 14
 0000000000 65535 f 
-0000271491 00000 n 
-0000271419 00000 n 
-0000271153 00000 n 
-0000271250 00000 n 
-0000271352 00000 n 
-0000271540 00000 n 
+0000271795 00000 n 
+0000271723 00000 n 
+0000271457 00000 n 
+0000271554 00000 n 
+0000271656 00000 n 
+0000271844 00000 n 
 0000000015 00000 n 
-0000026696 00000 n 
-0000026848 00000 n 
-0000038281 00000 n 
-0000038434 00000 n 
-0000268989 00000 n 
-0000270972 00000 n 
+0000026695 00000 n 
+0000026847 00000 n 
+0000038586 00000 n 
+0000038739 00000 n 
+0000269294 00000 n 
+0000271276 00000 n 
 trailer
 << /Size 14 /Root 1 0 R /Info 6 0 R >>
 startxref
-271683
+271987

@@ -8,7 +8,7 @@ Correction: no air temperature in the protocol. Air temperature: 13.0 °C (the A
 
 Correction: Wheel load: 49.20 kg = 47.72 kg without wheel (hanging scale, 2026-12-01) + wheel 1.480 kg; the run had 49.8 kg entered.
 
-Evaluated with tools/report_pdf, commit f28b0877-dirty.
+Evaluated with tools/report_pdf, commit 8bb1cd88-dirty.
 
 ## Result per plateau
 u(Crr) with k = 1; Crr norm. = Crr corr. · k drift, u of the normalised value = u · k; ν_eff after Welch-Satterthwaite.

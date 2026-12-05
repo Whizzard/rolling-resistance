@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "../config.h"
 #include "loss.h"
@@ -30,6 +31,8 @@ struct Pl { float v, vNom, m, sd, froll, cRaw, cCorr, u, uA, uIdleRel, uSyncRel,
 struct Warm { uint8_t min; float m, p, crr, bar, tTire; };
 
 constexpr int MAX_PL = 8, MAX_PT = 96, MAX_WARM = 32, MAX_WARN = 8, MAX_PHOTO = 4;
+// A warning in the report: long enough for a revision note (R4, 2026-12-05); the stand's own are 120.
+constexpr int WARN_LEN = 240;
 // Photo of the wheel as tested (baseline JPEG, not owned; only the host tool sets it, 2026-12-02).
 struct Photo { const uint8_t* jpg = nullptr; size_t n = 0; };
 
@@ -53,7 +56,7 @@ struct Data {
   Pl pl[MAX_PL]; uint8_t plN = 0;
   Pt pt[MAX_PT]; uint8_t ptN = 0;
   Warm warm[MAX_WARM]; uint8_t warmN = 0;
-  char warn[MAX_WARN][120]; uint8_t warnN = 0;
+  char warn[MAX_WARN][WARN_LEN]; uint8_t warnN = 0;
   Photo photo[MAX_PHOTO]; uint8_t photoN = 0; char photoCaption[160] = "";   // page 3 if any
 };
 
@@ -119,6 +122,21 @@ inline std::string f(float v, int dec) {
   return b;
 }
 inline std::string fs(float v, int dec) { return (v >= 0 ? "+" : "") + f(v, dec); }
+// Text broken into lines of at most maxW after any character of brk, spaces dropped at the break
+// (2026-12-05: warnings and file paths were cut off). A piece wider than maxW keeps its own line.
+inline std::vector<std::string> wrap(const Doc& c, const std::string& s, float size, bool bold, float maxW,
+                                     const char* brk = " ") {
+  std::vector<std::string> out; std::string line;
+  auto trim = [](std::string t) { while (!t.empty() && t.back() == ' ') t.pop_back(); return t; };
+  for (size_t i = 0; i < s.size();) {
+    size_t j = i; while (j < s.size() && !strchr(brk, s[j])) j++;
+    const std::string piece = s.substr(i, j < s.size() ? j + 1 - i : j - i), t = line + piece;
+    if (!trim(line).empty() && c.width(trim(t).c_str(), size, bold) > maxW) { out.push_back(trim(line)); line = piece; } else line = t;
+    i = j + 1;
+  }
+  if (!trim(line).empty()) out.push_back(trim(line));
+  return out;
+}
 inline void h2(Doc& c, float x, float y, const char* s) {
   std::string u(s); for (auto& ch : u) if (ch >= 'a' && ch <= 'z') ch -= 32;
   c.text(x, y, u.c_str(), 7.2f, true, ACC);
@@ -157,13 +175,14 @@ inline int pages(const Data& d) { return d.photoN ? 3 : 2; }
 inline void header(Doc& c, const Data& d, const char* title, const char* sub, int page) {
   const float H = pdf::A4_H;
   logo(c, kML, H - 74, 36);
-  c.text(kML + 46, H - 52, title, 15, true, INK);
-  c.text(kML + 46, H - 65, sub, 8, false, MUT);
-  c.text(kMR, H - 45, "Run", 7.5f, false, MUT, 'r');
-  c.text(kMR, H - 58, d.id, strlen(d.id) > 24 ? 9 : 12, true, INK, 'r');
+  c.text(kML + 46, H - 50, title, 15, true, INK);
+  c.text(kML + 46, H - 62, sub, 8, false, MUT);
+  // The run id in a line of its own under the subtitle (2026-12-05: right of the title it ran into long titles).
+  c.text(kML + 46, H - 74, "Run", 7.5f, false, MUT);
+  c.text(kML + 46 + c.width("Run ", 7.5f, false), H - 74, d.id, 8.5f, true, INK);
   char p[16]; snprintf(p, sizeof(p), "page %d / %d", page, pages(d));
-  c.text(kMR, H - 69, p, 7.5f, false, MUT, 'r');
-  c.strokeColor(INK); c.lineWidth(1.6f); c.line(kML, H - 80, kMR, H - 80);
+  c.text(kMR, H - 50, p, 7.5f, false, MUT, 'r');
+  c.strokeColor(INK); c.lineWidth(1.6f); c.line(kML, H - 82, kMR, H - 82);
 }
 // Data and reports are CC BY 4.0, code MIT (builder, 2026-11-29); printed on every page.
 constexpr const char* kLicense = "Data and report: CC BY 4.0, vmrr.de";
@@ -258,7 +277,10 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
   c.text(kML, y, tireLine.c_str(), 21, true, INK);
   // Test conditions next to the tire, temperature first (builder 2026-11-28): Crr only
   // compares at the same temperature, and the stand's temperature is the room's.
-  c.text(kMR, y + 2, (f(d.tTireWarm, 1) + " °C  ·  " + f(d.barCold, 2) + " bar  ·  " + f(d.loadKg, 1) + " kg").c_str(), 13, true, INK, 'r');
+  // A line of its own under a long tire name (2026-12-05: they ran into each other); the page below moves down.
+  { const std::string cond = f(d.tTireWarm, 1) + " °C  ·  " + f(d.barCold, 2) + " bar  ·  " + f(d.loadKg, 1) + " kg";
+    if (c.width(tireLine.c_str(), 21, true) + 16 + c.width(cond.c_str(), 13, true) > kCW) y -= 18;
+    c.text(kMR, y + 2, cond.c_str(), 13, true, INK, 'r'); }
   c.text(kMR, y - 13, d.tireState, 8, false, MUT, 'r');
   { std::string parts;
     auto add = [&](const char* k, const char* v) { if (!v[0]) return; if (!parts.empty()) parts += "  ·  "; parts += k; parts += " "; parts += v; };
@@ -521,12 +543,21 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     for (auto& r : chain) { c.text(kML, yy, r[0].c_str(), 7.6f, false, MUT); c.text(kML + 62, yy, r[1].c_str(), 7.6f, false, INK); yy -= 11; }
     const std::string files[][2] = {{"Report", d.fileMd}, {"Points", d.fileCsv}, {"Raw stream", d.fileRaw[0] ? d.fileRaw : "none"}, {"Online", d.url}};
     float yf = y - 14;
-    for (auto& r : files) { c.text(kML + kCW / 2 + 9, yf, r[0].c_str(), 7.6f, false, MUT); c.text(kML + kCW / 2 + 62, yf, r[1].c_str(), 7.2f, false, INK); yf -= 11; }
+    for (auto& r : files) {
+      c.text(kML + kCW / 2 + 9, yf, r[0].c_str(), 7.6f, false, MUT);
+      const auto ls = wrap(c, r[1], 7.2f, false, kMR - (kML + kCW / 2 + 62), "/-_");
+      for (size_t k = 0; k < ls.size(); k++) { c.text(kML + kCW / 2 + 62, yf, ls[k].c_str(), 7.2f, false, INK); yf -= k + 1 < ls.size() ? 9 : 11; }
+    }
     yf -= 14;
     h2(c, kML + kCW / 2 + 9, yf, "Warnings");
     yf -= 14;
     if (!d.warnN) c.text(kML + kCW / 2 + 9, yf, "none", 7.6f, false, INK);
-    for (int i = 0; i < d.warnN; i++) { std::string w = d.warn[i]; if (w.size() > 70) w = w.substr(0, 68) + "…"; c.text(kML + kCW / 2 + 9, yf, w.c_str(), 7.2f, false, INK); yf -= 10; }
+    // Wrapped, continuation lines indented past the code (W12, R4, ...).
+    const float wx = kML + kCW / 2 + 9, ind = c.width("W00 ", 7.2f, false);
+    for (int i = 0; i < d.warnN; i++) {
+      const auto ls = wrap(c, d.warn[i], 7.2f, false, kMR - wx - ind);
+      for (size_t k = 0; k < ls.size(); k++) { c.text(k ? wx + ind : wx, yf, ls[k].c_str(), 7.2f, false, INK); yf -= k + 1 < ls.size() ? 9 : 10.5f; }
+    }
   }
   footer(c, "Method: docs/09-measurement-theory.md · parameters: docs/03-parameters.md", std::string("vmrr · ") + d.start);
   c.endPage();
