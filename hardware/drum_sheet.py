@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Cutting layout for a new drum from one plywood sheet 2500 x 1250 x 15 mm (builder 2026-12-03).
 
-Two discs, finished diameter 1000 mm, and from the offcuts ring segments 30 mm wide for the rim
+Two discs, finished diameter 950 mm, and 920 mm on the last pages (builder 2026-12-04; 1000 mm until then), and from the offcuts ring segments 30 mm wide for the rim
 between the discs. Cut on the band saw. 5 segments per ring (builder 2026-12-03; 6 were drawn too and
-dropped), in stacks of parallel segments, so it is easy to mark.
+dropped), in stacks of parallel segments, so it is easy to mark. The discs in the corners, on the
+same side or opposite (builder 2026-12-04): one page each, and both again with the segments only
+horizontal or vertical on the sheet, and both with all segments pointing the same way.
 
-The placements in drum-sheet.json come from a numerical search (2026-12-03), not from a proof:
+The placements in drum-sheet.json come from a numerical search (2026-12-04), not from a proof:
 more may fit. This script checks every clearance and the sheet edge, then draws.
 
     python3 hardware/drum_sheet.py          (needs numpy and matplotlib)
@@ -25,7 +27,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.patches import Circle, Polygon, Rectangle
 
 W, H, T = 2500.0, 1250.0, 15.0      # sheet (builder)
-D_FIN, RING = 1000.0, 30.0          # finished drum diameter, finished ring width (builder)
+D_FIN, RING = 950.0, 30.0          # finished drum diameter, finished ring width (builder)
 TRIM = 5.0                          # allowance outside on the radius, for turning after gluing [est]
 END = 3.0                           # allowance per segment end, for fitting the joints [est]
 EDGE = 10.0                         # to the sheet edge [est]
@@ -65,6 +67,8 @@ def check(L, gap):
 
 
 def page(pdf, L):
+    global D_FIN, RO, RI   # per layout since 2026-12-04 (950 and 920 mm)
+    D_FIN = L.get("d_fin", 950.0); RO, RI = D_FIN / 2 + TRIM, D_FIN / 2 - RING
     n = L["n"]
     o, g = check(L, L["gap"])
     rings, rest = divmod(len(o), n)
@@ -91,13 +95,13 @@ def page(pdf, L):
         rot = (math.degrees(th) + 90 + 90) % 180 - 90
         ax.text(x, y, name, ha="center", va="center", rotation=rot, fontsize=11, weight="bold")
     a = math.pi / n + END / RO
-    ax.text(0, H + 95, "New drum, sheet %.0f x %.0f x %.0f mm: %d segments per ring, %d rings%s" % (W, H, T, n, rings, ", %d spare" % rest if rest else ""), fontsize=17, weight="bold")
-    ax.text(0, H + 30, "Glued width with all rings: 2 x 15 + %d x 15 = %.0f mm. Number = layer, letter = segment in the layer. Grid 100 mm. As of 2026-12-03." % (rings, (2 + rings) * T), fontsize=11)
+    ax.text(0, H + 95, "New drum Ø %.0f, sheet %.0f x %.0f x %.0f mm: %d segments per ring, %d rings%s, %s" % (D_FIN, W, H, T, n, rings, ", %d spare" % rest if rest else "", L["label"]), fontsize=17, weight="bold")
+    ax.text(0, H + 30, "Glued width with all rings: 2 x 15 + %d x 15 = %.0f mm. Number = layer, letter = segment in the layer. Grid 100 mm. As of 2026-12-04." % (rings, (2 + rings) * T), fontsize=11)
     ax.text(0, -75, "Segment template: outer radius %.0f, inner radius %.0f (width %.0f), outer chord %.0f, inner chord %.0f, ends radial, %.1f° in all.\n"
             "Allowances: %.0f mm outside for turning after gluing, %.0f mm per end for fitting (finished %.0f°). Finished ring width %.0f.\n"
-            "In a stack every segment is the one before, shifted by 56.5 mm along the stack.\n"
+            "In a stack every segment is the one before, shifted by %.1f mm along the stack.\n"
             "At least %.0f mm between parts and %.0f mm to the sheet edge. Offset the joints from layer to layer by %.0f°. All dimensions mm."
-            % (RO, RI, RO - RI, 2 * RO * math.sin(a), 2 * RI * math.sin(a), math.degrees(2 * a), TRIM, END, 360 / n, RING, math.floor(g + 0.05), EDGE, 180 / n),
+            % (RO, RI, RO - RI, 2 * RO * math.sin(a), 2 * RI * math.sin(a), math.degrees(2 * a), TRIM, END, 360 / n, RING, L["pitch"], math.floor(g + 0.05), EDGE, 180 / n),
             fontsize=11, va="top", linespacing=1.5)
     ax.set_xlim(-70, W + 20); ax.set_ylim(-230, H + 150)
     fig.tight_layout(); pdf.savefig(fig)
