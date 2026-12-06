@@ -60,7 +60,7 @@ const char* blocked() {
   if (run::busy()) return "run open";
   // Also while the drum coasts (builder 2026-12-03): nothing is driven, the restart only lets it coast on.
   if (state::phase() != state::IDLE && state::phase() != state::COAST) return "stand not idle";
-  if (speedctl::running() || speedctl::slowingDown() || speedctl::crawling() || speedctl::breakingAway() || speedctl::learning() || vesc::driving())
+  if (speedctl::driving() || speedctl::slowingDown() || speedctl::learning() || vesc::driving())
     return "drive active";
   if (!vesc::connected()) return "controller not answering";   // the confirmation afterwards needs it too
   if (brake::active() || relaytest::active()) return "relays active";

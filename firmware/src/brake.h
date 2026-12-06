@@ -17,7 +17,7 @@ namespace brake {
 void begin();
 void service();
 bool available();        // RELAY_BRAKE_WIRED
-void engage();           // request braking via the relays; the controller must already be released
+void engage();           // request braking via the relays: releases the controller, drops RELAY_DRIVER_OFF_MS later (N2)
 void releaseEarly();     // descent over: energise the relays without waiting for standstill
 bool active();           // requested or dropped out, until the drum stands
 bool engaged();          // dropped out = shorted

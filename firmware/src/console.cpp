@@ -568,10 +568,12 @@ void handleCommand(const String& cmd) {
   // Guided run (run.h). Whoever starts it is subject to the dead-man check.
   if (cmd == "Gb") { if (run::busy() || state::phase() != state::IDLE || storage::info(storage::SD_CARD).formatting) Serial.println("# SD bench: only at standstill"); else storage::sdBench(); return; }
   if (cmd[0] == 'C' && cmd.length() > 1) { calib::command(cmd.c_str() + 1); return; }
-  // TEST ONLY (2026-11-28): zero by spinning forwards and backwards (autozero.h), measures
-  // only, never sets the tare. Z start, Zx stop.
+  // Console only (2026-11-28, kept): zero by spinning forwards and backwards (autozero.h),
+  // measures only, never sets the tare. Z start, Zx stop. The crawl drive is driving():
+  // shutdown criteria and dead-man check apply.
   if (cmd[0] == 'Z') {
     if (cmd == "Zx") { autozero::stop(); note("Auto zero stopped"); return; }
+    webui::setWebOperator(webui::inWebCommand());   // whoever starts is subject to the dead-man check
     if (autozero::start(false)) note("Auto zero: drum spins both ways, keep clear"); else fail(autozero::why());
     return;
   }
@@ -659,11 +661,17 @@ void handleCommand(const String& cmd) {
   }
 
   switch (cmd[0]) {
-    case 'v':
+    case 'v': {
+      // Manual target. Not while a run, a sequence or HOLD owns the target (it would change it
+      // silently mid-run; the run UI never sends 'v'), nor during the relay pulse test; in FAULT
+      // setTargetKmh refuses (2026-12-06). v0 releases, always taken like 'c'.
+      const state::Phase ph = state::phase();
+      if (arg > 0.0f && (run::busy() || (ph != state::IDLE && ph != state::COAST && ph != state::FAULT))) { fail("Run active"); break; }
+      if (arg > 0.0f && relaytest::active()) { fail("Relay test running"); break; }
       webui::setWebOperator(webui::inWebCommand());   // whoever starts is subject to the dead-man check
       if (speedctl::setTargetKmh(arg)) note("");      // the tile shows the target
       else                             fail(speedctl::lastRefusal());
-      break;
+      break; }
     case 's':
       state::stopRun();            // brakes (relay) and ends a running run
       note("STOP");
@@ -673,7 +681,7 @@ void handleCommand(const String& cmd) {
       note("Coasting");
       break;
     case 't':
-      if (speedctl::running()) { fail("Stop first"); break; }
+      if (speedctl::driving()) { fail("Stop first"); break; }
       state::startTare();          // non-blocking, progress in tareCount()
       note("Taring, hands off");
       break;
@@ -739,12 +747,12 @@ void handleCommand(const String& cmd) {
       }
       break;
     case 'z':
-      if (speedctl::running()) { note("Stop first"); break; }
+      if (speedctl::driving()) { note("Stop first"); break; }
       settings::reset();
       note("Settings reset to config.h defaults");
       break;
     case 'e':
-      if (speedctl::running()) { note("Stop first"); break; }
+      if (speedctl::driving()) { note("Stop first"); break; }
       // e1 / e-1 set the sign directly -- when the direction has been seen
       // and you do not want to turn by hand first. e alone learns it.
       if (cmd.length() > 1 && (arg == 1.0f || arg == -1.0f)) {
@@ -754,6 +762,7 @@ void handleCommand(const String& cmd) {
       }
       if (cmd == "ed") {   // detect: slow start, cell must count positive (speedctl.h)
         const char* why = "";
+        webui::setWebOperator(webui::inWebCommand());   // whoever starts is subject to the dead-man check
         if (speedctl::detectDirection(&why)) note("Detecting direction, keep clear"); else note(why);
         break;
       }
@@ -763,8 +772,9 @@ void handleCommand(const String& cmd) {
                      " at least 2 km/h.");
       break;
     case 'x':
-      if (speedctl::running()) { note("Stop first"); break; }
-      speedctl::breakaway();
+      if (speedctl::driving()) { note("Stop first"); break; }
+      webui::setWebOperator(webui::inWebCommand());   // whoever starts is subject to the dead-man check
+      if (!speedctl::breakaway()) { fail(speedctl::lastRefusal()); break; }
       note("Slow test, keep clear");
       Serial.printf("# Breakaway measurement: duty cycle rises at %g/s,"
                     " stops at %g or as soon as the drum moves.\n", BREAKAWAY_RATE_PER_S, BREAKAWAY_DUTY_MAX);

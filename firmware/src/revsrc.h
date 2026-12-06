@@ -40,7 +40,8 @@ Source     source();
 const char* sourceName();  // "marks" | "controller+index" | "controller" | "none"
 bool       angleReference();   // true ONLY with SRC_MARKS
 
-float    revPerSec();      // drum
+float    revPerSec();      // drum; signed from the controller, NAN without any source
+bool     standing();       // |revPerSec()| below STANDSTILL_RPS; false with NAN
 float    kmh();
 float    omega();          // rad/s
 float    dvdtKmhS();       // over DVDT_WINDOW_MS, NAN until the window is full

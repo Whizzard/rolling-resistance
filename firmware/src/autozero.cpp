@@ -9,6 +9,7 @@
 #include "torque.h"
 #include "settings.h"
 #include "vesc/vesc.h"
+#include "webui.h"
 
 namespace autozero {
 namespace {
@@ -65,7 +66,7 @@ bool start(bool setTare) {
   if (state::phase() != state::IDLE) { g_why = "only at standstill"; return false; }
   if (!vesc::connected())            { g_why = "no controller"; return false; }
   if (!torque::isResponding())       { g_why = "load cell not responding"; return false; }
-  if (speedctl::running())           { g_why = "drive running"; return false; }
+  if (speedctl::driving())           { g_why = "drive running"; return false; }
   g_setTare = setTare; g_k = 0; g_result = g_range = g_sigma = g_plus = g_minus = NAN; g_why = "";
   for (uint8_t i = 0; i < AZ_POSITIONS; i++) { g_mean[i] = g_sig[i] = g_deg[i] = g_spread[i] = NAN; g_n[i] = 0; }
   g_wheel0 = wheelCount();
@@ -83,6 +84,9 @@ void service() {
   if (g_st == OFF || g_st == DONE || g_st == FAILED) return;
   if (state::phase() != state::IDLE && state::phase() != state::TARE) { fail("aborted: stand left standstill mode"); return; }
   if (!vesc::connected()) { fail("controller lost"); return; }
+  // Dead-man (2026-12-06): main.cpp releases a crawl on the link edge, but between the directions
+  // the crawl is off (controller brake) and the next one would start without an operator.
+  if (!webui::linkAlive()) { fail("operator link lost"); return; }
   // The wheel turning along = it rests on the drum. Echo pulses are filtered in speed.cpp.
   if (wheelCount() - g_wheel0 >= AZ_WHEEL_PULSES_MAX) { fail("test wheel turns along: lift it"); return; }
   const uint32_t now = millis();
@@ -127,7 +131,7 @@ void service() {
       }
       g_sumLast = sum; g_nLast = n;
       if (now > g_revMs) {
-        g_vLast = DRUM_CIRCUMFERENCE_M * (r - (prevRev)) / ((now - g_revMs) / 1000.0f) * MS_TO_KMH;
+        g_vLast = settings::drumCircumferenceM() * (r - (prevRev)) / ((now - g_revMs) / 1000.0f) * MS_TO_KMH;
         g_tLast = (now + g_revMs) / 2;                       // middle of that revolution
         if (isnan(g_vFirst)) { g_vFirst = g_vLast; g_tFirst = g_tLast; }
       }
@@ -144,9 +148,9 @@ void service() {
       // Inertia: the motor torque (= what the cell sees) includes J dω/dt. Subtract it.
       {
         const float dtS = (g_tLast - g_tFirst) / 1000.0f;
-        const float alpha = dtS > AZ_MIN_WINDOW_S ? (g_vLast - g_vFirst) * KMH_TO_MS / DRUM_RADIUS_M / dtS : 0.0f;   // rad/s² in crawl direction
+        const float alpha = dtS > AZ_MIN_WINDOW_S ? (g_vLast - g_vFirst) * KMH_TO_MS / settings::drumRadiusM() / dtS : 0.0f;   // rad/s² in crawl direction
         const float npc = settings::loadcellNPerCount();
-        g_inertia[g_k] = npc > 0 ? dirOf(g_k) * CELL_INERTIA_KGM2 * alpha / TORQUE_ARM_M / npc : 0.0f;   // counts
+        g_inertia[g_k] = npc > 0 ? dirOf(g_k) * CELL_INERTIA_KGM2 * alpha / settings::torqueArmM() / npc : 0.0f;   // counts
       }
       g_mean[g_k] = torque::sampleMean() - g_inertia[g_k]; g_sig[g_k] = torque::sampleSigma(); g_n[g_k] = n;
       g_deg[g_k] = (r - g_rev0) * 360.0f; g_spread[g_k] = g_revHi - g_revLo;

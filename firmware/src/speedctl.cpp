@@ -13,6 +13,7 @@
 #include "torque.h"
 #include "tune.h"
 #include "wheel.h"
+#include "state.h"
 
 namespace speedctl {
 namespace {
@@ -82,8 +83,7 @@ bool     g_stopping = false;    // STOP running: brake to standstill, then relea
 void applyBrake(float actualKmh) {
   if (brake::active()) { vesc::release(); return; }          // relays brake, controller stays released
   if (brake::available()) {
-    vesc::release();                                          // first disable the driver (N2) ...
-    brake::engage();                                          // ... then the relays after RELAY_DRIVER_OFF_MS
+    brake::engage();                                          // disables the driver, the relays drop RELAY_DRIVER_OFF_MS later (N2)
     return;
   }
   if (actualKmh > BRAKE_MAX_KMH ||
@@ -217,7 +217,16 @@ float descentLeadKmh() {
   return decel * DESCENT_RELEASE_LATENCY_S + DESCENT_COAST_REMAIN_KMH;
 }
 
+// No drive starts while a FAULT stands (docs/07-safety.md §4): it clears itself at standstill.
+// Until 2026-12-06 'v' was accepted in FAULT, the stop became a descent and drove again.
+bool faultBlocks() {
+  if (state::phase() != state::FAULT) return false;
+  g_refusal = "Fault active";
+  return true;
+}
+
 bool setTargetKmh(float kmh) {
+  if (kmh > 0.0f && faultBlocks()) return false;
   // New target while the relays brake in a descent: only update the target, the
   // loop releases as soon as it is reached (if it lies above the actual: at once).
   if (g_descBrake && kmh > 0.0f && kmh <= V_MAX_KMH) { g_refusal = ""; g_target = kmh; g_descDone = true; return true; }
@@ -258,200 +267,172 @@ bool setTargetKmh(float kmh) {
   return true;
 }
 
-void service() {
-  const uint32_t now = millis();
-  if (now - g_lastMs < SPEEDCTL_PERIOD_MS) return;
-  const float dt = (now - g_lastMs) / 1000.0f;
-  g_lastMs = now;
+// ---- service() and its parts (split 2026-12-06 without a change in behaviour) ----
+namespace {
 
-  if (g_learn) {
-    // Measure sign-free: which sign does the controller speed have when the
-    // human turns in the measuring direction? That is exactly directionSign().
-    const float raw = kmhFromRevPerSec(rpmSigned() / 60.0f);
-    if (fabsf(raw) >= SPEEDCTL_LEARN_MIN_KMH) {
-      const int8_t sign = (raw > 0.0f) ? 1 : -1;
-      g_learn = false;
-      g_refusal = settings::setDirectionSign(sign)
-                    ? "" : "Sign not saved";
-      return;
-    }
-    if (now - g_learnStart > SPEEDCTL_LEARN_TIMEOUT_MS) {
-      g_learn = false;
-      g_refusal = "No rotation, learning aborted";
-    }
+// Learning the sign: measure sign-free -- which sign does the controller speed have when the
+// human turns in the measuring direction? That is exactly directionSign().
+void serviceLearn(uint32_t now) {
+  const float raw = kmhFromRevPerSec(rpmSigned() / 60.0f);
+  if (fabsf(raw) >= SPEEDCTL_LEARN_MIN_KMH) {
+    const int8_t sign = (raw > 0.0f) ? 1 : -1;
+    g_learn = false;
+    g_refusal = settings::setDirectionSign(sign)
+                  ? "" : "Sign not saved";
     return;
   }
+  if (now - g_learnStart > SPEEDCTL_LEARN_TIMEOUT_MS) {
+    g_learn = false;
+    g_refusal = "No rotation, learning aborted";
+  }
+}
 
-  if (g_crawl) {
-    if (!vesc::connected()) { g_crawl = false; g_crawlWhy = "no controller data"; coast(); return; }
-    const float v = kmhSigned() * g_crawlDir;      // positive = in the wanted direction
-    if (v < -STANDSTILL_KMH) { g_crawl = false; g_crawlWhy = "drum turns the wrong way"; coast(); return; }
-    if (v > CRAWL_MAX_FACTOR * g_crawlKmh) { g_crawl = false; g_crawlWhy = "drum too fast"; coast(); return; }
-    // Feed-forward from the no-load characteristic plus a slow trim, the duty ramped towards it.
-    if (!g_crawlFrozen && v > STANDSTILL_KMH) g_crawlTrim += CRAWL_TRIM_PER_KMH_S * (g_crawlKmh - v) * dt;
-    const float want = rpmFromKmh(g_crawlKmh) / noLoadRpm() + g_crawlTrim;
-    if (!g_crawlFrozen) {
-      const float step = CRAWL_RAMP_PER_S * dt;
-      g_crawlDuty += (want > g_crawlDuty + step) ? step : (want < g_crawlDuty - step ? -step : want - g_crawlDuty);
-    }
-    if (g_crawlDuty < 0.0f) g_crawlDuty = 0.0f;
-    if (g_crawlDuty > CRAWL_DUTY_MAX) { g_crawl = false; g_crawlWhy = "duty limit reached"; coast(); return; }
-    vesc::setDuty(g_crawlDuty * settings::directionSign() * g_crawlDir);
+// N2 for the slow drives (crawl, breakaway): relays dropped by someone else -> no output into
+// shorted phases, the slow drive ends (2026-12-06).
+void endSlowDriveOnRelays() {
+  if (g_dirDet) { g_dirDet = false; g_dirRes = 0; }
+  if (g_crawl) g_crawlWhy = "relay brake active";
+  coast();
+  g_refusal = "Relay brake active";
+}
+
+void serviceCrawl(float dt) {
+  if (!vesc::connected()) { g_crawl = false; g_crawlWhy = "no controller data"; coast(); return; }
+  const float v = kmhSigned() * g_crawlDir;      // positive = in the wanted direction
+  if (v < -STANDSTILL_KMH) { g_crawl = false; g_crawlWhy = "drum turns the wrong way"; coast(); return; }
+  if (v > CRAWL_MAX_FACTOR * g_crawlKmh) { g_crawl = false; g_crawlWhy = "drum too fast"; coast(); return; }
+  // Feed-forward from the no-load characteristic plus a slow trim, the duty ramped towards it.
+  if (!g_crawlFrozen && v > STANDSTILL_KMH) g_crawlTrim += CRAWL_TRIM_PER_KMH_S * (g_crawlKmh - v) * dt;
+  const float want = rpmFromKmh(g_crawlKmh) / noLoadRpm() + g_crawlTrim;
+  if (!g_crawlFrozen) {
+    const float step = CRAWL_RAMP_PER_S * dt;
+    g_crawlDuty += (want > g_crawlDuty + step) ? step : (want < g_crawlDuty - step ? -step : want - g_crawlDuty);
+  }
+  if (g_crawlDuty < 0.0f) g_crawlDuty = 0.0f;
+  if (g_crawlDuty > CRAWL_DUTY_MAX) { g_crawl = false; g_crawlWhy = "duty limit reached"; coast(); return; }
+  vesc::setDuty(g_crawlDuty * settings::directionSign() * g_crawlDir);
+}
+
+void serviceBreakaway(float dt) {
+  if (!vesc::connected()) { g_brk = false; dropout("Abort: no controller data"); return; }
+  const float actualKmh = kmhSigned();
+  // Direction detection: the cell change against the start, judged at breakaway --
+  // or already as soon as it exceeds the threshold (the drum need not move at all).
+  if (g_dirDet) {
+    const float f = torque::newtons();
+    if (!isnan(f) && !isnan(g_dirBase)) g_dirDelta = f - g_dirBase;
+  }
+  const bool dirEnough = g_dirDet && !isnan(g_dirDelta) && fabsf(g_dirDelta) >= DIRDETECT_MIN_N;
+  if (fabsf(actualKmh) >= BREAKAWAY_DETECT_KMH || dirEnough) {
+    g_brkDuty = g_duty;
+    g_brkAmps = vesc::values().currentMotor;
+    g_brk = false;
+    coast();
+    if (g_dirDet) finishDirection();
     return;
   }
-
-  if (g_brk) {
-    if (!vesc::connected()) { g_brk = false; dropout("Abort: no controller data"); return; }
-    const float actualKmh = kmhSigned();
-    // Direction detection: the cell change against the start, judged at breakaway --
-    // or already as soon as it exceeds the threshold (the drum need not move at all).
-    if (g_dirDet) {
-      const float f = torque::newtons();
-      if (!isnan(f) && !isnan(g_dirBase)) g_dirDelta = f - g_dirBase;
-    }
-    const bool dirEnough = g_dirDet && !isnan(g_dirDelta) && fabsf(g_dirDelta) >= DIRDETECT_MIN_N;
-    if (fabsf(actualKmh) >= BREAKAWAY_DETECT_KMH || dirEnough) {
-      g_brkDuty = g_duty;
-      g_brkAmps = vesc::values().currentMotor;
-      g_brk = false;
-      coast();
-      if (g_dirDet) finishDirection();
-      return;
-    }
-    g_duty += BREAKAWAY_RATE_PER_S * dt;
-    if (g_duty > BREAKAWAY_DUTY_MAX) {
-      g_brk = false;
-      g_brkDuty = 0.0f;          // no breakaway -- no invented number
-      g_brkAmps = vesc::values().currentMotor;
-      coast();
-      g_refusal = "No breakaway up to limit";
-      if (g_dirDet) finishDirection();
-      return;
-    }
-    vesc::setDuty(g_duty * settings::directionSign());
+  g_duty += BREAKAWAY_RATE_PER_S * dt;
+  if (g_duty > BREAKAWAY_DUTY_MAX) {
+    g_brk = false;
+    g_brkDuty = 0.0f;          // no breakaway -- no invented number
+    g_brkAmps = vesc::values().currentMotor;
+    coast();
+    g_refusal = "No breakaway up to limit";
+    if (g_dirDet) finishDirection();
     return;
   }
+  vesc::setDuty(g_duty * settings::directionSign());
+}
 
-  // STOP: track the brake with speed, release at standstill.
-  if (g_stopping) {
-    const float v = fabsf(kmhSigned());
-    if (brake::active()) { vesc::release(); return; }        // relays brake down to standstill
-    if (isnan(v) || v < STANDSTILL_KMH) { g_stopping = false; vesc::release(); }
-    else                                { applyBrake(v); }
-    return;
+// STOP: track the brake with speed, release at standstill.
+void serviceStop() {
+  const float v = fabsf(kmhSigned());
+  if (brake::active()) { vesc::release(); return; }        // relays brake down to standstill
+  if (isnan(v) || v < STANDSTILL_KMH) { g_stopping = false; vesc::release(); }
+  else                                { applyBrake(v); }
+}
+
+// Controller speed corrected by the learned difference to the drum marks (config.h SPEEDCTL_MARK_*).
+void learnMarkOffset(bool afterRelay, float dt) {
+  const float vc = kmhSigned(), vm = revsrc::angleReference() ? revsrc::kmh() : NAN, d = revsrc::dvdtKmhS();
+  if (!afterRelay && !isnan(vm) && !isnan(vc) && vc > STANDSTILL_KMH && !isnan(d) && fabsf(d) < SPEEDCTL_HOLD_LEARN_DVDT) {
+    g_markOfs += (vm - vc - g_markOfs) * fminf(1.0f, dt / SPEEDCTL_MARK_TAU_S);
+    g_markOfs = fmaxf(-SPEEDCTL_MARK_OFS_MAX_KMH, fminf(SPEEDCTL_MARK_OFS_MAX_KMH, g_markOfs));
   }
+}
 
-  if (!g_run) { clearMotorOpenIfStopped(); return; }
-
-  if (g_out <= 0.0f) { g_still = calc::StillTimer(); g_stillMs = 0; }   // not driven in the last round: fresh start
-
-  // No output without data from the controller -- blindly raising the duty cycle
-  // would be exactly the fault the feed-forward is built against.
-  if (!vesc::connected()) {
-    static char why[64];
-    snprintf(why, sizeof(why), "Abort: no controller data for %g s (loop blocked?)", VESC_DATA_TIMEOUT_MS / 1000.0);
-    dropout(why);
-    return;
+// Descent: relays brake ONCE, release ONCE, coast the rest (config.h DESCENT IN THE RUN).
+// Speed here ONLY from the drum marks: the controller does not see the shorted
+// motor and reports 0 -- that was the chopping of 2026-11-25.
+void serviceDescentBrake() {
+  vesc::release(); g_out = 0.0f;
+  const float v = revsrc::angleReference() ? revsrc::kmh() : NAN;
+  const float lead = descentLeadKmh();
+  if (!brake::active() || isnan(v) || v <= g_target + lead) {
+    brake::releaseEarly();
+    g_descBrake = false;
+    Serial.printf("# Descent: released at %.1f km/h (target %.1f, lead %.1f, braked from %.1f)\n",
+                  v, g_target, lead, g_descFrom);
   }
+}
 
-  // Control on the controller speed: it arrives every 20 ms, the mark speed only once
-  // per revolution (every 1 s at 10 km/h) -- as the actual value it held back the ramp,
-  // and the run-up to 100 km/h took 100 instead of 75 s (2026-11-25). Only after a relay
-  // descent, while the controller is not yet in sync again, do the marks count.
-  const bool  afterRelay = brake::available() && brake::releasedForMs() < DESCENT_HANDOVER_MS;
-  // Controller speed corrected by the learned difference to the drum marks (config.h SPEEDCTL_MARK_*).
-  {
-    const float vc = kmhSigned(), vm = revsrc::angleReference() ? revsrc::kmh() : NAN, d = revsrc::dvdtKmhS();
-    if (!afterRelay && !isnan(vm) && !isnan(vc) && vc > STANDSTILL_KMH && !isnan(d) && fabsf(d) < SPEEDCTL_HOLD_LEARN_DVDT) {
-      g_markOfs += (vm - vc - g_markOfs) * fminf(1.0f, dt / SPEEDCTL_MARK_TAU_S);
-      g_markOfs = fmaxf(-SPEEDCTL_MARK_OFS_MAX_KMH, fminf(SPEEDCTL_MARK_OFS_MAX_KMH, g_markOfs));
-    }
-  }
-  const float actualKmh = kmhSigned() + g_markOfs;
-  const float coastKmh   = afterRelay ? drumKmh() : actualKmh;
-
-  // Descent: relays brake ONCE, release ONCE, coast the rest (config.h DESCENT IN THE RUN).
-  // Speed here ONLY from the drum marks: the controller does not see the shorted
-  // motor and reports 0 -- that was the chopping of 2026-11-25.
-  if (g_descBrake) {
-    vesc::release(); g_out = 0.0f;
-    const float v = revsrc::angleReference() ? revsrc::kmh() : NAN;
-    const float lead = descentLeadKmh();
-    if (!brake::active() || isnan(v) || v <= g_target + lead) {
-      brake::releaseEarly();
-      g_descBrake = false;
-      Serial.printf("# Descent: released at %.1f km/h (target %.1f, lead %.1f, braked from %.1f)\n",
-                    v, g_target, lead, g_descFrom);
-    }
-    return;
-  }
-  // Relays just pulled in: contacts bounce, the controller stays released for now.
-  if (brake::available() && !brake::active() && brake::releasedForMs() < RELAY_SETTLE_MS) {
-    vesc::release(); g_out = 0.0f; g_fresh = true;
-    return;
-  }
-
-  // Slowing down: coast, the controller never brakes (config.h SPEEDCTL_COAST_*).
+// Slowing down: coast, the controller never brakes (config.h SPEEDCTL_COAST_*). Decides once per
+// target whether a relay descent is worth it. True while it coasts (no output this round).
+bool serviceCoasting(float actualKmh, float coastKmh, bool afterRelay) {
   if (coastKmh > g_target + SPEEDCTL_COAST_ABOVE_KMH) g_coasting = true;
-  if (g_coasting) {
-    // Keep coasting while the target is not reached OR the controller speed does not
-    // yet match the drum -- otherwise the control picks up too low and brakes.
-    const bool synced = !afterRelay || fabsf(actualKmh - coastKmh) < DESCENT_SYNC_TOL_KMH;
-    if (coastKmh > g_target + SPEEDCTL_COAST_UNTIL_KMH || !synced) {
-      vesc::release();
-      g_out = 0.0f;
-      const float v = revsrc::kmh();
-      if (!g_descDone && brake::available() && !brake::active() && revsrc::angleReference() &&
-          v > g_target + descentLeadKmh() + SPEEDCTL_COAST_UNTIL_KMH) {
-        const float tc = coastTimeS(v, g_target + SPEEDCTL_COAST_UNTIL_KMH);
-        g_descDone = true;                 // decided is decided: never a second time
-        if (tc >= DESCENT_MIN_COAST_S) {
-          brake::engage();                 // controller is released (N2), the relays drop after RELAY_DRIVER_OFF_MS
-          g_descBrake = true; g_descFrom = v;
-          Serial.printf("# Descent: braking from %.1f km/h to %.1f (coast-down would be %.0f s)\n", v, g_target, tc);
-        } else {
-          Serial.printf("# Descent: coasting only %.1f -> %.1f km/h (%.1f s)\n", v, g_target, tc);
-        }
+  if (!g_coasting) return false;
+  // Keep coasting while the target is not reached OR the controller speed does not
+  // yet match the drum -- otherwise the control picks up too low and brakes.
+  const bool synced = !afterRelay || fabsf(actualKmh - coastKmh) < DESCENT_SYNC_TOL_KMH;
+  if (coastKmh > g_target + SPEEDCTL_COAST_UNTIL_KMH || !synced) {
+    vesc::release();
+    g_out = 0.0f;
+    const float v = revsrc::kmh();
+    if (!g_descDone && brake::available() && !brake::active() && revsrc::angleReference() &&
+        v > g_target + descentLeadKmh() + SPEEDCTL_COAST_UNTIL_KMH) {
+      const float tc = coastTimeS(v, g_target + SPEEDCTL_COAST_UNTIL_KMH);
+      g_descDone = true;                 // decided is decided: never a second time
+      if (tc >= DESCENT_MIN_COAST_S) {
+        brake::engage();                 // releases the controller (N2), the relays drop after RELAY_DRIVER_OFF_MS
+        g_descBrake = true; g_descFrom = v;
+        Serial.printf("# Descent: braking from %.1f km/h to %.1f (coast-down would be %.0f s)\n", v, g_target, tc);
+      } else {
+        Serial.printf("# Descent: coasting only %.1f -> %.1f km/h (%.1f s)\n", v, g_target, tc);
       }
-      return;
     }
-    g_coasting = false;
-    g_fresh = true;              // pick up again at the setpoint
+    return true;
   }
+  g_coasting = false;
+  g_fresh = true;              // pick up again at the setpoint
+  return false;
+}
 
-  // Picking up after the relays let go: not before the controller speed matches the drum marks.
-  // Until 2026-12-03 only the coasting branch waited; since a STOP turns into a descent on a new
-  // target, the drive can pick up right after the relays at or below the target, and on a stale
-  // controller speed (63 instead of 82 km/h, 2026-11-25) it would have regenerated.
-  if (g_fresh && afterRelay && !(fabsf(actualKmh - coastKmh) < DESCENT_SYNC_TOL_KMH)) {
-    vesc::release(); g_out = 0.0f;
-    return;
-  }
-  if (g_fresh) {
-    // Pick up where the drum is turning. See rule 1 in speedctl.h.
-    g_fresh = false;
-    // The controller speed of a released, slowly coasting drum reads about 0 (5.6 km/h by the marks,
-    // 0.1 by the controller, 2026-12-03): picked up there, the duty started at 0 and braked the drum
-    // to 1.8 km/h -- a jolt. The marks count too when they show more.
-    const float vMarks = revsrc::angleReference() ? revsrc::kmh() : NAN;
-    const float vPick  = !isnan(vMarks) && vMarks > actualKmh ? vMarks : actualKmh;
-    g_ramp  = vPick > 0.0f ? vPick : 0.0f;
-    g_plan.reset(g_ramp);
-    // Acceleration limit from the model: force target over the inertia; trimmed below (calc/accel.h).
-    const float fTgt = SPEEDCTL_ACCEL_FORCE_N * tune::v(tune::FTGT);
-    const float aModel = (fTgt - CELL_PRELOAD_N) * settings::torqueArmM() / jEffKgm2()
-                         * (settings::drumCircumferenceM() / (2.0f * PI_F)) * MS_TO_KMH;
-    g_aLim.reset(fminf(tune::v(tune::AMAX), fmaxf(0.0f, aModel)));
-    g_duty  = steadyDuty(g_ramp);
-    if (g_duty < 0.0f) g_duty = 0.0f;
-    g_brokeLoose = false;
-  }
+// Pick up where the drum is turning. See rule 1 in speedctl.h.
+void pickUp(float actualKmh) {
+  g_fresh = false;
+  // The controller speed of a released, slowly coasting drum reads about 0 (5.6 km/h by the marks,
+  // 0.1 by the controller, 2026-12-03): picked up there, the duty started at 0 and braked the drum
+  // to 1.8 km/h -- a jolt. The marks count too when they show more.
+  const float vMarks = revsrc::angleReference() ? revsrc::kmh() : NAN;
+  const float vPick  = !isnan(vMarks) && vMarks > actualKmh ? vMarks : actualKmh;
+  g_ramp  = vPick > 0.0f ? vPick : 0.0f;
+  g_plan.reset(g_ramp);
+  // Acceleration limit from the model: force target over the inertia; trimmed below (calc/accel.h).
+  const float fTgt = SPEEDCTL_ACCEL_FORCE_N * tune::v(tune::FTGT);
+  const float aModel = (fTgt - CELL_PRELOAD_N) * settings::torqueArmM() / jEffKgm2()
+                       * (settings::drumCircumferenceM() / (2.0f * PI_F)) * MS_TO_KMH;
+  g_aLim.reset(fminf(tune::v(tune::AMAX), fmaxf(0.0f, aModel)));
+  g_duty  = steadyDuty(g_ramp);
+  if (g_duty < 0.0f) g_duty = 0.0f;
+  g_brokeLoose = false;
+}
 
-  // Planned reference (calc/accel.h): jerk-limited, zero acceleration on the target, below the
-  // acceleration limit. That limit is trimmed along the headroom to the force and supply targets
-  // (2026-11-28 builder: "up to the cell's full scale"; 2026-12-03 "80-90 %"; 2026-12-04 supply voltage);
-  // the force is the larger of cell and motor current, so an arm on its stop cannot fool it.
-  const float rampBefore = g_ramp;
+// Planned reference (calc/accel.h): jerk-limited, zero acceleration on the target, below the
+// acceleration limit. That limit is trimmed along the headroom to the force and supply targets
+// (2026-11-28 builder: "up to the cell's full scale"; 2026-12-03 "80-90 %"; 2026-12-04 supply voltage);
+// the force is the larger of cell and motor current, so an arm on its stop cannot fool it.
+// Advances g_ramp; returns the planned acceleration, km/h/s (zero except while the curve rises).
+float planReference(float actualKmh, float dt) {
   if (g_ramp < g_target) {
     // Supply (builder 2026-12-04): not a fixed input current but the supply voltage, fixed limits as
     // for a 10S battery. The lab supply limits its current softly (constant current), a battery sags
@@ -480,15 +461,122 @@ void service() {
   } else {
     g_plan.a = 0.0f;
   }
-  const float aRef = g_plan.a;   // km/h/s, zero except while the planned curve rises
+  return g_plan.a;
+}
 
-  // Clamp from the no-load characteristic of the setpoint (rule 3)
+// Clamp from the no-load characteristic of the setpoint (rule 3)
+float dutyClamp(float actualKmh) {
   float clamp = rpmFromKmh(g_ramp) / noLoadRpm() * SPEEDCTL_CLAMP_FACTOR
                  + SPEEDCTL_CLAMP_OFFSET;
   // Start window: while the drum is still standing, the output may rise up to the
   // breakaway -- otherwise it waits under current until the ramp allows it (config.h).
   clamp = calc::startClamp(clamp, actualKmh, g_target, STANDSTILL_KMH, SPEEDCTL_START_DUTY);
   if (clamp > VESC_MAX_DUTY) clamp = VESC_MAX_DUTY;
+  return clamp;
+}
+
+// Hold preset: the ramp has just arrived at the target -- start the I part at the duty this
+// target needed last time (same context), if that is not a brake command (>= no-load duty of
+// the actual speed) and within the clamp. Then learn while the drum holds the target.
+// True when it preset the I part (no integration step this round).
+bool holdPreset(float err, float dvdtNow, float ffNow, float clamp, float dt) {
+  bool preset = false;
+  const bool atTarget = g_target > 0.0f && fabsf(g_ramp - g_target) < RAMP_AT_TARGET_KMH;
+  if (atTarget && !g_atTarget) {
+    const Hold* h = holdFind(g_target);
+    if (h && !isnan(h->duty) && h->duty >= ffNow && h->duty <= clamp) {
+      Serial.printf("# Hold preset %.1f km/h: duty %.4f -> %.4f\n", g_target, g_duty, h->duty);
+      g_duty = h->duty;
+      preset = true;
+    }
+  }
+  g_atTarget = atTarget;
+  if (atTarget && fabsf(err) < SPEEDCTL_HOLD_LEARN_KMH && !isnan(dvdtNow) && fabsf(dvdtNow) < SPEEDCTL_HOLD_LEARN_DVDT) {
+    Hold& h = holdSlot(g_target);
+    h.duty = isnan(h.duty) ? g_duty : h.duty + (g_duty - h.duty) * fminf(1.0f, dt / SPEEDCTL_HOLD_TAU_S);
+  }
+  return preset;
+}
+
+// Detect the emergency stop (speedctl.h, config.h ESTOP_*): output present, no current,
+// AND the speed is far below the no-load speed for this output.
+// Current only: false alarm at no load (0.2 A at 28 km/h). Standstill only: the
+// Hall sensors still report the coasting drum for 25 s (both 2026-11-23).
+// True when it dropped the drive.
+bool detectEstop(float out) {
+  const float imot = fabsf(vesc::values().currentMotor);
+  const float rpmNoLoad = g_duty * noLoadRpm();
+  const bool  lagging = rpmNoLoad > 0.0f &&
+                        fabsf(rpmSigned()) < ESTOP_SPEED_RATIO * rpmNoLoad;
+  const float dvdt = revsrc::dvdtKmhS();
+  const bool  rampingDown = g_ramp > g_target + ESTOP_RAMPDOWN_HYST_KMH;
+  const bool  decel = !isnan(dvdt) && dvdt < -ESTOP_DECEL_KMH_S && !rampingDown;
+  // While the firmware itself has let the relays drop, "no motor on the controller"
+  // is the intended state, not an emergency stop (docs/04-hardware.md §9.4).
+  if (brake::active()) {
+    g_openSince = 0;
+  } else if (out > ESTOP_DUTY_MIN && imot < ESTOP_IMOT_MAX_A && (lagging || decel)) {
+    const uint32_t now = millis();
+    if (g_openSince == 0) {
+      g_openSince = now;
+    } else if (now - g_openSince >= ESTOP_DETECT_MS) {
+      g_motorOpen = true;
+      dropout("Abort: no motor current (E-stop or motor disconnected)");
+      return true;
+    }
+  } else {
+    g_openSince = 0;
+  }
+  return false;
+}
+
+// The speed control proper: descent, coasting, pick-up, planned reference, PI-D with
+// feed-forward, hold preset, anti-windup, emergency-stop and stall detection.
+void serviceDrive(uint32_t now, float dt) {
+  if (g_out <= 0.0f) { g_still = calc::StillTimer(); g_stillMs = 0; }   // not driven in the last round: fresh start
+
+  // No output without data from the controller -- blindly raising the duty cycle
+  // would be exactly the fault the feed-forward is built against.
+  if (!vesc::connected()) {
+    static char why[64];
+    snprintf(why, sizeof(why), "Abort: no controller data for %g s (loop blocked?)", VESC_DATA_TIMEOUT_MS / 1000.0);
+    dropout(why);
+    return;
+  }
+
+  // Control on the controller speed: it arrives every 20 ms, the mark speed only once
+  // per revolution (every 1 s at 10 km/h) -- as the actual value it held back the ramp,
+  // and the run-up to 100 km/h took 100 instead of 75 s (2026-11-25). Only after a relay
+  // descent, while the controller is not yet in sync again, do the marks count.
+  const bool  afterRelay = brake::available() && brake::releasedForMs() < DESCENT_HANDOVER_MS;
+  learnMarkOffset(afterRelay, dt);
+  const float actualKmh = kmhSigned() + g_markOfs;
+  const float coastKmh   = afterRelay ? drumKmh() : actualKmh;
+
+  if (g_descBrake) { serviceDescentBrake(); return; }
+  // Relays dropped or just pulled in: never drive into shorted phases (N2), and freshly closed
+  // contacts bounce -- the controller stays released for now. releasedForMs() is 0 while they
+  // are dropped, so this covers both (until 2026-12-06 only the second).
+  if (brake::available() && brake::releasedForMs() < RELAY_SETTLE_MS) {
+    vesc::release(); g_out = 0.0f; g_fresh = true;
+    return;
+  }
+
+  if (serviceCoasting(actualKmh, coastKmh, afterRelay)) return;
+
+  // Picking up after the relays let go: not before the controller speed matches the drum marks.
+  // Until 2026-12-03 only the coasting branch waited; since a STOP turns into a descent on a new
+  // target, the drive can pick up right after the relays at or below the target, and on a stale
+  // controller speed (63 instead of 82 km/h, 2026-11-25) it would have regenerated.
+  if (g_fresh && afterRelay && !(fabsf(actualKmh - coastKmh) < DESCENT_SYNC_TOL_KMH)) {
+    vesc::release(); g_out = 0.0f;
+    return;
+  }
+  if (g_fresh) pickUp(actualKmh);
+
+  const float rampBefore = g_ramp;
+  const float aRef  = planReference(actualKmh, dt);   // km/h/s
+  const float clamp = dutyClamp(actualKmh);
 
   // Model (2026-12-03): the no-load duty follows the reference directly into the I part, so the
   // trim integrates only the load; the accelerating duty R·J·α/(kt·Vin) is added on top and not
@@ -530,23 +618,7 @@ void service() {
   if (step >  up)   step =  up;
   if (step < -down) step = -down;
 
-  // Hold preset: the ramp has just arrived at the target -- start the I part at the duty this
-  // target needed last time (same context), if that is not a brake command (>= no-load duty of
-  // the actual speed) and within the clamp. Then learn while the drum holds the target.
-  const bool atTarget = g_target > 0.0f && fabsf(g_ramp - g_target) < RAMP_AT_TARGET_KMH;
-  if (atTarget && !g_atTarget) {
-    const Hold* h = holdFind(g_target);
-    if (h && !isnan(h->duty) && h->duty >= ffNow && h->duty <= clamp) {
-      Serial.printf("# Hold preset %.1f km/h: duty %.4f -> %.4f\n", g_target, g_duty, h->duty);
-      g_duty = h->duty;
-      step = 0.0f;
-    }
-  }
-  g_atTarget = atTarget;
-  if (atTarget && fabsf(err) < SPEEDCTL_HOLD_LEARN_KMH && !isnan(dvdtNow) && fabsf(dvdtNow) < SPEEDCTL_HOLD_LEARN_DVDT) {
-    Hold& h = holdSlot(g_target);
-    h.duty = isnan(h.duty) ? g_duty : h.duty + (g_duty - h.duty) * fminf(1.0f, dt / SPEEDCTL_HOLD_TAU_S);
-  }
+  if (holdPreset(err, dvdtNow, ffNow, clamp, dt)) step = 0.0f;
 
   // Anti-windup: if the output sits at the clamp and the error keeps pushing
   // upwards, the I part does not integrate -- otherwise there is a surplus on
@@ -575,41 +647,32 @@ void service() {
   if (out > clamp) out = clamp;
   if (out < 0.0f)   out = 0.0f;
 
-  // Detect the emergency stop (speedctl.h, config.h ESTOP_*): output present, no current,
-  // AND the speed is far below the no-load speed for this output.
-  // Current only: false alarm at no load (0.2 A at 28 km/h). Standstill only: the
-  // Hall sensors still report the coasting drum for 25 s (both 2026-11-23).
-  const float imot = fabsf(vesc::values().currentMotor);
-  const float rpmNoLoad = g_duty * noLoadRpm();
-  const bool  lagging = rpmNoLoad > 0.0f &&
-                        fabsf(rpmSigned()) < ESTOP_SPEED_RATIO * rpmNoLoad;
-  const float dvdt = revsrc::dvdtKmhS();
-  const bool  rampingDown = g_ramp > g_target + ESTOP_RAMPDOWN_HYST_KMH;
-  const bool  decel = !isnan(dvdt) && dvdt < -ESTOP_DECEL_KMH_S && !rampingDown;
-  // While the firmware itself has let the relays drop, "no motor on the controller"
-  // is the intended state, not an emergency stop (docs/04-hardware.md §9.4).
-  if (brake::active()) {
-    g_openSince = 0;
-  } else if (out > ESTOP_DUTY_MIN && imot < ESTOP_IMOT_MAX_A && (lagging || decel)) {
-    const uint32_t now = millis();
-    if (g_openSince == 0) {
-      g_openSince = now;
-    } else if (now - g_openSince >= ESTOP_DETECT_MS) {
-      g_motorOpen = true;
-      dropout("Abort: no motor current (E-stop or motor disconnected)");
-      return;
-    }
-  } else {
-    g_openSince = 0;
-  }
+  if (detectEstop(out)) return;
 
-  // Standing although driven: state.cpp makes a FAULT of it (stalledUnderDuty); without a
-  // sequence running nobody does, so the drive lets go by itself a little later.
+  // Standing although driven: state.cpp makes a FAULT of it (stalledUnderDuty) -- since 2026-12-06
+  // in manual driving too (driving()). This is the backstop should that not happen.
   g_stillMs = g_still.step(now, out > 0.0f && g_target > STANDSTILL_KMH, revsrc::kmh(), STANDSTILL_KMH);
-  if (g_stillMs > START_TIMEOUT_MS + 2 * FAULT_SETTLE_MS) { dropout("Abort: drum not turning"); return; }
+  if (g_stillMs > STALL_DROPOUT_MS) { dropout("Abort: drum not turning"); return; }
 
   g_out = out;
   vesc::setDuty(out * settings::directionSign());
+}
+
+}  // namespace
+
+void service() {
+  const uint32_t now = millis();
+  if (now - g_lastMs < SPEEDCTL_PERIOD_MS) return;
+  const float dt = (now - g_lastMs) / 1000.0f;
+  g_lastMs = now;
+
+  if (g_learn)                               { serviceLearn(now); return; }
+  if ((g_crawl || g_brk) && brake::active()) { endSlowDriveOnRelays(); return; }
+  if (g_crawl)                               { serviceCrawl(dt); return; }
+  if (g_brk)                                 { serviceBreakaway(dt); return; }
+  if (g_stopping)                            { serviceStop(); return; }
+  if (!g_run)                                { clearMotorOpenIfStopped(); return; }
+  serviceDrive(now, dt);
 }
 
 bool motorOpen()  { return g_motorOpen; }
@@ -618,11 +681,12 @@ bool estopInput() { return ESTOP_FB_WIRED && digitalRead(PIN_ESTOP_FB) == LOW; }
 float targetKmh() { return g_target; }
 float rampKmh()   { return g_run ? g_ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }
+void setHoldContext(uint8_t ctx) { g_holdCtx = ctx < SPEEDCTL_HOLD_CTX_N ? ctx : 0; g_atTarget = false; }
 // An output is also applied during the breakaway measurement -- without g_brk here
 // the display showed 0 throughout, and that very number is the measurement result.
-void setHoldContext(uint8_t ctx) { g_holdCtx = ctx < SPEEDCTL_HOLD_CTX_N ? ctx : 0; g_atTarget = false; }
 float duty()      { return g_run ? g_out : (g_brk ? g_duty : (g_crawl ? g_crawlDuty * g_crawlDir : 0.0f)); }
 bool  running()   { return g_run; }
+bool  driving()   { return g_run || g_brk || g_crawl; }
 bool  slowingDown() { return (g_run && g_coasting) || g_stopping; }
 
 void stop() {
@@ -683,7 +747,7 @@ bool detectDirection(const char** why) {
   if (!settings::calibrated()) { *why = "Calibrate first"; return false; }
   const float f = torque::newtons();
   if (isnan(f)) { *why = "No load cell"; return false; }
-  breakaway();
+  if (!breakaway()) { *why = lastRefusal(); return false; }
   g_dirDet = true; g_dirBase = f; g_dirDelta = NAN; g_dirRes = -2;
   return true;
 }
@@ -691,18 +755,22 @@ bool  detectingDirection() { return g_dirDet; }
 int   directionResult()    { return g_dirRes; }
 float directionDeltaN()    { return g_dirDelta; }
 
-void breakaway() {
+bool breakaway() {
+  if (faultBlocks()) return false;
   coast();
   g_duty = 0.0f;
   g_brkDuty = g_brkAmps = 0.0f;
   g_brk = true;
   g_refusal = "";
+  return true;
 }
 
-// Crawl: from standstill only, drive released, no relay brake (change of direction only after
-// standstill, docs/07-safety.md §3).
+// Crawl: from standstill only, drive released, no relay brake, no FAULT (change of direction
+// only after standstill, docs/07-safety.md §3). While it drives, driving() is true: shutdown
+// criteria and dead-man check apply as to every drive (since 2026-12-06).
 bool crawl(int8_t dir, float kmh) {
   g_crawlWhy = "";
+  if (faultBlocks())                           { g_crawlWhy = "fault active"; return false; }
   if (g_run || g_brk || g_learn)               { g_crawlWhy = "drive busy"; return false; }
   if (fabsf(kmhSigned()) >= STANDSTILL_KMH)    { g_crawlWhy = "drum not standing"; return false; }
   if (brake::active())                         { g_crawlWhy = "relay brake active"; return false; }

@@ -53,12 +53,12 @@ joystick breakouts: they output a voltage, not five contacts.
 | | P | Requirement |
 |---|---|---|
 | N1 | M | Can be triggered at any time and from any operating mode. |
-| N2 | M | **Sequence: first disable the driver, then drop the relays.** The phases must not be shorted while the motor controller is still driving. |
+| N2 | M | **Sequence: first disable the driver, then drop the relays.** The phases must not be shorted while the motor controller is still driving. Since 2026-12-06 `brake::engage()` releases the controller itself, the drive control keeps it released while the relays are dropped (slow drives end), and the relay pulse test is refused or aborted while any drive mode is active. |
 | N3 | M | Relays dropped = phases shorted = braked. Measured 2026-11-01: about **25 s** from over 400 rpm. |
 | N4 | M | The state holds until the drum stands still and then clears itself (since 2026-11-23; previously latching with acknowledgement). |
 | N5 | M | The same state is reached by the shutdown criteria in [07-safety](07-safety.md) §4. |
 | N6 | M | On reset the relays are dropped, so the stand is braked (R2 at the gate, hardware). Since 2026-11-25 the firmware energizes them in `setup()` and keeps them energized; it drops them only for a stop, at any speed since the evening of 2026-11-25 ([04-hardware](04-hardware.md) §9.4). |
-| N7 | M | **Since 2026-11-25 (`brake.cpp`):** the firmware drops the relays itself for every stop (until the evening of 2026-11-25 only above 40 km/h) (large descents within a run: one relay pulse each, released again before standstill by `releaseEarly`; the first attempt with a full stop made the weighing arm rattle), in the order of N2 (`RELAY_DRIVER_OFF_MS` after releasing the controller), and pulls them in again after `RELAY_RELEASE_STILL_MS` of standstill. While it has dropped them, the criterion "no motor on the controller" is muted and drive commands are refused; the hand emergency stop stays detected. Only with `RELAY_BRAKE_WIRED`. Circuit [04-hardware](04-hardware.md) §9.1, behaviour §9.4. |
+| N7 | M | **Since 2026-11-25 (`brake.cpp`):** the firmware drops the relays itself for every stop (until the evening of 2026-11-25 only above 40 km/h) (large descents within a run: one relay pulse each, released again before standstill by `releaseEarly`; the first attempt with a full stop made the weighing arm rattle), in the order of N2 (`RELAY_DRIVER_OFF_MS` after releasing the controller), and pulls them in again after `RELAY_RELEASE_STILL_MS` of standstill. While it has dropped them, the criterion "no motor on the controller" is muted and nothing is driven: a new target during a STOP becomes a descent (since 2026-12-03 -- the relays let go at the target, then the drive picks up once the controller speed matches the drum marks), the slow drives (breakaway, crawl) end; in FAULT a target is refused. The hand emergency stop stays detected. Only with `RELAY_BRAKE_WIRED`. Circuit [04-hardware](04-hardware.md) §9.1, behaviour §9.4. |
 
 ## 3.1 Web UI over Wi-Fi
 
@@ -66,7 +66,7 @@ joystick breakouts: they output a voltage, not five contacts.
 |---|---|---|
 | W1 | M | The stand serves the web UI **itself**, via its own access point. No internet, no router, no app ([04-hardware](04-hardware.md) §13). |
 | W2 | M | **The same command vocabulary as the serial console.** `/api/cmd?c=…` passes the string on to the same parser; there is only one list of commands (G5). |
-| W3 | M | **Dead-man switch**: without a heartbeat from the operator's computer, the drum coasts and the guided run stops the current step ([07-safety](07-safety.md) §4, §4.y). |
+| W3 | M | **Dead-man switch**: without a heartbeat from the operator's computer, the drum coasts and the guided run stops the current step ([07-safety](07-safety.md) §4, §4.y). Every drive mode (`speedctl::driving()`: speed control, breakaway, direction detection, crawl; since 2026-12-06), and the shutdown criteria run whenever it is true. |
 | W7 | M | **One operator, any number of viewers** (builder, 2026-12-02): a new client sees a status page only (speed, pressure, run step, progress, time left, sync). *Take control here* at the bottom takes the control lease while it is free and opens the full UI; a taken lease stays taken. Below. |
 | W4 | S | The same file runs as a draft in the browser (simulated) and on the device (live). If `/api/state` answers, the test stand leads; otherwise the page simulates itself. |
 | W5 | S | Refresh display values at most **5 times per second**. The HX711 delivers 80 SPS; the display shows the moving average over 40 values. A number jittering at 80 Hz is neither readable nor meaningful. |
@@ -482,8 +482,10 @@ carried over to another combination.
   temperature and the span the settle test sees.
 - **Automatic zero by the drum motor (2026-11-27 to 2026-11-28):** dropped before it ran on
   the stand (builder 2026-11-28). Zeroing in the run is by hand again (nudge, tare), the post-run
-  zero a single reading at rest. 2026-11-28 the spin zero came back as a TEST build only
-  (console `Z`, never sets the tare) for a comparison; it was judged bad (logbook). The
+  zero a single reading at rest. 2026-11-28 the spin zero came back as console `Z` only
+  (never sets the tare, not used by calibration or run) for a comparison; it was judged bad
+  (logbook). It stays (review 2026-12-06); its crawl drive is a drive like any other: shutdown
+  criteria and dead-man check apply ([07-safety](07-safety.md), crawl section). The
   quarter-turn cross-reading after the tare (W13) and the end-stop step were dropped the same
   day; the end stop is checked on the live graph of the Manual page.
 - **Relay pulse test (since 2026-11-26):** console `X<n>` lets the brake relays drop and pull

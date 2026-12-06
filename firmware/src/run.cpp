@@ -1538,7 +1538,7 @@ void onAlt() {
 // Back: one preparation step back, as long as nothing is driving. In the measurement
 // drive there is no Back, only Abort.
 bool canBack() {
-  if (speedctl::running()) return false;
+  if (speedctl::driving()) return false;
   // Stopped: Back only while nothing measured would be thrown away (not from the reference
   // after, the stop or the post-run: Repeat or Cancel there, review 2026-11-29).
   if (g_r.stopped) return state::phase() == state::IDLE && g_step >= S_CHECKS && g_step <= S_PLATEAUS;
@@ -1571,7 +1571,7 @@ void onBack() {
 // Repeat after STOP or FAULT: the whole step from its start (builder 2026-11-29; in the
 // measurement drive all plateaus again), only with the drum still and the fault cleared.
 void repeatStep() {
-  if (state::phase() != state::IDLE || speedctl::running() || revsrc::revPerSec() > STANDSTILL_RPS) {
+  if (state::phase() != state::IDLE || speedctl::driving() || !revsrc::standing()) {
     logger::fail(state::phase() == state::FAULT ? "Fault still active: wait until the drum stands" : "Drum still turning: wait until it stands");
     return;
   }
@@ -1670,7 +1670,7 @@ void service() {
         if (vesc::connected()) {
           const int32_t d = vesc::values().tacho - g_r.turnTacho0;
           g_r.turnDeg = fabsf(static_cast<float>(d)) * 360.0f / VESC_TACHO_PER_REV;
-          const bool still = revsrc::revPerSec() < STANDSTILL_RPS && fabsf(static_cast<float>(vesc::values().erpm)) < STANDSTILL_RPM * MOTOR_POLE_PAIRS;
+          const bool still = revsrc::standing() && fabsf(static_cast<float>(vesc::values().erpm)) < STANDSTILL_RPM * MOTOR_POLE_PAIRS;
           if (g_r.turnDeg >= RUN_TURN_DEG - RUN_TURN_TOL_DEG && still) {
             if (g_r.turnStandstillMs == 0) g_r.turnStandstillMs = millis();
             else if (millis() - g_r.turnStandstillMs >= RUN_TURN_STANDSTILL_MS) g_r.turnReady = true;

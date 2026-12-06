@@ -124,7 +124,7 @@ void onValues(const uint8_t* d, size_t len) {
 
   // Hold on to the fault code while it is new (see vesc.h).
   if (g_val.fault != 0 && (!g_faultSeen || g_val.fault != g_lastFault
-                           || millis() - g_lastFaultMs > 2000)) {
+                           || millis() - g_lastFaultMs > VESC_FAULT_NEW_AFTER_MS)) {
     g_lastFault = g_val.fault;
     g_lastFaultMs = millis();
     g_faultSeen = true;
@@ -267,8 +267,8 @@ bool braking() { return g_mode == MODE_BRAKE; }
 bool driving() { return g_mode == MODE_RPM || g_mode == MODE_DUTY; }
 
 void setDuty(float duty) {
-  if (duty >  0.95f) duty =  0.95f;
-  if (duty < -0.95f) duty = -0.95f;
+  if (duty >  VESC_MAX_DUTY) duty =  VESC_MAX_DUTY;
+  if (duty < -VESC_MAX_DUTY) duty = -VESC_MAX_DUTY;
   g_duty = duty;
   if (duty == 0.0f) { release(); return; }
   g_mode = MODE_DUTY;

@@ -147,18 +147,18 @@ void deliverPending() {
   if (fn) fn(g_pendingCompleted);
 }
 
-// coast: only release the drive instead of braking. This applies to "operator gone"
-// (docs/07-safety.md §4, docs/10-firmware.md W3: the run aborts, the drum coasts
-// down) -- until 2026-11-25 this case braked with 20 A and also reported
-// "control loop switched off", because loop() had already released.
 // Tire watch (calc/tirewatch.h): armed by the guided run while the wheel rests on the drum.
 bool            g_tireOn = false;
 calc::TireWatch g_tire;
 
+// coast: only release the drive instead of braking. This applies to "operator gone"
+// (docs/07-safety.md §4, docs/10-firmware.md W3: the run aborts, the drum coasts
+// down) -- until 2026-11-25 this case braked with 20 A and also reported
+// "control loop switched off", because loop() had already released.
 void enterFault(const char* reason, bool coast = false) {
   g_tireOn = false;
-  // An idle-loss run with at least three points is a result even when aborted.
-  if (g_run == RUN_BASELINE && g_fit.n >= 3) storeBaselineFit("abort");
+  // An idle-loss run with enough points for the fit is a result even when aborted.
+  if (g_run == RUN_BASELINE && g_fit.n >= calc::LINFIT_SOLVE_MIN_N) storeBaselineFit("abort");
   g_faultReason = reason;
   g_phase = FAULT;
   g_run = RUN_NONE; speedctl::setHoldContext(0);
@@ -199,7 +199,7 @@ void checkFaults() {
   else if (!torque::isResponding()) reason = "FAULT: HX711 not responding";
   else if (isCalibrated() && fabsf(torque::newtons() + CELL_PRELOAD_N) > MAX_FORCE_N)   // absolute cell load (2026-11-28)
                                     reason = "FAULT: force limit";
-  else if (revsrc::revPerSec() * 60.0f > MAX_DRUM_RPM)
+  else if (fabsf(revsrc::revPerSec()) * 60.0f > MAX_DRUM_RPM)   // either direction (2026-12-06)
                                     reason = "FAULT: speed limit";
   // Operator gone FIRST: loop() has then already released the drive, and the
   // dropout criterion below would otherwise name the wrong cause.
@@ -263,6 +263,14 @@ void beginFirstPoint(bool steady) {
   g_pointMs = now;
   event("point_begin seq=%u k=%u v=%.2f", static_cast<unsigned>(g_plateau), static_cast<unsigned>(g_k), revsrc::kmh());
 }
+// Into POINT: accumulator and revolution statistics afresh, then the first point begins.
+void enterPoint(bool steady) {
+  torque::resetAccumulator();
+  g_rs.reset();
+  g_revs = 0;
+  g_phase = POINT;
+  beginFirstPoint(steady);
+}
 
 // Standard runs (m0/m1): all plateaus from the settings, one point per plateau,
 // then coast down.
@@ -273,8 +281,6 @@ void startRun(RunMode mode) {
   startSequence(mode, kmh, n, 1, true, nullptr, nullptr);
 }
 
-// Effective moment of inertia at the drum shaft: drum, and in the measurement run
-// the resting wheel, converted with the square of the radius ratio.
 // Settle and point limits of the current run (config.h SETTLE_DVDT_KMH_S, POINT_DVDT_*, BASELINE_DVDT_REL).
 const calc::SettleCfg& settleCfg() { return g_run == RUN_BASELINE ? SETTLE_CFG_BASE : SETTLE_CFG; }
 bool pointOk(float dvdtNet) {
@@ -282,6 +288,8 @@ bool pointOk(float dvdtNet) {
   return !isnan(dvdtNet) && fabsf(dvdtNet) < lim;
 }
 
+// Effective moment of inertia at the drum shaft: drum, and in the measurement run
+// the resting wheel, converted with the square of the radius ratio.
 float effectiveInertia() {
   float j = CELL_INERTIA_KGM2;   // as the cell sees it (config.h), not the calculated drum J
   if (g_run == RUN_MEASURE) {
@@ -293,9 +301,6 @@ float effectiveInertia() {
   }
   return j;
 }
-
-const calc::SettleCfg& settleCfg();
-bool pointOk(float dvdtNet);
 
 void finishPoint() {
   const float v = revsrc::kmh();
@@ -403,7 +408,13 @@ void service() {
   const bool indexSeen = revsrc::consumeIndexFlag();
   deliverPending();   // sequence end from the last pass
 
-  if (g_phase != IDLE && g_phase != FAULT && g_phase != TARE) checkFaults();   // also WIZ_*
+  // Shutdown criteria in every driving phase (also WIZ_*) AND whenever the motor is driven, in any
+  // phase: manual 'v', breakaway, direction detection and crawl run in IDLE (until 2026-12-06 they
+  // were not covered). Not checked: the pending debounce is dropped, no stale start.
+  if (g_phase != FAULT) {
+    if ((g_phase != IDLE && g_phase != TARE) || speedctl::driving()) checkFaults();
+    else g_faultSinceMs = 0;
+  }
   // Every drive, the manual one (IDLE) too; already debounced by its blocks (2026-12-03).
   if (g_phase != FAULT && live::armOnStop()) {
     static char why[80];
@@ -419,7 +430,7 @@ void service() {
       // Holds until the drum stands still; then back to IDLE by itself. A latching
       // fault that someone must acknowledge was only a nuisance at the stand (2026-11-23).
       // While the drum is still turning, it stays and remains visible.
-      if (revsrc::revPerSec() < STANDSTILL_RPS) {
+      if (revsrc::standing()) {
         if (g_faultStandstillMs == 0) g_faultStandstillMs = millis();
         else if (millis() - g_faultStandstillMs >= FAULT_CLEAR_STILL_MS) {
           g_faultReason = "";
@@ -448,11 +459,7 @@ void service() {
         // The drum does not follow the ramp (target out of reach): measure anyway, the
         // points are judged by net dv/dt (calc/settle.h).
         logger::note("Settling: target not reached, point judged by dv/dt");
-        torque::resetAccumulator();
-        g_rs.reset();
-        g_revs = 0;
-        g_phase = POINT;
-        beginFirstPoint(false);
+        enterPoint(false);
       }
       break;
 
@@ -467,11 +474,7 @@ void service() {
                                                  speedctl::rampKmh(), speedctl::targetKmh());
       if (o == calc::SETTLE_POINT || o == calc::SETTLE_POINT_UNSTEADY) {
         if (o == calc::SETTLE_POINT_UNSTEADY) logger::note("Settling: target not reached, point judged by dv/dt");
-        torque::resetAccumulator();
-        g_rs.reset();
-        g_revs = 0;
-        g_phase = POINT;
-        beginFirstPoint(o == calc::SETTLE_POINT);
+        enterPoint(o == calc::SETTLE_POINT);
       } else if (o == calc::SETTLE_RESPIN) {
         g_phase = SPINUP;   // drifted off the ramp again
       }
@@ -487,7 +490,7 @@ void service() {
       }
       // A point that never ends (2026-11-30: no revolutions counted, the run hung): stop with
       // the reason instead of waiting for ever. Expected time from the plateau speed.
-      const float vMs = g_seq[g_plateau] / 3.6f;
+      const float vMs = g_seq[g_plateau] * KMH_TO_MS;
       const float expS = vMs > 0.0f ? AVG_REVS_PER_POINT * settings::drumCircumferenceM() / vMs : 0.0f;
       if (expS > 0.0f && millis() - g_pointMs > static_cast<uint32_t>(expS * POINT_TIMEOUT_FACTOR * 1000.0f) + POINT_TIMEOUT_MARGIN_MS) {
         static char why[80];
@@ -504,7 +507,7 @@ void service() {
       break;   // driving, shutdown criteria run above
 
     case COAST:
-      if (revsrc::revPerSec() < STANDSTILL_RPS) {
+      if (revsrc::standing()) {
         logger::note("Drum still");
         g_phase = IDLE;
       }
@@ -656,8 +659,6 @@ void tireWatch(bool on) {
 }
 void tireWatchNewRun() { g_tireNewRun = true; }
 
-void endHold() { if (g_phase == HOLD) g_phase = IDLE; }
-
 void startWizard(PointFn onPoint, SeqDoneFn onDone, const float* kmh, uint8_t n) {
   g_wizOnPoint = onPoint; g_wizOnDone = onDone;
   g_wizKmhN = 0;
@@ -692,7 +693,7 @@ void startMeasure()  { startRun(RUN_MEASURE); }
 
 void startTare() {
   if (g_phase != IDLE) { logger::fail("Tare only at standstill"); return; }
-  if (revsrc::revPerSec() > STANDSTILL_RPS) { logger::fail("Tare only at standstill"); return; }
+  if (!revsrc::standing()) { logger::fail("Tare only at standstill"); return; }   // NAN: nobody measured it
   torque::tareBegin();
   g_phase = TARE;
 }
@@ -719,7 +720,7 @@ void coastRun() {
 
 void clearFault() {
   if (g_phase != FAULT) return;
-  if (revsrc::revPerSec() > STANDSTILL_RPS) {
+  if (!revsrc::standing()) {   // NAN: a standstill nobody measured is not declared (docs/07-safety.md §4)
     logger::fail("Acknowledge only at standstill");
     return;
   }

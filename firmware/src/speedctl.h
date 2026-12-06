@@ -34,8 +34,8 @@ void service();
 // (drum coasts). Limited to V_MAX_KMH -- the UI shows steps above it as
 // locked, see docs/07-safety.md §5.
 //
-// Returns false if the request was refused: above V_MAX_KMH, or the drum is
-// still noticeably turning in the opposite direction (then wait for standstill first).
+// Returns false if the request was refused: above V_MAX_KMH, a FAULT stands (kmh > 0), or
+// the drum is still noticeably turning in the opposite direction (then wait for standstill first).
 bool setTargetKmh(float kmh);
 // Context of the hold preset (config.h SPEEDCTL_HOLD_*): 0 manual, 1 baseline (wheel lifted),
 // 2 measurement run. Set by state.cpp when a run starts or ends.
@@ -45,14 +45,20 @@ float targetKmh();     // what is requested
 float rampKmh();       // what the controller is aiming at right now, ramped
 float kmh();           // actual value, from the controller speed
 float duty();          // output being sent
-bool  running();
+bool  running();       // the speed control holds a target (manual 'v', run, HOLD, wizard)
+// THE question "is the motor driven by the firmware": speed control, breakaway / direction
+// detection or crawl. Shutdown criteria (state.cpp checkFaults, docs/07-safety.md §4) and the
+// dead-man check (main.cpp) apply whenever it is true, in any phase. Since 2026-12-06; until
+// then manual driving in IDLE ran without them.
+bool  driving();
 bool  slowingDown();   // descent coasting, or a STOP is braking
 
 // Fastest possible stop: via the relay brake (brake.h), at any speed
 // (decision 2026-11-25 after the braking comparison, config.h RELAY BRAKE). Only without
-// RELAY_BRAKE_WIRED does the controller brake with VESC_BRAKE_CURRENT_STOP below
-// BRAKE_MAX_KMH; at high speed it regenerates, the power supply trips and the drum
-// coasts -- the fault case is at the same time the fallback (docs/07-safety.md §3.2c).
+// RELAY_BRAKE_WIRED does the controller brake, with VESC_BRAKE_CURRENT_STOP and only below
+// BRAKE_MAX_KMH; above it, and for BRAKE_FAULT_HOLD_MS after a controller fault, it only
+// releases and the drum coasts -- braking from high speed regenerated and tripped the power
+// supply (docs/07-safety.md §3.2c, §3.2d).
 void stop();
 // Output applied, ramp running, drum standing (config.h STANDSTILL_KMH).
 bool stalledUnderDuty();
@@ -96,16 +102,17 @@ bool learning();
 // Breakaway measurement: raise the duty cycle slowly until the drum moves,
 // then release at once. Yields the number missing in docs/03-parameters.md --
 // and answers whether the clamp needs any reserve at start-up at all.
-void breakaway();
+// False (reason in lastRefusal()) while a FAULT stands.
+bool breakaway();
 bool breakingAway();
 
 // CRAWL (2026-11-27): turn the drum at a moderate constant speed in either direction
 // (dir -1 = against the measuring direction) for zero and load readings with the cogging
-// ripple and the bearing friction averaged out (autozero.h). From standstill only. The duty
+// ripple and the bearing friction averaged out (autozero.h; used only by console Z). From standstill only. The duty
 // ramps at CRAWL_RAMP_PER_S towards feed-forward plus a slow trim; crawlFreeze(true) holds
 // it constant while reading. Ends by itself with crawlWhy() set on: wrong direction, faster
-// than CRAWL_MAX_FACTOR x target, duty above CRAWL_DUTY_MAX, controller lost. coast() and
-// stop() end it (stop() with the relay brake).
+// than CRAWL_MAX_FACTOR x target, duty above CRAWL_DUTY_MAX, controller lost, relays dropped.
+// coast() and stop() end it (stop() with the relay brake). Refused in FAULT; counts as driving().
 bool  crawl(int8_t dir, float kmh);
 void  crawlFreeze(bool frozen);
 // End the crawl by braking with the controller (VESC_BRAKE_CURRENT_STOP; the crawl is far

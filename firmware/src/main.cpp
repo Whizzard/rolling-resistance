@@ -7,14 +7,13 @@
 // whatever never drove the motor is gone.
 // Reasoning: docs/04-hardware.md §14.
 //
-// SPEED comes from the controller speed, not from the drum marks: the
-// Hall sensors on the drum are not wired yet. With the number of pole pairs measured
-// on 2026-11-17, ERPM / 15 is the drum speed, and that is a calculation, not an
-// estimate.
+// SPEED comes from the drum marks (eight Hall marks on the drum, wired since 2026-11-25)
+// as soon as they count, otherwise from the controller speed: with the number of pole
+// pairs measured on 2026-11-17, ERPM / 15 is the drum speed (revsrc.h arbitrates).
 //
 // THREE DEAD-MAN SWITCHES, independent of each other:
 //   1. Here: if the operator computer stays away longer than LINK_TIMEOUT_MS, the
-//      drive is released (drum coasts).
+//      drive is released (drum coasts) -- every drive mode, speedctl::driving().
 //   2. In the controller: if no setpoint arrives for longer than timeout_msec, it shuts
 //      off by itself. Also works when THIS firmware hangs.
 //   3. In hardware: the short-circuit relays on the emergency stop. The only one that
@@ -151,7 +150,7 @@ void loop() {
   bleeder::service();
   relaytest::service();
   calib::service();
-  autozero::service();   // TEST ONLY 2026-11-28 (console Z)
+  autozero::service();   // console Z only (autozero.h)
   TIMED("state", state::service());
   TIMED("run", run::service());
   TIMED("ota", ota::service());
@@ -159,10 +158,11 @@ void loop() {
   TIMED("telemetry", console::telemetry());
 #undef TIMED
 
-  // Dead-man switch: if the operator connection breaks, the drive is released.
-  // Evaluate only the EDGE, otherwise every pass would send release().
+  // Dead-man switch: if the operator connection breaks, the drive is released -- any drive
+  // mode (speedctl::driving(): also breakaway, direction detection, crawl; until 2026-12-06
+  // only the speed control). Evaluate only the EDGE, otherwise every pass would send release().
   const bool alive = webui::linkAlive();
-  if (g_linkWasAlive && !alive && speedctl::running()) {
+  if (g_linkWasAlive && !alive && speedctl::driving()) {
     speedctl::coast();
     console::note("Link lost, drive released");
     Serial.println("# Operator link lost -- drive released");

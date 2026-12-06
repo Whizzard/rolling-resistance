@@ -8,6 +8,7 @@
 // after a controller crash (docs/07-safety.md §4) the stand showed a spinning drum
 // that had long stopped.
 namespace drivespeed {
-float rpm();   // mechanical, signed: positive in the measuring direction
+float rpm();         // mechanical, signed: positive in the measuring direction
+float revPerSec();   // the same in 1/s
 float kmh();   // at the drum surface
 }

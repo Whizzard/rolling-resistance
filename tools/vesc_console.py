@@ -32,7 +32,10 @@ SAFETY — what this script does and what it does not do:
 """
 import argparse
 import curses
+import functools
 import math
+import pathlib
+import re
 import struct
 
 from vescproto import frame, Reader  # noqa: E402
@@ -44,10 +47,27 @@ try:
 except ImportError:
     sys.exit("pyserial missing:  pip install pyserial")
 
-# --- mirrored from firmware/src/config.h; the rationale is there --------------
-ERPM_MAX        = 2400     # VESC_ERPM_MAX, provisional (pole count not measured)
-STEP_SMALL      = 100      # VESC_ERPM_STEP_SMALL
-STEP_LARGE      = 1000     # VESC_ERPM_STEP_LARGE
+
+
+@functools.lru_cache(maxsize=None)
+def _cfg(name):
+    """A constant from firmware/src/config.h, so the tool carries no copy of it (CLAUDE.md, DRY).
+    Same parser as tools/fake_stand.py; a constexpr written as an expression of other constants
+    (VESC_ERPM_MAX = static_cast<int32_t>(MAX_DRUM_RPM * MOTOR_POLE_PAIRS)) is evaluated."""
+    src = (pathlib.Path(__file__).resolve().parent.parent / "firmware" / "src" / "config.h").read_text()
+    m = re.search(r"constexpr[^;=]*?\b" + name + r"\s*=\s*([^;]+);", src)
+    if not m:
+        return float(re.search(r"\b" + name + r"\s*=\s*([0-9.]+)", src).group(1))
+    expr = re.sub(r"static_cast<[^>]*>", "int", m.group(1))
+    expr = re.sub(r"(\d)[fFuUlL]+\b", r"\1", expr)
+    expr = re.sub(r"\b[A-Z_][A-Z0-9_]*\b", lambda k: repr(_cfg(k.group(0))), expr)
+    return float(eval(expr, {"__builtins__": {}, "int": int}))
+
+
+# --- from firmware/src/config.h; the rationale is there ------------------------
+ERPM_MAX        = int(_cfg("VESC_ERPM_MAX"))
+STEP_SMALL      = int(_cfg("VESC_ERPM_STEP_SMALL"))
+STEP_LARGE      = int(_cfg("VESC_ERPM_STEP_LARGE"))
 SEND_MS         = 100      # repeat the setpoint; < controller's timeout_msec
 POLL_MS         = 200      # fetch readings (this is also the averaging window)
 DEADMAN_S       = 30.0     # to zero by itself without a key press

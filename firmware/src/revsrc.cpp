@@ -1,6 +1,5 @@
 #include "revsrc.h"
 #include "config.h"
-#include "settings.h"
 #include "speed.h"
 #include "drivespeed.h"
 #include "calc/linfit.h"
@@ -92,9 +91,9 @@ void service() {
     const uint32_t dt = now - g_lastIntegMs;
     if (dt > 0) {
       g_lastIntegMs = now;
-      const float u = settings::drumCircumferenceM(), k = drivespeed::kmh();
       // Do not integrate without the controller (NAN): the counter would stay NAN otherwise.
-      const float rps = (u > 0.01f && !isnan(k)) ? (k * KMH_TO_MS / u) : 0.0f;
+      const float r = drivespeed::revPerSec();
+      const float rps = isnan(r) ? 0.0f : r;
       g_frac += rps * (static_cast<float>(dt) / 1000.0f);
       while (g_frac >= 1.0f) {
         g_frac -= 1.0f;
@@ -124,14 +123,17 @@ const char* sourceName() {
 bool angleReference() { return g_src == SRC_MARKS; }
 bool realRevolutions() { return g_src == SRC_MARKS || g_src == SRC_VESC_INDEX; }
 
-// Without marks and without the controller: NAN, no invented zero. The comparisons for
-// standstill (< 0.05 1/s) are false with NAN, so a FAULT stays until the controller
-// reports again -- more honest than a standstill nobody has measured.
+// Without marks and without the controller: NAN, no invented zero. Signed from the
+// controller (negative = turning backwards), unsigned from the marks.
 float revPerSec() {
-  if (g_src == SRC_MARKS) return speed::revPerSec();
-  const float u = settings::drumCircumferenceM(), k = drivespeed::kmh();
-  return (u > 0.01f && !isnan(k)) ? (k * KMH_TO_MS / u) : (isnan(k) ? NAN : 0.0f);
+  return g_src == SRC_MARKS ? speed::revPerSec() : drivespeed::revPerSec();
 }
+
+// Standstill in either direction. False with NAN, so a FAULT stays until the controller
+// reports again -- more honest than a standstill nobody has measured (docs/07-safety.md §4).
+// Until 2026-12-06 the callers compared the signed revPerSec(): turning backwards counted as
+// standing, and as below the speed limit.
+bool standing() { return fabsf(revPerSec()) < STANDSTILL_RPS; }
 
 float kmh() {
   return (g_src == SRC_MARKS) ? speed::kmh() : drivespeed::kmh();
@@ -164,7 +166,7 @@ float dvdtKmhS() {
     const uint8_t k = (g_dvdtHead + DVDT_N - g_dvdtCount + i) % DVDT_N;
     fit.add(static_cast<double>(g_tHist[k] - t0) / 1000.0, g_vHist[k]);
   }
-  return static_cast<float>(fit.slope(DVDT_MIN_N, 1e-9));
+  return static_cast<float>(fit.slope(DVDT_MIN_N, DVDT_FIT_MIN_DEN));
 }
 
 }  // namespace revsrc

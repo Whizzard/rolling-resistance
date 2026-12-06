@@ -3,6 +3,7 @@
 #include "config.h"
 #include "logger.h"
 #include "revsrc.h"
+#include "vesc/vesc.h"
 
 namespace brake {
 namespace {
@@ -31,8 +32,12 @@ void releaseEarly() {
   setPin(true); g_st = RELEASED; g_releasedMs = millis(); g_stillMs = 0;
 }
 
+// N2: the driver goes off HERE, not by trusting the caller (until 2026-12-06 the relay pulse
+// test relied on nothing driving). The relays drop RELAY_DRIVER_OFF_MS later in service(); the
+// drive control keeps the controller released while active() (speedctl.cpp).
 void engage() {
   if (!RELAY_BRAKE_WIRED || g_st != RELEASED) return;
+  vesc::release();
   g_st = PENDING; g_sinceMs = millis();   // first RELAY_DRIVER_OFF_MS, then drop out (N2)
 }
 
@@ -46,7 +51,7 @@ void service() {
   if (g_st == ENGAGED) {
     // Standstill from revsrc (drum marks, otherwise controller Hall below 267 1/min).
     // NAN -> no standstill: without a speed the brake stays until someone measures.
-    if (revsrc::revPerSec() < STANDSTILL_RPS) {
+    if (revsrc::standing()) {
       if (g_stillMs == 0) g_stillMs = now;
       else if (now - g_stillMs >= RELAY_RELEASE_STILL_MS) {
         setPin(true); g_st = RELEASED; g_releasedMs = now;

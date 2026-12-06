@@ -2,11 +2,10 @@
 //
 // Motor controller over UART -- the bare essentials.
 //
-// The setpoint is the SPEED in ERPM, because that is how the controller computes, and it
-// has its own PID loop for it: it holds a plateau itself, the ESP32 does not have to
-// readjust. The mechanical speed would be ERPM / number of pole pairs -- but that is not
-// measured (MOTOR_PULSES_PER_REV is TBD), so nothing is converted here.
-// Better to show ERPM than an invented speed.
+// The manipulated variable is the DUTY CYCLE (setDuty), driven by speedctl.cpp: the
+// controller's own speed loop is tuned uselessly for this motor (speedctl.h,
+// docs/06-open-questions.md A15); setErpm() has no caller left. The mechanical
+// speed is ERPM / MOTOR_POLE_PAIRS (measured 2026-11-17), converted in drivespeed.h, not here.
 //
 // Nine values are read (VESC_POLL_MS): FET and motor temperature, motor and
 // input current, duty cycle, speed, bus voltage, fault code and status byte.

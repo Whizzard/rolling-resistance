@@ -72,10 +72,18 @@ const IPAddress AP_IP(WEBUI_AP_IP[0], WEBUI_AP_IP[1], WEBUI_AP_IP[2], WEBUI_AP_I
 bool     g_seen     = false;   // has a client been there at all?
 bool     g_inWebCmd = false;
 bool     g_webOperator = false;
-uint32_t g_lastSeen = 0;
+volatile uint32_t g_lastSeen = 0;   // written by the web server task (core 0) too
 
 bool     g_byHolder = false;   // the request being served comes from the holder of the control
 void checkIn() { g_seen = true; g_lastSeen = millis(); }   // the operator's page is alive (dead-man check)
+// Age of the last check-in, ms. g_lastSeen is read FIRST, then millis(): in `millis() - g_lastSeen`
+// the order is unspecified, and a check-in on core 0 between the two reads could underflow the
+// difference to ~49 days -- a dead-man trip without cause (review 2026-12-06). One that still lands
+// after the read gives a negative age, which counts as alive.
+int32_t seenAgeMs() {
+  const uint32_t seen = g_lastSeen;
+  return static_cast<int32_t>(millis() - seen);
+}
 void touch() { if (g_byHolder) checkIn(); }                // only the operator counts
 
 // ------------------------------------------------------------- Control lease
@@ -1219,7 +1227,7 @@ void service() {
 bool linkAlive() {
   if (!g_seen) return true;             // without an operator device the console rules
   if (!g_webOperator) return true;      // console is driving: the phone does not matter
-  return (millis() - g_lastSeen) < LINK_TIMEOUT_MS;
+  return seenAgeMs() < static_cast<int32_t>(LINK_TIMEOUT_MS);
 }
 
 bool inWebCommand() { return g_inWebCmd; }
@@ -1227,6 +1235,6 @@ void setWebOperator(bool web) { g_webOperator = web; }
 bool webOperator() { return g_webOperator; }
 
 bool clientSeen() { return g_seen; }
-uint32_t msSinceClient() { return g_seen ? millis() - g_lastSeen : 0; }
+uint32_t msSinceClient() { const int32_t a = seenAgeMs(); return g_seen && a > 0 ? static_cast<uint32_t>(a) : 0; }
 
 }  // namespace webui
