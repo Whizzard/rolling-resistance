@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------- Physics and units
 constexpr float PI_F        = 3.14159265358979f;   // π as float (Arduino's PI is not available here)
 constexpr float GRAVITY_MS2 = 9.80665f;            // [spec] standard gravity (CGPM 1901), m/s²
+constexpr uint32_t MS_PER_MIN = 60000;             // unit conversion, ms per minute
 
 // ---------------------------------------------------------------- Geometry
 

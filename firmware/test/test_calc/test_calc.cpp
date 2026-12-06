@@ -832,6 +832,20 @@ void test_run_id_length() {
   TEST_ASSERT_EQUAL_STRING("schwalbe-sx-r-42-406-2026-11-28-1319", b);
 }
 
+// Pressure k of a series without a clock (review 2026-12-06): series id + "-p<k+1>", never
+// "-p2-p3", and a 63-character id is cut so the suffix fits.
+void test_series_stage_id() {
+  char b[64];
+  calc::seriesStageId(b, sizeof(b), "schwalbe-sx-r-42-406-2026-11-28-1319", 1);
+  TEST_ASSERT_EQUAL_STRING("schwalbe-sx-r-42-406-2026-11-28-1319-p2", b);
+  calc::seriesStageId(b, sizeof(b), "schwalbe-sx-r-42-406-2026-11-28-1319", 2);
+  TEST_ASSERT_EQUAL_STRING("schwalbe-sx-r-42-406-2026-11-28-1319-p3", b);
+  char longId[64]; memset(longId, 'a', 63); longId[63] = '\0';
+  calc::seriesStageId(b, sizeof(b), longId, 7);
+  TEST_ASSERT_EQUAL(63u, strlen(b));
+  TEST_ASSERT_EQUAL_STRING("-p8", b + 60);
+}
+
 // PDF: a plateau without a valid point (100 km/h in run 2026-11-28-1709) put NaN into the
 // chart path and broke the rest of page 1; the idle table needs post-only rows.
 static bool pdfToString(void* ctx, const char* p, size_t n) { static_cast<std::string*>(ctx)->append(p, n); return true; }
@@ -1172,6 +1186,7 @@ int main(int, char**) {
   RUN_TEST(test_tire_reference_only_when_steady);
   RUN_TEST(test_tire_wheel_still_trips);
   RUN_TEST(test_run_id_length);
+  RUN_TEST(test_series_stage_id);
   RUN_TEST(test_pdf_plateau_without_result);
   RUN_TEST(test_pdf_all_nan_does_not_crash);
   RUN_TEST(test_arm_ratio_free_and_on_stop);

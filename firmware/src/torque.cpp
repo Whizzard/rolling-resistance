@@ -185,6 +185,7 @@ float powerW(float omega) {
 }
 
 void tareBegin() {
+  g_tareSigma = NAN;   // until this tare has values: no spread of an earlier one
   g_tareSum = 0.0;
   g_tareSumSq = 0.0;
   g_tareN = 0;

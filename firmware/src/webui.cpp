@@ -326,7 +326,7 @@ void handleState() {
 void handleRun() {
   touch();
   g_other++;
-  static auto& buf = psram<char[16384]>();   // 2026-11-30: + W, bar and temperatures per point
+  static auto& buf = psram<char[run::JSON_MAX]>();   // every list of the run full (run.h)
   buf[0] = '\0';
   if (g_runJson) g_runJson(buf, sizeof(buf));
   if (buf[0] == '\0') snprintf(buf, sizeof(buf), "{}");

@@ -42,8 +42,32 @@
 //              empty = by hand), g pressure step bar, j window +- bar
 //
 #include <Arduino.h>
+#include "config.h"
 
 namespace run {
+
+// Sizes of the run record (run.cpp). Public because they bound the answer of json().
+constexpr uint8_t CHECK_N     = 14;    // system-check lines
+constexpr uint8_t CHECK_VAL_LEN = 160; // text of one check line
+constexpr uint8_t WARN_N      = 16;    // warnings per run
+constexpr uint8_t WARN_LEN    = 120;   // text of one warning
+constexpr uint8_t WARM_N      = WARMUP_MS / MS_PER_MIN + 1;   // warm-up minute values
+constexpr uint8_t PRE_N       = PLATEAU_MAX * RUN_BASELINE_POINTS;   // idle-loss points pre and post
+constexpr uint8_t MEAS_N      = PLATEAU_MAX * RUN_POINTS_PER_PLATEAU >= RUN_REF_ONLY_POINTS ? PLATEAU_MAX * RUN_POINTS_PER_PLATEAU : RUN_REF_ONLY_POINTS;
+
+// Longest answer of json(), bytes: every list full, every number at its widest. Per entry the
+// bytes it prints at most (a measured point with Crr and power about 110, strings escaped
+// twice their length). The buffer of /api/run (webui.cpp) is this big; json() falls back to
+// a minimal object should it ever not fit (review 2026-12-06: 16384 B were short of ~17 kB).
+constexpr size_t JSON_FIXED_MAX  = 4096;   // step texts, buttons, meta, scalars, file URLs
+constexpr size_t JSON_POINT_MAX  = 160;    // [v,k,M,sd,Crr raw,Crr corr,ok,M_inert,dv/dt,P,bar,T,T_fet,T_mot]
+constexpr size_t JSON_ROW_MAX    = 96;     // a warm-up minute, a plateau result, a post-run line
+constexpr size_t JSON_TRACE_MAX  = 12;     // one raw-value deviation of the zero trace
+constexpr size_t JSON_MAX = JSON_FIXED_MAX
+    + (2 * PRE_N + 2 * MEAS_N + 2 * RUN_POINTS_PER_PLATEAU) * JSON_POINT_MAX
+    + (WARM_N + 2 * PLATEAU_MAX) * JSON_ROW_MAX
+    + WARN_N * (2 * WARN_LEN + 4) + CHECK_N * (2 * CHECK_VAL_LEN + 2 * JSON_ROW_MAX)
+    + TRACE_N * JSON_TRACE_MAX;
 
 // Live values come from main.cpp (power loss and Crr at steady speed).
 struct LiveVals { float mNm, pW, crr; bool corr; };
@@ -62,7 +86,7 @@ const char* id();                     // run id = session directory under storag
 void refsJson(char* buf, size_t n);
 uint8_t step();                       // 0 off, 1..14, 99 aborted
 
-// State of the run for /api/run, JSON into the buffer.
+// State of the run for /api/run, JSON into the buffer (JSON_MAX is always enough).
 void json(char* buf, size_t len);
 void statusJson(char* buf, size_t len);   // short, for the viewers (/api/status)
 

@@ -46,8 +46,8 @@ float powerW(float omega);
 // and it violated docs/10-firmware.md G1 (no delay() in the main path).
 void     tareBegin();
 bool     tareBusy();
-uint16_t tareCount();      // 0..TARE_SAMPLES, for the progress
-float    tareSigma();      // standard deviation of the raw values of the last tare, NAN before
+uint16_t tareCount();      // 0..TARE_SAMPLES values of the current or last tare (fewer: ended by TARE_TIMEOUT_MS)
+float    tareSigma();      // standard deviation of the raw values of the last tare, NAN before, during and without values
 long     tareOffset();
 
 // --- Revolution-synchronous averaging ---------------------------------------

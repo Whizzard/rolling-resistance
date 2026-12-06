@@ -15,7 +15,7 @@ import sys
 
 # Pure language helpers and structural constants without physical meaning.
 EXEMPT = {
-    "KMH_TO_MS", "MS_TO_KMH",   # unit conversion
+    "KMH_TO_MS", "MS_TO_KMH", "MS_PER_MIN",   # unit conversion
     "PLATEAU_COUNT",            # derived from PLATEAUS_KMH
 }
 

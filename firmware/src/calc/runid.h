@@ -43,4 +43,14 @@ inline void runId(char* out, size_t n, const char* tire, const char* etrto, uint
   snprintf(out + p, n - p, "%s", t);
 }
 
+// Id of pressure k (0 = the first) of a series when no clock gives a time: the series' id plus
+// "-p<k+1>". The suffix always fits whole, the series id is cut instead (review 2026-12-06: the
+// suffix used to be appended to the id before, "-p2-p3", and wrote over the end of a long id).
+inline void seriesStageId(char* out, size_t n, const char* seriesId, unsigned k) {
+  if (!n) return;
+  char suf[16]; const int ls = snprintf(suf, sizeof(suf), "-p%u", k + 1);
+  const size_t room = n - 1 > static_cast<size_t>(ls) ? n - 1 - static_cast<size_t>(ls) : 0;
+  snprintf(out, n, "%.*s%s", static_cast<int>(room), seriesId ? seriesId : "", suf);
+}
+
 }  // namespace calc
