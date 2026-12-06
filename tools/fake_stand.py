@@ -1440,9 +1440,24 @@ def ws_text(t):
     return bytes([0x81]) + (bytes([n]) if n < 126 else bytes([126]) + n.to_bytes(2, "big")) + p
 
 
+WS_OPEN = [0]   # live connections, as the library's slots (WEBUI_WS_MAX_CLIENTS)
+
+
 class WsPage(socketserver.BaseRequestHandler):
-    """One page as webui.cpp wsEvent/wsService: "k <token>", "a <now>" in; "S"/"V" + JSON out."""
+    """One page as webui.cpp wsEvent/wsService: "k <token>", "a <now>" in; "S"/"V" + JSON out.
+    Refused when all slots are taken; closed while the simulated update restarts the stand."""
     def handle(self):
+        with LOCK:
+            if WS_OPEN[0] >= _cfg("WEBUI_WS_MAX_CLIENTS"):
+                return
+            WS_OPEN[0] += 1
+        try:
+            self.page()
+        finally:
+            with LOCK:
+                WS_OPEN[0] -= 1
+
+    def page(self):
         sock, req = self.request, b""
         while b"\r\n\r\n" not in req:
             d = sock.recv(1024)
@@ -1487,7 +1502,7 @@ class WsPage(socketserver.BaseRequestHandler):
             mine = bool(LEASE.token) and tok == LEASE.token
             with LOCK:
                 if STAND.ota() == "silent":
-                    continue
+                    return
                 if mine and now - st_at >= _cfg("WEBUI_POLL_MS") / 1000:
                     st_at, out = now, "S" + json.dumps(STAND.state(KEYS))
                 elif not mine and now - vw_at >= _cfg("WEBUI_VIEW_POLL_MS") / 1000:

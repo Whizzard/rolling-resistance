@@ -234,6 +234,7 @@ void sendIndex() {
 // The answers to /api/status and /api/state, also pushed over the WebSocket. One character in front
 // of the JSON names the kind there (WS_STATUS, WS_STATE); HTTP sends from the second one on.
 constexpr char WS_STATUS = 'V', WS_STATE = 'S';
+constexpr size_t STATE_JSON_MAX = 7168;   // stateOut(), the largest push
 
 // Status for everybody: small, built at most once per WEBUI_VIEW_POLL_MS however many ask, no
 // SD or flash access, does not count as an operator. mine: the asking page holds the control.
@@ -304,7 +305,7 @@ void handleControl() {
   // static since 2026-11-30: on the stack it overflowed the web task (stack canary, reboot on
   // every /api/state). Only this task builds it, one request at a time.
 const char* stateOut() {
-  static auto& buf = psram<char[7168]>();   // 2026-11-30: + network and upload (about 300), + UI constants (about 500); 2026-11-26: + calibration procedure (up to about 900), + change timestamps of the settings (about 450 bytes), stand revision and commit (up to 350)
+  static auto& buf = psram<char[STATE_JSON_MAX]>();   // 2026-11-30: + network and upload (about 300), + UI constants (about 500); 2026-11-26: + calibration procedure (up to about 900), + change timestamps of the settings (about 450 bytes), stand revision and commit (up to 350)
   buf[0] = WS_STATE;
   buf[1] = '\0';
   if (g_state) g_state(buf + 1, sizeof(buf) - 1);
@@ -967,16 +968,30 @@ class WsServer : public WebSocketsServer {
     const WSclient_t& c = _clients[i];
     return c.status == WSC_CONNECTED && c.tcp ? c.tcp->fd() : -1;
   }
+  // Closes the socket without a close frame: disconnect() would write one with the library's
+  // blocking write, to a peer that takes nothing any more.
+  void drop(uint8_t i) { clientDisconnect(&_clients[i]); }
+  // The library never times out a connection stuck in its handshake; that slot would stay taken.
+  void sweep(uint32_t now) {
+    for (uint8_t i = 0; i < WEBSOCKETS_SERVER_CLIENT_MAX; i++) {
+      if (_clients[i].status != WSC_HEADER) { m_hdrAt[i] = 0; continue; }
+      if (!m_hdrAt[i]) m_hdrAt[i] = now | 1;
+      else if (now - m_hdrAt[i] > WEBUI_WS_SILENT_MS) { Serial.printf("# WS %u dropped: handshake stuck\n", i); drop(i); m_hdrAt[i] = 0; }
+    }
+  }
+ private:
+  uint32_t m_hdrAt[WEBSOCKETS_SERVER_CLIENT_MAX] = {};
 };
-static_assert(WEBUI_WS_MAX_CLIENTS <= WEBSOCKETS_SERVER_CLIENT_MAX, "WEBUI_WS_MAX_CLIENTS above the library's slots");
+// web/embed_pio.py sets the library's slots from config.h; more connections are refused by it.
+static_assert(WEBUI_WS_MAX_CLIENTS == WEBSOCKETS_SERVER_CLIENT_MAX, "library slots not taken from config.h");
 static_assert(WEBUI_WS_ALIVE_MS < WEBUI_WS_SILENT_MS, "a live page would be dropped");
 WsServer g_ws(WEBUI_WS_PORT);
 
-constexpr uint8_t WS_SLOTS = WEBSOCKETS_SERVER_CLIENT_MAX;
-constexpr size_t  WS_FRAME_MAX = 7168 + 8;   // stateOut() plus the frame header
+constexpr uint8_t WS_SLOTS = WEBUI_WS_MAX_CLIENTS;
+constexpr size_t  WS_FRAME_MAX = STATE_JSON_MAX + 4;   // stateOut() plus the frame header (16-bit length)
 struct WsPeer {
   bool     on = false;
-  bool     kick = false;     // refused at connect: closed in wsService, not inside the library's callback
+  bool     named = false;    // its "k" has come: before that its role is unknown, no push
   char     tok[calc::LEASE_TOKEN_LEN + 1] = "";
   uint32_t heard = 0;        // last message from the page
   size_t   len = 0, off = 0; // frame being written: out[off..len)
@@ -992,7 +1007,7 @@ bool wsHolder(const WsPeer& c) { return c.on && g_lease.owns(c.tok); }
 void wsDrop(uint8_t i, const char* why) {
   Serial.printf("# WS %u dropped: %s\n", i, why);
   g_peer[i].on = false;
-  g_ws.disconnect(i);
+  g_ws.drop(i);
 }
 
 void wsEvent(uint8_t i, WStype_t type, uint8_t* p, size_t n) {
@@ -1001,8 +1016,8 @@ void wsEvent(uint8_t i, WStype_t type, uint8_t* p, size_t n) {
   switch (type) {
     case WStype_CONNECTED:
       if (!c.out) c.out = static_cast<uint8_t*>(ps_malloc(WS_FRAME_MAX));   // once per slot, kept
-      if (wsCount() >= WEBUI_WS_MAX_CLIENTS || !c.out) { Serial.printf("# WS %u refused: %u open\n", i, wsCount()); c.kick = true; return; }
-      c.on = true; c.tok[0] = '\0'; c.heard = millis(); c.len = c.off = 0;
+      if (!c.out) { Serial.printf("# WS %u: no frame buffer\n", i); c.heard = millis(); return; }   // stays off, dropped below
+      c.on = true; c.named = false; c.tok[0] = '\0'; c.heard = millis(); c.len = c.off = 0;
       Serial.print("# WS "); Serial.print(i); Serial.print(" open <- "); Serial.println(g_ws.remoteIP(i));
       return;
     case WStype_DISCONNECTED:
@@ -1015,6 +1030,7 @@ void wsEvent(uint8_t i, WStype_t type, uint8_t* p, size_t n) {
       if (p[0] == 'k') {
         const char* t = n > 2 ? reinterpret_cast<const char*>(p) + 2 : "";
         strncpy(c.tok, t, sizeof(c.tok) - 1); c.tok[sizeof(c.tok) - 1] = '\0';
+        c.named = true;
         g_wsStateAt = g_wsViewAt = millis() - WEBUI_VIEW_POLL_MS;   // answer at once in its new role
       } else if (p[0] == 'a' && wsHolder(c)) {
         g_lease.seen(millis());
@@ -1061,16 +1077,20 @@ void wsQueue(uint8_t i, const char* text) {
 void wsService() {
   g_ws.loop();
   const uint32_t now = millis();
+  g_ws.sweep(now);
   const bool st = now - g_wsStateAt >= WEBUI_POLL_MS, vw = now - g_wsViewAt >= WEBUI_VIEW_POLL_MS;
   const char* state = nullptr;
   const char* view = nullptr;
   for (uint8_t i = 0; i < WS_SLOTS; i++) {
     WsPeer& c = g_peer[i];
-    if (c.kick) { c.kick = false; g_ws.disconnect(i); continue; }
-    if (!c.on) continue;
+    if (!c.on) {
+      if (g_ws.fd(i) >= 0 && now - c.heard > WEBUI_WS_SILENT_MS) wsDrop(i, "no frame buffer");
+      continue;
+    }
     if (now - c.heard > WEBUI_WS_SILENT_MS) { wsDrop(i, "silent"); continue; }
-    if (wsHolder(c)) { if (st) wsQueue(i, state ? state : (state = stateOut())); }
-    else if (vw) wsQueue(i, view ? view : (view = statusOut(false)));
+    const bool idle = c.named && c.off >= c.len;   // role known, last frame out: build only then
+    if (idle && wsHolder(c)) { if (st) wsQueue(i, state ? state : (state = stateOut())); }
+    else if (idle && vw) wsQueue(i, view ? view : (view = statusOut(false)));
     wsFlush(i);
   }
   if (st) g_wsStateAt = now;

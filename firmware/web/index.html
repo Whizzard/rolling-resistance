@@ -3370,10 +3370,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   function vText(id, t) { $(id).textContent = t; $(id).hidden = !t; }
   function paintView(j) {
     if (j.build) { if (build === null) build = j.build; else if (build !== j.build) { location.reload(); return; } }   /* same id as in paint() */
+    if (j.ws && !wsCfg) { wsCfg = j.ws; setInterval(wsTick, wsCfg.aliveMs); wsOpen(); }   /* before the return: a reloaded holder needs it too */
     if (j.ctl === "me") { setViewer(false); return; }
     otaPaint(j.ota, j, j.ms);
     vMs = j.pollMs || vMs; vLink = j.linkMs || vLink;
-    if (j.ws && !wsCfg) { wsCfg = j.ws; setInterval(wsTick, wsCfg.aliveMs); wsOpen(); }
     $("vFw").textContent = (j.commit || "?") + " \u00b7 " + (j.build || "?");
     show("vTgt", j.target > 0 ? j.target : null, 1); show("vKmh", j.kmh, 1); show("vBar", j.bar, 2); show("vTt", j.tTire, 1);
     show("vWk", wheelKmh(j), 1); show("vWu", j.uWheel, 0);

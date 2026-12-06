@@ -2172,8 +2172,9 @@ cannot go stale. No LittleFS, no second flash operation.
 | `WEBUI_WS_ALIVE_MS` | 1000 ms | est. The page reports in over the socket this often; the holder's report is its dead-man check-in |
 | `WEBUI_WS_STALE_MS` | 2500 ms | est. Page: no push for this long, back to HTTP polling and reconnect |
 | `WEBUI_WS_RETRY_MS` | 5000 ms | est. Page: pause before the next connection attempt |
-| `WEBUI_WS_SILENT_MS` | 5000 ms | est. Stand: a page silent this long, or whose push does not get out within it, is dropped |
-| `WEBUI_WS_MAX_CLIENTS` | 3 | est. Standing connections (operator and two viewers); further pages poll over HTTP. Each holds a socket (lwIP 16 in all) |
+| `WEBUI_WS_SILENT_MS` | 5000 ms | est. Stand: a page silent this long, whose push does not get out, or stuck in the handshake that long, is dropped |
+| `WEBUI_WS_MAX_CLIENTS` | 3 | est. Standing connections (operator and two viewers); further pages poll over HTTP. Each holds a socket (lwIP 16 in all). Also the library's slot count (`web/embed_pio.py`) |
+| `WEBUI_WS_READ_MS` | 200 ms | est. The WebSocket library waits at most this for the rest of a handshake line or frame (its `WEBSOCKETS_TCP_TIMEOUT`, default 5 s) |
 
 Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 

@@ -111,13 +111,18 @@ clock, as `/api/state?now=` does. Commands, files, run JSON and the page itself 
 - **Fallback.** The page learns port and times from /api/status. Without a push for
   `WEBUI_WS_STALE_MS` it closes the socket and polls as before; it tries again after
   `WEBUI_WS_RETRY_MS`. During an update transfer the pushes go on (`serveAll`).
-- **Never blocking.** The library does the handshake and reads; the pushes are written by
-  `webui.cpp` with `MSG_DONTWAIT`, as the page itself. A frame that does not get out is finished in
-  the next turns and the page skips updates meanwhile; a page silent or blocked for
-  `WEBUI_WS_SILENT_MS` is dropped. No library heartbeat: its pings could cut into a half-written frame.
-- **Resources.** At most `WEBUI_WS_MAX_CLIENTS` standing connections, further pages poll. Each holds
-  one lwIP socket (16 in all: HTTP, DNS, mDNS, WS listener, upload and OTA share them) and a
-  7 kB frame buffer in PSRAM; the library's slots take 1.6 kB of internal RAM. lwIP may put its send
+- **Never blocking.** The library does the handshake and reads; it waits at most `WEBUI_WS_READ_MS`
+  for the rest of a line or frame (its `WEBSOCKETS_TCP_TIMEOUT`, 5 s by default). The pushes are
+  written by `webui.cpp` with `MSG_DONTWAIT`, as the page itself. A frame that does not get out is
+  finished in the next turns and the page skips updates meanwhile; a page silent or blocked for
+  `WEBUI_WS_SILENT_MS`, or stuck in the handshake that long, is dropped by closing the socket, without
+  the close frame the library would write blocking. No library heartbeat: its pings could cut into a
+  half-written frame.
+- **Resources.** At most `WEBUI_WS_MAX_CLIENTS` standing connections, further pages poll; the
+  library is built with that many slots and refuses more (`web/embed_pio.py` passes the two
+  library macros from config.h). Each holds one lwIP socket (16 in all: HTTP, DNS, mDNS, WS
+  listener, upload and OTA share them) and a 7 kB frame buffer in PSRAM; the slots take 0.8 kB of
+  internal RAM. lwIP may put its send
   buffers in PSRAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP`). Less radio time than polling, which
   leaves more air for the BLE tire sensor sharing the antenna (coexistence).
 - `tools/fake_stand.py` serves the same push on its port + 1.

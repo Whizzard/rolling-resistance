@@ -8,6 +8,15 @@ r = subprocess.run([sys.executable, os.path.join(web, "embed.py"),
                     "WEBUI_HTML_GZ"], capture_output=True, text=True)
 print(r.stdout.strip() or r.stderr.strip())
 
+# Limits of the WebSocket library (links2004/WebSockets) are macros; they come from config.h, so
+# there is no second copy (2026-12-06). Applies to the library's own build too.
+import re as _re
+_cfgh = open(os.path.join(env.subst("$PROJECT_DIR"), "src", "config.h")).read()  # noqa: F821
+def _cfgnum(name):
+    return int(_re.search(r"constexpr[^;=]*\b" + name + r"\s*=\s*(\d+)", _cfgh).group(1))
+env.Append(CPPDEFINES=[("WEBSOCKETS_SERVER_CLIENT_MAX", _cfgnum("WEBUI_WS_MAX_CLIENTS")),  # noqa: F821
+                       ("WEBSOCKETS_TCP_TIMEOUT", _cfgnum("WEBUI_WS_READ_MS"))])
+
 # Firmware version for protocol, raw log and UI (2026-11-26): the git commit, "-dirty"
 # with uncommitted changes. Written to src/build_id.h only when it changes, so an
 # unchanged tree does not recompile; the file is git-ignored.
