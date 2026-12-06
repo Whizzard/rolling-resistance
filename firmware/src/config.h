@@ -1385,7 +1385,10 @@ constexpr float TUNE_RANGE = 4.0f;
 // D part on the measured acceleration (revsrc::dvdtKmhS), which takes off early
 // during run-up. [est] values, tuned on 2026-11-23.
 constexpr float SPEEDCTL_KI  = 0.008f;   // duty cycle per (km/h · s)
-constexpr float SPEEDCTL_KPP = 0.008f;   // duty cycle per km/h deviation
+// KPP 0.016 since 2026-12-06 (was 0.008): wheel up, 15 -> 40 km/h within ±0.1 in 20 instead of
+// 30 s, 0 -> 10 peak 10.2 instead of 10.3; holding at 10/15/40 unchanged (sd <= 0.04 km/h).
+// KI 0.012 and KD 0.03 tried the same day: no gain.
+constexpr float SPEEDCTL_KPP = 0.016f;   // duty cycle per km/h deviation
 constexpr float SPEEDCTL_KD  = 0.015f;   // duty cycle per (km/h/s) acceleration beyond the ramp
 
 // HOLD PRESET (2026-11-29, external review): the I part reaches the steady duty only slowly and
