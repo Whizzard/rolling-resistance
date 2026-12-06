@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Release the firmware on vmrr.de for the stand to pull (firmware/src/ota.h, 2026-12-05).
 
-    python3 tools/release_fw.py              # build, sign, tag, upload
+    python3 tools/release_fw.py              # build, sign, tag, upload, push branch and tag
     python3 tools/release_fw.py --dry-run    # build, sign, show the release note; nothing tagged or sent
-    python3 tools/release_fw.py --no-push    # tag only locally, do not push the tag to GitHub
+    python3 tools/release_fw.py --no-push    # tag only locally, push nothing to GitHub
 
 Only from a committed tree: the image carries its commit, and the release note is the commit
 subjects that touched firmware/ since the previous release tag.
@@ -80,7 +80,7 @@ def page(rel, de):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="build, sign and show; nothing tagged or sent")
-    ap.add_argument("--no-push", action="store_true", help="do not push the tag to GitHub")
+    ap.add_argument("--no-push", action="store_true", help="push neither branch nor tag to GitHub")
     a = ap.parse_args()
     if git("status", "--porcelain", "--untracked-files=no"):
         sys.exit("uncommitted changes: commit first, a release is built from a commit")
@@ -109,7 +109,8 @@ def main():
         sys.exit(f"server index unreadable: {e}")
     index = sorted([r for r in index if r["date"] != day] + [rel], key=lambda r: r["date"], reverse=True)
     git("tag", "-f", "-a", tag, "-m", f"Firmware {day}\n\n" + "\n".join("- " + n for n in rel["notes"]))
-    if not a.no_push:
+    if not a.no_push:   # builder 2026-12-06: every release pushes the branch and its tag
+        git("push", "origin", "HEAD")
         git("push", "-f", "origin", f"refs/tags/{tag}")
     latest = {k2: rel[k2] for k2 in ("version", "build", "commit", "date", "size", "sha256", "bin")} | {"mac": mac}
     with tempfile.TemporaryDirectory() as tmp:
