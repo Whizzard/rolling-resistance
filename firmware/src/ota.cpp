@@ -75,6 +75,14 @@ const char* blocked() {
 void say(WiFiClient& c, const char* a, const char* b = "") { c.printf("%s%s\n", a, b); c.flush(); }
 void err(WiFiClient& c, const char* why) { evlog::add("ota refused: %s", why); say(c, "ERR ", why); }
 
+// One wait tick of the push handshake. It runs in the web task, so the page, the WebSocket and
+// the dead-man check-ins are served meanwhile (review 2026-12-06: they stalled for up to
+// OTA_LINE_MS + OTA_GRANT_MS). Not nested: this task is never inside a request here.
+void waitTick() {
+  if (g_serveWeb) g_serveWeb();
+  vTaskDelay(1);
+}
+
 bool readLine(WiFiClient& c, char* out, size_t n) {
   size_t k = 0;
   for (const uint32_t t0 = millis(); millis() - t0 < OTA_LINE_MS;) {
@@ -82,7 +90,7 @@ bool readLine(WiFiClient& c, char* out, size_t n) {
     if (ch == '\n') { out[k] = '\0'; return true; }
     if (ch >= 0) { if (k + 1 >= n) return false; out[k++] = static_cast<char>(ch); }
     else if (!c.connected()) return false;
-    else vTaskDelay(1);
+    else waitTick();
   }
   return false;
 }
@@ -143,12 +151,13 @@ const char* receive(WiFiClient& c, uint32_t size, const uint8_t* want, bool push
 }
 
 // Ask the main loop for the update. nullptr = granted (g_req stays GRANTED: locked), else why not.
-const char* grant() {
+// web: called in the web task (push), which keeps serving while it waits; the pull task must not.
+const char* grant(bool web) {
   Req r = NONE;
   if (!g_req.compare_exchange_strong(r, ASKED)) return "update running";   // push and pull at once
   g_pct = 0;
   g_cancel = false;
-  for (const uint32_t t0 = millis(); g_req == ASKED && millis() - t0 < OTA_GRANT_MS;) vTaskDelay(1);
+  for (const uint32_t t0 = millis(); g_req == ASKED && millis() - t0 < OTA_GRANT_MS;) { if (web) waitTick(); else vTaskDelay(1); }
   r = ASKED;
   g_req.compare_exchange_strong(r, NONE);   // timed out: withdrawn, unless the answer came just now (then r holds it)
   if (r == GRANTED) return nullptr;
@@ -157,7 +166,7 @@ const char* grant() {
 }
 
 void put(WiFiClient& c, const calc::OtaCmd& cmd) {
-  if (const char* why = grant()) { err(c, why); return; }
+  if (const char* why = grant(true)) { err(c, why); return; }
   evlog::add("ota start %lu bytes from %s", static_cast<unsigned long>(cmd.size), c.remoteIP().toString().c_str());
   g_transfer = true;
   // Bluetooth off as for the upload: internal RAM, and the WLAN gets the radio.
@@ -175,7 +184,7 @@ void put(WiFiClient& c, const calc::OtaCmd& cmd) {
     // Take what is still on its way: closing on unread data would reset the connection and lose the reason.
     for (const uint32_t t0 = millis(); c.connected() && millis() - t0 < OTA_LINE_MS;) {
       uint8_t junk[64];
-      if (c.available() > 0) c.read(junk, sizeof(junk)); else vTaskDelay(1);
+      if (c.available() > 0) c.read(junk, sizeof(junk)); else waitTick();
     }
     g_req = NONE;
     return;
@@ -199,12 +208,15 @@ void client(WiFiClient& c) {
   calc::OtaCmd cmd;
   if (!readLine(c, line, sizeof(line))) return;
   if (!calc::otaParse(line, cmd)) { err(c, "bad request"); return; }
-  if (!macOk(nonce, cmd)) { vTaskDelay(pdMS_TO_TICKS(OTA_DENY_MS)); err(c, "wrong key"); return; }
+  if (!macOk(nonce, cmd)) {
+    for (const uint32_t t0 = millis(); millis() - t0 < OTA_DENY_MS;) waitTick();
+    err(c, "wrong key"); return;
+  }
   if (cmd.put) { put(c, cmd); return; }
   if (strcmp(cmd.shaHex, elf) != 0) { err(c, "other firmware running"); return; }
   if (g_unconfirmed) {
     g_confirm = true;
-    for (const uint32_t t0 = millis(); g_unconfirmed && millis() - t0 < OTA_GRANT_MS;) vTaskDelay(1);
+    for (const uint32_t t0 = millis(); g_unconfirmed && millis() - t0 < OTA_GRANT_MS;) waitTick();
     g_confirm = false;
     if (g_unconfirmed) { say(c, "ERR ", "controller not answering"); return; }   // the tool tries again
   }
@@ -278,7 +290,7 @@ void pullOnce() {
   if (!calc::pullWanted(r, FW_EPOCH, g_bad)) return;
   if (!pullMacOk(r)) { note("%s %lu: signature wrong", r.date, static_cast<unsigned long>(r.version)); return; }
   if (g_unconfirmed) return;
-  if (const char* why = grant()) { note("%s waiting: %s", r.date, why); return; }
+  if (const char* why = grant(false)) { note("%s waiting: %s", r.date, why); return; }
   evlog::add("ota pull start %s (%lu), %lu bytes", r.date, static_cast<unsigned long>(r.version), static_cast<unsigned long>(r.size));
   g_transfer = true;
   const bool wasPaused = tirepressure::pauseRequested();   // as for the push: the WLAN gets the radio

@@ -2212,7 +2212,7 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `OTA_LINE_MS` | 2000 ms | est. Wait for the request line; only at standstill, with a run open the connection is refused at once |
 | `OTA_GRANT_MS` | 2000 ms | est. Wait for the main loop to grant or confirm |
 | `OTA_STALL_MS` | 10000 ms | est. No data this long: given up, the running firmware stays |
-| `OTA_DENY_MS` | 1000 ms | est. Pause after a wrong key |
+| `OTA_DENY_MS` | 1000 ms | est. Pause after a wrong key; the web task keeps serving the page during it |
 | `OTA_RESTART_MS` | 1500 ms | est. From the complete image to the restart |
 | `OTA_REBOOT_MS` | 11000 ms | meas. From the complete image to the confirmation, first update over WLAN 2026-12-02 (events.log 15:35:14 to 15:35:25). Only the length of the restart bar in the web UI |
 | `OTA_CONFIRM_MS` | 180000 ms | est. **Safety limit**, [07-safety](07-safety.md) §4.z: new firmware not confirmed this long after boot, back to the previous one |
