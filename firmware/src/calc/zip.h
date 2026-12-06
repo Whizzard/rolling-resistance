@@ -1,8 +1,8 @@
 #pragma once
 // ZIP archive without compression ("stored"): local file headers, central directory,
-// end record. Nothing more is needed to deliver report and data of a run as ONE
-// file (/runs/<id>.zip). The headers are built here, the stream from the files
-// comes from the caller (webui.cpp). Arduino-free, host test in
+// end record. Nothing more is needed to deliver the files of a directory, or a raw log
+// split into one CSV per record type, as ONE file (/fs/<medium><path>?zip=1 / ?csv=1). The
+// headers are built here, the stream from the files comes from the caller (webui.cpp). Arduino-free, host test in
 // firmware/test/test_calc.
 #include <cstddef>
 #include <cstdint>

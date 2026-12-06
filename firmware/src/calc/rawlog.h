@@ -508,7 +508,7 @@ inline size_t legend(char* o, size_t cap, const char* base, const char* origin) 
   }
   l.s("| `"); l.s(RESERVED_KEY); l.s("` | | "); l.s(RESERVED_TEXT); l.s(" |\n");
   l.s("\nOne type: `grep '^T,' "); l.s(base); l.s(".csv`\n\n```python\nimport pandas as pd\n"
-      "d = pd.read_csv(\""); l.s(base); l.s(".csv\", header=None, names=range(12))\n"
+      "d = pd.read_csv(\""); l.s(base); l.s(".csv\", header=None, names=range("); l.u(COLS_MAX); l.s("))\n"
       "t = d[d[0] == \"T\"][[1, 2]].astype(int)   # t_us, raw_counts\n```\n\n"
       "One CSV per type with column names: `python3 tools/rawlog.py "); l.s(base);
   l.s(".csv`, or *CSV .zip* in the file browser of the stand.");

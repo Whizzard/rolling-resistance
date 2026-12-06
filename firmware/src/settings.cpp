@@ -3,6 +3,8 @@
 #include "config.h"
 #include "calc/wheelmodel.h"
 #include <Preferences.h>
+#include <atomic>
+#include "storage.h"
 #include "wallclock.h"
 
 namespace settings {
@@ -38,10 +40,10 @@ constexpr char K_RM_HUB[] = "rm_hub"; constexpr char K_RM_NOTE[] = "rm_note";
 constexpr char K_RM_ETRTO[] = "rm_etrto"; constexpr char K_RM_TUBE[] = "rm_tube";
 constexpr char K_RM_BAR[] = "rm_bar"; constexpr char K_RM_TEMP[] = "rm_temp"; constexpr char K_RM_LOAD[] = "rm_load"; constexpr char K_RM_POS[] = "rm_pos";
 constexpr char K_ARMCAL[] = "arm_at_cal"; // cell arm at calibration
-constexpr char K_REV[] = "stand_rev";
+constexpr char K_REV[] = "stand_rev";       // stand revision, free text (2026-11-26)
 constexpr char K_AIRSPY[] = "airspy";       // chosen AirSpy name (2026-11-29); hardware, survives a reset
 constexpr char K_NET[] = "net_mode";        // network mode (net.h, 2026-11-30); survives a reset
-constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)      // stand revision, free text (2026-11-26)
+constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)
 constexpr char K_TIMING[] = "run_timing";  // calc::Timing as bytes (2026-11-29)
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
 constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a different layout is ignored
@@ -62,15 +64,39 @@ int stampIndex(const char* k) {
   for (size_t i = 0; i < STAMP_N; i++) if (strcmp(STAMPED[i], k) == 0) return static_cast<int>(i);
   return -1;
 }
-void stampKey(char* out, const char* k) { snprintf(out, 16, "t_%s", k); }   // NVS: at most 15 characters
+constexpr size_t KEY_BYTES = 16;   // NVS: keys of at most 15 characters
+void stampKey(char* out, const char* k) { snprintf(out, KEY_BYTES, "t_%s", k); }
+// The time of a change, taken when the value changes (in RAM; service() writes it with the value).
+void touch(const char* k) { const int i = stampIndex(k); if (i >= 0) g_stamp[i] = wallclock::now(); }
+void unset(const char* k) { const int i = stampIndex(k); if (i >= 0) g_stamp[i] = UINT32_MAX; }
+bool isUnset(const char* k) { const int i = stampIndex(k); return i >= 0 && g_stamp[i] == UINT32_MAX; }
 // Call only with NVS open (for writing).
-void stamp(const char* k) {
+void writeStamp(const char* k) {
   const int i = stampIndex(k);
   if (i < 0) return;
-  char tk[16]; stampKey(tk, k);
-  g_stamp[i] = wallclock::now();
+  char tk[KEY_BYTES]; stampKey(tk, k);
   g_nvs.putUInt(tk, g_stamp[i]);
 }
+
+// DEFERRED NVS WRITES (since 2026-12-06). A setter changes the value in RAM at once and marks
+// its item; service() writes the marked items once the drum stands (storage::flashWritable(),
+// 10-firmware §11.1: every flash write locks the cache and with it the non-IRAM Hall ISRs).
+// Until then wheel.cpp stored the wheel circumference every WHEEL_CIRC_STORE_MS while driving.
+enum Item : uint8_t { I_DRUM, I_ARM, I_NPC, I_DIR, I_PLAT, I_TARE, I_LOAD, I_BASE, I_WMODEL,
+                      I_MWHEEL, I_UWHEEL, I_JWHEEL, I_LD_EMPTY, I_LD_WEIGHT, I_LD_ARM, I_LD0,
+                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_N };
+static_assert(I_N <= 32, "one bit per item in g_dirty");
+const char* const ITEM_NAME[I_N] = {"drum circumference", "cell arm", "calibration factor", "direction",
+  "measuring speeds", "tare", "load", "no-load model", "wheel model", "wheel mass", "wheel circumference",
+  "J_wheel", "lever scale empty", "lever scale weight", "lever scale arm", "load without wheel",
+  "stand revision", "AirSpy choice", "network mode", "calibration record", "run timing",
+  "wheel model origin", "run inputs"};
+std::atomic<uint32_t> g_dirty{0};
+std::atomic<bool>     g_clearReq{false};   // reset(): clear the namespace before the next writes
+void mark(Item i) { g_dirty.fetch_or(1UL << i); }
+
+// AirSpy choice: written by the main loop or web task, copied by the BLE task (airspyPickCopy).
+portMUX_TYPE g_airMux = portMUX_INITIALIZER_UNLOCKED;
 
 float g_drum  = DRUM_CIRCUMFERENCE_M;
 float g_arm   = TORQUE_ARM_M;
@@ -123,13 +149,7 @@ void tidyPlateaus() {
   g_platN = n;
 }
 
-bool storePlateaus() {
-  if (!g_nvs.begin(NS, false)) return false;
-  const size_t n = g_nvs.putBytes(K_PLAT, g_plat, g_platN * sizeof(float));
-  stamp(K_PLAT);
-  g_nvs.end();
-  return n == g_platN * sizeof(float);
-}
+bool storePlateaus() { touch(K_PLAT); mark(I_PLAT); return true; }
 
 // Plausibility limits (config.h). Deliberately wide: they are meant to catch typos by
 // powers of ten, not to patronise the design.
@@ -199,7 +219,7 @@ void begin() {
     if (g_nvs.isKey(K_RM_LOAD))  g_rm.loadKg = g_nvs.getFloat(K_RM_LOAD, NAN);
     if (g_nvs.isKey(K_RM_POS))   g_rm.posMm = g_nvs.getInt(K_RM_POS, 0);
     for (size_t i = 0; i < STAMP_N; i++) {
-      char tk[16]; stampKey(tk, STAMPED[i]);
+      char tk[KEY_BYTES]; stampKey(tk, STAMPED[i]);
       g_stamp[i] = !g_nvs.isKey(STAMPED[i]) ? UINT32_MAX : (g_nvs.isKey(tk) ? g_nvs.getUInt(tk, 0) : 0);
     }
     if (g_nvs.isKey(K_TIMING) && g_nvs.getBytesLength(K_TIMING) == sizeof(calc::Timing)) {
@@ -238,24 +258,96 @@ void begin() {
 }
 
 namespace {
-bool store2(const char* k1, float v1, const char* k2, float v2) {
-  if (!g_nvs.begin(NS, false)) return false;
-  const bool ok = g_nvs.putFloat(k1, v1) > 0 && g_nvs.putFloat(k2, v2) > 0;
-  if (ok) stamp(k1);
-  g_nvs.end();
-  return ok;
-}
-bool store1(const char* k, float v) {
-  if (!g_nvs.begin(NS, false)) return false;
-  const bool ok = g_nvs.putFloat(k, v) > 0;
-  if (ok) stamp(k);
-  g_nvs.end();
-  return ok;
-}
 // An NVS failure is a message of its own, not "implausible": the value applies in this
 // session, it just does not survive a restart (finding B12, 2026-11-25).
 void nvsFailed(const char* what) { Serial.print("# NVS: "); Serial.print(what); Serial.println(" not saved -- valid only until restart"); }
+
+// Float value with its time stamp; a value whose stamp is UINT32_MAX was cleared (back to the
+// default of config.h): key and stamp go. Call only with NVS open.
+bool putStamped(const char* k, float v) {
+  if (isUnset(k)) {
+    char tk[KEY_BYTES]; stampKey(tk, k);
+    if (g_nvs.isKey(k)) g_nvs.remove(k);
+    if (g_nvs.isKey(tk)) g_nvs.remove(tk);
+    return true;
+  }
+  if (!g_nvs.putFloat(k, v)) return false;
+  writeStamp(k);
+  return true;
+}
+
+// One item into the open NVS. false = not (completely) written.
+bool writeItem(Item i) {
+  switch (i) {
+    case I_DRUM:      return putStamped(K_DRUM, g_drum);
+    case I_ARM:       return putStamped(K_ARM, g_arm);
+    case I_NPC:       // the factor applies to the cell arm it was taken at (g_armCal)
+      return g_nvs.putUInt(K_NPC_T, g_npcEpoch) && putStamped(K_ARMCAL, g_armCal) && putStamped(K_NPC, g_npc);
+    case I_DIR:       if (!g_nvs.putChar(K_DIR, g_dir)) return false; writeStamp(K_DIR); return true;
+    case I_PLAT:
+      if (g_nvs.putBytes(K_PLAT, g_plat, g_platN * sizeof(float)) != g_platN * sizeof(float)) return false;
+      writeStamp(K_PLAT); return true;
+    case I_TARE:      if (!g_nvs.putLong(K_TARE, g_tare)) return false; writeStamp(K_TARE); return true;
+    case I_LOAD:      return putStamped(K_LOAD, g_load);
+    case I_BASE: {
+      if (!g_nvs.putFloat(K_A0, g_a0) || !g_nvs.putFloat(K_B0, g_b0)) return false;
+      writeStamp(K_A0);
+      if (isnan(g_bVmin) || isnan(g_bVmax)) { g_nvs.remove(K_B_VMIN); g_nvs.remove(K_B_VMAX); }
+      else { g_nvs.putFloat(K_B_VMIN, g_bVmin); g_nvs.putFloat(K_B_VMAX, g_bVmax); }
+      g_nvs.putString(K_B_REV, g_bRev);
+      return true;
+    }
+    case I_WMODEL:
+      if (!g_nvs.putFloat(K_A1, g_a1) || !g_nvs.putFloat(K_B1, g_b1)) return false;
+      writeStamp(K_A1); return true;
+    case I_MWHEEL:    return putStamped(K_MWHEEL, g_mWheel);
+    case I_UWHEEL:    return putStamped(K_UWHEEL, g_uWheel);
+    case I_JWHEEL:    return putStamped(K_JWHEEL, g_jWheel);
+    case I_LD_EMPTY:  return putStamped(K_LD_EMPTY, g_ldEmpty);
+    case I_LD_WEIGHT: return putStamped(K_LD_WEIGHT, g_ldWeight);
+    case I_LD_ARM:    return putStamped(K_LD_ARM, g_ldArm);
+    case I_LD0:       return putStamped(K_LD0, g_ld0);
+    case I_REV:       // an empty text is stored as such (putString returns 0 for it)
+      if (!g_nvs.putString(K_REV, g_rev) && g_rev[0]) return false;
+      writeStamp(K_REV); return true;
+    case I_AIR: {
+      char a[AIRSPY_NAME_LEN + 1]; airspyPickCopy(a, sizeof(a));
+      if (a[0]) return g_nvs.putString(K_AIRSPY, a) > 0;
+      if (g_nvs.isKey(K_AIRSPY)) g_nvs.remove(K_AIRSPY);
+      return true;
+    }
+    case I_NET:       return g_nvs.putUChar(K_NET, g_net) > 0;
+    case I_CALREC:    return g_nvs.putBytes(K_CALREC, &g_calRec, sizeof(CalRecord)) == sizeof(CalRecord);
+    case I_TIMING:    return g_nvs.putBytes(K_TIMING, &g_timing, sizeof(calc::Timing)) == sizeof(calc::Timing);
+    case I_WORG: {
+      uint8_t buf[1 + sizeof(WheelOrigin)];
+      buf[0] = WORG_VER; memcpy(buf + 1, &g_wo, sizeof(g_wo));
+      return g_nvs.putBytes(K_WORG, buf, sizeof(buf)) == sizeof(buf);
+    }
+    case I_RUNMETA:
+      g_nvs.putString(K_RM_TIRE, g_rm.tire); g_nvs.putString(K_RM_WHEEL, g_rm.rim); g_nvs.putString(K_RM_HUB, g_rm.hub);
+      g_nvs.putString(K_RM_NOTE, g_rm.note); g_nvs.putString(K_RM_ETRTO, g_rm.etrto); g_nvs.putString(K_RM_TUBE, g_rm.tube);
+      g_nvs.putFloat(K_RM_BAR, g_rm.bar); g_nvs.putFloat(K_RM_TEMP, g_rm.tempC); g_nvs.putFloat(K_RM_LOAD, g_rm.loadKg);
+      g_nvs.putInt(K_RM_POS, g_rm.posMm);
+      return true;   // inputs being typed: best effort, as before
+    default:          return true;
+  }
+}
 }  // namespace
+
+void service(bool force) {
+  if (!force && !storage::flashWritable()) return;
+  if (!g_clearReq.load() && !g_dirty.load()) return;
+  const bool clear = g_clearReq.exchange(false);
+  const uint32_t d = g_dirty.exchange(0);
+  // No retry on a broken NVS: the values apply until the restart (nvsFailed).
+  if (!g_nvs.begin(NS, false)) { nvsFailed("settings"); return; }
+  if (clear) g_nvs.clear();
+  for (uint8_t i = 0; i < I_N; i++)
+    if ((d & (1UL << i)) && !writeItem(static_cast<Item>(i))) nvsFailed(ITEM_NAME[i]);
+  g_nvs.end();
+}
+bool pending() { return g_clearReq.load() || g_dirty.load(); }
 
 // 0 = never set in this session (settings.h: age unknown then).
 uint32_t g_a0SetMs = 0, g_a1SetMs = 0, g_tareSetMs = 0;
@@ -270,13 +362,7 @@ bool  setBaseline(float a0, float b0, float vMinKmh, float vMaxKmh) {
   if (isnan(a0) || isnan(b0) || fabsf(a0) > IDLE_A0_MAX_NM || fabsf(b0) > IDLE_B0_MAX) return false;
   g_a0 = a0; g_b0 = b0; g_a0SetMs = millis();
   g_bVmin = vMinKmh; g_bVmax = vMaxKmh; snprintf(g_bRev, sizeof(g_bRev), "%s", g_rev);
-  if (!store2(K_A0, a0, K_B0, b0)) nvsFailed("no-load model");
-  if (g_nvs.begin(NS, false)) {
-    if (isnan(vMinKmh) || isnan(vMaxKmh)) { g_nvs.remove(K_B_VMIN); g_nvs.remove(K_B_VMAX); }
-    else { g_nvs.putFloat(K_B_VMIN, vMinKmh); g_nvs.putFloat(K_B_VMAX, vMaxKmh); }
-    g_nvs.putString(K_B_REV, g_bRev);
-    g_nvs.end();
-  }
+  touch(K_A0); mark(I_BASE);
   return true;
 }
 float baselineVminKmh() { return g_bVmin; }
@@ -288,7 +374,7 @@ bool  haveWheelModel() { return !isnan(g_a1) && !isnan(g_b1); }
 bool  setWheelModel(float a1, float b1) {
   if (isnan(a1) || isnan(b1) || fabsf(a1) > WHEEL_A1_MAX_NM || fabsf(b1) > WHEEL_B1_MAX) return false;
   g_a1 = a1; g_b1 = b1; g_a1SetMs = millis();
-  if (!store2(K_A1, a1, K_B1, b1)) nvsFailed("wheel model");
+  touch(K_A1); mark(I_WMODEL);
   // Origin: the inputs last entered for a run (saved while typing, so during a run they
   // are this run's). run.cpp overwrites it with the run id right after.
   setWheelOrigin(g_rm, "");
@@ -296,23 +382,9 @@ bool  setWheelModel(float a1, float b1) {
 }
 bool npcPlausible(float x) { return okNpc(x); }
 const CalRecord& calRecord() { return g_calRec; }
-bool setCalRecord(const CalRecord& r) {
-  g_calRec = r;
-  if (!g_nvs.begin(NS, false)) { nvsFailed("calibration record"); return false; }
-  const bool ok = g_nvs.putBytes(K_CALREC, &g_calRec, sizeof(CalRecord)) == sizeof(CalRecord);
-  g_nvs.end();
-  if (!ok) nvsFailed("calibration record");
-  return ok;
-}
+bool setCalRecord(const CalRecord& r) { g_calRec = r; mark(I_CALREC); return true; }
 const calc::Timing& timing() { return g_timing; }
-bool setTiming(const calc::Timing& t) {
-  g_timing = t;
-  if (!g_nvs.begin(NS, false)) { nvsFailed("run timing"); return false; }
-  const bool ok = g_nvs.putBytes(K_TIMING, &g_timing, sizeof(calc::Timing)) == sizeof(calc::Timing);
-  g_nvs.end();
-  if (!ok) nvsFailed("run timing");
-  return ok;
-}
+bool setTiming(const calc::Timing& t) { g_timing = t; mark(I_TIMING); return true; }
 const float* timingStart() {
   static const float S[calc::TK_N] = {RT_SETTLE_S, RT_UP_S_PER_KMH, RT_UPLOAD_S_PER_KMH, RT_DOWN_S_PER_KMH,
                                       RT_STOP_S_PER_KMH, RT_POINT_KMH_S, RT_WARMUP_S, RT_WIZUP_S};
@@ -322,52 +394,47 @@ const char* standRev() { return g_rev; }
 bool setStandRev(const char* t) {
   if (!t || strlen(t) > STAND_REV_LEN) return false;
   snprintf(g_rev, sizeof(g_rev), "%s", t);
-  if (!g_nvs.begin(NS, false)) { nvsFailed("stand revision"); return true; }
-  if (g_nvs.putString(K_REV, g_rev) || !g_rev[0]) stamp(K_REV); else nvsFailed("stand revision");
-  g_nvs.end();
+  touch(K_REV); mark(I_REV);
   return true;
 }
 const char* airspyPick() { return g_air; }
+void airspyPickCopy(char* out, size_t n) {
+  if (!n) return;
+  portENTER_CRITICAL(&g_airMux);
+  strncpy(out, g_air, n - 1); out[n - 1] = '\0';
+  portEXIT_CRITICAL(&g_airMux);
+}
 bool setAirspyPick(const char* t) {
   if (!t || strlen(t) > AIRSPY_NAME_LEN) return false;
-  snprintf(g_air, sizeof(g_air), "%s", t);
-  if (!g_nvs.begin(NS, false)) { nvsFailed("AirSpy choice"); return true; }
-  if (g_air[0]) { if (!g_nvs.putString(K_AIRSPY, g_air)) nvsFailed("AirSpy choice"); }
-  else if (g_nvs.isKey(K_AIRSPY)) g_nvs.remove(K_AIRSPY);
-  g_nvs.end();
+  char a[sizeof(g_air)]; snprintf(a, sizeof(a), "%s", t);
+  portENTER_CRITICAL(&g_airMux);
+  memcpy(g_air, a, sizeof(g_air));
+  portEXIT_CRITICAL(&g_airMux);
+  mark(I_AIR);
   return true;
 }
 uint8_t netMode() { return g_net; }
 bool setNetMode(uint8_t m) {
   if (m > 1) return false;
-  g_net = m;
-  if (!g_nvs.begin(NS, false)) { nvsFailed("network mode"); return true; }
-  if (!g_nvs.putUChar(K_NET, m)) nvsFailed("network mode");
-  g_nvs.end();
+  g_net = m; mark(I_NET);
   return true;
 }
 float wheelMassKg() { return g_mWheel; }
 bool  setWheelMassKg(float kg) {
   if (!(kg > WHEEL_MASS_MIN_KG && kg < WHEEL_MASS_MAX_KG)) return false;
-  g_mWheel = kg;
-  return store1(K_MWHEEL, kg);
+  g_mWheel = kg; touch(K_MWHEEL); mark(I_MWHEEL);
+  return true;
 }
 
 float wheelJKgm2() { return g_jWheel; }
 uint32_t g_jSetMs = 0;
 uint32_t wheelJSetMs() { return g_jSetMs; }
 bool  setWheelJKgm2(float j) {
-  if (j == 0.0f) {
-    g_jWheel = NAN;
-    if (!g_nvs.begin(NS, false)) return false;
-    char tk[16]; stampKey(tk, K_JWHEEL);
-    g_nvs.remove(K_JWHEEL); g_nvs.remove(tk); g_stamp[stampIndex(K_JWHEEL)] = UINT32_MAX;
-    g_nvs.end();
-    return true;
-  }
+  if (j == 0.0f) { g_jWheel = NAN; unset(K_JWHEEL); mark(I_JWHEEL); return true; }   // cleared
   if (!(j > WHEEL_J_MIN_KGM2 && j < WHEEL_J_MAX_KGM2)) return false;
   g_jWheel = j; g_jSetMs = millis() | 1;
-  return store1(K_JWHEEL, j);
+  touch(K_JWHEEL); mark(I_JWHEEL);
+  return true;
 }
 float armAtCalM() { return g_armCal; }
 
@@ -376,22 +443,17 @@ float armAtCalM() { return g_armCal; }
 float loadNoWheelKg() { return g_ld0; }
 uint32_t loadNoWheelEpoch() { const int i = stampIndex(K_LD0); return i < 0 ? UINT32_MAX : g_stamp[i]; }
 bool setLoadNoWheelKg(float kg) {
-  if (kg == 0.0f) {   // clear: back to the measured value of config.h
-    g_ld0 = LOAD_NO_WHEEL_KG;
-    if (!g_nvs.begin(NS, false)) return false;
-    char tk[16]; snprintf(tk, sizeof(tk), "t_%s", K_LD0);
-    g_nvs.remove(K_LD0); g_nvs.remove(tk); g_nvs.end(); g_stamp[stampIndex(K_LD0)] = UINT32_MAX;
-    return true;
-  }
+  if (kg == 0.0f) { g_ld0 = LOAD_NO_WHEEL_KG; unset(K_LD0); mark(I_LD0); return true; }   // back to config.h
   if (!(kg > 0.0f && kg < LOAD_MASS_MAX_KG)) return false;
-  g_ld0 = kg; return store1(K_LD0, kg);
+  g_ld0 = kg; touch(K_LD0); mark(I_LD0);
+  return true;
 }
 float loadEmptyKg()  { return g_ldEmpty; }
 float loadWeightKg() { return g_ldWeight; }
 float loadArmM()     { return g_ldArm; }
-bool setLoadEmptyKg(float kg)  { if (!(kg >= 0.0f && kg < LOAD_MASS_MAX_KG)) return false; g_ldEmpty = kg;  return store1(K_LD_EMPTY, kg); }
-bool setLoadWeightKg(float kg) { if (!(kg >= 0.0f && kg < LOAD_MASS_MAX_KG)) return false; g_ldWeight = kg; return store1(K_LD_WEIGHT, kg); }
-bool setLoadArmM(float m)      { if (!(m > LOAD_ARM_MIN_M && m < LOAD_ARM_MAX_M)) return false; g_ldArm = m;    return store1(K_LD_ARM, m); }
+bool setLoadEmptyKg(float kg)  { if (!(kg >= 0.0f && kg < LOAD_MASS_MAX_KG)) return false; g_ldEmpty = kg;  touch(K_LD_EMPTY);  mark(I_LD_EMPTY);  return true; }
+bool setLoadWeightKg(float kg) { if (!(kg >= 0.0f && kg < LOAD_MASS_MAX_KG)) return false; g_ldWeight = kg; touch(K_LD_WEIGHT); mark(I_LD_WEIGHT); return true; }
+bool setLoadArmM(float m)      { if (!(m > LOAD_ARM_MIN_M && m < LOAD_ARM_MAX_M)) return false; g_ldArm = m;    touch(K_LD_ARM);    mark(I_LD_ARM);    return true; }
 float loadFromPosN(float posM) {
   if (isnan(posM) || posM < 0.0f || posM > LOAD_POS_MAX_M || g_ldArm <= 0.0f) return NAN;
   return (g_ldEmpty + g_ldWeight * posM / g_ldArm) * GRAVITY_MS2;
@@ -404,50 +466,31 @@ void setWheelOrigin(const RunMeta& m, const char* run, uint32_t epoch) {
   snprintf(g_wo.run, sizeof(g_wo.run), "%s", run ? run : "");
   g_wo.epoch = epoch ? epoch : wallclock::now();
   g_wo.known = true;
-  if (!g_nvs.begin(NS, false)) { nvsFailed("wheel model origin"); return; }
-  uint8_t buf[1 + sizeof(WheelOrigin)];
-  buf[0] = WORG_VER; memcpy(buf + 1, &g_wo, sizeof(g_wo));
-  if (g_nvs.putBytes(K_WORG, buf, sizeof(buf)) != sizeof(buf)) nvsFailed("wheel model origin");
-  g_nvs.end();
+  mark(I_WORG);
 }
-void setRunMeta(const RunMeta& m) {
-  g_rm = m;
-  if (!g_nvs.begin(NS, false)) return;
-  g_nvs.putString(K_RM_TIRE, m.tire); g_nvs.putString(K_RM_WHEEL, m.rim); g_nvs.putString(K_RM_HUB, m.hub); g_nvs.putString(K_RM_NOTE, m.note);
-  g_nvs.putString(K_RM_ETRTO, m.etrto); g_nvs.putString(K_RM_TUBE, m.tube);
-  g_nvs.putFloat(K_RM_BAR, m.bar); g_nvs.putFloat(K_RM_TEMP, m.tempC); g_nvs.putFloat(K_RM_LOAD, m.loadKg);
-  g_nvs.putInt(K_RM_POS, m.posMm);
-  g_nvs.end();
-}
+void setRunMeta(const RunMeta& m) { g_rm = m; mark(I_RUNMETA); }
 
 float wheelCircM() { return g_uWheel; }
 bool  setWheelCircM(float m) {
   if (!calc::wheelCircPlausible(m)) return false;
-  g_uWheel = m;
-  return store1(K_UWHEEL, m);
+  g_uWheel = m; touch(K_UWHEEL); mark(I_UWHEEL);
+  return true;
 }
 
 // Load without wheel + the wheel in use, weighed; the entered value only without a wheel mass.
 float loadN() { return isnan(g_ld0) || isnan(g_mWheel) || g_mWheel <= 0.0f ? g_load : (g_ld0 + g_mWheel) * GRAVITY_MS2; }
 bool setLoadN(float n) {
   if (!(n > 0.0f && n < LOAD_MAX_N)) return false;
-  g_load = n;
-  if (!g_nvs.begin(NS, false)) return false;
-  const size_t k = g_nvs.putFloat(K_LOAD, n);
-  if (k) stamp(K_LOAD);
-  g_nvs.end();
-  return k > 0;
+  g_load = n; touch(K_LOAD); mark(I_LOAD);
+  return true;
 }
 
 long tareOffset() { return g_tare; }
 
 bool setTareOffset(long counts) {
   g_tare = counts; g_tareSetMs = millis();
-  if (!g_nvs.begin(NS, false)) return false;
-  const size_t n = g_nvs.putLong(K_TARE, counts);
-  if (n) stamp(K_TARE);
-  g_nvs.end();
-  return n > 0;
+  touch(K_TARE); mark(I_TARE);
+  return true;
 }
 
 uint8_t plateauCount() { return g_platN; }
@@ -479,26 +522,16 @@ float loadcellNPerCount()  { return g_npc; }
 bool  calibrated()         { return g_npc > 0.0f; }
 int8_t directionSign()     { return g_dir; }
 
-namespace {
-bool store(const char* key, float value) {
-  if (!g_nvs.begin(NS, false)) return false;
-  const size_t n = g_nvs.putFloat(key, value);
-  if (n) stamp(key);
-  g_nvs.end();
-  return n > 0;
-}
-}  // namespace
-
 bool setDrumCircumferenceM(float m) {
   if (!okDrum(m)) return false;
-  g_drum = m;
-  return store(K_DRUM, m);
+  g_drum = m; touch(K_DRUM); mark(I_DRUM);
+  return true;
 }
 
 bool setTorqueArmM(float m) {
   if (!okArm(m)) return false;
-  g_arm = m;
-  return store(K_ARM, m);
+  g_arm = m; touch(K_ARM); mark(I_ARM);
+  return true;
 }
 
 uint32_t calibEpoch() { return g_npcEpoch; }
@@ -507,49 +540,46 @@ bool setLoadcellNPerCount(float x, uint32_t epoch) {
   if (!okNpc(x)) return false;
   g_npc = x;
   g_npcEpoch = epoch;
-  // Until 2026-11-26 this was putUInt WITHOUT begin(): the time was never saved.
-  if (g_nvs.begin(NS, false)) { g_nvs.putUInt(K_NPC_T, epoch); g_nvs.end(); }
   g_armCal = g_arm;   // the factor applies to THIS cell arm
-  if (!store(K_ARMCAL, g_arm) || !store(K_NPC, x)) nvsFailed("calibration factor");
+  touch(K_ARMCAL); touch(K_NPC); mark(I_NPC);
   return true;
 }
 
 bool setDirectionSign(int8_t sign) {
   if (sign != 1 && sign != -1) return false;
-  g_dir = sign;
-  if (!g_nvs.begin(NS, false)) return false;
-  const size_t n = g_nvs.putChar(K_DIR, sign);
-  if (n) stamp(K_DIR);
-  g_nvs.end();
-  return n > 0;
+  g_dir = sign; touch(K_DIR); mark(I_DIR);
+  return true;
 }
 
 void reset() {
-  // The stand revision describes the hardware, not a tunable value: it survives a reset.
-  if (g_nvs.begin(NS, false)) {
-    g_nvs.clear();
-    if (g_rev[0]) { g_nvs.putString(K_REV, g_rev); stamp(K_REV); }
-    if (g_air[0]) g_nvs.putString(K_AIRSPY, g_air);
-    if (g_net != NET_MODE_DEFAULT) g_nvs.putUChar(K_NET, g_net);
-    g_nvs.end();
-  }
+  // NVS is cleared by service() at standstill, before anything set afterwards is written.
+  // The stand revision describes the hardware, not a tunable value: it survives a reset, like
+  // the AirSpy choice and the network mode.
+  g_dirty.store(0);
+  g_clearReq.store(true);
   g_drum = DRUM_CIRCUMFERENCE_M;
   g_arm  = TORQUE_ARM_M;
   g_npc  = LOADCELL_N_PER_COUNT;
+  g_npcEpoch = 0;
   g_dir  = static_cast<int8_t>(VESC_DIRECTION_SIGN);
   g_tare = 0;
   g_load = LOAD_DEFAULT_N;
   g_a0 = g_b0 = g_a1 = g_b1 = NAN; g_bVmin = g_bVmax = NAN; g_bRev[0] = 0;
-  g_calRec = CalRecord();   // the NVS blob went with clear()
+  g_a0SetMs = g_a1SetMs = g_tareSetMs = 0;
+  g_calRec = CalRecord();
+  g_timing = calc::Timing();
   g_mWheel = WHEEL_MASS_DEFAULT_KG;
   g_uWheel = NAN;
-  g_jWheel = NAN;
+  g_jWheel = NAN; g_jSetMs = 0;
   g_armCal = NAN;
   g_rm = RunMeta{"", "", "", "", "", "", NAN, NAN, NAN, 0};
   g_wo = WheelOrigin{};
   g_ldEmpty = LOAD_EMPTY_KG; g_ldWeight = LOAD_WEIGHT_KG; g_ldArm = LOAD_ARM_A_M; g_ld0 = LOAD_NO_WHEEL_KG;
   defaultPlateaus();
   for (size_t i = 0; i < STAMP_N; i++) g_stamp[i] = UINT32_MAX;
+  if (g_rev[0]) { touch(K_REV); mark(I_REV); }
+  if (g_air[0]) mark(I_AIR);
+  if (g_net != NET_MODE_DEFAULT) mark(I_NET);
 }
 
 size_t stampsJson(char* out, size_t n) {

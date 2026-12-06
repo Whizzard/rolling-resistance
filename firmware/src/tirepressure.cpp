@@ -4,6 +4,7 @@
 #include "calc/json.h"
 #include "evlog.h"
 #include "pendulum.h"
+#include "blelink.h"
 #include <NimBLEDevice.h>
 
 namespace tirepressure {
@@ -48,14 +49,21 @@ Seen g_list[AIRSPY_LIST_MAX] = {};
 portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;
 bool inRange(const Seen& e, uint32_t now) { return e.ms && now - e.ms < AIRSPY_LIST_MS; }
 
-static float readF32(const uint8_t* p) { float f; memcpy(&f, p, 4); return f; }
+static float readF32(const uint8_t* p) { float f; memcpy(&f, p, sizeof(f)); return f; }
 
-// One notification: 15 bytes. Pressure in the first half, temperature and battery in
-// the second. Runs in the context of the NimBLE host.
+// Notification layout of the sensor (measured, docs/03-parameters.md AIRSPY_TAG_*): 15 bytes,
+// two kinds told apart by their tag bytes, float32 little endian.
+constexpr size_t NOTIFY_LEN    = 15;
+constexpr size_t PRESS_TAG_AT  = 14, PRESS_AT = 8;   // first kind: pressure in kPa
+constexpr size_t TEMP_TAG_AT   = 6,  TEMP_AT  = 0;   // second kind: temperature in °C ...
+constexpr size_t BATT_TAG_AT   = 13, BATT_AT  = 7;   // ... and battery in %
+
+// One notification. Pressure in the first kind, temperature and battery in the second.
+// Runs in the context of the NimBLE host.
 void onNotify(NimBLERemoteCharacteristic*, uint8_t* d, size_t len, bool) {
-  if (len != 15) return;
-  if (d[14] == AIRSPY_TAG_PRESSURE) {
-    const float kPa = readF32(d + 8);
+  if (len != NOTIFY_LEN) return;
+  if (d[PRESS_TAG_AT] == AIRSPY_TAG_PRESSURE) {
+    const float kPa = readF32(d + PRESS_AT);
     if (kPa > AIRSPY_KPA_MIN && kPa < AIRSPY_KPA_MAX) {
       g_ring[g_ringPos] = kPa / 100.0f;
       g_ringPos = (g_ringPos + 1) % AIRSPY_AVG_N;
@@ -64,9 +72,9 @@ void onNotify(NimBLERemoteCharacteristic*, uint8_t* d, size_t len, bool) {
       g_bleBar = sum / g_ringFill;
       g_bleLastMs = millis();
     }
-  } else if (d[6] == AIRSPY_TAG_TEMP && d[13] == AIRSPY_TAG_BATTERY) {
-    g_bleTemp = readF32(d + 0);
-    g_bleBatt = readF32(d + 7);
+  } else if (d[TEMP_TAG_AT] == AIRSPY_TAG_TEMP && d[BATT_TAG_AT] == AIRSPY_TAG_BATTERY) {
+    g_bleTemp = readF32(d + TEMP_AT);
+    g_bleBatt = readF32(d + BATT_AT);
   }
 }
 
@@ -103,18 +111,7 @@ ClientCB g_clientCB;
 
 NimBLEClient* g_client = nullptr;
 
-void startScan() {
-  NimBLEScan* scan = NimBLEDevice::getScan();
-  if (scan->isScanning()) return;
-  scan->setActiveScan(true);           // the name is in the scan response
-  scan->setInterval(AIRSPY_SCAN_ITVL_MS);
-  scan->setWindow(AIRSPY_SCAN_WIN_MS);
-  scan->setMaxResults(0);
-  // Every advertisement, not only the first per device: "heard" and the signal must stay current,
-  // otherwise a sensor chosen later is never seen as just heard and never connected (2026-11-29).
-  scan->setDuplicateFilter(0);
-  scan->start(0, false, true);
-}
+void startScan() { blelink::scan(); }
 
 // Connect and subscribe. Blocks for up to AIRSPY_CONNECT_TIMEOUT_MS -- hence in
 // its own task.
@@ -144,7 +141,8 @@ bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
   // A value of the sensor before must not pass for this one.
   if (strcmp(g_name, nm) != 0) { g_bleLastMs = 0; g_bleBar = g_bleTemp = g_bleBatt = NAN; }
   snprintf(g_name, sizeof(g_name), "%s", nm);
-  if (!settings::airspyPick()[0]) snprintf(g_auto, sizeof(g_auto), "%s", nm);
+  char pk[AIRSPY_NAME_LEN + 1]; settings::airspyPickCopy(pk, sizeof(pk));
+  if (!pk[0]) snprintf(g_auto, sizeof(g_auto), "%s", nm);
   g_connected = true; g_fails = 0; g_lastWhy = ""; g_connMs = millis();
   evlog::add("airspy %s subscribed", g_name);
   return true;
@@ -153,37 +151,23 @@ bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
 volatile bool g_pauseReq = false, g_paused = false;
 
 void bleUp() {
-  NimBLEDevice::init("");
-  NimBLEDevice::setPower(AIRSPY_TX_POWER_DBM);
-  NimBLEDevice::getScan()->setScanCallbacks(&g_scanCB, false);
+  blelink::up(&g_scanCB);
   startScan();
 }
 
-// BLE off for the upload: drop the connection, then deinit host and controller (frees their RAM).
-// The client must be disconnected AND deleted before deinit: CONFIG_BT_NIMBLE_MAX_CONNECTIONS is 1,
-// and a client deinit finds still DISCONNECTING keeps that one slot for good -- no client could be
-// created any more until a power cycle (found 2026-11-30: "no client (NimBLE)" after every
-// rescan and after every upload pause).
+// BLE off (upload, pendulum, restart): blelink::down(), which waits for this client's
+// disconnect callback.
 void bleDown() {
-  NimBLEDevice::getScan()->stop();
-  if (g_client) {
-    if (g_client->isConnected()) {
-      const uint32_t n0 = g_discN, t0 = millis();
-      g_client->disconnect();
-      while (g_discN == n0 && millis() - t0 < AIRSPY_CONNECT_TIMEOUT_MS) vTaskDelay(pdMS_TO_TICKS(AIRSPY_POLL_MS / 10));
-      if (g_discN == n0) evlog::add("airspy disconnect not confirmed");
-    }
-    if (!NimBLEDevice::deleteClient(g_client)) evlog::add("airspy client not deleted");
-    g_client = nullptr;
-  }
+  const uint32_t n0 = g_discN;
+  blelink::down(g_client, [n0] { return g_discN != n0; }, "airspy");
   g_connected = false;
-  NimBLEDevice::deinit(true);
   Serial.printf("# AirSpy: paused, internal heap %u free\n", static_cast<unsigned>(ESP.getFreeHeap()));
 }
 
 void bleTask(void*) {
   bleUp();
-  uint32_t nextTry = 0;
+  // Pause after a failed attempt, as elapsed time (millis() wraps after 49.7 days).
+  bool retryWait = false; uint32_t failMs = 0;
   for (;;) {
     if (g_pauseReq != g_paused) {
       if (g_pauseReq) bleDown(); else { bleUp(); g_resetReq = false; Serial.println("# AirSpy: resumed"); }   // fresh already
@@ -197,7 +181,7 @@ void bleTask(void*) {
       bleDown(); bleUp();
       g_resetReq = false;   // the disconnect callback of this very restart must not ask for another
       evlog::add("airspy BLE restarted, heap %u", static_cast<unsigned>(ESP.getFreeHeap()));
-      nextTry = 0;
+      retryWait = false;
       vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS));
       continue;
     }
@@ -207,11 +191,11 @@ void bleTask(void*) {
       bleDown();
       pendulum::session();
       bleUp();
-      g_resetReq = false; nextTry = 0;
+      g_resetReq = false; retryWait = false;
       continue;
     }
     char pk[AIRSPY_NAME_LEN + 1];
-    snprintf(pk, sizeof(pk), "%s", settings::airspyPick());
+    settings::airspyPickCopy(pk, sizeof(pk));   // the main loop may be writing it
     const bool released = strcmp(pk, AIRSPY_RELEASED) == 0;
     if (g_rescan) {   // forget everything heard except the connected one, listen afresh
       g_rescan = false;
@@ -256,8 +240,9 @@ void bleTask(void*) {
       if (want[0] ? strcmp(e.name, want) == 0 : true) { t = e; found = true; }
     }
     portEXIT_CRITICAL(&g_mux);
-    if (!released && found && (want[0] || inR == 1) && now - t.ms < AIRSPY_SEEN_MS && now >= nextTry) {
-      if (!connectAndSubscribe(t.addr, t.name)) nextTry = millis() + AIRSPY_RETRY_MS;
+    if (!released && found && (want[0] || inR == 1) && now - t.ms < AIRSPY_SEEN_MS && (!retryWait || now - failMs >= AIRSPY_RETRY_MS)) {
+      retryWait = !connectAndSubscribe(t.addr, t.name);
+      failMs = millis();
     }
     // Chosen but not connected: say why, every AIRSPY_LIST_MS (it connects only right after an
     // advertisement; an AirSpy at rest sends none).

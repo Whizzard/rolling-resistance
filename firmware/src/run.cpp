@@ -1056,7 +1056,7 @@ void writeFiles() {
   g_r.endMs = millis();
   g_r.readsEnd = torque::readsTotal();
   if (!g_r.rawFile[0] && rawlog::fileName()[0]) {
-    snprintf(g_r.rawFile, sizeof(g_r.rawFile), "%s (%s)", rawlog::fileName(), storage::name(rawlog::media()));
+    snprintf(g_r.rawFile, sizeof(g_r.rawFile), "%s (%s)", rawlog::fileName().c_str(), storage::name(rawlog::media()));
     rawNote("run end, protocol %s/%s/protocol.md", storage::ROOT_DIR, g_r.id);
   }
   // Into the run's session directory /vmrr/<id>/ (storage.h, since 2026-11-26), on the SD
@@ -1066,10 +1066,12 @@ void writeFiles() {
   snprintf(g_r.fileMd, sizeof(g_r.fileMd), "%s/protocol.md", dir);
   snprintf(g_r.fileCsv, sizeof(g_r.fileCsv), "%s/points.csv", dir);
   snprintf(g_r.filePdf, sizeof(g_r.filePdf), "%s/report.pdf", dir);
-  const storage::Media m = storage::protocolMedia();
+  storage::Media m = storage::protocolMedia();
+  // The main loop never waits for the SD lock (storage.h): held elsewhere (a web ZIP), the
+  // report goes to the flash as without a card.
+  if (m == storage::SD_CARD && !storage::tryLockSd()) m = storage::FLASH;
   g_r.fileMedia = static_cast<uint8_t>(m);
   fs::FS* fsp = storage::fs(m);
-  if (m == storage::SD_CARD) storage::lockSd();
   if (fsp) storage::makeDir(*fsp, dir);
   File f = fsp ? fsp->open(g_r.fileMd, "w") : File();
   if (f) { writeMd(f); f.close(); } else { g_r.fileMd[0] = '\0'; logger::fail("Report not written: file system"); }

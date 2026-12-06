@@ -71,6 +71,21 @@ static void test_linfit_min_den_guard() {
   TEST_ASSERT_TRUE(std::isnan(f.slope(10, 0.02 * 20 * 20)));   // the limit from state.cpp applies
   TEST_ASSERT_FALSE(std::isnan(f.slope(10, 0.0)));
 }
+// The calibration fit (calib.cpp evaluate, LinFit since 2026-12-06): counts = a + b F over a zero
+// and loads; the same sums as the old inline code, so the factor is unchanged. All readings at one
+// mass give no slope under CAL_FIT_MIN_DEN_N2.
+static void test_linfit_calibration() {
+  const float kg[] = {0.0f, 0.2f, 0.5f, 1.0f, 2.0f, 0.0f};
+  const double a = 12345.0, b = 52000.0;           // counts at zero, counts per N
+  calc::LinFit f;
+  for (float m : kg) { const double F = m * 9.80665; f.add(F, a + b * F); }
+  const double bb = f.slope(2, CAL_FIT_MIN_DEN_N2);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3, b, bb);
+  TEST_ASSERT_FLOAT_WITHIN(1e-2, a, f.intercept(static_cast<float>(bb)));
+  calc::LinFit same;
+  for (int i = 0; i < 4; i++) same.add(1.0 * 9.80665, a + i);
+  TEST_ASSERT_TRUE(std::isnan(same.slope(2, CAL_FIT_MIN_DEN_N2)));
+}
 
 // ------------------------------------------------------------ Scatter
 static void test_sd_from_sums() {
@@ -1136,6 +1151,7 @@ int main(int, char**) {
   RUN_TEST(test_linfit_too_few_points);
   RUN_TEST(test_linfit_degenerate_x);
   RUN_TEST(test_linfit_min_den_guard);
+  RUN_TEST(test_linfit_calibration);
   RUN_TEST(test_sd_from_sums);
   RUN_TEST(test_loss_idle_only);
   RUN_TEST(test_loss_wheel_via_power_balance);

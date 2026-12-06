@@ -329,7 +329,7 @@ typed in. *Earlier versions of this document called everything a
 | `WHEEL_CIRC_MAX_CHANGE_REL` | 0.05 | – | est | A wheel circumference measured while rolling is stored only within this relative change of the stored value, only while the drum drives the resting wheel and never during a spin-down (2026-11-28, `calc::wheelCircStorable`). At the end of the spin-down of run schwalbe-sx-r-42-406-2026-11-28-1806 the lifted wheel turned faster than the coasting drum and 0.8485 instead of 1.524 m went into the profile. Pressure changes the circumference by well under 1 %; a new wheel starts without a stored value. |
 | `WHEEL_CIRC_MIN_M` | 0.5 | m | est | Plausible wheel circumference, lower end (`calc::wheelCircPlausible`): settings, measurement while rolling, inertia of the wheel in the point correction (there 0.1 until 2026-11-30). A wheel turned by hand with the drum standing gives 0 m. |
 | `WHEEL_CIRC_MAX_M` | 3.0 | m | est | Upper end of the same range. |
-| `WHEEL_CIRC_STORE_MS` | 10000 | ms | est | The NVS gets a new wheel circumference at most this often … |
+| `WHEEL_CIRC_STORE_MS` | 10000 | ms | est | The settings get a new wheel circumference at most this often … (written to NVS only at standstill since 2026-12-06, `settings::service()`) |
 | `WHEEL_CIRC_STORE_MIN_M` | 0.001 | m | est | … and only on a change above this, not on every revolution. |
 | `TIRE_DROP_BAR` | 0.5 | bar | spec | Tire watch (docs/07-safety.md §4): FAULT when the AirSpy pressure stays this far below the run's first fresh value for `TIRE_HOLD_MS`. Builder 2026-11-28: at least 0.5 bar. |
 | `TIRE_CIRC_REL` | 0.08 | – | est | Tire watch: FAULT when single wheel revolutions deviate this much from the run's reference circumference at steady speed. Flat on the rim about −13 %; stored vs live differed 2.1 % in run 1854. |
@@ -546,6 +546,7 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `CAL_AVG_MS` | 5000 | ms | est | Calibration procedure (calib.h, direct at the cell since 2026-11-28): averaging time per reading at rest. |
 | `CAL_MAX_POINTS` | 16 | – | est | Calibration procedure: most readings (zero and loads) per calibration. |
 | `CAL_SAME_KG` | 0.0001 | kg | est | Two readings closer than this are the same mass (hysteresis of the calibration). |
+| `CAL_FIT_MIN_DEN_N2` | 1e-9 | N² | est | Least-squares line of the calibration (calc/linfit.h): a denominator n·ΣF² − (ΣF)² at or below this means all readings at one mass, no slope. Numerical guard only; any zero plus one load is far above it. |
 | `CAL_READ_TIMEOUT_MS` | 15000 | ms | est | Web UI method comparison (test only): no reading within 3 × `CAL_AVG_MS`, give up. |
 | `CAL_MASSES_G` | 200, 500, 1000, 2000 | g | spec | Calibration procedure: the masses offered in the UI, hung one after the other in the stirrup on the Bowden cable with the arm lifted (builder 2026-11-28). 1000 g certified, 2000, 500 and 200 g nominal until weighed. Console `Cm<kg>` takes any mass. 2000 g = 19.6 N = 40 % FS. |
 | `RUN_STOP_MIN_PCT` | 100 | % | spec | End-stop check in the guided run (step 5; the check weight before it was dropped 2026-11-28): the arm is pushed by hand against the stop; the peak of the cell force in % of full scale must lie above this value, otherwise the stop limits the measuring range ([08-stand](08-stand.md) §7.5). |
@@ -698,7 +699,9 @@ fits the period over the amplitude and extrapolates to zero amplitude ([09-measu
 | `PEND_NAME` | VMRR-PEND | spec | Advertised name of the XIAO. |
 | `PEND_SVC_UUID` | 6b1e0001-… | spec | Own 128-bit service (random); there is no standard BLE profile for an IMU. Battery level goes through the standard Battery Service 0x180F as well. |
 | `PEND_RAW_UUID` | 6b1e0002-… | spec | Notify: raw samples, `PEND_PKT_SAMPLES` per packet. |
-| `PEND_STAT_UUID` | 6b1e0003-… | spec | Notify/read: battery voltage, level, charging, packets sent; 8 bytes. |
+| `PEND_STAT_UUID` | 6b1e0003-… | spec | Notify/read: battery voltage, level, charging, packets sent; `PEND_STAT_BYTES`. |
+| `PEND_STAT_BYTES` | 8 | spec | Status: battery mV (uint16), level % (uint8), flags (uint8), packets sent (uint32). |
+| `PEND_FLAG_CHARGING`, `PEND_FLAG_REST`, `PEND_FLAG_IMU_OK` | bits 0, 1, 2 | spec | Status flags: charging, at rest, IMU answers. |
 | `PEND_IMU_ADDR` | 0x6A | DS | LSM6DS3TR-C I2C address on the XIAO Sense. |
 | `PEND_ODR_HZ` | 104 | spec | Gyro and accelerometer output rate set in the sketch; each sample is time-stamped with the XIAO's clock, not counted at this rate (the IMU's own clock is only good to a few %). About 40 samples per swing of 0.4 s or more, plenty for interpolated zero crossings. |
 | `PEND_PKT_HDR` | 8 | spec | Raw packet header: micros of the first sample (uint32), sequence (uint16), sample count, reserved. |
@@ -772,6 +775,8 @@ As of 2026-11-27. Firmware `storage.cpp`, `rawlog.cpp`; reasoning in
 | `EVLOG_HEARTBEAT_MS` | 600000 | ms | est | "alive" line with heap, link and RSSI; dates a crash or power loss to within this. |
 | `EVLOG_MAX_BYTES` | 4 MiB | B | est | Above this `events.log` becomes `events-old.log`. |
 | `SD_ALLOC_UNIT_BYTES` | 16384 | B | est | FAT cluster when mounting with format and when formatting. |
+| `SD_MKFS_WORK_BYTES` | 32768 | B | est | Work buffer of FatFs `f_mkfs` (DMA-capable RAM); the FAT is written in pieces of this size (4 kB until 2026-11-26). |
+| `SD_FMT_EXTRA_SECTORS` | 64 | sectors | est | Formatting progress only: reserved area and boot sectors expected besides the one FAT and the root cluster. |
 | `SD_SPI_MAX_TRANSFER` | 4096 | B | est | Largest SPI DMA transfer to the SD. |
 | `SD_MAX_FILES` | 4 | – | est | Files open at once on the SD. |
 | `FLASH_MAX_FILES` | 6 | – | est | The same on the flash (LittleFS). |
@@ -783,5 +788,6 @@ As of 2026-11-27. Firmware `storage.cpp`, `rawlog.cpp`; reasoning in
 | `RAWLOG_FLUSH_MS` | 2000 | ms | spec | File is committed this often; at most this much is lost on power failure. |
 | `RAWLOG_STOP_PCT` | 95 | % | spec | Recording stops at this usage of the medium. |
 | `RAWLOG_EDGE_RING` | 256 | edges | spec | Ring between the Hall ISRs and the main loop. Power of two. At the highest edge rate (motor Hall plus drum marks, well below 1000/s) it bridges more than 0.2 s of main-loop stall. |
+| `RAWLOG_EDGE_BATCH` | 32 | edges | est | Edges fetched from `RAWLOG_EDGE_RING` per call (stack buffer of the main loop); repeated until the ring is empty. |
 | `RAWLOG_FLASH_IDLE_MS` | 3000 | ms | spec | Flash usage is computed and the flash formatted only after no sensor edge for this long and drive off. A flash erase or write locks cache and all non-IRAM interrupts on both cores; raw data therefore never goes to the flash. |
 

@@ -652,10 +652,14 @@ void sendRawZip(fs::FS& f, const String& path) {
 // shown in the window by Safari on the iPad (2026-11-24, iOS 12), and from the view the
 // file cannot be passed on via AirDrop.
 //
-// SD ACCESS AND THE RAW LOG: the storage task writes the raw data under the same SD lock.
-// A plain download therefore takes the lock per 1.4 kB chunk, never for the whole file.
-// The two .zip variants read the whole file under one lock: refused while a run or a raw
-// log is active on that medium (409).
+// SD ACCESS: the SD lock keeps the storage task's insertion check (CMD13, past FatFs) out of a
+// multi-block read; the main loop only tries it (storage::tryLockSd). The raw log and the event
+// log are written by the storage task itself, without the lock (FatFs serialises the calls).
+// A plain download takes the lock per 1.4 kB chunk, never for the whole file. The two .zip
+// variants read the whole file under one lock: refused while a run or a raw log is active on
+// that medium (409) -- the report at the end of the run would find the card locked and go to
+// the flash, a file still being written would be cut off in the archive, and the long read
+// shares the SPI bus with the raw log writer.
 
 void appendJsonString(String& o, const String& v) {
   o += '"';

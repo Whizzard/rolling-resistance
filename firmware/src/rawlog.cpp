@@ -1,7 +1,6 @@
 #include "build_id.h"
 #include "psram.h"
 #include "rawlog.h"
-#include "run.h"
 #include "config.h"
 #include "calc/rawlog.h"
 #include "calc/timefmt.h"
@@ -41,7 +40,14 @@ std::atomic<uint8_t> g_w{W_IDLE};
 std::atomic<const char*> g_err{nullptr};   // set by the task, reported by service()
 
 storage::Media g_media = storage::SD_CARD;
-char     g_file[152] = "";    // <base>.csv, the stream
+// <base>.csv, the stream. Written by the main loop (start) and the storage task (suffix after a
+// name clash), read by the web task: only under g_fileMux, the copy goes out (fileName()).
+char     g_file[152] = "";
+portMUX_TYPE g_fileMux = portMUX_INITIALIZER_UNLOCKED;
+void setFile(const char* base) {
+  char f[sizeof(g_file)]; snprintf(f, sizeof(f), "%s.csv", base);
+  portENTER_CRITICAL(&g_fileMux); memcpy(g_file, f, sizeof(g_file)); portEXIT_CRITICAL(&g_fileMux);
+}
 char     g_base[144] = "";    // /vmrr/<session>/raw_<session>[-b...] without extension
 auto&    g_hdr = psram<char[calc::rawcsv::HEADER_MAX]>();   // metadata JSON without the file keys (<base>.json)
 size_t   g_hdrLen = 0;
@@ -104,6 +110,8 @@ void sync(uint32_t us) {
 // the CSV stream). Built here in the main loop, written by the storage task.
 const char* const PHASE_NAMES[] = {"IDLE", "TARE", "SPINUP", "SETTLE", "POINT", "COAST", "FAULT",
                                    "WIZ_SPINUP", "WIZ_LIFT", "HOLD"};   // state.h Phase, in order
+static_assert(sizeof(PHASE_NAMES) / sizeof(PHASE_NAMES[0]) == state::HOLD + 1,
+              "PHASE_NAMES must name every state::Phase, in order (HOLD is the last)");
 
 void buildHeader() {
   char t[24]; calc::fmtTime(wallclock::now(), t, sizeof(t), true);
@@ -156,7 +164,7 @@ void buildName() {
   else storage::sessionName(sess, sizeof(sess));
   snprintf(g_dir, sizeof(g_dir), "%s/%s", storage::ROOT_DIR, sess);
   snprintf(g_base, sizeof(g_base), "%s/raw_%s", g_dir, sess);
-  snprintf(g_file, sizeof(g_file), "%s.csv", g_base);
+  setFile(g_base);
   if (g_manual) snprintf(g_origin, sizeof(g_origin), "Started by hand (console `L1` or Manual), not by a run.");
   else snprintf(g_origin, sizeof(g_origin), "Recorded by the guided run `%s`.", sess);
 }
@@ -193,7 +201,7 @@ bool startInternal(bool manualStart) {
   g_enc.begin(micros());
   sync(micros());
   g_w.store(W_OPEN_REQ);
-  Serial.print("# Raw data -> "); Serial.print(storage::name(g_media)); Serial.println(g_file);
+  Serial.print("# Raw data -> "); Serial.print(storage::name(g_media)); Serial.println(fileName());
   return true;
 }
 
@@ -236,8 +244,9 @@ bool openFile(fs::FS& f) {
   strncpy(base, g_base, sizeof(base));
   storage::makeDir(f, g_dir);
   for (char c = 'b'; exists3(f, base) && c <= 'z'; c++) snprintf(base, sizeof(base), "%.140s-%c", g_base, c);
+  if (exists3(f, base)) return false;   // b..z all taken: never truncate an existing log
   strncpy(g_base, base, sizeof(g_base));
-  snprintf(g_file, sizeof(g_file), "%s.csv", g_base);
+  setFile(g_base);
   const char* name = g_base + strlen(g_dir) + 1;   // raw_<session>[-b]
   char csvName[96], mdName[96], p[sizeof(g_base) + 8];
   snprintf(csvName, sizeof(csvName), "%s.csv", name);
@@ -250,7 +259,8 @@ bool openFile(fs::FS& f) {
   const size_t ln = calc::rawcsv::legend(g_leg, sizeof(g_leg), name, g_origin);
   snprintf(p, sizeof(p), "%s.md", g_base);
   if (ln) writeWhole(f, p, g_leg, ln);   // the legend is a convenience: no reason to refuse the log
-  g_fh = f.open(g_file, FILE_WRITE);
+  char csv[sizeof(g_file)]; snprintf(csv, sizeof(csv), "%s.csv", g_base);
+  g_fh = f.open(csv, FILE_WRITE);
   if (!g_fh) return false;
   g_written.store(0);
   g_lastFlush = millis();
@@ -298,14 +308,14 @@ void service(bool loadcellFresh) {
 
   // Always fetch edges, so that the ISRs' ring does not overflow.
   {
-    uint32_t us[32]; uint8_t ch[32]; uint32_t lost = 0;
+    uint32_t us[RAWLOG_EDGE_BATCH]; uint8_t ch[RAWLOG_EDGE_BATCH]; uint32_t lost = 0;
     for (;;) {
       const uint32_t before = g_edgeFrom;
-      g_edgeFrom = speed::rawEdges(g_edgeFrom, us, ch, 32, &lost);
+      g_edgeFrom = speed::rawEdges(g_edgeFrom, us, ch, RAWLOG_EDGE_BATCH, &lost);
       const uint32_t n = g_edgeFrom - before - lost;
       if (lost && g_rec) { char t[40]; snprintf(t, sizeof(t), "edges_lost=%lu", static_cast<unsigned long>(lost)); text(t); }
       for (uint32_t i = 0; i < n; i++) put(us[i], [&](char* o, size_t k) { return g_enc.edge(o, k, us[i], ch[i]); });
-      if (n < 32) break;
+      if (n < RAWLOG_EDGE_BATCH) break;
     }
   }
   if (!g_rec) return;
@@ -371,7 +381,7 @@ void writerService() {
 
   if (stopping && g_head.load() == g_tail.load()) {
     g_fh.close();
-    Serial.print("# Raw data closed: "); Serial.print(g_file); Serial.print(", ");
+    Serial.print("# Raw data closed: "); Serial.print(fileName()); Serial.print(", ");
     Serial.print(g_written.load()); Serial.println(" B");
     g_w.store(W_IDLE);
     return;
@@ -398,7 +408,11 @@ bool active() { return g_rec || g_w.load() != W_IDLE; }
 bool manual() { return g_manual; }
 bool draining() { return !g_rec && g_w.load() != W_IDLE; }
 storage::Media media() { return g_media; }
-const char* fileName() { return g_file; }
+String fileName() {
+  char f[sizeof(g_file)];
+  portENTER_CRITICAL(&g_fileMux); memcpy(f, g_file, sizeof(f)); portEXIT_CRITICAL(&g_fileMux);
+  return String(f);
+}
 uint32_t bytesWritten() { return g_written.load(); }
 uint32_t bytesPending() { return g_head.load() - g_tail.load(); }
 uint32_t bytesDropped() { return g_dropped; }

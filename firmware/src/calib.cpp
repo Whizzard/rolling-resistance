@@ -8,6 +8,7 @@
 #include "torque.h"
 #include "wallclock.h"
 #include "build_id.h"
+#include "calc/linfit.h"
 #include "calc/timefmt.h"
 
 namespace calib {
@@ -35,16 +36,13 @@ void beginReading(float kg) {
 }
 
 bool evaluate() {
-  // Least squares counts = a + b F.
-  double sx = 0, sy = 0, sxx = 0, sxy = 0; uint8_t loads = 0;
-  for (uint8_t i = 0; i < g_n; i++) {
-    const double x = forceN(g_pt[i].kg), y = g_pt[i].counts;
-    sx += x; sy += y; sxx += x * x; sxy += x * y; if (g_pt[i].kg > 0) loads++;
-  }
-  const double d = g_n * sxx - sx * sx;
-  if (loads == 0 || g_n < 2 || fabs(d) < 1e-9) { logger::fail("Calibration: needs a zero and at least one load"); return false; }
-  g_b = static_cast<float>((g_n * sxy - sx * sy) / d);
-  g_a = static_cast<float>((sy - g_b * sx) / g_n);
+  // Least squares counts = a + b F (calc/linfit.h).
+  calc::LinFit fit; uint8_t loads = 0;
+  for (uint8_t i = 0; i < g_n; i++) { fit.add(forceN(g_pt[i].kg), g_pt[i].counts); if (g_pt[i].kg > 0) loads++; }
+  const double b = fit.slope(2, CAL_FIT_MIN_DEN_N2);
+  if (loads == 0 || std::isnan(b)) { logger::fail("Calibration: needs a zero and at least one load"); return false; }
+  g_b = static_cast<float>(b);
+  g_a = static_cast<float>(fit.intercept(g_b));
   if (!(fabsf(g_b) > 0)) { logger::fail("Calibration: no deflection"); return false; }
   g_npc = 1.0f / fabsf(g_b);
   const float fs = fabsf(g_b) * LOADCELL_CAPACITY_N;   // counts at full scale
@@ -84,10 +82,14 @@ const char* const BOOK_RULE = "|---|---|---|---|---|---|---|---|---|---|---|---|
 // mirrored in the flash (builder 2026-11-28: the history must survive without a card, to
 // see drift over time). Calibrating happens at standstill outside a run, so the flash
 // write is allowed (storage.h).
+const char* BOOK_PATH = "/vmrr/calibration.md";
+const char* BOOK_TMP  = "/vmrr/calibration.tmp";
+
 bool writeBook(fs::FS* f, const settings::CalRecord& r, float oldNpc, float maxKg) {
   if (!f) return false;
   storage::makeDir(*f, storage::ROOT_DIR);
-  char p[48]; snprintf(p, sizeof(p), "%s/calibration.md", storage::ROOT_DIR);
+  const char* p = BOOK_PATH;
+  storage::recoverTmp(*f, BOOK_PATH, BOOK_TMP);   // a power cut while syncing (storage::replaceFile)
   bool headed = false;
   const bool fresh = !f->exists(p);
   if (!fresh) {   // does the book already carry the current table header?
@@ -129,12 +131,9 @@ bool writeBook(fs::FS* f, const settings::CalRecord& r, float oldNpc, float maxK
 // is the base, the other side's missing rows are appended to it, and the result is written
 // to both (temporary file, then renamed). Runs when the SD appears (each mount) and the
 // flash may be written (standstill), outside a run.
-const char* BOOK_PATH = "/vmrr/calibration.md";
-const char* BOOK_TMP  = "/vmrr/calibration.tmp";
-
 String readAll(fs::FS* f) {
   String out;
-  if (!f || !f->exists(BOOK_PATH)) return out;
+  if (!f || !storage::recoverTmp(*f, BOOK_PATH, BOOK_TMP)) return out;
   File in = f->open(BOOK_PATH, FILE_READ);
   if (!in) return out;
   out = in.readString();
@@ -168,20 +167,14 @@ int rowCount(const String& t) {
 }
 bool writeAll(fs::FS* f, const String& t) {
   storage::makeDir(*f, storage::ROOT_DIR);
-  File o = f->open(BOOK_TMP, FILE_WRITE);
-  if (!o) return false;
-  const size_t n = o.print(t);
-  o.close();
-  if (n != t.length()) { f->remove(BOOK_TMP); return false; }
-  f->remove(BOOK_PATH);
-  return f->rename(BOOK_TMP, BOOK_PATH);
+  return storage::replaceFile(*f, BOOK_PATH, BOOK_TMP, [&](File& o) { return o.print(t) == t.length(); });
 }
 uint16_t g_bookMountSeen = 0xFFFF;   // storage::sdMounts() already synced
 void syncBooks() {
   if (storage::info(storage::SD_CARD).state != storage::READY || storage::info(storage::FLASH).state != storage::READY) return;
   if (!storage::flashWritable() || run::busy() || storage::sdMounts() == g_bookMountSeen) return;
   fs::FS* sd = storage::fs(storage::SD_CARD); fs::FS* fl = storage::fs(storage::FLASH);
-  storage::lockSd();
+  if (!storage::tryLockSd()) return;   // never wait in the main loop (storage.h): next round
   const String a = readAll(sd), b = readAll(fl);
   bool ok = true;
   if (a != b) {
@@ -204,8 +197,8 @@ void syncBooks() {
 
 void appendBook(const settings::CalRecord& r, float oldNpc, float maxKg) {
   bool sd = false, fl = false;
-  if (storage::info(storage::SD_CARD).state == storage::READY) {
-    storage::lockSd();
+  // SD lock busy: flash only; syncBooks() copies the row to the card later (g_bookMountSeen).
+  if (storage::info(storage::SD_CARD).state == storage::READY && storage::tryLockSd()) {
     sd = writeBook(storage::fs(storage::SD_CARD), r, oldNpc, maxKg);
     storage::unlockSd();
   }

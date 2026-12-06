@@ -567,12 +567,26 @@ Storage, in `/api/state` (`sto.sdFs`, `sto.flFs`) and by `D` on the console.
 2026-11-26): settings and calibration in NVS, and — without a card — the run protocols
 written at the end of a run. Running data never goes there (§11.5). Every persisted
 setting carries the local time of its last change (NVS key `t_<key>`), shown next to the
-value under Setup (`chg` in `/api/state`).
+value under Setup (`chg` in `/api/state`). Since 2026-12-06 a setter changes only the value in
+RAM; `settings::service()` in the main loop writes what changed to NVS once the drum stands
+(`storage::flashWritable()`, `RAWLOG_FLASH_IDLE_MS`). The wheel circumference measured while
+driving, for instance, is stored after the run; a power cut before that loses it.
 
 One task on core 0 (`storage`) mounts both, polls the card every `STORAGE_CHECK_MS`
 (CMD13 while mounted, a mount attempt otherwise — there is no card-detect contact),
-recomputes the usage every `STORAGE_STATS_MS` and writes the raw log. The main loop
-never waits for a file system.
+recomputes the usage every `STORAGE_STATS_MS` and writes the raw log and the event log. The
+main loop never waits for a file system: it writes only at the end of a run (the report) and
+at standstill (wheel profiles, calibration book), and takes the SD lock only with
+`storage::tryLockSd()` — held elsewhere (a web ZIP, formatting), the profiles and the book try
+again in the next round, the report goes to the flash. While the card is formatted its state is
+*absent* and `storage::fs()` offers no file system (since 2026-12-06).
+
+Files replaced as a whole (`/profiles.tsv`, `/vmrr/wheels.md`, `/vmrr/calibration.md`) go
+through `storage::replaceFile()`: written to a `.tmp` first, then renamed over the old file.
+LittleFS does that atomically; FatFs refuses a rename onto an existing file, so on the SD the
+old one is removed first, and a power cut in that window leaves only the complete `.tmp` —
+readers rename it back first (`storage::recoverTmp()`). The wheel-part mirror `wheels.md` is
+never written from profiles that did not load.
 
 State per medium, shown under **Setup > Storage** and by `i` on the console:
 
@@ -803,10 +817,15 @@ The flags need a value (`?zip=1`, not `?zip`): the Arduino WebServer drops query
 arguments without `=` (`Parsing.cpp`), which made every *.zip* answer 404 until
 2026-11-26.
 
-SD access: the storage task writes the raw log under the same SD lock. A plain download
-takes the lock per 1.4 kB chunk, so it never stalls the raw log for long. The two ZIP
-variants hold it for the whole file and are therefore refused (409) while a run or a raw
-log is active on that medium. The old pages `/runs` and `/raw` are gone.
+SD access (corrected 2026-12-06): the SD lock keeps the storage task's insertion check (CMD13,
+sent past FatFs) out of a multi-block read. The raw log and the event log are written by the
+storage task itself, the same task as that check, and take no lock; FatFs serialises its own
+calls (`FF_FS_REENTRANT`). A plain download takes the lock per 1.4 kB chunk. The two ZIP
+variants hold it for the whole file and are refused (409) while a run or a raw log is active
+on that medium: the report at the end of the run would find the card locked and go to the
+flash (the main loop never waits for the lock, §11.1), a file still being written would be cut
+off in the archive, and the long read shares the SPI bus with the raw log writer. The old pages
+`/runs` and `/raw` are gone.
 
 ### 11.8 Event log
 

@@ -1,4 +1,5 @@
 #include "ota.h"
+#include "settings.h"
 
 #include <atomic>
 #include <Preferences.h>
@@ -355,7 +356,7 @@ void service() {
   if (g_restart) {
     const uint32_t now = millis();
     if (!g_restartAt) g_restartAt = now ? now : 1;
-    else if (now - g_restartAt > OTA_RESTART_MS) { vesc::release(); ESP.restart(); }   // lets OK and the event line out
+    else if (now - g_restartAt > OTA_RESTART_MS) { vesc::release(); settings::service(true); ESP.restart(); }   // lets OK and the event line out; pending settings first
     return;
   }
   if (!g_unconfirmed) return;

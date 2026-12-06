@@ -40,6 +40,7 @@
 //
 #include <Arduino.h>
 #include <FS.h>
+#include <functional>
 
 namespace storage {
 
@@ -60,26 +61,38 @@ void sessionName(char* out, size_t n);
 // mkdir for ROOT_DIR and one level below it; true if it exists afterwards.
 bool makeDir(fs::FS& f, const char* path);
 
-void begin();                     // before run::begin(): run.cpp writes to /runs
+void begin();                     // before profiles::begin() and run::begin(): both need the flash
 Info info(Media m);               // from any task
-fs::FS* fs(Media m);              // nullptr while not READY/READONLY
+fs::FS* fs(Media m);              // nullptr while not READY/READONLY, and while formatting
 const char* name(Media m);        // "sd" | "flash" (URL and JSON)
 const char* stateName(State s);   // "absent" | "ready" | "read-only" | "unreadable"
 
 // Request formatting (main loop or console). false + reason if refused.
 bool requestFormat(Media m, const char** why);
-const char* formatResult(Media m);
+const char* formatResult(Media m);   // last format: "" none/running, "ok", or why it failed
 uint8_t  formatPct();    // SD format progress 0..99 while formatting (sectors written / expected)
 uint32_t formatSec();    // seconds since the last SD format started
 uint16_t sdMounts();   // counts every successful SD mount (also after formatting): "a new card file system"
-uint16_t formatsDone(Media m);       // counts up when a format has finished (UI waits for it)   // last format: "" none/running, "ok", or why it failed
+uint16_t formatsDone(Media m);       // counts up when a format has finished (UI waits for it)
 
 // Exclusive access to the SD for longer read streams (webui.cpp): the
 // insertion check sends a command bypassing the FAT and must not land in the middle of
-// a multi-block read.
-void lockSd();
-void sdBench();   // console Gb: raw sector read speed, past the file system
+// a multi-block read. Formatting holds it for minutes. The FatFs calls themselves are
+// serialised by FatFs (one mutex per volume); the storage task's own writes (raw log,
+// event log) run in the same task as the insertion check and therefore take no lock.
+void lockSd();            // web task, console, upload: may wait
+bool tryLockSd();         // main loop: never waits; false = busy, try again next round
 void unlockSd();
+void sdBench();   // console Gb: raw sector read speed, past the file system
+
+// Replacing a whole file without a window in which neither version exists on the flash:
+// fill() writes <tmp>; only when it succeeds without a write error does <tmp> replace <path>.
+// LittleFS renames over an existing file atomically. FatFs refuses that (FR_EXIST), so on
+// the SD <path> is removed first: a power cut in between leaves only <tmp>, complete --
+// readers call recoverTmp() first, which renames it back.
+bool replaceFile(fs::FS& f, const char* path, const char* tmp, const std::function<bool(File&)>& fill);
+// true if <path> exists, after renaming a <tmp> left over by replaceFile() into place.
+bool recoverTmp(fs::FS& f, const char* path, const char* tmp);
 
 // Where a measurement run report goes: SD if ready, otherwise flash (decision
 // 2026-11-26). Raw data goes ONLY to the SD (rawlog.h).
