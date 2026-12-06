@@ -1,4 +1,5 @@
 #include "run.h"
+#include "run_internal.h"
 #include "psram.h"
 #include "evlog.h"
 #include "build_id.h"
@@ -38,123 +39,16 @@
 #include "bleeder.h"
 
 namespace run {
-namespace {
+namespace detail {
 
-// ------------------------------------------------------------- Steps
-// S_VISUAL (visual inspection, dropped 2026-11-29) and S_CTRL (load-cell end stop, dropped
-// 2026-11-28: checked in every spin-up, live.h) are never entered. Their numbers stay so the step
-// numbers of the UI, the fake stand and the protocols do not shift.
-enum Step : uint8_t { S_OFF = 0, S_META = 1, S_VISUAL, S_CHECKS, S_TARE, S_CTRL, S_BASE,
-                      S_WHEEL, S_READY, S_WARMUP, S_PLATEAUS, S_ANCHOR, S_STOP, S_POST,
-                      S_REPORT, S_PRESSURE, S_BLEED, S_ABORT = 99 };   // S_PRESSURE: pressure series (2026-11-30), S_BLEED: automatic (2026-12-03)
 Step     g_step = S_OFF;
 uint8_t  g_sub = 0;
 uint32_t g_subMs = 0;          // since when in the sub-step
 LiveFn   g_live = nullptr;
-
-// ------------------------------------------------------------- Run record
-struct Meta {
-  char tire[40] = "", rim[32] = "", note[64] = "", hub[32] = "";   // rim: "wheel" until 2026-11-26
-  char etrto[16] = "", tube[32] = "";   // ETRTO size and inner tube: since 2026-11-25, the tube accounts for up to 14 %
-  float bar = NAN, tempC = NAN, tempEndC = NAN, loadKg = NAN;
-  float loadCalcKg = NAN, loadMeasKg = NAN;   // calculated from the position / measured with the hanging scale
-  float load0Kg = NAN, wheelKg = NAN;          // load without wheel (measured once) + weighed wheel of the profile (2026-11-30)
-  int posMm = 0;
-  int8_t tireNew = -1;                 // 1 new, 0 already ridden, -1 not stated (since 2026-11-26)
-  float treadMm = NAN;                 // measured thickness of the tire (casing + tread), mm, optional
-  uint32_t epoch = 0, epochMs = 0;   // Unix time from the browser and millis() at that moment
-};
-// res 1 ok, 0 due, -1 missing, 2 recorded (no limit yet); ack: a red one may be acknowledged (W24)
-struct Check { const char* name; int8_t res; char val[CHECK_VAL_LEN]; bool ack; };
-struct Point {
-  float v = NAN, vSd = NAN, m = NAN, mRaw = NAN, mInert = NAN, dvdtNet = NAN, sd = NAN, ripple = NAN, uSync = NAN;
-  float imot = NAN, vin = NAN, tfet = NAN, tmot = NAN, dvdt = NAN, bar = NAN, tTire = NAN;
-  uint8_t plateau = 0, k = 0, revs = 0; bool ok = false, realRevs = false; uint32_t tMs = 0;
-};
-struct Warm { uint8_t min; float m, p, crr, bar, tTire; };
-
-// Slots kept free for the end-of-run warnings (W04 drift, W08, W14 zero ...): step stops (W23)
-// and acknowledged checks (W24) repeat with every Repeat and must not push them out.
-constexpr uint8_t  WARN_KEEP_FOR_END = 6;
-constexpr uint8_t  WARN_CODE_LEN = 3;   // "W08"
-
-struct Record {
-  char     id[RUN_ID_LEN] = "";          // tire + date + time (calc/runid.h), since 2026-11-28
-  Meta     meta;
-  Check    checks[CHECK_N];
-  uint8_t  checkN = 0;
-  float    tareSigma = NAN;
-  long     tarePp = 0;                    // peak-to-peak of the tare values, counts (the noise record since 2026-11-26)
-  long     tareRaw = 0;                   // zero point taken in step 4, raw counts
-  bool     tareTaken = false;
-  char     rawFile[160] = "";              // raw-data file of this run ("" = none, no SD)
-  float    stRatio = NAN, stPeakPct = NAN;   // end-stop test, all spin-ups of this pressure: lowest cell/motor block, highest cell load
-  Point    pre[PRE_N];  uint8_t preN = 0;
-  Point    post[PRE_N]; uint8_t postN = 0;
-  float    a0 = NAN, b0 = NAN, a0Old = NAN, b0Old = NAN;   // idle-loss model of this run and the one before
-  bool     baseTaken = false;   // adopted instead of driven
-  bool     wheelUsed = false;
-  bool     wheelFresh = false;           // wheel model from the pre-run of this run (step 6)
-  float    a1Old = NAN, b1Old = NAN;      // wheel model stored before this run, and where it came from
-  settings::WheelOrigin woOld = {};
-  int      profile = -1;                  // wheel profile of this run (profiles.h), from step 1
-  bool     prevSame = false;              // a1Old/b1Old come from this profile (same wheel)
-  Warm     warm[WARM_N]; uint8_t warmN = 0;
-  uint8_t  warmSettledMin = 0;            // minute at which the warm-up was found settled, 0 = not (ran to the end or skipped)
-  LiveVals liveLast = {NAN, NAN, NAN, false}; uint32_t liveLastMs = 0;   // last valid live value in the warm-up
-  double   wSumM = 0, wSumP = 0, wSumC = 0; uint32_t wCnt = 0;           // live values of the current warm-up minute
-  float    barWarm = NAN, tTireWarm = NAN;   // pressure and tire temperature at the end of the warm-up
-  Point    meas[MEAS_N]; uint8_t measN = 0;
-  Point    anchorPre[RUN_POINTS_PER_PLATEAU]; uint8_t anchorPreN = 0;   // reference point right after the warm-up
-  Point    anchor[RUN_POINTS_PER_PLATEAU]; uint8_t anchorN = 0;         // the same point after the plateaus
-  Point    mid[MEAS_N]; uint8_t midN = 0;   // reference points between the plateaus (2026-11-28), plateau = sequence index
-  float    anchorKmh = NAN;
-  float    zeroEndN = NAN;               // zero point after the spin-down, wheel lifted, on F_roll
-  char     warn[WARN_N][WARN_LEN]; uint8_t warnN = 0;
-  char     abortWhy[96] = "";
-  uint32_t warmStartMs = 0; bool warmCut = false;   // warm-up start, cut short by the operator (no time sample)
-  bool     armBad = false, armPtWarned = false;   // load arm on its stop (W25): live state, point warning given
-  bool     stopped = false;              // STOP or FAULT ended the current step (builder 2026-11-29): Repeat, Back or Cancel
-  char     stopWhy[96] = "";
-  uint32_t startMs = 0, endMs = 0, stopMs = 0;
-  uint32_t readsStart = 0, readsEnd = 0;   // HX711 values at start and end: the rate actually reached
-  float    plateaus[PLATEAU_MAX]; uint8_t plateauN = 0;
-  float    seq[SEQ_MAX]; uint8_t seqN = 0;   // measurement drive: reference, plateau, reference, plateau, ...
-  int8_t   seqPl[SEQ_MAX];                   // per sequence index: plateau index, or -1 for a reference point
-  float    loadN = NAN;
-  char     fileMd[112] = "", fileCsv[112] = "";   // full paths on fileMedia
-  uint8_t  fileMedia = 0;                        // storage::Media of the two files
-  // Pressure series (builder 2026-11-30): one wheel, several pressures, high to low. Idle loss,
-  // wheel model and tare once; per pressure warm-up, measurement and a zero check; idle loss
-  // after the last pressure for all. One report per pressure.
-  bool     series = false;                // ticked in step 1
-  uint8_t  seriesK = 0;                   // index of this pressure in the series
-  char     seriesId[RUN_ID_LEN] = "";     // id of the series' first run
-  // Automatic series (2026-12-03, calc/bleed.h): with an end pressure the servo lets the air out
-  // while the wheel turns; without one each pressure is set by hand with the drum stopped.
-  float    endBar = NAN, stepBar = BLEED_STEP_BAR, winBar = BLEED_WIN_BAR;   // step 1
-  float    nomBar = NAN;                  // nominal pressure of this stage: start pressure, then the targets
-  bool     byServo = false;               // this stage was set by the servo
-  char     bleedWhy[64] = "";             // why the automatic gave up; the rest of the series is by hand
-};
-// Finished pressures of the series, waiting for the idle loss after the last one (PSRAM).
-struct SeriesStore { Record r[RUN_SERIES_MAX]; uint8_t n = 0; };
 SeriesStore& g_ser = psram<SeriesStore>();
-Record& g_r = psram<Record>();   // 19 kB, PSRAM (psram.h)
+Record& g_r = psram<Record>();   // PSRAM (psram.h)
 
-// ------------------------------------------------------------- Lock
-// json() and statusJson() run in the web task on core 0 while the main loop changes g_r
-// (review 2026-12-06). Appends publish their count only after the entry is complete; what
-// rewrites the record in bulk (new run, next pressure, warning list compacted, system check
-// copied) holds this lock, and so does json() while it reads. The main loop waits at most one
-// json() (a few ms), the files are never written under it.
-SemaphoreHandle_t g_mx = nullptr;
-struct Lock {
-  Lock()  { if (g_mx) xSemaphoreTake(g_mx, portMAX_DELAY); }
-  ~Lock() { if (g_mx) xSemaphoreGive(g_mx); }
-};
-// The entry is complete before the reader on the other core sees the count grow.
-inline void publish(uint8_t& n) { __sync_synchronize(); n++; }
+SemaphoreHandle_t g_mx = nullptr;   // run_internal.h Lock
 
 // ------------------------------------------------------------- Helpers
 void vwarnTo(Record& r, const char* code, const char* fmt, va_list ap) {
@@ -228,8 +122,19 @@ uint32_t epochNow(const Record& r) {
 // sends the time as local time in seconds.
 void fmtTime(uint32_t t, char* out, size_t n, bool withTime) { calc::fmtTime(t, out, n, withTime); }
 
-float omegaOf(float kmh) { return kmh * KMH_TO_MS / settings::drumRadiusM(); }
 float rDrum() { return settings::drumRadiusM(); }
+calc::RunData view(const Record& r) {
+  calc::RunData d;
+  d.pre = {r.pre, r.preN}; d.post = {r.post, r.postN}; d.meas = {r.meas, r.measN};
+  d.anchorPre = {r.anchorPre, r.anchorPreN}; d.anchor = {r.anchor, r.anchorN}; d.mid = {r.mid, r.midN};
+  d.plateaus = r.plateaus; d.plateauN = r.plateauN; d.seqPl = r.seqPl; d.seqN = r.seqN;
+  d.anchorKmh = r.anchorKmh; d.startMs = r.startMs; d.rDrum = rDrum(); d.loadN = r.loadN;
+  d.a0 = r.a0; d.b0 = r.b0; d.baseTaken = r.baseTaken;
+  // Wheel model as stored now, with the stored circumference (the one the run used).
+  d.a1 = settings::wheelA1(); d.b1 = settings::wheelB1(); d.wheelCircM = settings::wheelCircM(); d.wheelUsed = r.wheelUsed;
+  d.jWheelMeasured = wheel::jWheelMeasured();
+  return d;
+}
 // Raw-value difference of the cell as force on F_roll, N. NAN without calibration.
 float countsToFrollN(float counts) { return torque::countsToNm(counts) / rDrum(); }
 // Raw-value mean of the sample as torque above the tare, Nm. NAN without calibration.
@@ -239,145 +144,6 @@ float sampleOffsetNm() {
 
 // Loss models for the correction: idle loss from this run (or adopted),
 // wheel from the settings with the stored circumference.
-float lossNm(const Record& r, float kmh) {
-  return calc::lossNm(omegaOf(kmh), rDrum(), r.a0, r.b0, !isnan(r.a0),
-                      settings::wheelA1(), settings::wheelB1(), r.wheelUsed, settings::wheelCircM());
-}
-float crrRaw(const Record& r, float mNm) { return (isnan(mNm) || isnan(r.loadN)) ? NAN : mNm / rDrum() / r.loadN; }
-float crrKor(const Record& r, float kmh, float mNm) { return isnan(mNm) ? NAN : crrRaw(r, mNm - lossNm(r, kmh)); }
-
-// Fit M = a + b w^2 over points
-bool fitAB(const Point* p, uint8_t n, float& a, float& b) {
-  calc::LinFit fit;
-  for (uint8_t i = 0; i < n; i++) {
-    if (isnan(p[i].m)) continue;
-    const double x = omegaOf(p[i].v);
-    fit.add(x * x, p[i].m);
-  }
-  return fit.solve(a, b);   // three points, otherwise false
-}
-
-// Mean of the valid points of a list, Nm. NAN without valid ones.
-float meanM(const Point* p, uint8_t n, uint8_t& cnt) {
-  double s = 0; cnt = 0;
-  for (uint8_t i = 0; i < n; i++) if (p[i].ok && !isnan(p[i].m)) { s += p[i].m; cnt++; }
-  return cnt ? static_cast<float>(s / cnt) : NAN;
-}
-
-// Pooled standard deviation of the points within the plateaus (docs/12 W5): with
-// three points per plateau a single spread is uncertain to +-50 %; pooled over all
-// plateaus it has Sum(n_i - 1) degrees of freedom.
-float pooledSd(const Record& r, uint8_t& dof) {
-  double ssq = 0; dof = 0;
-  for (uint8_t pl = 0; pl < r.plateauN; pl++) {
-    double s = 0, ss = 0; uint8_t n = 0;
-    for (uint8_t i = 0; i < r.measN; i++) {
-      const Point& p = r.meas[i];
-      if (p.plateau != pl || !p.ok || isnan(p.m)) continue;
-      s += p.m; ss += p.m * p.m; n++;
-    }
-    if (n > 1) { ssq += ss - s * s / n; dof += n - 1; }
-  }
-  return dof ? static_cast<float>(sqrt(ssq / dof)) : NAN;
-}
-
-// Pre/post idle loss of plateau k: means over its points (RUN_BASELINE_POINTS each), the
-// spread within each, and the drift post - pre on F_roll. NaN where a side has no point.
-struct Drift { float pre = NAN, post = NAN, preSpread = NAN, postSpread = NAN, n = NAN; };
-// Speed range of the valid pre-run points (km/h).
-void preRange(float& lo, float& hi) {
-  lo = NAN; hi = NAN;
-  for (uint8_t i = 0; i < g_r.preN; i++) { const Point& p = g_r.pre[i]; if (!p.ok || isnan(p.v)) continue;
-    if (isnan(lo) || p.v < lo) lo = p.v; if (isnan(hi) || p.v > hi) hi = p.v; }
-}
-void meanOf(const Point* p, uint8_t cnt, uint8_t k, float& mean, float& spread) {
-  float s = 0, lo = INFINITY, hi = -INFINITY; uint8_t c = 0;
-  for (uint8_t i = 0; i < cnt; i++) if (p[i].plateau == k && !isnan(p[i].m)) { s += p[i].m; c++; lo = fminf(lo, p[i].m); hi = fmaxf(hi, p[i].m); }
-  mean = c ? s / c : NAN; spread = c ? hi - lo : NAN;
-}
-Drift drift(const Record& r, uint8_t k) {
-  Drift d;
-  meanOf(r.pre, r.preN, k, d.pre, d.preSpread);
-  meanOf(r.post, r.postN, k, d.post, d.postSpread);
-  // Pre-run skipped (stored model adopted): the post-run is checked against the model at this
-  // plateau (2026-11-30); before, drift and its uncertainty silently came out as nothing.
-  if (isnan(d.pre) && r.baseTaken && k < r.plateauN) {
-    const float w = omegaOf(r.plateaus[k]);
-    d.pre = r.a0 + r.b0 * w * w; d.preSpread = NAN;
-  }
-  if (!isnan(d.pre) && !isnan(d.post)) d.n = (d.post - d.pre) / rDrum();
-  return d;
-}
-
-// Idle-loss uncertainty on F_roll: largest drift pre-/post-run, otherwise the criterion.
-float baselineUncN(const Record& r) {
-  if (!r.postN) return RUN_DRIFT_LIMIT_N;
-  float u = 0;
-  for (uint8_t k = 0; k < r.plateauN; k++) { Drift d = drift(r, k);
-    if (isnan(d.n)) return RUN_DRIFT_LIMIT_N;   // a plateau without a comparison: the criterion
-    if (fabsf(d.n) > u) u = fabsf(d.n); }
-  return u;
-}
-
-// Statistics per plateau over the measurement points
-int refSamples(const Record& r, calc::RefSample* out, int max);   // below, at buildSeq
-struct PlStat { float v, m, sd, froll, cRaw, cCorr, u, uA, mInert, uIdleRel, uSyncRel, uInertRel, kDrift, cNorm, nuEff; uint8_t n, all, dof; };   // u parts relative (report.pdf)
-PlStat plateauStat(const Record& r, uint8_t plateau) {
-  PlStat s = {NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, 0, 0, 0};
-  double sm = 0, smm = 0, sv = 0, sdIn = 0, sSync = 0, sIn = 0, sT = 0; uint8_t n = 0;
-  for (uint8_t i = 0; i < r.measN; i++) {
-    const Point& p = r.meas[i];
-    if (p.plateau != plateau) continue;
-    s.all++;
-    if (!p.ok || isnan(p.m)) continue;
-    sm += p.m; smm += p.m * p.m; sv += p.v; sT += (p.tMs - r.startMs) / 1000.0; n++;
-    if (!isnan(p.sd)) sdIn += p.sd / sqrtf(p.revs ? p.revs : 1);
-    if (!isnan(p.uSync)) sSync += p.uSync;
-    if (!isnan(p.mInert)) sIn += fabsf(p.mInert);
-  }
-  s.n = n;
-  if (!n) return s;
-  s.m = static_cast<float>(sm / n); s.v = static_cast<float>(sv / n);
-  s.sd = calc::sdFromSums(sm, smm, n);
-  s.mInert = static_cast<float>(sIn / n);
-  const float mR = s.m - lossNm(r, s.v);
-  s.froll = mR / rDrum();
-  s.cRaw = crrRaw(r, s.m);
-  s.cCorr = crrRaw(r, mR);
-  // Uncertainty (docs/11 R9, docs/12 D3), k = 1:
-  //   Type A   pooled spread of the points over all plateaus / sqrt(n); without
-  //            pool the spread within the point
-  //   Type B   calibration factor, cell arm, wheel load, tire pressure, drum bearing
-  //   Idle     drift pre-/post-run, otherwise the criterion
-  //   Wheel    measured or estimated J_wheel
-  //   Sync     residual of the averaging without a real index (ripple/2/N)
-  //   Inertia  UNC_J_REL of the subtracted apparent torque
-  //   Remount  UNC_REMOUNT_REL, reproducibility after remounting the wheel (review 2026-11-30)
-  //   Drift    UNC_DRIFT_FRAC of the drift normalisation |k - 1|
-  // nu_eff after Welch-Satterthwaite (type B with infinite degrees of freedom).
-  calc::RefSample rs[SEQ_MAX + 2]; const int nr = refSamples(r, rs, SEQ_MAX + 2);
-  s.kDrift = nr >= 2 ? calc::driftFactor(rs, nr, static_cast<float>(sT / n)) : NAN;
-  s.cNorm = isnan(s.kDrift) ? NAN : s.cCorr * s.kDrift;
-  const float uDrift = isnan(s.kDrift) ? 0.0f : UNC_DRIFT_FRAC * fabsf(s.kDrift - 1.0f);
-  uint8_t dof = 0;
-  const float sPool = pooledSd(r, dof);
-  s.dof = dof;
-  s.uA = !isnan(sPool) ? sPool / sqrtf(n)
-       : (n > 1 && !isnan(s.sd)) ? s.sd / sqrtf(n) : static_cast<float>(sdIn / n);
-  const float uIdleNm = baselineUncN(r) * rDrum();
-  const float uWheel = r.wheelUsed ? (wheel::jWheelMeasured() ? UNC_WHEEL_REL : UNC_WHEEL_EST_REL) : 0.0f;
-  const float rel = sqrtf(sq(s.uA / mR) + sq(UNC_K_REL) + sq(UNC_ARM_REL) + sq(UNC_N_REL)
-                        + sq(UNC_P_REL) + sq(UNC_BEARING_REL)
-                        + sq(uIdleNm / mR) + sq(uWheel)
-                        + sq(static_cast<float>(sSync / n) / mR)
-                        + sq(UNC_J_REL * s.mInert / mR)
-                        + sq(UNC_REMOUNT_REL) + sq(uDrift));
-  s.u = fabsf(s.cCorr) * rel;
-  s.nuEff = calc::nuEff(rel, s.uA / mR, s.dof, UNC_REMOUNT_REL, UNC_REMOUNT_DOF);
-  s.uIdleRel = uIdleNm / mR; s.uSyncRel = static_cast<float>(sSync / n) / mR; s.uInertRel = UNC_J_REL * s.mInert / mR;
-  return s;
-}
-
 // ------------------------------------------------------------- Sequence callbacks
 void fromStats(Point& p, const state::PointStats& st) {
   p.v = st.v; p.vSd = st.vSd; p.m = st.mNm; p.mRaw = st.mRawNm; p.mInert = st.mInertNm; p.dvdtNet = st.dvdtNet;
@@ -616,24 +382,9 @@ bool startBaselineSeq(state::PointFn fn) {
 // Warm-up minimum: the cold tire needs WARMUP_MIN_MS; after a pressure change in a series the
 // tire is warm and only has to settle again (WARMUP_SERIES_MIN_MS).
 uint32_t warmMinMs() { return g_r.seriesK ? WARMUP_SERIES_MIN_MS : WARMUP_MIN_MS; }
-bool refOnly(const Record& r) { return r.plateauN == 1 && fabsf(r.plateaus[0] - r.anchorKmh) < RUN_REF_MATCH_KMH; }
-uint8_t thirdN(const Record& r) { return r.measN / 3; }
-
-void anchorDrift(const Record& r, float& dNm, bool& have) {
-  if (refOnly(r)) {
-    uint8_t n0 = 0, n1 = 0; const uint8_t t = thirdN(r);
-    const float m0 = meanM(r.meas, t, n0), m1 = meanM(r.meas + r.measN - t, t, n1);
-    have = t && n0 && n1; dNm = have ? m1 - m0 : NAN; return;
-  }
-  uint8_t n0 = 0, n1 = 0;
-  const float m0 = meanM(r.anchorPre, r.anchorPreN, n0), m1 = meanM(r.anchor, r.anchorN, n1);
-  have = n0 && n1; dNm = have ? m1 - m0 : NAN;
-}
-
 // W08: idle loss before against after, worst plateau (also for each pressure of a series).
 void postDriftCheck(Record& r) {
-  float worst = 0;
-  for (uint8_t k = 0; k < r.plateauN; k++) { Drift d = drift(r, k); if (!isnan(d.n) && fabsf(d.n) > worst) worst = fabsf(d.n); }
+  const float worst = calc::worstDriftN(view(r));
   if ((r.preN || r.baseTaken) && worst > RUN_DRIFT_LIMIT_N) warnTo(r, "W08", "Idle-loss drift %.3f N above %.2f N: discard series", worst, RUN_DRIFT_LIMIT_N);
 }
 
@@ -646,7 +397,7 @@ void seqDone(bool completed) {
   }
   switch (g_step) {
     case S_BASE:
-      if (fitAB(g_r.pre, g_r.preN, g_r.a0, g_r.b0)) { float lo, hi; preRange(lo, hi); settings::setBaseline(g_r.a0, g_r.b0, lo, hi); }
+      if (calc::fitAB({g_r.pre, g_r.preN}, rDrum(), g_r.a0, g_r.b0)) { float lo, hi; calc::speedRange({g_r.pre, g_r.preN}, lo, hi); settings::setBaseline(g_r.a0, g_r.b0, lo, hi); }
       else {
         // One speed only (one plateau): its mean is the idle loss there; not stored as a model.
         constexpr uint8_t PN = PRE_N;
@@ -755,273 +506,6 @@ bool checksHard() {
   return false;
 }
 
-// ------------------------------------------------------------- Report
-void pf(Print& o, float v, uint8_t d) { if (isnan(v)) o.print("—"); else o.print(v, d); }
-
-// Stand build (2026-11-26): everything about the mechanics and electronics that may change
-// with a rebuild, so that a protocol can still be placed later. Settings with their value,
-// constants with the firmware commit that carries them, and the builder's free text.
-void writeBuild(Print& o, const Record& r) {
-  const float u = settings::drumCircumferenceM();
-  o.println("## Stand build");
-  o.print("Stand revision: "); o.println(settings::standRev()[0] ? settings::standRev() : "not entered (Setup)");
-  o.println();
-  o.println("| Item | Value |"); o.println("|---|---|");
-  o.print("| Firmware | commit " FW_COMMIT ", built " FW_BUILD " |\n");
-  o.print("| Drum | circumference "); o.print(u, 4); o.print(" m, Ø "); o.print(u / PI * 1000.0f, 1); o.print(" mm, J "); o.print(CELL_INERTIA_KGM2, 3); o.print(" kg·m² (measured from the ramps; calculated "); o.print(DRUM_INERTIA_KGM2, 3); o.println(") |");
-  o.print("| Drum marks | "); o.print(MARKS_PER_REV); o.print(" per revolution, "); o.print(speed::pulsesPerRev()); o.print(" seen, revolution from ");
-  o.print(speed::revSource() == speed::REV_INDEX_HALL ? "index Hall" : speed::revSource() == speed::REV_PATTERN ? "intermediate magnet" : "counting only (no index)");
-  o.print(", echo filter "); o.print(MARK_ECHO_PCT); o.println(" % |");
-  o.print("| Test-wheel pulses | "); o.print(WHEEL_MARKS_PER_REV); o.print(" per revolution, echo filter "); o.print(WHEEL_ECHO_PCT); o.println(" % |");
-  o.print("| Load cell | "); o.print(LOADCELL_TYPE); o.print(", capacity "); o.print(LOADCELL_CAPACITY_N, 2); o.print(" N; "); o.print(LOADCELL_AMP); o.print(", nominal ");
-  o.print(HX711_RATE_SPS); o.print(" SPS, measured ");
-  { const uint32_t ms = r.endMs - r.startMs, n = r.readsEnd - r.readsStart;
-    if (r.endMs > r.startMs && ms > 0) { o.print(n * 1000.0f / ms, 1); o.print(" values/s over the run"); } else o.print("—"); }
-  o.println(" |");
-  o.print("| Cell arm | "); o.print(settings::torqueArmM() * 1000.0f, 1); o.println(" mm |");
-  o.print("| Wheel-load lever | empty (wheel, arm, fork at the axle) "); o.print(settings::loadEmptyKg(), 2); o.print(" kg, sliding weight "); o.print(settings::loadWeightKg(), 2);
-  o.print(" kg, pivot to axle "); o.print(settings::loadArmM() * 1000.0f, 1); o.print(" mm, weight at "); if (r.meta.posMm) { o.print(r.meta.posMm); o.print(" mm"); } else o.print("—"); o.println(" |");
-  o.print("| Motor | "); o.print(MOTOR_POLE_PAIRS); o.print(" pole pairs, kt "); o.print(MOTOR_KT_NM_PER_A, 3); o.print(" Nm/A (from the flux linkage), controller FW ");
-  o.print(vesc::fwMajor()); o.print("."); o.print(vesc::fwMinor()); o.print(", relay brake "); o.print(RELAY_BRAKE_WIRED ? "wired" : "not wired"); o.println(" |");
-  o.println();
-}
-
-void writeMd(Print& o, const Record& r) {
-  char t[24];
-  o.print("# Measurement run "); o.println(r.id);
-  o.println();
-  o.print("Tire: "); o.print(r.meta.tire); o.print(" · ETRTO: "); o.print(r.meta.etrto[0] ? r.meta.etrto : "—");
-  o.print(" · Tube: "); o.print(r.meta.tube[0] ? r.meta.tube : "—"); o.print(" · Rim: "); o.print(r.meta.rim[0] ? r.meta.rim : "—");
-  o.print(" · Hub: "); o.print(r.meta.hub[0] ? r.meta.hub : "—");
-  { profiles::Hub h;
-    if (profiles::hub(r.meta.hub, h)) {
-      o.print(" ("); o.print(h.spokes); o.print(" spokes, "); o.print(h.axle); o.print(", brake "); o.print(h.brake);
-      o.print(h.drive == 1 ? ", drive wheel" : h.drive == 0 ? ", no drive" : ""); if (h.colour.length()) { o.print(", "); o.print(h.colour); }
-      o.print(")"); } }
-  { profiles::Attr a;
-    // Details only: the names are already in the line above (2026-11-26: printed twice).
-    if (profiles::attr(profiles::TUBE, r.meta.tube, a) && a.a[2].length()) { o.print(" · tube material "); o.print(a.a[2]); }
-    if (profiles::attr(profiles::RIM, r.meta.rim, a)) { o.print(" · rim inner width "); o.print(a.a[2]); o.print(" mm, BSD "); o.print(a.a[3]); o.print(" mm"); } }
-  o.print(" · Wheel mass "); pf(o, settings::wheelMassKg() * 1000.0f, 0); o.print(" g · J_wheel ");
-  if (wheel::jWheelMeasured()) { pf(o, settings::wheelJKgm2(), 4); o.print(" kg·m² (bifilar)"); } else o.print("estimated");
-  o.print(" · Pressure cold: "); pf(o, r.meta.bar, 2); o.print(" bar · after warm-up: "); pf(o, r.barWarm, 2); o.print(" bar");
-  o.print(" · Wheel load: "); pf(o, r.meta.loadKg, 1);
-  o.print(" kg ("); pf(o, r.loadN, 1); o.print(" N)");
-  if (!isnan(r.meta.load0Kg) && !isnan(r.meta.wheelKg)) {
-    char t[24]; const uint32_t e = settings::loadNoWheelEpoch(); fmtTime(e == UINT32_MAX ? 0 : e, t, sizeof(t), false);
-    o.print(" = "); pf(o, r.meta.load0Kg, 2); o.print(" kg without wheel, measured "); o.print(t);
-    o.print(" + wheel "); pf(o, r.meta.wheelKg, 3); o.print(" kg, weighed");
-  } else o.print(", entered");
-  if (r.meta.posMm) { o.print(" · sliding weight at "); o.print(r.meta.posMm); o.print(" mm"); }
-  o.println("  ");
-  o.print("AirSpy temperature start: "); pf(o, r.meta.tempC, 1); o.print(" °C · end: "); pf(o, r.meta.tempEndC, 1);
-  o.print(" °C · after warm-up: "); pf(o, r.tTireWarm, 1); o.print(" °C · start ");
-  fmtTime(r.meta.epoch, t, sizeof(t), true); o.print(t); o.print(" · end ");
-  fmtTime(r.meta.epoch && r.endMs ? r.meta.epoch + (r.endMs - r.meta.epochMs) / 1000 : epochNow(r), t, sizeof(t), true); o.print(t);
-  o.print(" · duration "); o.print((r.endMs - r.startMs) / MS_PER_MIN); o.print(" min · firmware " FW_BUILD);
-  o.print(" · controller FW "); o.print(vesc::fwMajor()); o.print("."); o.print(vesc::fwMinor());
-  o.print(" · speed source "); o.println(revsrc::sourceName());
-  o.print("Tire state: "); o.print(r.meta.tireNew == 1 ? "new" : r.meta.tireNew == 0 ? "already ridden" : "not stated");
-  o.print(" · thickness "); if (isnan(r.meta.treadMm)) o.print("not measured"); else { pf(o, r.meta.treadMm, 2); o.print(" mm"); } o.println("  ");
-  if (r.meta.note[0]) { o.print("Note: "); o.println(r.meta.note); }
-  if (r.series) {
-    o.print("Pressure series "); o.print(r.seriesId); o.print(": pressure "); o.print(r.seriesK + 1);
-    o.println(" (high to low). Zeroing, idle loss before, wheel model and the idle loss after the last pressure are shared;"
-              " warm-up, measurement and zero check are this pressure's own. \"Pressure cold\" is the pressure set before this warm-up.  ");
-    if (!isnan(r.endBar)) {
-      o.print("Automatic series to "); o.print(r.endBar, 2); o.print(" bar, step "); o.print(r.stepBar, 2); o.print(" bar, window ±"); o.print(r.winBar, 2);
-      o.print(" bar. This pressure: "); o.print(r.byServo ? "let out by the valve servo at " : "set by hand");
-      if (r.byServo) { o.print(BLEED_KMH, 1); o.print(" km/h, nominal "); pf(o, r.nomBar, 2); o.print(" bar, wheel not lifted"); }
-      o.println(". Where the wheel was not lifted before the next pressure, the zero check is the one after the series.  "); } }
-  o.print("Raw data: "); o.println(r.rawFile[0] ? r.rawFile : "none (no SD card ready)");
-  o.print("Online: " REPORT_URL_BASE); o.print(r.id); o.println("  ");
-  if (r.abortWhy[0]) { o.println(); o.print("**ABORTED: "); o.print(r.abortWhy); o.println("**"); }
-  o.println();
-  writeBuild(o, r);
-  o.println("## Checks");
-  o.println("| Check | Result | Value |"); o.println("|---|---|---|");
-  for (uint8_t i = 0; i < r.checkN; i++) {
-    const Check& c = r.checks[i];
-    o.print("| "); o.print(c.name); o.print(" | "); o.print(c.res == 2 ? "recorded" : c.res > 0 ? "ok" : c.res == 0 ? "due, done" : "MISSING");
-    o.print(" | "); o.print(c.val); o.println(" |");
-  }
-  o.print("| Zeroing, wheel lifted | ok | tare "); if (r.tareTaken) o.print(r.tareRaw); else o.print("—");
-  o.print(" counts · peak-to-peak "); o.print(r.tarePp); o.print(" counts ("); pf(o, countsToFrollN(r.tarePp), 4); o.print(" N) · noise σ = "); pf(o, countsToFrollN(r.tareSigma), 4); o.print(" N on F_roll ("); pf(o, r.tareSigma, 0); o.println(" counts) |");
-  { const float q = r.stRatio;
-    o.print("| End-stop test, spin-ups | "); o.print(isnan(q) ? "not judged" : q < STOPTEST_RATIO_MIN ? "LOW" : "ok"); o.print(" | ");
-    if (!isnan(q)) { o.print("cell/motor at least "); pf(o, q, 2); o.print(" (limit "); o.print(STOPTEST_RATIO_MIN, 2); o.print("), cell up to "); o.print(r.stPeakPct, 0); o.print(" % FS"); }
-    o.println(" |"); }
-  o.print("| Zero point after the run | "); o.print(isnan(r.zeroEndN) ? "not checked" : (fabsf(r.zeroEndN) <= RUN_ZERO_LIMIT_N ? "ok" : "DRIFT (W14)"));
-  o.print(" | "); if (!isnan(r.zeroEndN)) { pf(o, r.zeroEndN, 3); o.print(" N on F_roll"); } o.println(" |");
-  o.println();
-  o.println("## Calibration state");
-  o.println("| Quantity | Value | Origin |"); o.println("|---|---|---|");
-  o.print("| U drum | "); o.print(settings::drumCircumferenceM(), 4); o.println(" m | settings |");
-  o.print("| L cell arm | "); o.print(settings::torqueArmM(), 4); o.print(" m | settings, at calibration "); pf(o, settings::armAtCalM(), 4); o.println(" m |");
-  { char ct[24]; fmtTime(settings::calibEpoch(), ct, sizeof(ct), true);
-    o.print("| N_per_count | "); o.print(settings::loadcellNPerCount(), 8); o.print(" N/count | ");
-    o.print("calibration of "); o.print(settings::calibEpoch() ? ct : "unknown date");
-    o.println(" |"); }
-  calib::describe(o);
-  o.print("| J drum (cell) | "); o.print(CELL_INERTIA_KGM2, 3); o.print(" kg·m² ± "); o.print(UNC_J_REL * 100, 1); o.println(" % | config.h, measured from the ramps; inertia correction per point |");
-  o.print("| Tare | "); o.print(torque::tareOffset()); o.print(" counts | "); o.print(r.tareTaken ? "step 4 of this run" : "taken before the run (W20)"); o.println(" |");
-  o.print("| A0 / B0 | "); pf(o, r.a0, 5); o.print(" Nm / "); pf(o, r.b0, 7); o.print(" | ");
-  o.print(r.baseTaken ? "adopted (W02)" : "pre-run of this run");
-  if (!isnan(r.a0Old)) { o.print(", before "); pf(o, r.a0Old, 5); o.print(" / "); pf(o, r.b0Old, 7); } o.println(" |");
-  o.print("| A1 / B1 / J_wheel | ");
-  if (r.wheelUsed) { o.print(settings::wheelA1(), 5); o.print(" / "); o.print(settings::wheelB1(), 8); o.print(" / "); pf(o, wheel::jWheelKgm2(), 4);
-    { char org[140]; originText(settings::wheelOrigin(), org, sizeof(org));
-      o.print(r.wheelFresh ? " kg·m² | pre-run of this run (wheel spin-down), J " : " kg·m² | stored, same wheel ("); if (!r.wheelFresh) { o.print(org); o.print("), J "); } } o.print(wheel::jWheelMeasured() ? "measured (bifilar)" : "ESTIMATED (WHEEL_J_FACTOR)"); o.println(" |"); }
-  else o.println("— | not applied |");
-  if (r.wheelFresh && r.prevSame && !isnan(r.a1Old)) { char org[140]; originText(r.woOld, org, sizeof(org));
-    o.print("| A1 / B1 before | "); o.print(r.a1Old, 5); o.print(" / "); o.print(r.b1Old, 8); o.print(" | "); o.print(org);
-    o.println(r.prevSame ? ", same wheel |" : ", other set-up |"); }
-  o.print("| Wheel circumference | "); pf(o, settings::wheelCircM(), 4); o.println(" m | speed ratio |");
-  o.print("| Type B relative | k "); o.print(UNC_K_REL, 4); o.print(" · L "); o.print(UNC_ARM_REL, 4); o.print(" · N "); o.print(UNC_N_REL, 4);
-  o.print(" · p "); o.print(UNC_P_REL, 4); o.print(" · bearing "); o.print(UNC_BEARING_REL, 4); o.print(" · wheel ");
-  o.print(r.wheelUsed ? (wheel::jWheelMeasured() ? UNC_WHEEL_REL : UNC_WHEEL_EST_REL) : 0.0f, 4);
-  o.print(" · remount "); o.print(UNC_REMOUNT_REL, 4); o.print(" · drift "); o.print(UNC_DRIFT_FRAC, 2); o.println("·|k−1| | config.h |");
-  o.println();
-  if (r.preN) {
-    o.println("## Idle loss pre-run");
-    o.println("| v km/h | M Nm | M raw Nm | J·dω/dt Nm | σ_U Nm |"); o.println("|---|---|---|---|---|");
-    for (uint8_t i = 0; i < r.preN; i++) { const Point& p = r.pre[i]; o.print("| "); pf(o, p.v, 1); o.print(" | "); pf(o, p.m, 4); o.print(" | "); pf(o, p.mRaw, 4);
-      o.print(" | "); pf(o, p.mInert, 4); o.print(" | "); pf(o, p.sd, 4); o.println(" |"); }
-    o.println();
-  }
-  if (r.warmN) {
-    o.print("## Warm-up "); o.print(WARMUP_KMH, 1); o.println(" km/h");
-    o.println("| min | M Nm | P W | Crr corr. | p bar | T AirSpy °C |"); o.println("|---|---|---|---|---|---|");
-    for (uint8_t i = 0; i < r.warmN; i++) { const Warm& w = r.warm[i]; o.print("| "); o.print(w.min); o.print(" | "); pf(o, w.m, 4); o.print(" | "); pf(o, w.p, 1);
-      o.print(" | "); pf(o, w.crr, 5); o.print(" | "); pf(o, w.bar, 2); o.print(" | "); pf(o, w.tTire, 1); o.println(" |"); }
-    if (r.warmN > WARMUP_STABLE_MIN) { const float a = r.warm[r.warmN - 1 - WARMUP_STABLE_MIN].p, b = r.warm[r.warmN - 1].p;
-      o.println(); o.print("Change in the last "); o.print(WARMUP_STABLE_MIN); o.print(" min: "); pf(o, (b / a - 1.0f) * 100.0f, 1); o.println(" %"); }
-    if (r.warmSettledMin) {
-      o.println(); o.print("Ended after "); o.print(r.warmSettledMin); o.print(" min: settled (last ");
-      o.print(WARMUP_STABLE_MIN); o.print(" minute values of M within "); o.print(WARMUP_STABLE_NM, 3);
-      o.print(" Nm, AirSpy temperature rise at most "); o.print(WARMUP_TTIRE_K_PER_MIN, 1); o.println(" K/min).");
-    }
-    o.println();
-  }
-  if (r.measN || r.anchorPreN) {
-    o.println("## Measurement points");
-    o.println("Order: reference point right after the warm-up, then the plateaus ascending with the reference point between them, then the reference point again (anchor). M is corrected for J·dω/dt.");
-    o.println();
-    o.println("| Part | v km/h | Point | M Nm | M raw Nm | J·dω/dt Nm | dv/dt net | σ_U Nm | Ripple Nm | I_mot A | U_bus V | p bar | T AirSpy | valid |");
-    o.println("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
-    auto row = [&](const char* kind, const Point& p) {
-      o.print("| "); o.print(kind); o.print(" | "); pf(o, p.v, 2); o.print(" | "); o.print(p.k + 1); o.print(" | "); pf(o, p.m, 4); o.print(" | "); pf(o, p.mRaw, 4);
-      o.print(" | "); pf(o, p.mInert, 4); o.print(" | "); pf(o, p.dvdtNet, 3); o.print(" | "); pf(o, p.sd, 4); o.print(" | "); pf(o, p.ripple, 3);
-      o.print(" | "); pf(o, p.imot, 2); o.print(" | "); pf(o, p.vin, 1); o.print(" | "); pf(o, p.bar, 2); o.print(" | "); pf(o, p.tTire, 1);
-      o.print(" | "); o.print(p.ok ? "yes" : "no"); o.println(" |"); };
-    for (uint8_t i = 0; i < r.anchorPreN; i++) row("Reference before", r.anchorPre[i]);
-    for (uint8_t i = 0; i < r.measN; i++) row("Plateau", r.meas[i]);
-    for (uint8_t i = 0; i < r.midN; i++) row("Reference between", r.mid[i]);
-    for (uint8_t i = 0; i < r.anchorN; i++) row("Reference after", r.anchor[i]);
-    o.println();
-    o.println("## Result per plateau");
-    o.println("u(Crr) with k = 1; type A from the pooled spread of the points over all plateaus (degrees of freedom ν), type B from config.h incl. remounting and drift normalisation, idle loss from the pre/post drift or the criterion; ν_eff after Welch-Satterthwaite. Not included: drum surface (compare only within one drum revision), calibration above 9.8 N (TBD). Crr norm. = Crr corr. · k: normalised with the reference points to the tire state right after the warm-up (calc/drift.h; same relative drift at every speed assumed).");
-    o.println();
-    o.println("| v km/h | n | M Nm | σ Nm | F_roll N | Crr raw | Crr corr. | u(Crr) k=1 | ν | u_A/M | k drift | Crr norm. | ν_eff |"); o.println("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
-    for (uint8_t i = 0; i < r.plateauN; i++) { const PlStat s = plateauStat(r, i);
-      o.print("| "); o.print(r.plateaus[i], 1); o.print(" | "); o.print(s.n); o.print("/"); o.print(s.all); o.print(" | "); pf(o, s.m, 4); o.print(" | "); pf(o, s.sd, 4);
-      o.print(" | "); pf(o, s.froll, 3); o.print(" | "); pf(o, s.cRaw, 5); o.print(" | "); pf(o, s.cCorr, 5); o.print(" | ± "); pf(o, s.u, 5);
-      o.print(" | "); o.print(s.dof); o.print(" | "); pf(o, isnan(s.uA) || isnan(s.m) ? NAN : s.uA / (s.m - lossNm(r, s.v)) * 100.0f, 2); o.print(" % | ");
-      pf(o, s.kDrift, 4); o.print(" | "); pf(o, s.cNorm, 5); o.print(" | "); pf(o, s.nuEff, 0); o.println(" |"); }
-    o.println();
-  }
-  if (r.anchorPreN || r.anchorN || refOnly(r)) {
-    o.print("## Anchor "); o.print(r.anchorKmh, 1); o.println(" km/h");
-    float d; bool have; anchorDrift(r, d, have);
-    if (have) { o.print("ΔM "); pf(o, d, 4); o.print(" Nm · ΔCrr "); pf(o, crrRaw(r, d), 5); o.print(" · "); pf(o, fabsf(d) / rDrum(), 3);
-      o.print(" N on F_roll (limit "); o.print(RUN_ANCHOR_WARN_N, 2); o.println(refOnly(r) ? " N), last minus first third of the block" : " N), after minus before"); }
-    else o.println("no valid comparison (reference before or after missing)");
-    { calc::RefSample rs[SEQ_MAX + 2]; const int nr = refSamples(r, rs, SEQ_MAX + 2);
-      if (nr >= 2) { o.println(); o.println("| t s | F_roll N | k |"); o.println("|---|---|---|");
-        for (int i = 0; i < nr; i++) { o.print("| "); o.print(rs[i].tS, 0); o.print(" | "); pf(o, rs[i].fN, 3); o.print(" | "); pf(o, calc::driftFactor(rs, nr, rs[i].tS), 4); o.println(" |"); } } }
-    o.println();
-  }
-  o.println("## Idle loss pre/post");
-  if (r.postN) {
-    o.print("Mean of "); o.print(RUN_BASELINE_POINTS); o.println(" points per speed; spread = max − min within pre and post.");
-    if (r.baseTaken) o.println("Pre-run skipped: \"pre\" is the stored idle-loss model at the plateau speed.");
-    o.println(); o.println("| v km/h | pre Nm | spread | post Nm | spread | Δ on F_roll N |"); o.println("|---|---|---|---|---|---|");
-    for (uint8_t k = 0; k < r.plateauN; k++) { const Drift d = drift(r, k); o.print("| "); pf(o, r.plateaus[k], 1); o.print(" | "); pf(o, d.pre, 4); o.print(" | "); pf(o, d.preSpread, 4);
-      o.print(" | "); pf(o, d.post, 4); o.print(" | "); pf(o, d.postSpread, 4); o.print(" | "); pf(o, isnan(d.n) ? NAN : fabsf(d.n), 3); o.println(" |"); }
-  } else o.println("Post-run not driven (W05).");
-  o.println();
-  o.println("## Warnings");
-  if (!r.warnN) o.println("none");
-  for (uint8_t i = 0; i < r.warnN; i++) { o.print("- "); o.println(r.warn[i]); }
-  o.println();
-  o.println("## Raw data");
-  o.print(r.fileCsv); o.println(" · columns:kind,plateau,k,t_s,v_kmh,v_sd,m_Nm,m_raw_Nm,m_inert_Nm,sd_Nm,ripple_Nm,dvdt_net,i_mot,v_in,t_fet,t_mot,p_bar,t_tire,revs,real_revs,ok");
-}
-
-void csvPoint(Print& o, const Record& r, const char* kind, const Point& p) {
-  o.print(kind); o.print(','); o.print(p.plateau); o.print(','); o.print(p.k); o.print(',');
-  o.print((p.tMs - r.startMs) / 1000); o.print(',');
-  pf(o, p.v, 2); o.print(','); pf(o, p.vSd, 3); o.print(','); pf(o, p.m, 5); o.print(','); pf(o, p.mRaw, 5); o.print(',');
-  pf(o, p.mInert, 5); o.print(','); pf(o, p.sd, 5); o.print(','); pf(o, p.ripple, 4); o.print(','); pf(o, p.dvdtNet, 4); o.print(',');
-  pf(o, p.imot, 2); o.print(','); pf(o, p.vin, 2); o.print(','); pf(o, p.tfet, 1); o.print(','); pf(o, p.tmot, 1); o.print(',');
-  pf(o, p.bar, 2); o.print(','); pf(o, p.tTire, 1); o.print(','); o.print(p.revs); o.print(','); o.print(p.realRevs ? 1 : 0); o.print(','); o.println(p.ok ? 1 : 0);
-}
-void writeCsv(Print& o, const Record& r) {
-  o.print("# Measurement run "); o.print(r.id); o.print("  U="); o.print(settings::drumCircumferenceM(), 4);
-  o.print(" r="); o.print(rDrum(), 4); o.print(" L="); o.print(settings::torqueArmM(), 4);
-  o.print(" N_per_count="); o.print(settings::loadcellNPerCount(), 8); o.print(" load_N="); pf(o, r.loadN, 1);
-  o.print(" tire_new="); o.print(r.meta.tireNew); o.print(" tire_thickness_mm="); pf(o, r.meta.treadMm, 2);   // 2026-11-26
-  o.print(" tare_counts="); o.print(torque::tareOffset());
-  o.print(" A0="); pf(o, r.a0, 5); o.print(" B0="); pf(o, r.b0, 7);
-  if (r.wheelUsed) { o.print(" A1="); o.print(settings::wheelA1(), 6); o.print(" B1="); o.print(settings::wheelB1(), 9);
-    o.print(" U_wheel="); o.print(settings::wheelCircM(), 4); o.print(" J_wheel="); o.print(wheel::jWheelKgm2(), 5);
-    o.print(" J_wheel_src="); o.print(wheel::jWheelMeasured() ? "meas" : "est"); }
-  o.print(" J_drum="); o.print(CELL_INERTIA_KGM2, 3);
-  o.print(" unc_k="); o.print(UNC_K_REL, 4); o.print(" unc_arm="); o.print(UNC_ARM_REL, 4); o.print(" unc_n="); o.print(UNC_N_REL, 4);
-  o.print(" unc_p="); o.print(UNC_P_REL, 4); o.print(" unc_bearing="); o.print(UNC_BEARING_REL, 4);
-  o.print(" unc_rad="); o.print(r.wheelUsed ? (wheel::jWheelMeasured() ? UNC_WHEEL_REL : UNC_WHEEL_EST_REL) : 0.0f, 4);
-  o.print(" unc_j="); o.print(UNC_J_REL, 3); o.print(" unc_remount="); o.print(UNC_REMOUNT_REL, 4); o.print(" unc_drift_frac="); o.print(UNC_DRIFT_FRAC, 2); o.print(" drift_limit_N="); o.print(RUN_DRIFT_LIMIT_N, 3);
-  o.print(" source="); o.println(revsrc::sourceName());
-  o.println("kind,plateau,k,t_s,v_kmh,v_sd,m_Nm,m_raw_Nm,m_inert_Nm,sd_Nm,ripple_Nm,dvdt_net,i_mot,v_in,t_fet,t_mot,p_bar,t_tire,revs,real_revs,ok");
-  for (uint8_t i = 0; i < r.preN; i++)    csvPoint(o, r, "baseline_pre", r.pre[i]);
-  for (uint8_t i = 0; i < r.warmN; i++) { const Warm& w = r.warm[i];
-    o.print("warmup,0,"); o.print(w.min); o.print(','); o.print(w.min * 60); o.print(','); o.print(WARMUP_KMH, 2);
-    o.print(",,"); pf(o, w.m, 5); o.print(",,,,,,,,,,"); pf(o, w.bar, 2); o.print(','); pf(o, w.tTire, 1); o.println(",,,1"); }
-  for (uint8_t i = 0; i < r.anchorPreN; i++) csvPoint(o, r, "anchor_pre", r.anchorPre[i]);
-  for (uint8_t i = 0; i < r.measN; i++)   csvPoint(o, r, "measure", r.meas[i]);
-  for (uint8_t i = 0; i < r.midN; i++)    csvPoint(o, r, "anchor_mid", r.mid[i]);
-  for (uint8_t i = 0; i < r.anchorN; i++) csvPoint(o, r, "anchor_post", r.anchor[i]);
-  for (uint8_t i = 0; i < r.postN; i++)   csvPoint(o, r, "baseline_post", r.post[i]);
-}
-
-// /vmrr/timing.md: copy of the learned machine times (read only, the flash holds them).
-void writeTimingMd(fs::FS& f) {
-  char p[48]; snprintf(p, sizeof(p), "%s/timing.md", storage::ROOT_DIR);
-  File o = f.open(p, "w");
-  if (!o) return;
-  const calc::Timing& t = settings::timing();
-  const calc::TimeModel m = calc::timeModel(t, settings::timingStart(), RT_SAME_KMH);
-  char ts[24] = "unknown"; if (t.epoch) calc::fmtTime(t.epoch, ts, sizeof(ts), true);
-  o.println("# Run timing");
-  o.println();
-  o.println("Machine times of the guided run as the stand has learned them (firmware calc/runtime.h):");
-  o.println("per key the means of the last three completed runs, the estimate is their mean; before");
-  o.println("the first run the start value from config.h (RT_*). A plateau change takes settle +");
-  o.println("rate * |dv|, a point POINT / v. Read only: the stand keeps these in its flash and rewrites");
-  o.println("this file at the end of every run.");
-  o.println();
-  o.printf("Updated: %s\n\n", ts);
-  o.println("| Key | Unit | Estimate | Last runs, newest first | Start value |");
-  o.println("|---|---|---|---|---|");
-  for (uint8_t k = 0; k < calc::TK_N; k++) {
-    char last[48] = "—"; size_t n = 0;
-    for (uint8_t i = 0; i < t.w[k].n && n < sizeof(last) - 12; i++) n += snprintf(last + n, sizeof(last) - n, "%s%.2f", i ? " · " : "", t.w[k].v[i]);
-    o.printf("| %s | %s | %.2f | %s | %.2f |\n", calc::timeKeyName(k), calc::timeKeyUnit(k), m.s[k], last, settings::timingStart()[k]);
-  }
-  o.close();
-}
-
-// completed: the run ended with its report page (not aborted).
 void writeFiles(Record& r, bool completed) {
   // The end of an earlier pressure of a series was taken when the next one began (nextPressure).
   if (!r.endMs) { r.endMs = millis(); r.readsEnd = torque::readsTotal(); }
@@ -1104,7 +588,7 @@ void stepStop(const char* why) {
 }
 void startWarmup() {
   if (!state::startHold(WARMUP_KMH)) { stepStop(logger::lastNote()); return; }
-  go(S_WARMUP); g_r.warmStartMs = millis(); g_r.warmCut = false; g_r.warmN = 0; g_r.warmSettledMin = 0; g_r.wSumM = g_r.wSumP = g_r.wSumC = 0; g_r.wCnt = 0;
+  go(S_WARMUP); g_r.warmStartMs = millis(); g_r.warmCut = false; g_r.warmN = 0; g_r.warmSettledMin = 0; g_r.wAvg.reset();
 }
 void startPlateaus() {
   g_r.measN = 0; g_r.anchorPreN = 0; g_r.midN = 0;
@@ -1136,33 +620,6 @@ void buildSeq() {
   }
 }
 
-// Reference samples of this run (calc/drift.h): before, between, the plateau at the reference
-// speed, after. F_roll per group, time = mean point time.
-int refSamples(const Record& r, calc::RefSample* out, int max) {
-  int n = 0;
-  auto group = [&](const Point* pts, uint8_t cnt, int key, bool byKey) {
-    double sm = 0, sv = 0, st = 0; int k = 0;
-    for (uint8_t i = 0; i < cnt; i++) { const Point& p = pts[i];
-      if (byKey && p.plateau != key) continue;
-      if (!p.ok || isnan(p.m)) continue;
-      sm += p.m; sv += p.v; st += (p.tMs - r.startMs) / 1000.0; k++; }
-    if (!k || n >= max) return;
-    const float v = static_cast<float>(sv / k);
-    out[n++] = {static_cast<float>(st / k), (static_cast<float>(sm / k) - lossNm(r, v)) / rDrum()};
-  };
-  if (refOnly(r)) {   // first, middle and last third of the block
-    const uint8_t t = thirdN(r);
-    if (t) { group(r.meas, t, 0, false); group(r.meas + t, r.measN - 2 * t, 0, false); group(r.meas + r.measN - t, t, 0, false); }
-    calc::sortSamples(out, n);
-    return n;
-  }
-  group(r.anchorPre, r.anchorPreN, 0, false);
-  for (uint8_t s = 1; s < r.seqN; s++) if (r.seqPl[s] < 0) group(r.mid, r.midN, s, true);
-  for (uint8_t i = 0; i < r.plateauN; i++) if (fabsf(r.plateaus[i] - r.anchorKmh) < RUN_REF_MATCH_KMH) group(r.meas, r.measN, i, true);
-  group(r.anchor, r.anchorN, 0, false);
-  calc::sortSamples(out, n);
-  return n;
-}
 // Speeds of this run (2026-11-26): bit i = Setup plateau i is measured. Default all; only
 // in step 1, and never none. Baseline pre/post, points and report all use this list.
 void selectPlateaus(uint32_t mask) {
@@ -1561,7 +1018,8 @@ void onRedo() {
   if (!stillOrSay()) return;
 }
 
-}  // namespace
+}  // namespace detail
+using namespace detail;
 
 // ------------------------------------------------------------- public
 void begin(LiveFn live) {
@@ -1664,15 +1122,15 @@ void service() {
         { LiveVals lv;
           if (g_live && g_live(lv)) {
             g_r.liveLast = lv; g_r.liveLastMs = millis();
-            if (isfinite(lv.mNm) && isfinite(lv.pW)) { g_r.wSumM += lv.mNm; g_r.wSumP += lv.pW; g_r.wSumC += isfinite(lv.crr) ? lv.crr : 0.0; g_r.wCnt++; }
+            g_r.wAvg.add(lv.mNm, lv.pW, lv.crr);
           } }
         if (minute >= 1 && g_r.warmN < WARM_N && (g_r.warmN == 0 || g_r.warm[g_r.warmN - 1].min < minute)) {
           Warm w;
           w.min = minute; w.bar = tirepressure::bar(); w.tTire = tirepressure::tempC();
-          if (g_r.wCnt) { w.m = g_r.wSumM / g_r.wCnt; w.p = g_r.wSumP / g_r.wCnt; w.crr = g_r.wSumC / g_r.wCnt; }
+          if (g_r.wAvg.mean(w.m, w.p, w.crr)) {}
           else if (g_r.liveLastMs && millis() - g_r.liveLastMs < RUN_WARM_LIVE_MAX_MS) { w.m = g_r.liveLast.mNm; w.p = g_r.liveLast.pW; w.crr = g_r.liveLast.crr; }
           else { w.m = w.p = w.crr = NAN; }
-          g_r.wSumM = g_r.wSumP = g_r.wSumC = 0; g_r.wCnt = 0;
+          g_r.wAvg.reset();
           g_r.warm[g_r.warmN] = w; publish(g_r.warmN);
           // One console line per minute: shows what the settle test sees.
           { float lo = INFINITY, hi = -INFINITY;
@@ -1760,336 +1218,5 @@ void refsJson(char* buf, size_t n) {
   if (m == storage::SD_CARD) storage::unlockSd();
 }
 uint8_t step() { return static_cast<uint8_t>(g_step); }
-
-// ------------------------------------------------------------- JSON
-namespace {
-size_t jnum(char* b, size_t n, float v, uint8_t d) { return !isfinite(v) ? snprintf(b, n, "null") : snprintf(b, n, "%.*f", d, v); }
-size_t jstr(char* b, size_t n, const char* s) { return calc::jsonStr(b, n, s); }   // " and \ escaped
-#define J(...) do { if (p < len) p += snprintf(buf + p, len - p, __VA_ARGS__); } while (0)
-#define JN(v, d) do { if (p < len) p += jnum(buf + p, len - p, (v), (d)); } while (0)
-#define JS(s) do { if (p < len) p += jstr(buf + p, len - p, (s)); } while (0)
-// Remaining machine time of the run, seconds (calc/runtime.h); NAN outside a run. Waiting for
-// buttons is not counted. Stages: zero, idle-loss + wheel model, warm-up, plateaus, reference
-// after, stop, post-run; the current stage counts with what is left of it, the later ones whole.
-float etaS() {
-  if (g_step == S_OFF || g_step == S_REPORT || g_step == S_ABORT) return NAN;
-  const calc::TimeModel m = calc::timeModel(settings::timing(), settings::timingStart(), RT_SAME_KMH);
-  auto since = [](uint32_t ms) { return (millis() - ms) / 1000.0f; };
-  auto left = [](float est, float el) { return est > el ? est - el : 0.0f; };
-  const uint8_t ppB = RUN_BASELINE_POINTS, ppM = refOnly(g_r) ? RUN_REF_ONLY_POINTS : RUN_POINTS_PER_PLATEAU;
-  const float last = g_r.plateauN ? g_r.plateaus[g_r.plateauN - 1] : 0.0f;
-  const float lastSeq = g_r.seqN ? g_r.seq[g_r.seqN - 1] : g_r.anchorKmh;
-  const float vNow = speedctl::kmh();
-  const bool inSeq = state::seqLength() > 0 && (state::phase() == state::SPINUP || state::phase() == state::SETTLE || state::phase() == state::POINT);
-  const float elPl = since(state::plateauChangeMs());
-  enum { ST_TARE, ST_BASE, ST_WARM, ST_MEAS, ST_ANCHOR, ST_BLEED, ST_STOP, ST_POST, ST_N };
-  float full[ST_N];
-  full[ST_TARE]   = RUN_TARE_SETTLE_MS / 1000.0f + static_cast<float>(TARE_SAMPLES) / HX711_RATE_SPS;
-  full[ST_BASE]   = g_r.baseTaken ? 0.0f : m.s[calc::TK_WIZUP] + calc::seqRemainS(m, WIZ_KMH, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
-  full[ST_WARM]   = m.s[calc::TK_WARMUP];
-  full[ST_MEAS]   = calc::seqRemainS(m, g_r.anchorKmh, g_r.seq, g_r.seqN, ppM, true, 0, NAN);
-  full[ST_ANCHOR] = refOnly(g_r) ? 0.0f : calc::transS(m, lastSeq, g_r.anchorKmh, true) + ppM * calc::pointS(m, g_r.anchorKmh);
-  // Pressures still to come in an automatic series: change, settle, measure.
-  full[ST_BLEED]  = !bleedPending() ? 0.0f : (calc::bleedStages(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar) - 1)
-                    * (BLEED_EST_S + WARMUP_SERIES_MIN_MS / 1000.0f + full[ST_MEAS] + full[ST_ANCHOR]);
-  full[ST_STOP]   = calc::stopS(m, g_r.anchorKmh);
-  full[ST_POST]   = RUN_ZERO_AVG_MS / 1000.0f + calc::seqRemainS(m, 0.0f, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
-  int st; float cur;
-  switch (g_step) {
-    case S_META: case S_CHECKS: st = ST_TARE; cur = full[ST_TARE]; break;
-    case S_TARE: st = ST_TARE; cur = g_sub == 0 ? full[ST_TARE] : (g_sub == 1 ? left(full[ST_TARE], since(g_subMs)) : 0.0f); break;
-    case S_BASE: st = ST_BASE;
-      if (g_r.stopped || g_sub <= 1) cur = full[ST_BASE];
-      else if (g_sub == 2 && state::phase() == state::WIZ_SPINUP)
-        cur = left(m.s[calc::TK_WIZUP], since(g_subMs)) + calc::seqRemainS(m, WIZ_KMH, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
-      else if (g_sub == 2 && inSeq)
-        cur = calc::seqRemainS(m, WIZ_KMH, g_r.plateaus, g_r.plateauN, ppB, false, state::plateauIndex(), elPl) + calc::stopS(m, last);
-      else if (g_sub == 2) cur = calc::seqRemainS(m, WIZ_KMH, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
-      else if (g_sub == 3) cur = calc::stopS(m, vNow);
-      else cur = 0.0f;
-      break;
-    case S_WHEEL: case S_READY: st = ST_WARM; cur = full[ST_WARM]; break;
-    case S_WARMUP: st = ST_WARM; cur = g_r.stopped ? full[ST_WARM] : left(full[ST_WARM], since(g_r.warmStartMs)); break;
-    case S_PLATEAUS: st = ST_MEAS;
-      cur = (g_r.stopped || !inSeq) ? full[ST_MEAS] : calc::seqRemainS(m, g_r.anchorKmh, g_r.seq, g_r.seqN, ppM, true, state::plateauIndex(), elPl); break;
-    case S_ANCHOR: st = ST_ANCHOR; cur = (g_r.stopped || !inSeq) ? full[ST_ANCHOR] : left(full[ST_ANCHOR], elPl); break;
-    case S_BLEED: st = ST_BLEED; cur = full[ST_BLEED]; break;
-    case S_STOP: st = ST_STOP; cur = calc::stopS(m, vNow); break;
-    case S_POST: st = ST_POST;
-      if (g_r.stopped || g_sub == 0) cur = full[ST_POST];
-      else if (g_sub == 1) cur = left(RUN_ZERO_AVG_MS / 1000.0f, since(g_subMs)) + calc::seqRemainS(m, 0.0f, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
-      else if (g_sub == 2) cur = calc::seqRemainS(m, 0.0f, g_r.plateaus, g_r.plateauN, ppB, false, inSeq ? state::plateauIndex() : 0, inSeq ? elPl : NAN) + calc::stopS(m, last);
-      else cur = calc::stopS(m, vNow);
-      break;
-    default: return NAN;
-  }
-  float sum = cur;
-  for (int i = st + 1; i < ST_N; i++) sum += full[i];
-  return sum;
-}
-
-// [v, k, M, sd, (Crr raw, Crr corr,) ok, M_inert, net dv/dt]
-void jpoint(char* buf, size_t len, size_t& p, const Point& x, bool withCrr) {
-  J("["); JN(x.v, 1); J(",%u,", x.k + 1); JN(x.m, 4); J(","); JN(x.sd, 4); J(",");
-  if (withCrr) { JN(crrRaw(g_r, x.m), 5); J(","); JN(crrKor(g_r, x.v, x.m), 5); J(","); }
-  J("%s,", x.ok ? "true" : "false"); JN(x.mInert, 4); J(","); JN(x.dvdtNet, 3);
-  // Since 2026-11-30 (builder): power at the tire, pressure, valve, controller and motor
-  // temperature per point, shown compactly in the run window. Indices 9..13.
-  if (withCrr) { J(","); JN(crrKor(g_r, x.v, x.m) * g_r.loadN * x.v * KMH_TO_MS, 1); J(","); JN(x.bar, 2); J(","); JN(x.tTire, 1); J(","); JN(x.tfet, 0); J(","); JN(x.tmot, 0); }
-  J("]");
-}
-// Progress where something is measured: fraction 0..1 (NAN = none) and one line of text with it.
-constexpr size_t PROG_TXT = 120;
-float progress(char* ptxt, size_t n) {
-  float prog = NAN;
-  ptxt[0] = '\0';
-  const bool seqStep = (g_step == S_BASE && g_sub == 2) || g_step == S_PLATEAUS || g_step == S_ANCHOR || (g_step == S_POST && g_sub == 2);
-  if (g_step == S_TARE && g_sub == 1) {
-    // The tare ends after TARE_SAMPLES values OR after TARE_TIMEOUT_MS; the bar follows
-    // whichever comes first, otherwise it jumps from 25 % to done with a slow cell.
-    const float byCount = static_cast<float>(torque::tareCount()) / TARE_SAMPLES, byTime = static_cast<float>(inSubMs()) / TARE_TIMEOUT_MS;
-    prog = byCount > byTime ? byCount : byTime;
-    snprintf(ptxt, n, "Zeroing: %u of %u values", torque::tareCount(), static_cast<unsigned>(TARE_SAMPLES)); }
-  else if (g_step == S_POST && g_sub == 1) { prog = static_cast<float>(inSubMs()) / RUN_ZERO_AVG_MS; snprintf(ptxt, n, "Reading zero point, %lu s", static_cast<unsigned long>(RUN_ZERO_AVG_MS / 1000)); }
-  else if (g_step == S_BASE && g_sub == 2 && state::wizardStep() < state::WS_COAST) { snprintf(ptxt, n, state::wizardStep() == state::WS_SPINUP ? "Drum running up to %.0f km/h with wheel" : "Lift wheel now (%.0f km/h)", WIZ_KMH); }
-  else if (g_step == S_BLEED) {
-    if (g_sub == 0) snprintf(ptxt, n, "Slowing down to %.0f km/h", BLEED_KMH);
-    else if (g_sub == 1) { prog = static_cast<float>(inSubMs()) / BLEED_WAIT_MIN_MS;
-      snprintf(ptxt, n, "Waiting for the AirSpy, %lu s of at least %lu s", static_cast<unsigned long>(inSubMs() / 1000), static_cast<unsigned long>(BLEED_WAIT_MIN_MS / 1000)); }
-    else { prog = g_sub == 3 ? static_cast<float>(wheel::revCount() - g_blRev) / g_bl.turns : 0.0f;
-      snprintf(ptxt, n, "Letting air out: %u wheel turn%s", g_bl.turns, g_bl.turns == 1 ? "" : "s"); }
-  }
-  else if (seqStep) {
-    const uint8_t sn = state::seqLength(), pi = state::plateauIndex(), pp = state::pointsPerPlateau(), k = state::pointIndex();
-    const state::Phase ph = state::phase();
-    float within = 0.0f; const char* what = "";
-    if (ph == state::SPINUP) { what = "spin-up"; within = 0.0f; }
-    else if (ph == state::SETTLE) { what = "settling"; within = 0.5f * (static_cast<float>(state::settleElapsedMs()) / SETTLE_MS); if (within > 0.5f) within = 0.5f; }
-    else if (ph == state::POINT) { what = "measuring"; within = 0.5f + 0.5f * ((k + static_cast<float>(state::revsInPoint()) / AVG_REVS_PER_POINT) / (pp ? pp : 1)); }
-    if (sn) prog = (pi + within) / sn;
-    const bool isRef = (g_step == S_PLATEAUS && pi < g_r.seqN && g_r.seqPl[pi] < 0) || g_step == S_ANCHOR;
-    if (ph == state::POINT) snprintf(ptxt, n, "%s %s %.1f km/h: point %u of %u, revolution %u of %u", isRef ? "Reference" : (g_step == S_PLATEAUS ? "Plateau" : "Idle"), what, speedctl::targetKmh(), k + 1, pp, state::revsInPoint() + 1, static_cast<unsigned>(AVG_REVS_PER_POINT));
-    else if (ph == state::SETTLE) snprintf(ptxt, n, "%s %.1f km/h: settling, %lu s of at least %lu s", isRef ? "Reference" : (g_step == S_PLATEAUS ? "Plateau" : "Idle"), speedctl::targetKmh(), static_cast<unsigned long>(state::settleElapsedMs() / 1000), static_cast<unsigned long>(SETTLE_MS / 1000));
-    else { const bool down = speedctl::slowingDown() || speedctl::kmh() > speedctl::targetKmh() + SPEED_TOLERANCE_KMH;   // coming from above: braking
-      snprintf(ptxt, n, "%s: %s to %.1f km/h (%u of %u)", g_step == S_PLATEAUS ? "Plateaus" : (g_step == S_ANCHOR ? "Reference" : "Idle"), down ? "slowing down" : "spin-up", speedctl::targetKmh(), pi + 1, sn); }
-  }
-  return isnan(prog) ? NAN : (prog < 0 ? 0 : (prog > 1 ? 1 : prog));
-}
-}  // namespace
-
-// For the viewers (/api/status): where the run is, no buttons, no points.
-void statusJson(char* buf, size_t len) {
-  Lock l;
-  size_t p = 0;
-  char ptxt[PROG_TXT];
-  const float prog = progress(ptxt, sizeof(ptxt)), e = etaS();
-  J("{\"step\":%u,\"id\":", static_cast<unsigned>(g_step)); JS(id());
-  J(",\"tire\":"); JS(g_step != S_OFF ? g_r.meta.tire : "");
-  J(",\"stopped\":"); JS(g_r.stopped ? g_r.stopWhy : "");
-  J(",\"eta\":"); JN(e, 0); J(",\"prog\":"); JN(prog, 3); J(",\"progTxt\":"); JS(ptxt);
-  J(",\"subMs\":%lu,\"warmMs\":%lu}", static_cast<unsigned long>(inSubMs()), static_cast<unsigned long>(WARMUP_MS));
-  if (p >= len) snprintf(buf, len, "null");
-}
-
-void json(char* buf, size_t len) {
-  Lock l;
-  size_t p = 0;
-  // Buttons per step: ok = main button, alt = secondary button, redo = Again; "" = hidden.
-  const char *ok = "", *alt = "", *redo = "", *title = "", *txt = "";
-  const char* act = "";   // what to do now, shown large right above the buttons
-  // Wheel position the operator has to set or confirm now: "up" lift, "down" lower or resting,
-  // "" nothing to do with the wheel. The UI shows it as a large arrow (builder 2026-11-28: the
-  // hint to lift or lower was not clear enough).
-  const char* wheelCue = "";
-  switch (g_step) {
-    case S_META:   title = "Create run"; ok = "Next";   // refused in onOk without a complete profile
-      if (g_r.profile >= 0 && profiles::missing(g_r.profile).length()) { static char tm[120]; snprintf(tm, sizeof(tm), "Profile incomplete: %s. Setup \xe2\x86\x92 Wheels.", profiles::missing(g_r.profile).c_str()); txt = tm; }
-      break;
-    case S_CHECKS: title = "System check";
-      // Next always shown (builder 2026-11-29); with red it needs the Acknowledge tick in the UI,
-      // which sends alt (W24 in the protocol).
-      ok = "Next";
-      txt = checksHard() ? "Fix what is marked red." : checksBlock() ? "Fix what is marked red, or acknowledge." : "";
-      break;
-    case S_TARE:   title = "Zeroing";
-      if (g_sub == 0) { txt = "LIFT the wheel with the eccentric. Nudge the drum by hand and let it swing out: the rotor must fall freely into its detent position, otherwise the cogging torque ends up in the zero point."; wheelCue = "up"; ok = "Wheel free, drum still";
-                        if (!isnan(torque::tareSigma())) alt = "Use stored"; }
-      else if (g_sub == 1) { static char ttxt[40]; snprintf(ttxt, sizeof(ttxt), "Hands off. %u values.", static_cast<unsigned>(TARE_SAMPLES)); txt = ttxt; }
-      break;
-    case S_BASE:   title = "Idle-loss model";
-      if (g_sub == 0) { ok = "Measure new";
-        // Stored only within a series on the same wheel (same tire, tube, rim).
-        const bool st = storedBaselineUsable() && storedWheelUsable();
-        alt = st ? "Use stored" : "";
-        static char t6[320];
-        if (st) { char o[140]; profiles::Profile pp; profiles::get(g_r.profile, pp); originText(profileOrigin(pp), o, sizeof(o));
-          snprintf(t6, sizeof(t6), "Spin up with the wheel resting, lift at %.0f km/h: idle loss and wheel model in one. Same wheel as the stored model (%s): stored allowed in a pressure series.", WIZ_KMH, o); }
-        else snprintf(t6, sizeof(t6), "Spin up with the wheel resting, lift at %.0f km/h: idle loss and wheel model in one. Part of every run.", WIZ_KMH);
-        txt = t6; }
-      else if (g_sub == 1) { title = "Wheel resting?"; static char t6b[120];
-        snprintf(t6b, sizeof(t6b), "Wheel rests on the drum, sliding weight in position. The drum runs up to %.0f km/h, then the wheel is lifted.", WIZ_KMH);
-        txt = t6b; ok = "Spin up"; wheelCue = "down"; }
-      else if (g_sub == 2) {
-        const uint8_t w = state::wizardStep();
-        if (w == state::WS_SPINUP) { title = "Spin-up with wheel"; static char t6c[100];
-          snprintf(t6c, sizeof(t6c), "The wheel stays down until the drum has run steadily at %.0f km/h for %g s.", WIZ_KMH, WIZ_STEADY_MS / 1000.0);
-          txt = t6c; }
-        else if (w == state::WS_LIFT) { title = "Lift wheel now"; txt = "Lift with the eccentric. Detected from the wheel/drum speed ratio."; wheelCue = "up"; }
-        else             { title = "Idle-loss pre-run"; txt = "Wheel coasts freely (wheel model), drum runs the plateaus (idle-loss model). Do not touch the wheel."; } }
-      else if (g_sub == 3) { title = "Stopping"; static char t6d[100];
-        snprintf(t6d, sizeof(t6d), "Wheel still coasting, do not touch -- the fit only ends below %.0f km/h at the wheel.", SPINDOWN_MIN_KMH);
-        txt = wheel::spindownActive() ? t6d : ""; }
-      else { title = "Lower wheel"; txt = "Drum still, wheel still. Wheel onto the drum."; ok = "Wheel lowered"; wheelCue = "down"; }
-      break;
-    case S_WHEEL:  title = "Wheel model";
-      { static char t7[360], jEst[100];
-        snprintf(jEst, sizeof(jEst), "J_wheel only estimated (%.2f m r\xc2\xb2): \xc2\xb1" "%.1f %%. Bifilar pendulum: step 1.", WHEEL_J_FACTOR, UNC_WHEEL_EST_REL * 100.0f);
-        const char* jt = wheel::jWheelMeasured() ? "J_wheel measured." : jEst;
-        char o[140]; originText(settings::wheelOrigin(), o, sizeof(o));
-        if (g_r.wheelFresh) {
-          float mNew, mOld;
-          if (wheelCompare(mNew, mOld))
-            snprintf(t7, sizeof(t7), "From this run. %s At %.0f km/h %.4f Nm, previous model of this wheel %.4f Nm (%+.0f %%).", jt, WHEEL_CMP_KMH, mNew, mOld, (mNew / mOld - 1.0f) * 100.0f);
-          else snprintf(t7, sizeof(t7), "From this run. %s", jt);
-          ok = "Next"; }
-        else if (g_r.baseTaken && storedWheelUsable()) { snprintf(t7, sizeof(t7), "Stored, same wheel: %s. %s", o, jt); ok = "Next"; }
-        else snprintf(t7, sizeof(t7), "No wheel model from the spin-down (W19). \xe2\x86\x90 Back and measure again.");
-        txt = t7; }
-      break;
-    case S_READY:  title = "Wheel placed"; txt = "Sliding weight in position, beam level, wheel centred, cold pressure noted."; ok = "Start measurement"; wheelCue = "down"; break;
-    case S_WARMUP: title = "Warm-up"; alt = "Skip rest"; break;
-    case S_PLATEAUS: title = (state::plateauIndex() < g_r.seqN && g_r.seqPl[state::plateauIndex()] < 0) ? "Reference point" : "Plateaus"; break;
-    case S_ANCHOR: title = "Reference point after"; break;
-    case S_STOP:   title = "Stopping"; break;
-    case S_BLEED:  title = "Letting air out"; alt = "By hand"; break;
-    case S_POST:   title = "Idle-loss post-run";
-      if (g_sub == 0) { txt = "Then the zero point is checked first, then the idle loss is repeated warm."; ok = "Wheel lifted"; alt = "Skip"; wheelCue = "up"; }
-      else if (g_sub == 1) { title = "Zero point"; txt = "Hands off, measuring."; }
-      else if (g_sub == 3) title = "Stopping";
-      break;
-    case S_PRESSURE: {
-      static char tp[200]; const float t = seriesNext();
-      title = "Next pressure";
-      size_t k = 0; tp[0] = '\0';
-      if (g_r.bleedWhy[0]) k = snprintf(tp, sizeof(tp), "Automatic given up: %s. ", g_r.bleedWhy);
-      if (!isnan(t) && k < sizeof(tp)) snprintf(tp + k, sizeof(tp) - k, "Reduce pressure to %.2f bar. Wheel stays down.", t);
-      else if (k < sizeof(tp)) snprintf(tp + k, sizeof(tp) - k, "Set the next pressure or end the series. Wheel stays down.");
-      txt = tp; ok = "Pressure set, start"; alt = "End series";
-      break; }
-    case S_REPORT: title = "Report"; ok = "Close"; break;
-    case S_ABORT:  title = "Aborted"; txt = g_r.abortWhy; ok = "Close"; break;
-    default: break;
-  }
-  // Stopped (STOP or FAULT, 2026-11-29): the step waits. Repeat once the drum stands and the
-  // fault has cleared; the wheel cue says where the wheel must be for the repeat.
-  if (g_r.stopped) {
-    static char stx[160];
-    const bool idle = state::phase() == state::IDLE;
-    snprintf(stx, sizeof(stx), "Stopped: %s. %s", g_r.stopWhy,
-             idle ? "Repeat runs the whole step again." : (state::phase() == state::FAULT ? "Wait until the drum stands and the fault clears." : "Wait until the drum stands."));
-    txt = stx; ok = ""; alt = ""; redo = idle ? "Repeat" : ""; act = idle ? "" : "Keep clear";
-    wheelCue = (idle && (g_step == S_WARMUP || g_step == S_PLATEAUS || g_step == S_ANCHOR || g_step == S_BLEED)) ? "down" : "";
-    if (g_step == S_BASE && g_sub >= 2) title = "Idle-loss model";
-    if (g_step == S_POST && g_sub >= 1) title = "Idle-loss post-run";
-  }
-  // The step name already stands in the outline item above; the title only goes out
-  // when a sub-step has its own (2026-11-24).
-  static const char* const BASE[] = {"", "Create run", "Visual inspection", "System check", "Zeroing", "Load cell end stop",
-                                     "Idle-loss model", "Wheel model", "Wheel placed", "Warm-up", "Plateaus",
-                                     "Reference point after", "Stopping", "Idle-loss post-run", "Report"};
-  if (g_step >= 1 && g_step < sizeof(BASE) / sizeof(BASE[0]) && strcmp(title, BASE[g_step]) == 0) title = "";
-  J("{\"step\":%u,\"sub\":%u,\"id\":", static_cast<unsigned>(g_step), static_cast<unsigned>(g_sub)); JS(g_r.id);
-  J(",\"title\":"); JS(title); J(",\"txt\":"); JS(txt); J(",\"act\":"); JS(act); J(",\"wheel\":"); JS(wheelCue);
-  J(",\"ok\":"); JS(ok); J(",\"alt\":"); JS(alt); J(",\"redo\":"); JS(redo); J(",\"back\":%s", canBack() ? "true" : "false");
-  J(",\"stopped\":%s,\"eta\":", g_r.stopped ? "true" : "false"); { const float e = etaS(); JN(e, 0); }
-  J(",\"subMs\":%lu,\"warmMs\":%lu", static_cast<unsigned long>(inSubMs()), static_cast<unsigned long>(WARMUP_MS));
-  // settle test of the warm-up for the graph (2026-11-29)
-  J(",\"wMinMs\":%lu,\"wStMin\":%u,\"wStNm\":", static_cast<unsigned long>(warmMinMs()), static_cast<unsigned>(WARMUP_STABLE_MIN)); JN(WARMUP_STABLE_NM, 3); J(",\"wTtK\":"); JN(WARMUP_TTIRE_K_PER_MIN, 2);
-  J(",\"spEndKmh\":"); JN(SPINDOWN_MIN_KMH, 1);   // wheel spin-down ends below this (graph, ETA)
-  { const live::Arm a = live::arm(); J(",\"arm\":["); JN(a.ratio, 3); J(","); JN(a.sdNm, 3); J(",%s]", g_r.armBad ? "true" : "false"); }
-  { LiveVals lv; const bool ok = g_live && g_live(lv);   // live values for the display, NAN while not steady
-    J(",\"lvP\":"); JN(ok ? lv.pW : NAN, 1); J(",\"lvCrr\":"); JN(ok ? lv.crr : NAN, 5); J(",\"lvM\":"); JN(ok ? lv.mNm : NAN, 4); }
-  // PROGRESS where something is measured: fraction 0..1 and one line of text with it.
-  { char ptxt[PROG_TXT]; const float prog = progress(ptxt, sizeof(ptxt)); J(",\"prog\":"); JN(prog, 3); J(",\"progTxt\":"); JS(ptxt); }
-  // Live raw-value trace while zeroing (step 4) and at the zero point after the run
-  // (step 13, sub 1): deviations from the trace mean in counts, plus the scale to N
-  // on F_roll. The UI draws it with a scale, so that fine flutter is visible.
-  if (g_step == S_TARE || (g_step == S_POST && g_sub == 1)) {
-    static long tr[TRACE_N];
-    const uint16_t n = torque::trace(tr, TRACE_N);
-    double sum = 0;
-    for (uint16_t i = 0; i < n; i++) sum += tr[i];
-    const long mean = n ? lround(sum / n) : 0;
-    J(",\"trMean\":%ld,\"trNow\":%ld,\"trNpc\":", mean, n ? tr[n - 1] : 0L); JN(countsToFrollN(1.0f), 7);
-    J(",\"trTare\":%ld,\"trace\":[", torque::tareOffset());
-    for (uint16_t i = 0; i < n; i++) J("%s%ld", i ? "," : "", tr[i] - mean);
-    J("]");
-  }
-  J(",\"tareSigma\":"); JN(g_r.tareSigma, 1); J(",\"tareSigmaN\":"); JN(countsToFrollN(g_r.tareSigma), 4);
-  J(",\"zeroEnd\":"); JN(g_r.zeroEndN, 3); J(",\"zeroLim\":%.3f", RUN_ZERO_LIMIT_N);
-  // How old zero point and calibration are: zero point since it was set (ESP clock, so
-  // at most since boot), calibration as local time from storage.
-  { const uint32_t ta = settings::tareAgeMs();
-    J(",\"tareAgeS\":"); if (ta == UINT32_MAX) J("null"); else J("%lu", static_cast<unsigned long>(ta / 1000));
-    J(",\"calEpoch\":%lu,\"nowEpoch\":%lu", static_cast<unsigned long>(settings::calibEpoch()), static_cast<unsigned long>(epochNow(g_r))); }
-  J(",\"bar\":"); JN(tirepressure::bar(), 2); J(",\"barWarm\":"); JN(g_r.barWarm, 2); J(",\"tTire\":"); JN(tirepressure::tempC(), 1);
-  J(",\"ser\":%s,\"serK\":%u,\"serN\":%u", g_r.series ? "true" : "false", static_cast<unsigned>(g_r.seriesK), static_cast<unsigned>(g_ser.n));
-  // Automatic series: entries, and the pressure change under way (nominal next pressure, doses given, last dose).
-  J(",\"serEnd\":"); JN(g_r.endBar, 2); J(",\"serStep\":"); JN(g_r.stepBar, 2); J(",\"serWin\":"); JN(g_r.winBar, 2);
-  J(",\"serOk\":%s", bleeder::positionsKnown() ? "true" : "false");
-  { const bool on = g_step == S_BLEED;   // dose only once given
-    J(",\"blTgt\":"); JN(on || g_step == S_PRESSURE ? seriesNext() : NAN, 2);
-    J(",\"blTry\":%u,\"blTurns\":%u", on && g_sub ? g_bl.tries : 0, on && g_sub ? g_bl.turns : 0); }
-  J(",\"meta\":{\"t\":"); JS(g_r.meta.tire); J(",\"w\":"); JS(g_r.meta.rim); J(",\"h\":"); JS(g_r.meta.hub);
-  J(",\"u\":%d,\"k\":", g_r.meta.tireNew); JN(g_r.meta.treadMm, 2);
-  J(",\"q\":%d,\"qmiss\":", g_r.profile); JS(profiles::missing(g_r.profile).c_str()); J(",\"n\":"); JS(g_r.meta.note);
-  J(",\"r\":"); JS(g_r.meta.etrto); J(",\"s\":"); JS(g_r.meta.tube);
-  J(",\"b\":"); JN(g_r.meta.bar, 2); J(",\"c\":"); JN(g_r.meta.tempC, 1); J(",\"l\":"); JN(g_r.meta.loadMeasKg, 1); J(",\"lc\":"); JN(g_r.meta.loadCalcKg, 1); J(",\"p\":%d}", g_r.meta.posMm);
-  J(",\"checks\":[");
-  for (uint8_t i = 0; i < g_r.checkN; i++) { J("%s[", i ? "," : ""); JS(g_r.checks[i].name); J(",%d,", g_r.checks[i].res); JS(g_r.checks[i].val); J(",%d]", g_r.checks[i].ack ? 1 : 0); }
-  J("],\"pre\":[");
-  for (uint8_t i = 0; i < g_r.preN; i++) { J("%s", i ? "," : ""); jpoint(buf, len, p, g_r.pre[i], false); }
-  J("],\"a0\":"); JN(g_r.a0, 5); J(",\"b0\":"); JN(g_r.b0, 7); J(",\"a0Old\":"); JN(g_r.a0Old, 5);
-  J(",\"post\":[");
-  for (uint8_t k = 0; g_r.postN && k < g_r.plateauN; k++) { const Drift d = drift(g_r, k); J("%s[", k ? "," : ""); JN(g_r.plateaus[k], 1); J(","); JN(d.post, 4); J(",");
-    JN(isnan(d.n) ? NAN : fabsf(d.n), 3); J("]"); }
-  J("],\"warm\":[");
-  for (uint8_t i = 0; i < g_r.warmN; i++) { J("%s[%u,", i ? "," : "", g_r.warm[i].min); JN(g_r.warm[i].p, 1); J(","); JN(g_r.warm[i].crr, 5); J(","); JN(g_r.warm[i].bar, 2);
-    J(","); JN(g_r.warm[i].m, 4); J(","); JN(g_r.warm[i].tTire, 1); J("]"); }   // + M, tire temperature for the settle line (2026-11-30)
-  J("],\"anchorPre\":[");
-  for (uint8_t i = 0; i < g_r.anchorPreN; i++) { J("%s", i ? "," : ""); jpoint(buf, len, p, g_r.anchorPre[i], true); }
-  J("],\"mid\":[");
-  for (uint8_t i = 0; i < g_r.midN; i++) { J("%s", i ? "," : ""); jpoint(buf, len, p, g_r.mid[i], true); }
-  J("],\"pts\":[");
-  for (uint8_t i = 0; i < g_r.measN; i++) { J("%s", i ? "," : ""); jpoint(buf, len, p, g_r.meas[i], true); }
-  J("],\"stat\":[");
-  if (g_r.measN) for (uint8_t i = 0; i < g_r.plateauN; i++) { const PlStat s = plateauStat(g_r, i);
-    J("%s[%.1f,%u,%u,", i ? "," : "", g_r.plateaus[i], s.n, s.all); JN(s.m, 4); J(","); JN(s.sd, 4); J(","); JN(s.cRaw, 5); J(","); JN(s.cCorr, 5); J(","); JN(s.u, 5); J(",%u,", s.dof); JN(s.cNorm, 5); J("]"); }
-  J("],\"anchor\":[");
-  for (uint8_t i = 0; i < g_r.anchorN; i++) { J("%s", i ? "," : ""); jpoint(buf, len, p, g_r.anchor[i], true); }
-  J("],\"anchorKmh\":"); JN(g_r.anchorKmh, 1);
-  { float d; bool have; anchorDrift(g_r, d, have); J(",\"anchorDN\":"); JN(have ? d / rDrum() : NAN, 3); }
-  J(",\"warn\":[");
-  for (uint8_t i = 0; i < g_r.warnN; i++) { J("%s", i ? "," : ""); JS(g_r.warn[i]); }
-  // URLs of the file browser (webui.cpp /fs/<medium><path>), null while not written.
-  { const char* mn = storage::name(static_cast<storage::Media>(g_r.fileMedia));
-    char u[136];
-    J("],\"md\":"); if (g_r.fileMd[0]) { snprintf(u, sizeof(u), "/fs/%s%s", mn, g_r.fileMd); JS(u); } else J("null");
-    J(",\"csv\":"); if (g_r.fileCsv[0]) { snprintf(u, sizeof(u), "/fs/%s%s", mn, g_r.fileCsv); JS(u); } else J("null");
-    J(",\"dir\":"); if (g_r.fileMd[0]) { snprintf(u, sizeof(u), "/fs/%s%s/%s", mn, storage::ROOT_DIR, g_r.id); JS(u); } else J("null"); }
-  J(",\"plateaus\":[");
-  for (uint8_t i = 0; i < g_r.plateauN; i++) J("%s%.1f", i ? "," : "", g_r.plateaus[i]);
-  J("],\"plAll\":[");   // all Setup speeds, for the choice in step 1
-  for (uint8_t i = 0; i < settings::plateauCount(); i++) J("%s%.1f", i ? "," : "", settings::plateauKmh(i));
-  J("]}");
-  // Never cut JSON (review 2026-12-06): a minimal valid object, and the console says so.
-  if (p >= len) {
-    snprintf(buf, len, "{\"step\":%u,\"sub\":%u,\"id\":\"\",\"err\":\"too long\"}", static_cast<unsigned>(g_step), static_cast<unsigned>(g_sub));
-    Serial.printf("# run::json: %u B do not fit %u B\n", static_cast<unsigned>(p), static_cast<unsigned>(len));
-  }
-}
-#undef J
-#undef JN
-#undef JS
 
 }  // namespace run

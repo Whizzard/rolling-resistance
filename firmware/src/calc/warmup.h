@@ -26,4 +26,24 @@ inline bool warmupSettled(const float* p, const float* tTire, uint8_t n, float t
   return true;
 }
 
+// Mean of the live values of one warm-up minute (run.cpp, since 2026-11-26: a single snapshot
+// scattered by +-0.012 Nm). A value counts with finite torque and power; Crr has its own count,
+// it is NAN without a wheel load (review 2026-12-06: such samples counted as Crr 0).
+struct WarmAvg {
+  double sm = 0, sp = 0, sc = 0; uint32_t n = 0, nc = 0;
+  void reset() { *this = WarmAvg(); }
+  void add(float m, float p, float crr) {
+    if (!std::isfinite(m) || !std::isfinite(p)) return;
+    sm += m; sp += p; n++;
+    if (std::isfinite(crr)) { sc += crr; nc++; }
+  }
+  // Means into m, p, crr (crr NAN without a finite one); false without any value.
+  bool mean(float& m, float& p, float& crr) const {
+    if (!n) return false;
+    m = static_cast<float>(sm / n); p = static_cast<float>(sp / n);
+    crr = nc ? static_cast<float>(sc / nc) : NAN;
+    return true;
+  }
+};
+
 }  // namespace calc
