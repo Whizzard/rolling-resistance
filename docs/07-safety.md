@@ -67,7 +67,9 @@ not count.
 > are then two switches in series; either one drops the relays. The firmware can thus
 > brake via the relays **above** `BRAKE_MAX_KMH`, where the controller must not
 > (§3.2d), instead of letting the drum coast. Circuit [04-hardware](04-hardware.md) §9.1,
-> sequence §9.4. Two conditions: driver off **before** the relays drop (N2, by software),
+> sequence §9.4. Two conditions: driver off **before** the relays drop (N2, by software;
+> since 2026-12-06 `brake::engage()` releases the controller itself instead of trusting its
+> caller, and the drive control keeps it released while the relays are dropped),
 > and the criterion "no motor on the controller" (§4) is **muted** while the firmware
 > itself has dropped the relays — otherwise every programmatic brake ends in a FAULT with
 > the wrong reason. The hand emergency stop stays detected as before. The relays are
@@ -76,7 +78,9 @@ not count.
 > A new target during a STOP braked by the relays (2026-12-03, builder) turns the stop into a
 > descent: the relays let go at the target (at once if it lies above), then the drive picks up
 > from the turning drum -- only once the controller speed matches the drum marks again (no
-> regeneration on a stale controller speed). A target of 0 or STOP keeps braking. The model's
+> regeneration on a stale controller speed). A target of 0 or STOP keeps braking; in FAULT a
+> new target is refused (since 2026-12-06; before, it turned the FAULT's stop into a descent and
+> drove again). The model's
 > feed-forward never takes the duty below the no-load duty of the actual speed.
 
 **Braking is done by shorting the three phases** — circuit in
@@ -324,14 +328,23 @@ keeps driving" it is effective, against "drum is still turning" it is not.
 
 ## 4 Automatic shutdown criteria (firmware)
 
+**When they apply (since 2026-12-06).** In every driving phase of the state machine (run,
+sequence, HOLD, wizard, coast-down) **and whenever the firmware drives the motor at all**
+(`speedctl::driving()`: speed control, breakaway `x`, direction detection `ed`, crawl of the
+console zero `Z`), in any phase. Until 2026-12-06 they ran only by phase: manual driving with `v`
+and the slow drives stood in IDLE and ran without speed limit, force limit, HX711 check,
+controller fault and emergency-stop input. The same predicate decides the dead-man check
+(main.cpp). While a FAULT stands no drive starts (`v`, `x`, `ed`, `Z` refused); `v` with a target
+is also refused while a run, a sequence or HOLD owns the target and during the relay pulse test.
+
 | Criterion | Limit | Reaction |
 |---|---|---|
 | No speed pulses despite setpoint > 0 | `STALL_TIMEOUT_MS` = 2000 ms | FAULT, drive off |
-| Driven, drum not turning (2026-12-02) | below `STANDSTILL_KMH` for `START_TIMEOUT_MS` = 10 s with output and a target, at any duty | FAULT "drum not turning", drive off; without a sequence the drive lets go by itself 1 s later |
+| Driven, drum not turning (2026-12-02) | below `STANDSTILL_KMH` for `START_TIMEOUT_MS` = 10 s with output and a target, at any duty | FAULT "drum not turning", drive off, since 2026-12-06 in manual driving too (before, without a sequence the drive only let go by itself 1 s later); that release, `STALL_DROPOUT_MS` = 11 s, stays as a backstop |
 | n_motor vs n_drum implausible | `SLIP_TOLERANCE` = 5 %; judged only above `SLIP_MIN_RPS` = 0.2 1/s on both, the motor Hall counts as standing after `MOTOR_HALL_STALE_US` = 0.5 s without an edge | FAULT, drive off |
 | Force at the load cell | `MAX_FORCE_N` = 45 N, absolute: tared force + arm preload `CELL_PRELOAD_N` 9.81 N (since 2026-11-28; before only the tared force, the cell could reach about 110 % FS) | FAULT, drive off |
 | Load cell saturated or HX711 not responding | — | FAULT, drive off |
-| Drum speed above limit | `MAX_DRUM_RPM` = 370 rpm (63 km/h) | FAULT, drive off |
+| Drum speed above limit | `MAX_DRUM_RPM` = 604 rpm (103 km/h), either direction since 2026-12-06 (370 rpm / 63 km/h until 2026-11-25, §5) | FAULT, drive off |
 | Motor temperature | **TBD**, see A5 | FAULT, drive off |
 | **Control link lost** | `LINK_TIMEOUT_MS` = 10 s (2 s until 2026-11-23; iOS holds the single-client web server for up to 5 s with empty preconnections while the page's requests wait) | FAULT, drive **released, the drum coasts** — no brake. Until 2026-11-25 the fault was reported as "Regelung hat abgeschaltet" and braked with 20 A, because the main loop had already released the drive before the criterion ran; the link check now comes first |
 | **No motor on the controller** (emergency stop triggered or motor disconnected): duty cycle > `ESTOP_DUTY_MIN` = 0.05 (until the evening of 2026-11-23 `STALL_DUTY_MIN` = 0.20, hence blind below 30 km/h), motor current < `ESTOP_IMOT_MAX_A` = 0.3 A **and** (speed < `ESTOP_SPEED_RATIO` = 0.6 × no-load speed for the duty cycle **or** drum decelerates faster than `ESTOP_DECEL_KMH_S` = 0.5 km/h/s without the setpoint decreasing, i.e. the ramp not more than `ESTOP_RAMPDOWN_HYST_KMH` = 0.1 km/h above the target). Current alone gave a false alarm at no load (0.2 A at 28 km/h); standstill alone came 25 s too late because the Hall sensors report the coasting drum (both 2026-11-23). A connected motor cannot lag behind its voltage without drawing current | `ESTOP_DETECT_MS` = 1000 ms | Drive released, message in UI and console; FAULT during a run. Since 2026-11-23. **Must be muted while the firmware itself has dropped the relays** ([04-hardware](04-hardware.md) §9.4, proposal) |
@@ -345,12 +358,15 @@ Limits that hold the drive back without a FAULT (named in `config.h` 2026-11-30,
 | Acceleration, power supply | supply voltage below `SPEEDCTL_ACCEL_VIN_SOFT_V` = 35 V, holds at `SPEEDCTL_ACCEL_VIN_HOLD_V` = 33 V (fixed, as for a 10S battery). Since 2026-12-04 (builder: lab supply with constant-current limit, a battery should work too); until then a fixed 4 A input current (`SPEEDCTL_ACCEL_IIN_A`) | the ramp slows linearly and holds at the limit |
 | Acceleration, load cell | `SPEEDCTL_ACCEL_FORCE_N` = 44.1 N absolute (90 % FS, 41.7 until 2026-12-03), soft from `SPEEDCTL_FORCE_SOFT_REL` = 90 % of it; force = larger of cell and kt·I, so an arm on its stop does not raise the torque; since 2026-12-03 the acceleration limit of the planned curve is trimmed to the soft start and the acceleration fades to zero up to the limit (calc/accel.h); the target fraction is tunable (`ftgt`, at most 1.0 = the limit itself) | the same; stays below `MAX_FORCE_N` |
 | Drum does not follow the ramp | `SPEED_TOLERANCE_KMH` = 0.5 km/h ends SPINUP; × `SETTLE_RESPIN_FACTOR` = 2 in SETTLE | back to SPINUP, no point taken |
-| Strict standstill | `STILL_STRICT_KMH` = 0.5 km/h | relay pulse test (`X<n>`, at most `RELAYTEST_MAX_CYCLES` = 20 cycles) and console file transfer refused or aborted above it |
+| Strict standstill | `STILL_STRICT_KMH` = 0.5 km/h | relay pulse test (`X<n>`, at most `RELAYTEST_MAX_CYCLES` = 20 cycles) and console file transfer refused or aborted above it; the relay pulse test also while any drive mode or controller output is active (N2, since 2026-12-06) |
 
 FAULT holds as long as the drum turns and clears itself two seconds after standstill
 (since 2026-11-23; previously latching with acknowledgement, which was only a nuisance at
 the stand). The drive stays off until then; the reason is shown in red in the control
-panel. `q` on the console still acknowledges, likewise only at standstill.
+panel. `q` on the console still acknowledges, likewise only at standstill. Standstill means
+a **measured** one in either direction (`revsrc::standing()`): without a speed (NAN) neither the
+FAULT clears nor `q` and the tare are taken (since 2026-12-06 for `q` and the tare, which took NAN
+as standstill), and turning backwards no longer counts as standing.
 
 > **The dedicated drum sensor is mandatory, not redundant.** Measured 2026-11-17:
 > `foc_sl_erpm` = 4000 means that above **4000 ERPM = 267 rpm = 45.4 km/h** the
@@ -407,7 +423,9 @@ panel. `q` on the console still acknowledges, likewise only at standstill.
 > at speed and must be tested. [TBD]
 
 **On the control link.** While a run is in progress, the control computer must check in
-— if the link drops, the drum coasts and the guided run stops the current step (§4.y). Three decisions on this:
+— if the link drops, the drum coasts and the guided run stops the current step (§4.y). The same
+holds for every drive started from the browser (`v`, `x`, `ed`, `Z`; since 2026-12-06 not only
+the speed control). Three decisions on this:
 
 - What counts is a **heartbeat**, not the TCP connection: a phone that has been put
   down or has gone to sleep is noticed by TCP only after minutes. Every request to
@@ -509,8 +527,8 @@ stand cleared and the mechanical emergency stop within reach of whoever may come
 
 ## 5 Clearance for higher speeds
 
-`MAX_DRUM_RPM` = 370 rpm corresponds to 63 km/h (`V_MAX_KMH` + `OVERSPEED_MARGIN_KMH`)
-at U = 2.842 m; 60 km/h is 352 rpm. The value in `config.h` is **derived** from
+`MAX_DRUM_RPM` = 604 rpm corresponds to 103 km/h (`V_MAX_KMH` + `OVERSPEED_MARGIN_KMH`)
+at U = 2.842 m; 60 km/h is 352 rpm (370 rpm / 63 km/h until the entry of 2026-11-25 below). The value in `config.h` is **derived** from
 `V_MAX_KMH`, `OVERSPEED_MARGIN_KMH` and `DRUM_CIRCUMFERENCE_M`, not entered as a fixed
 number — a change of the circumference therefore shifts a safety limit and must be
 tracked here.
@@ -661,9 +679,13 @@ cell changes by `DIRDETECT_MIN_N`. **Found and fixed on 2026-11-26:** STOP did n
 this slow start — the duty cycle went on rising on the next cycle. `speedctl::stop()`
 and `coast()` now end it. Not yet tested on the stand.
 
-**Crawl in both directions (2026-11-27 to 2026-11-28), removed.** The automatic zero ran the
-drum at 10 km/h forwards and backwards (`speedctl::crawl`, limits `CRAWL_*`). It was dropped
-with the direct calibration on 2026-11-28 before it ran on the stand; `crawl()` and the
-`CRAWL_*` and `AZ_*` limits are gone. Zeroing and calibration read the cell at rest, the
-motor does not turn for them.
+**Crawl in both directions (since 2026-11-27), console only.** The automatic zero runs the
+drum at `AZ_SPIN_KMH` = 10 km/h forwards and backwards (`speedctl::crawl`, limits `CRAWL_*` and
+`AZ_*`). Dropped from calibration and run with the direct calibration on 2026-11-28; it came
+back the same day for a comparison as console `Z` only (never sets the tare, [10-firmware](10-firmware.md) §8)
+and stays (review 2026-12-06). Zeroing and calibration read the cell at rest, the motor does
+not turn for them. The crawl starts only from standstill, without relay brake and without a
+FAULT, ends itself on wrong direction, more than `CRAWL_MAX_FACTOR` × its speed, duty above
+`CRAWL_DUTY_MAX`, lost controller or dropped relays, and since 2026-12-06 counts as a drive:
+shutdown criteria (§4) and dead-man check apply. Before, it ran unguarded in IDLE.
 

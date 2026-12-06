@@ -18,6 +18,8 @@
 // ---------------------------------------------------------------- Physics and units
 constexpr float PI_F        = 3.14159265358979f;   // π as float (Arduino's PI is not available here)
 constexpr float GRAVITY_MS2 = 9.80665f;            // [spec] standard gravity (CGPM 1901), m/s²
+constexpr float KMH_TO_MS = 1.0f / 3.6f;
+constexpr float MS_TO_KMH = 3.6f;
 
 // ---------------------------------------------------------------- Geometry
 
@@ -449,6 +451,9 @@ constexpr const char* REFRUN_FILE = "/vmrr/refruns.csv";   // [spec] under stora
 constexpr uint32_t DVDT_WINDOW_MS = 1000;
 constexpr uint8_t  DVDT_N     = 8;   // [spec] samples in the window (revsrc.cpp)
 constexpr uint8_t  DVDT_MIN_N = 3;   // [spec] fewer samples are no line
+// [spec] Degeneracy guard of the dv/dt line (calc::LinFit::slope minDen, s²): the sample times
+// must spread at least this, otherwise no slope. Far below the DVDT_WINDOW_MS spread.
+constexpr double   DVDT_FIT_MIN_DEN = 1e-9;
 // [calc] "Constant" is not a matter of judgement by eye but a limit: residual
 // acceleration produces an apparent torque via M = J·dω/dt. 1 % of the signal of a
 // good racing tire is 0.012 Nm, via J = 1.94 kg·m² that is 0.0062 rad/s² and thus
@@ -552,7 +557,7 @@ constexpr float CELL_PRELOAD_N = 1.0f * GRAVITY_MS2;
 // [spec 2026-11-23] 3 km/h margin above V_MAX_KMH: the top plateau lies AT
 // V_MAX, and 1 km/h overshoot aborted the idle run there as "speed limit".
 constexpr float OVERSPEED_MARGIN_KMH = 3.0f;
-constexpr float MAX_DRUM_RPM = (V_MAX_KMH + OVERSPEED_MARGIN_KMH) / 3.6f / DRUM_CIRCUMFERENCE_M * 60.0f;
+constexpr float MAX_DRUM_RPM = (V_MAX_KMH + OVERSPEED_MARGIN_KMH) * KMH_TO_MS / DRUM_CIRCUMFERENCE_M * 60.0f;
 constexpr uint32_t FAULT_SETTLE_MS = 500;     // debouncing of the fault criteria
 // STANDSTILL. [spec, builder 2026-11-25] Below STANDSTILL_KMH the drum is stationary.
 // ONE number for everything that needs standstill: FAULT clears, tare and acknowledgement
@@ -562,7 +567,7 @@ constexpr uint32_t FAULT_SETTLE_MS = 500;     // debouncing of the fault criteri
 // 3 km/h (builder): the drum then holds 3.3 J, little rest energy, and waiting for the last
 // km/h of the coast-down goes.
 constexpr float    STANDSTILL_KMH  = 3.0f;
-constexpr float    STANDSTILL_RPS  = STANDSTILL_KMH / 3.6f / DRUM_CIRCUMFERENCE_M;  // [calc] 0.293 1/s
+constexpr float    STANDSTILL_RPS  = STANDSTILL_KMH * KMH_TO_MS / DRUM_CIRCUMFERENCE_M;  // [calc] 0.293 1/s
 constexpr float    STANDSTILL_RPM  = STANDSTILL_RPS * 60.0f;                       // [calc] 17.6 rpm, for controller speeds
 // [est] STRICT standstill, the exception to STANDSTILL_KMH: the relay pulse test (relaytest.cpp)
 // and the console file transfer (blocks the main loop) need the drum really still.
@@ -782,9 +787,10 @@ constexpr float    RUN_TURN_DEG       = 90.0f;     // [est] zero check: the drum
 // [est] Accepted short of RUN_TURN_DEG (builder, 2026-11-26: "88 or so"). The tachometer
 // counts 4 degrees per step (VESC_TACHO_PER_REV = 90), so 88 passes, 84 does not.
 constexpr float    RUN_TURN_TOL_DEG   = 5.0f;
-// TEST ONLY (2026-11-28, builder): zero by spinning the drum forwards and backwards
-// (autozero.h, console Z), restored to compare it against the zero at rest. Not used by
-// calibration or run. Remove with autozero.* after the comparison.
+// Console only (Z): zero by spinning the drum forwards and backwards (autozero.h), restored
+// 2026-11-28 (builder) to compare it against the zero at rest. Not used by calibration or run.
+// Kept (review 2026-12-06); the crawl drive it uses is gated like every drive: shutdown
+// criteria and dead-man check (docs/07-safety.md §4).
 // Automatic zero with the drum motor: the drum runs at AZ_SPIN_KMH, first in the
 // measuring direction, then against it; the cell is averaged over AZ_SPIN_REVS whole
 // revolutions each. Mean of the two = zero, half the difference = drum friction.
@@ -1176,6 +1182,9 @@ constexpr uint32_t VESC_ALIVE_MS = 150;
 // [est] SAFETY LIMIT. No values from the controller for this long: not connected, the speed
 // control drops out (speedctl.cpp), the state machine goes to FAULT in a driving phase.
 constexpr uint32_t VESC_DATA_TIMEOUT_MS = 1000;
+// [est] The same fault code counts as a new one (console line, fault counter) once it has been
+// absent this long; while it stays it is held, not reported again (vesc.cpp).
+constexpr uint32_t VESC_FAULT_NEW_AFTER_MS = 2000;
 
 // SAFETY LIMIT. Derived, since the number of pole pairs has been measured.
 //
@@ -1413,6 +1422,10 @@ constexpr float SPEEDCTL_START_DUTY = 0.16f;
 // SAFETY LIMIT [est 2026-12-02]. Driven and still below STANDSTILL_KMH after this: "drum not turning".
 // The start window is reached after about 5 s (SPEEDCTL_KI, _KPP, _KD at standstill, calculated).
 constexpr uint32_t START_TIMEOUT_MS = 10000;
+// [spec] Backstop: still driven and standing this long, the control lets go by itself. The FAULT
+// "drum not turning" (START_TIMEOUT_MS, debounced by FAULT_SETTLE_MS) comes first; this only
+// acts if that did not.
+constexpr uint32_t STALL_DROPOUT_MS = START_TIMEOUT_MS + 2 * FAULT_SETTLE_MS;
 
 // [spec] Cycle time of the control loop. Faster brings nothing: the speed comes
 // in with VESC_POLL_MS = 200 ms.
@@ -1546,8 +1559,6 @@ constexpr uint16_t PEND_WAVE_N          = 300;     // [spec] points of the live 
 constexpr uint8_t  PEND_WAVE_DECIM      = 4;       // [spec] every 4th sample goes into it: 300 points = 11.5 s
 constexpr uint32_t PEND_REQ_TIMEOUT_MS  = 30000;   // [est] the UI has not asked this long: pendulum mode off, the AirSpy gets the BLE back
 
-constexpr float KMH_TO_MS = 1.0f / 3.6f;
-constexpr float MS_TO_KMH = 3.6f;
 
 inline float omegaFromRevPerSec(float rps) { return rps * 2.0f * PI_F; }
 

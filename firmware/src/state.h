@@ -3,14 +3,18 @@
 // State machine of the test stand.
 //
 //   IDLE ──t──> TARE ──> IDLE
-//   IDLE ──b/m──> SPINUP ──> SETTLE ──> POINT ──┐
-//                    ^                          │ next plateau
-//                    └──────────────────────────┘
-//                                 │ done
-//                                 v
-//                               COAST ──> IDLE
+//   IDLE ──m0/m1/run──> SPINUP ──> SETTLE ──> POINT ──┐
+//                          ^                          │ next plateau
+//                          └──────────────────────────┘
+//                                       │ done
+//                                       v
+//                         COAST ──> IDLE   (or HOLD: sequence without coastAtEnd)
+//   IDLE/HOLD ──startHold──> HOLD (driving at a target, nothing measured; run.cpp ends it)
+//   IDLE ──u──> WIZ_SPINUP ──> WIZ_LIFT ──> SPINUP ... (idle-loss run, wheel lifted)
 //
-//   From any state on a fault: FAULT (latching, acknowledgement only at standstill).
+//   From any state on a fault: FAULT. It holds while the drum turns and clears itself
+//   FAULT_CLEAR_STILL_MS after a MEASURED standstill; 'q' acknowledges early, also only at
+//   standstill. No drive starts while it stands (speedctl::setTargetKmh).
 //
 // Measurement happens exclusively in state POINT, on a speed plateau and over a
 // whole number of drum revolutions. Rationale:
@@ -55,9 +59,8 @@ typedef void (*SeqDoneFn)(bool completed);
 bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
                    bool coastAtEnd, PointFn onPoint, SeqDoneFn onDone);
 bool startHold(float kmh);     // from IDLE or HOLD; false with the reason in logger::lastNote()
-void tireWatch(bool on);
-void tireWatchNewRun();       // next arming starts with a new pressure/circumference reference      // tire watch on/off (run.cpp: wheel on the driven drum), calc/tirewatch.h
-void endHold();                // HOLD -> IDLE, the drive stays as it is
+void tireWatch(bool on);       // tire watch on/off (run.cpp: wheel on the driven drum), calc/tirewatch.h
+void tireWatchNewRun();        // next arming starts with a new pressure/circumference reference
 
 // WIZARD spin-down + idle loss (config.h WIZ_*): startWizard() runs the drum up to
 // WIZ_KMH with the wheel resting (WIZ_SPINUP), then waits for the lift (WIZ_LIFT):

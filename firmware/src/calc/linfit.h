@@ -10,6 +10,9 @@
 
 namespace calc {
 
+// Fewest points solve() accepts by default: a line through two points has no residual to judge.
+constexpr unsigned LINFIT_SOLVE_MIN_N = 3;
+
 struct LinFit {
   double n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
   void add(double x, double y) { n++; sx += x; sy += y; sxx += x * x; sxy += x * y; }
@@ -22,7 +25,7 @@ struct LinFit {
     return (n * sxy - sx * sy) / den();
   }
   double intercept(double b) const { return n > 0 ? (sy - b * sx) / n : NAN; }
-  bool solve(float& a, float& b, unsigned minN = 3, double minDen = 1e-12) const {
+  bool solve(float& a, float& b, unsigned minN = LINFIT_SOLVE_MIN_N, double minDen = 1e-12) const {
     const double bb = slope(minN, minDen);
     if (std::isnan(bb)) return false;
     b = static_cast<float>(bb);
