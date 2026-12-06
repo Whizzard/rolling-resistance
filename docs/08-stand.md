@@ -290,7 +290,7 @@ Percentages refer to the cell's full scale, and for the installed
 | ΔCrr = 0.0005 | 2.43 N | **1.22 N** |
 | Cell error 0.02 % FS, as torque | 0.0004 Nm | **0.0008 Nm** = 0.11 % of the racing-tire signal |
 
-→ **`TORQUE_ARM_M` = 0.080 m.** With 0.040 m the cell would already be loaded to
+→ **`TORQUE_ARM_M` = 0.080 m** (design; as built 84 mm, [03-parameters](03-parameters.md) §1). With 0.040 m the cell would already be loaded to
 128 % of its full scale on run-up — in normal operation, not in a fault. The holes in the
 lever arm (B4) are at **80.0 mm** (cell) and **160.0 mm** (calibration), both to be
 measured to ±0.1 mm; at 80 mm that is 0.13 %, half the earlier budget.

@@ -16,7 +16,7 @@
 #include <cstdint>
 
 // ---------------------------------------------------------------- Physics and units
-constexpr float PI_F        = 3.14159265358979f;   // π as float (Arduino's PI is not available here)
+constexpr float PI_F        = 3.14159265358979f;   // [spec] π as float (Arduino's PI is not available here)
 constexpr float GRAVITY_MS2 = 9.80665f;            // [spec] standard gravity (CGPM 1901), m/s²
 constexpr float KMH_TO_MS = 1.0f / 3.6f;
 constexpr float MS_TO_KMH = 3.6f;
@@ -24,12 +24,10 @@ constexpr uint32_t MS_PER_MIN = 60000;             // unit conversion, ms per mi
 
 // ---------------------------------------------------------------- Geometry
 
-// [TBD] Built and measured: Ø 900 mm BARE (2026-11-01). With 1.5 mm chequer plate
-// on the circumference this becomes Ø 903 mm, i.e. U = 2.837 m — that is the value here.
-// It stays TBD until the plate is on and the finished surface has been re-measured
-// with the tape measure (average of 3 measurements). 1 mm error = 0.035 %.
-// All torques derived from r shift with this value.
-// [meas 2026-11-23] 2842 mm with the tape measure around the finished surface.
+// [meas 2026-11-23] 2842 mm with the tape measure around the finished surface (chequer plate
+// on). History: Ø 900 mm bare (2026-11-01); 2.837 m calculated for the plate until the
+// re-measurement. 1 mm error = 0.035 %; all torques derived from r shift with this value.
+// Re-measure after every change to the surface (docs/03-parameters.md).
 constexpr float DRUM_CIRCUMFERENCE_M = 2.842f;
 
 // [calc] U / 2π
@@ -76,7 +74,8 @@ constexpr float UNC_J_REL = 0.03f;
 constexpr float DRUM_LOSS_CONST_NM  = 0.472f;
 constexpr float DRUM_LOSS_OMEGA2_NM = 3.178e-4f;
 
-// [TBD] Short arm = larger force = better SNR; the limit is the overload reserve.
+// Design (docs/08-stand.md §5.2): short arm = larger force = better SNR; the limit is the
+// overload reserve.
 // The cell is a 5-kg cell (49.03 N). At L = 0.040 m the design case would be at
 // 96 % and the case including ramp at 128 % — the cell would be overloaded in NORMAL
 // OPERATION, not only in a fault. With L = 0.080 m the design works out again:
@@ -86,10 +85,11 @@ constexpr float DRUM_LOSS_OMEGA2_NM = 3.178e-4f;
 // These are exactly the same utilisations as in the earlier 10-kg calculation at 0.040 m:
 // half the cell, double the arm. The reasoning in docs/08-stand.md §5.2 therefore holds
 // unchanged, only the overload limit lies elsewhere.
-// According to the statement of 2026-11-16 about 80 mm are installed. The arm enters
-// every torque LINEARLY — before the first measurement measure the bore to ±0.1 mm and
-// enter the value here; until then it stays TBD. Stop at 0.200 m.
-// [meas 2026-11-23] 84 mm, drum axis to load cell, stated at the rig.
+// Stop at 0.200 m.
+// [meas 2026-11-23] 84 mm, drum axis to load cell, stated by the builder at the rig. The
+// ±0.1 mm check with a caliper is still open (docs/06-open-questions.md A12). The stand itself
+// works with the arm held in NVS (settings::torqueArmM): 85.0 mm in every calibration and run
+// since 2026-11-27 (data/sd/vmrr/calibration.md, arm_m in the raw-log JSON).
 // Since 2026-11-28 the cell is calibrated DIRECTLY (weights on the Bowden cable, arm
 // lifted, calib.h): the factor is N at the cell, and every torque is that force times
 // THIS arm. Its error enters every torque 1:1 (0.1 mm = 0.12 %), hence UNC_ARM_REL.
@@ -153,7 +153,7 @@ constexpr uint32_t WHEEL_CIRC_GAP_MS      = 3000; // [est] no pulse: wheel stati
 // away; the window then kept showing (and could store) a wrong value until the wheel
 // stood for WHEEL_CIRC_GAP_MS. Above this deviation the window is discarded.
 constexpr float    WHEEL_CIRC_SLIP_REL    = 0.03f; // [est] 3 %; check on the stand that steady running stays below
-constexpr uint32_t MIN_PULSE_US = 800;   // [calc] shortest real spacing is 21 ms
+constexpr uint32_t MIN_PULSE_US = 800;   // [calc] shortest real spacing is 12.8 ms (8 marks, 103 km/h)
 // [est] DOUBLE PULSE: if a mark edge arrives after less than MARK_ECHO_PCT % of the
 // last mark spacing, it is an echo of the same mark and is discarded. Found
 // on 2026-11-25 (staircase 100-80-60-40-20): three jumps of the mark speed by exactly
@@ -184,7 +184,7 @@ constexpr float    MARK_SPAN_TOL_REL = 0.05f;
 // spin-down it made the wheel model about eight times too high.
 constexpr uint32_t WHEEL_ECHO_PCT = 50;
 // [calc] The limiting case is not 10 km/h but the run-up: with 8 marks the
-// pulse spacing at 10 km/h is only 132 ms, but at 1 km/h it is 1.32 s. 2000 ms means
+// pulse spacing at 10 km/h is only 128 ms, but at 1 km/h it is 1.28 s. 2000 ms means
 // "slower than 0.64 km/h counts as standstill" — the ramp is above that after 1.3 s.
 constexpr uint32_t STALL_TIMEOUT_MS = 2000;
 constexpr uint8_t  SPEED_INDEX_LOST_REVS = 3;      // [est] this many revolutions of marks without an index pulse: index not there, the marks count (speed.cpp)
@@ -216,7 +216,7 @@ constexpr uint8_t MOTOR_POLE_PAIRS = 15;
 // With direct drive this is at the same time a high-resolution drum speed source;
 // the comparison with the drum marks remains useful as a plausibility check
 // (detects a failed sensor).
-constexpr uint8_t MOTOR_PULSES_PER_REV = MOTOR_POLE_PAIRS;
+constexpr uint8_t MOTOR_PULSES_PER_REV = MOTOR_POLE_PAIRS;   // [calc]
 constexpr uint32_t MOTOR_HALL_MIN_US = 100;      // [est] noise filter on the motor Hall; at 480 rpm and 15 edges the spacing is 8.3 ms
 constexpr uint32_t MOTOR_HALL_STALE_US = 500000;  // [est] no motor Hall edge for this long: the motor stands (rps 0)
 constexpr uint32_t SPEED_STALE_INTERVALS = 2;     // [est] drum and wheel stand when the last pulse is older than this many mark intervals (plus the grace below)
@@ -264,10 +264,10 @@ constexpr float MOTOR_NO_LOAD_RPM_PER_V = 19.1f;
 constexpr uint8_t HX711_GAIN_PULSES = 1;   // [DS] 1 = channel A / gain 128
 constexpr uint16_t HX711_RATE_SPS   = 80;  // [DS] RATE pin to VCC
 constexpr uint16_t TARE_SAMPLES     = 80;  // [est] 1 s at 80 SPS; 200 until 2026-11-24. The noise needs no more: 143 counts peak-to-peak are 0.001 N on F_roll, negligible when averaged over 80 values. In practice the time is set by the main loop (polled HX711, 20..40 values/s with a browser)
-// [spec] Abort the tare if not enough values arrive. 200 values are
-// about 2.5 s at 80 SPS; 5000 ms leave room and prevent a silent HX711 from
-// occupying the TARE state forever.
-constexpr uint32_t TARE_TIMEOUT_MS  = 15000; // [est] emergency brake for a silent HX711; with browser load only 20..40 values/s arrive, 200 then take up to 10 s
+// [est] Abort the tare if not enough values arrive, so a silent HX711 cannot occupy the TARE
+// state forever. TARE_SAMPLES (80) take 1 s at 80 SPS; with a browser polling only 20..40
+// values/s arrive, i.e. up to 4 s. 5000 ms until 2026-11-24 (with 200 samples then).
+constexpr uint32_t TARE_TIMEOUT_MS  = 15000;
 
 // [spec] Moving average for the DISPLAY, not for the measurement. The
 // HX711 delivers HX711_RATE_SPS values per second; a number jittering at 80 Hz
@@ -282,21 +282,21 @@ constexpr uint8_t DISPLAY_AVG_N = 40;
 constexpr uint16_t TRACE_N = 160;
 static_assert(TRACE_N >= TARE_SAMPLES, "run.cpp takes the tare peak-to-peak from the trace");
 
-// [stated 2026-11-16] 5-kg cell, 5 · 9.80665 = 49.03 N. Until then the documents
-// said 10 kg; that was wrong and, together with the 40-mm arm, would have destroyed
+// [est] 5-kg cell as stated by the builder 2026-11-16, 5 · 9.80665 = 49.03 N. Until then the
+// documents said 10 kg; that was wrong and, together with the 40-mm arm, would have destroyed
 // the cell when starting. Still read the nameplate and set the origin to [DS].
 constexpr float LOADCELL_CAPACITY_N = 49.03f;
 // [spec 2026-11-26] Load cell and amplifier as fitted, for the protocol's "Stand build"
 // section. Type from the builder's statement above; the board from docs/04-hardware.md §5.5.
 constexpr const char* LOADCELL_TYPE = "5 kg (nameplate not read)";
 constexpr const char* LOADCELL_AMP  = "HX711, SparkFun SEN-13879, RATE trace cut 2026-11-26";
-// [est] Calibration procedure (calib.h, direct at the cell since 2026-11-28): averaging time
-// per reading at rest and at most this many readings. [spec] The masses offered in the UI:
-// the builder's weights, hung one after the other in the stirrup on the Bowden cable
+// Calibration procedure (calib.h, direct at the cell since 2026-11-28): averaging time per
+// reading at rest and at most this many readings; the masses offered in the UI are the
+// builder's weights, hung one after the other in the stirrup on the Bowden cable
 // (builder 2026-11-28; 1000 g certified, 2000, 500 and 200 g nominal until weighed).
-constexpr uint32_t CAL_AVG_MS     = 5000;
-constexpr uint8_t  CAL_MAX_POINTS = 16;
-constexpr uint16_t CAL_MASSES_G[] = {200, 500, 1000, 2000};
+constexpr uint32_t CAL_AVG_MS     = 5000;                      // [est]
+constexpr uint8_t  CAL_MAX_POINTS = 16;                        // [est]
+constexpr uint16_t CAL_MASSES_G[] = {200, 500, 1000, 2000};    // [spec]
 constexpr uint32_t CAL_READ_TIMEOUT_MS = 3 * CAL_AVG_MS;   // [est] web UI compare (test only): no reading within this, give up
 constexpr float    CAL_SAME_KG    = 1e-4f;   // [est] two readings closer than this are the same mass (hysteresis)
 constexpr double   CAL_FIT_MIN_DEN_N2 = 1e-9; // [est] least-squares fit: n*sum(F^2) - sum(F)^2 at or below this = all masses equal, no slope
@@ -307,14 +307,16 @@ constexpr uint16_t STAND_REV_LEN = 160;
 constexpr size_t   PROFILE_NAME_MAX_LEN = 40;
 constexpr size_t   PROFILE_MD_MAX       = 32768;
 
-// [TBD] CALIBRATION PENDING. As long as this value is 0, the firmware outputs
-// no forces and no Crr, only raw values. This is intentional:
-// an invented calibration factor would be worse than a gap.
-// Determination: docs/05-test-procedure.md A2 (directly at the cell since 2026-11-28).
-// [meas 2026-11-23] Certified 1-kg weight at 330 mm, cell arm 84 mm, i.e.
-// 38.53 N at the cell; factor determined via the web UI (command k, lever
-// calibration, dropped 2026-11-28). A single weight -- linearity not checked.
-// To be replaced by a direct calibration (docs/03-parameters.md §2).
+// [meas 2026-11-23] Default factor, N at the cell per count: certified 1-kg weight at 330 mm,
+// cell arm 84 mm, i.e. 38.53 N at the cell; lever calibration via the web UI (command k,
+// dropped 2026-11-28). A single weight -- linearity not checked.
+// The stand works with the factor of its last calibration, held in NVS (settings::
+// loadcellNPerCount; directly at the cell since 2026-11-28, docs/05-test-procedure.md A2,
+// book data/sd/vmrr/calibration.md); this default applies only without one. To be replaced
+// by the value of a direct calibration (docs/03-parameters.md §2).
+// NO FORCES AND NO Crr WITHOUT A VALID FACTOR: settings::calibrated() is false while the active
+// factor is 0, and the setter takes only 0 < k < LOADCELL_NPC_MAX. Uncalibrated, torque::
+// returns NAN and only raw values are output -- an invented factor is worse than a gap.
 constexpr float LOADCELL_N_PER_COUNT = 0.00002668f;
 
 // -------------------------------------------------------------- Measurement operation
@@ -336,7 +338,7 @@ constexpr float PLATEAUS_KMH[] = {15, 28.8f, 40, 50, 60};
 constexpr uint8_t PLATEAU_COUNT = sizeof(PLATEAUS_KMH) / sizeof(PLATEAUS_KMH[0]);
 constexpr uint8_t PLATEAU_MAX = 16;           // room in the settings
 constexpr float   PLATEAU_SAME_KMH = 0.05f;   // [spec] two speeds closer than this are the same plateau (28.8 next to 28.80001)
-constexpr uint8_t SEQ_MAX = 2 * PLATEAU_MAX + 1;   // measurement drive: plateaus with reference points between them (2026-11-28)
+constexpr uint8_t SEQ_MAX = 2 * PLATEAU_MAX + 1;   // [calc] measurement drive: plateaus with reference points between them (2026-11-28)
 
 constexpr float RAMP_KMH_PER_S = 0.5f;        // [est] 2 min from 0 to 60
 constexpr uint32_t SETTLE_MS = 15000;         // [est] after a plateau change, minimum time
@@ -422,7 +424,7 @@ constexpr float RT_WIZUP_S          = 27.1f;    // [meas] wizard spin-up with th
 constexpr uint8_t AVG_REVS_PER_POINT = 10;    // [est] whole revolutions
 constexpr float    POINT_TIMEOUT_FACTOR    = 3.0f;    // [est] a point taking this many times its expected time (+ margin) stops the step (state.cpp, 2026-11-30)
 constexpr uint32_t POINT_TIMEOUT_MARGIN_MS = 5000;    // [est]
-// [lit] The reference test rig warms up for 30 min before measuring.
+// [spec] As on the reference test rig (literature): 30 min warm-up before measuring.
 // Crr drops markedly with tire temperature; without a defined warm-up,
 // comparisons between tires are not reliable.
 constexpr uint32_t WARMUP_MS = 1800000;
@@ -437,8 +439,8 @@ constexpr uint8_t  WARMUP_STABLE_MIN      = 5;
 // [spec] Pressure series (2026-11-30): after a pressure change the tire is warm and only has to settle
 // again; the settle test needs WARMUP_STABLE_MIN minute values anyway, so that is the minimum.
 constexpr uint32_t WARMUP_SERIES_MIN_MS   = WARMUP_STABLE_MIN * MS_PER_MIN;
-constexpr float    WARMUP_STABLE_NM       = 0.025f;
-constexpr float    WARMUP_TTIRE_K_PER_MIN = 0.2f;
+constexpr float    WARMUP_STABLE_NM       = 0.025f;   // [est]
+constexpr float    WARMUP_TTIRE_K_PER_MIN = 0.2f;   // [est]
 // [spec] Speed at which the warm-up counts, and the band around it.
 // WARMUP_KMH is PLATEAUS_KMH[1] — the same support point, for the same reason.
 constexpr float WARMUP_KMH = 28.8f;
@@ -476,7 +478,7 @@ constexpr float SETTLE_DVDT_KMH_S = DVDT_CONST_KMH_PER_S;
 // some room so noise in the fit does not throw points away (external review: before, the point
 // allowed DVDT_CONST / UNC_J_REL = 0.2 km/h/s, twenty times the settle limit).
 constexpr float POINT_DVDT_HYST = 2.0f;
-constexpr float POINT_DVDT_NET_MAX_KMH_S = SETTLE_DVDT_KMH_S * POINT_DVDT_HYST;
+constexpr float POINT_DVDT_NET_MAX_KMH_S = SETTLE_DVDT_KMH_S * POINT_DVDT_HYST;   // [calc]
 // [est 2026-11-29] Baseline run (wheel lifted): the signal is smaller (idle loss only, and the
 // baseline carries the loss model A0/B0), so settle and point limits are this fraction of the
 // above. Check at the stand how long settling then takes.
@@ -545,23 +547,23 @@ constexpr float CRR_DESIGN_MAX = 0.007f;
 
 // ------------------------------------------------------ Safety limits
 
-constexpr float MAX_FORCE_N = 45.0f;          // 92 % of cell full scale (5 kg), ABSOLUTE load on the cell
+constexpr float MAX_FORCE_N = 45.0f;          // [spec] 92 % of cell full scale (5 kg), ABSOLUTE load on the cell
 // [meas+est] Static preload of the cell that the zero hides: the arm alone pulls 900 g
 // (builder 2026-11-28), taken as 1.0 kg with the stirrup and a margin (builder). Since
 // 2026-11-28 the force limit and the acceleration limit add it to the tared force, so they
 // act on the real cell load; before, the cell could reach 45 N + 8.8 N = 110 % FS unnoticed.
 constexpr float CELL_PRELOAD_N = 1.0f * GRAVITY_MS2;
-// [calc] DERIVED, not hard-coded: the limit means "60 km/h at the
-// drum surface" and must follow the circumference. The old fixed value 333 applied to the
-// planned Ø 955 drum; on the built Ø 933 drum it would already have tripped at 58.4 km/h,
-// i.e. in the middle of the top measurement plateau.
-// At U = 2.837 m it is 353 rpm.
-// Raise V_MAX_KMH only per docs/07-safety.md §5.
 // [spec 2026-11-23] 3 km/h margin above V_MAX_KMH: the top plateau lies AT
 // V_MAX, and 1 km/h overshoot aborted the idle run there as "speed limit".
 constexpr float OVERSPEED_MARGIN_KMH = 3.0f;
+// [calc] DERIVED, not hard-coded: the limit means "V_MAX_KMH + OVERSPEED_MARGIN_KMH at the
+// drum surface" and must follow the circumference. The old fixed value 333 applied to the
+// planned Ø 955 drum; on the built Ø 933 drum it would already have tripped at 58.4 km/h,
+// i.e. in the middle of the top measurement plateau.
+// At U = 2.842 m and 100 + 3 km/h it is 604 rpm.
+// Raise V_MAX_KMH only per docs/07-safety.md §5.
 constexpr float MAX_DRUM_RPM = (V_MAX_KMH + OVERSPEED_MARGIN_KMH) * KMH_TO_MS / DRUM_CIRCUMFERENCE_M * 60.0f;
-constexpr uint32_t FAULT_SETTLE_MS = 500;     // debouncing of the fault criteria
+constexpr uint32_t FAULT_SETTLE_MS = 500;     // [est] debouncing of the fault criteria
 // STANDSTILL. [spec, builder 2026-11-25] Below STANDSTILL_KMH the drum is stationary.
 // ONE number for everything that needs standstill: FAULT clears, tare and acknowledgement
 // allowed, relay brake pulls in again, STOP ends, start window, "driving but not
@@ -585,7 +587,7 @@ constexpr uint32_t FAULT_CLEAR_STILL_MS = 2000; // [est] after this long at stan
 // the drive even had a chance. 0.20 lies above it with reserve; the
 // commutation fault (6.6 A at 0.114, no rotation) is thus detected a few
 // seconds later, but detected.
-constexpr float STALL_DUTY_MIN = 0.20f;
+constexpr float STALL_DUTY_MIN = 0.20f;   // [est] above the measured breakaway duty 0.139
 // DETECTING THE EMERGENCY STOP. The manual emergency stop disconnects the motor from the
 // controller via three relays and shorts it; controller, ESP32 and operation stay powered. There
 // is no feedback — the case is recognisable by the CURRENT: with the motor, a
@@ -661,7 +663,7 @@ constexpr uint32_t LIVE_MIN_MS       = 1500;    // [est] this much of the window
 // M_idle(w) = A0 + B0 w^2 from the idle run (wheel lifted, command m0): the firmware
 // fits by itself at the end of the run and stores. M_wheel(w_wheel) = A1 + B1 w_wheel^2 from
 // the wheel spin-down (command u): J_wheel from the wheel mass, J = WHEEL_J_FACTOR m r^2.
-// [lit] 0.85 for a 622 wheel, docs/08-stand.md §6.
+// [est] 0.85 for a 622 wheel, from the literature, docs/08-stand.md §6.
 constexpr float   WHEEL_J_FACTOR = 0.85f;
 constexpr float   WHEEL_MASS_DEFAULT_KG = 1.5f;  // [spec 2026-11-23] default, weigh at the stand
 // [est] Plausible measured J_wheel (settings, bifilar pendulum, console Y, Setup form) and
@@ -782,7 +784,7 @@ constexpr float    RUN_ZERO_LIMIT_N  = 0.25f;     // [est] above this W13 or W14
 constexpr float    TREAD_MIN_MM = 0.1f;
 constexpr float    TREAD_MAX_MM = 20.0f;
 
-// Online copy of a run's report (2026-11-28, builder): vmrr.de/logs/<run id>, as a line in
+// [spec] Online copy of a run's report (2026-11-28, builder): vmrr.de/logs/<run id>, as a line in
 // protocol.md and as the QR code in report.pdf. A macro, so it joins string literals.
 #define REPORT_URL_BASE "https://vmrr.de/logs/"
 constexpr uint32_t RUN_ZERO_AVG_MS   = 2000;      // [est] averaging time of the zero checks
@@ -797,8 +799,8 @@ constexpr float    RUN_TURN_DEG       = 90.0f;
 // measuring direction, then against it; the cell is averaged over AZ_SPIN_REVS whole
 // revolutions each. Mean of the two = zero, half the difference = drum friction.
 // [spec] speed: builder 2026-11-27. [est] the rest.
-constexpr uint8_t  AZ_POSITIONS        = 2;        // readings: +, - (even, alternating)
-constexpr float    AZ_SPIN_KMH         = 10.0f;
+constexpr uint8_t  AZ_POSITIONS        = 2;        // [est] readings: +, - (even, alternating)
+constexpr float    AZ_SPIN_KMH         = 10.0f;    // [spec]
 constexpr uint8_t  AZ_SPIN_REVS        = 5;
 constexpr float    AZ_SPIN_TOL_KMH     = 1.0f;
 constexpr uint32_t AZ_SPIN_STEADY_MS   = 3000;
@@ -808,7 +810,7 @@ constexpr uint32_t AZ_POS_TIMEOUT_MS   = 60000;
 constexpr uint32_t AZ_WHEEL_PULSES_MAX = 1;
 // Crawl drive (speedctl::crawl). [spec] CRAWL_KMH_MAX: builder 2026-11-27.
 // [est] duty limit, ramp, trim gain, overspeed factor that ends the crawl.
-constexpr float    CRAWL_KMH_MAX        = 15.0f;
+constexpr float    CRAWL_KMH_MAX        = 15.0f;   // [spec]
 constexpr float    CRAWL_DUTY_MAX       = 0.15f;
 constexpr float    CRAWL_RAMP_PER_S     = 0.02f;
 constexpr float    CRAWL_TRIM_PER_KMH_S = 0.002f;
@@ -887,7 +889,7 @@ constexpr uint8_t PIN_SD_CS      = 10;  // microSD, chip select (SD contact 1), 
 constexpr uint8_t PIN_DRIVE_TX   = 18;  // UART1 → motor controller
 constexpr uint8_t PIN_DRIVE_RX   = 21;  // UART1 ← motor controller
 constexpr uint8_t PIN_ESTOP_FB   = 2;   // display only; disconnection happens in hardware
-constexpr uint8_t PIN_STATUS_LED = 48;  // addressable RGB LED of the DevKit, see below
+constexpr uint8_t PIN_STATUS_LED = 48;  // [meas] addressable RGB LED of the DevKit, see below
 
 // The D-pad (GPIO 11…14, 39) was removed on 2026-11-22; since 2026-11-25
 // 11…13 carry the microSD.
@@ -907,7 +909,7 @@ constexpr uint8_t PIN_BRAKE_RELEASE = 40;
 
 // Servo of the valve bleeder (bleeder.h), reserved 2026-12-03, not wired yet. 10 kOhm to GND, so
 // the line is low during reset; the servo has its own 5 V supply, GND in common.
-constexpr uint8_t PIN_BLEED_SERVO = 14;
+constexpr uint8_t PIN_BLEED_SERVO = 14;   // [spec]
 
 // NO PIN_MOTOR_PTC: the motor's temperature sensor is connected to the TMP input of the
 // CONTROLLER, not to the ESP32. The controller limits by itself, the ESP32 reads the value via
@@ -1196,7 +1198,7 @@ constexpr uint32_t VESC_FAULT_NEW_AFTER_MS = 2000;
 // ERPM / pole pairs. With MOTOR_POLE_PAIRS = 15 (measured, see above) the
 // cap follows directly from MAX_DRUM_RPM and thus automatically follows V_MAX_KMH:
 //
-//     353 rpm * 15 = 5295 ERPM
+//     604 rpm * 15 = 9060 ERPM   (U = 2.842 m, 100 + 3 km/h)
 //
 // The drive is NOT the limiting factor. Measured on 2026-11-17 on the free motor:
 // 10 877 ERPM at duty cycle 0.95 and 40 V, linear over ten support points,
@@ -1207,7 +1209,7 @@ constexpr uint32_t VESC_FAULT_NEW_AFTER_MS = 2000;
 // Previously 2400 stood here, derived from the controller's si_motor_poles = 14 under
 // the assumption that this was the smallest plausible value. It was 30 poles.
 //
-// This is NOT a replacement for MAX_DRUM_RPM, but a cap in front of it.
+// This is NOT a replacement for MAX_DRUM_RPM, but a cap in front of it. [calc]
 constexpr int32_t VESC_ERPM_MAX =
     static_cast<int32_t>(MAX_DRUM_RPM * MOTOR_POLE_PAIRS);
 
@@ -1238,7 +1240,7 @@ constexpr int32_t VESC_DIRECTION_SIGN = +1;
 // (docs/06-open-questions.md A5). On 2026-11-18 an unplugged
 // sensor lead showed -82 C -- and because TMP and the three Hall sensors are in the
 // SAME connector, that is also a suspicion on the Hall sensors.
-constexpr float MOTOR_TEMP_OPEN_C = -20.0f;
+constexpr float MOTOR_TEMP_OPEN_C = -20.0f;   // [meas]
 
 // Maximum age of a command from the web UI.
 //
@@ -1251,15 +1253,15 @@ constexpr float MOTOR_TEMP_OPEN_C = -20.0f;
 //
 // STOP and coasting are EXEMPT from this. A delayed STOP is
 // harmless, a discarded one would not be.
-constexpr uint32_t CMD_MAX_AGE_MS = 2000;
+constexpr uint32_t CMD_MAX_AGE_MS = 2000;   // [spec]
 
 // Breakaway measurement (speedctl::breakaway). The breakaway torque of the drum is
 // NOT measured -- DRUM_LOSS_CONST_NM is the RUNNING friction from the spin-down and
 // is not suitable for this. The measurement raises the duty cycle slowly until
 // the drum moves, and then aborts immediately.
-constexpr float BREAKAWAY_RATE_PER_S  = 0.01f;   // rise of the duty cycle
-constexpr float BREAKAWAY_DUTY_MAX    = 0.15f;   // upper limit, then abort
-constexpr float BREAKAWAY_DETECT_KMH  = 0.5f;    // from here on it counts as moving
+constexpr float BREAKAWAY_RATE_PER_S  = 0.01f;   // [spec] rise of the duty cycle
+constexpr float BREAKAWAY_DUTY_MAX    = 0.15f;   // [spec] upper limit, then abort
+constexpr float BREAKAWAY_DETECT_KMH  = 0.5f;    // [spec] from here on it counts as moving
 // Direction detection (speedctl::detectDirection, 2026-11-26): change at the load cell
 // that counts as a clear sign. [est] Far above the cell noise at standstill (tare σ about
 // 12 counts = 0.0003 N) and well below what the drum needs to break away (idle constant
@@ -1267,8 +1269,8 @@ constexpr float BREAKAWAY_DETECT_KMH  = 0.5f;    // from here on it counts as mo
 constexpr float DIRDETECT_MIN_N       = 1.0f;
 
 // Learning the direction of rotation by hand (speedctl::learn).
-constexpr float    SPEEDCTL_LEARN_MIN_KMH    = 2.0f;
-constexpr uint32_t SPEEDCTL_LEARN_TIMEOUT_MS = 20000;
+constexpr float    SPEEDCTL_LEARN_MIN_KMH    = 2.0f;   // [spec]
+constexpr uint32_t SPEEDCTL_LEARN_TIMEOUT_MS = 20000;   // [spec]
 
 // BRAKE CURRENTS. [meas] Recorded as a curve on 2026-11-17: braked from 50 km/h at each step
 // (SET_CURRENT_BRAKE), braking time to 5 km/h and recovered energy
@@ -1301,9 +1303,9 @@ constexpr uint32_t SPEEDCTL_LEARN_TIMEOUT_MS = 20000;
 // low speed does it draw. The net balance of -140 J hides this
 // initial surge, and a power supply cannot absorb it.
 // docs/07-safety.md §3.2b and §3.2c.
-constexpr float VESC_BRAKE_CURRENT_STOP = 20.0f;
+constexpr float VESC_BRAKE_CURRENT_STOP = 20.0f;   // [meas+spec]
 // Duty cycle limit of the controller, l_max_duty in hardware/vesc-config-fw7.01/mcconf.xml.
-constexpr float VESC_MAX_DUTY = 0.95f;            // [ctrl] it accepts no more
+constexpr float VESC_MAX_DUTY = 0.95f;            // [DS] controller configuration; it accepts no more
 // The no-load speed is calculated with the CURRENT bus voltage; below this there is no
 // division -- a controller without voltage reports 0 V, not "no value".
 constexpr float NOLOAD_VIN_FLOOR_V = 10.0f;       // [est]
@@ -1461,9 +1463,9 @@ constexpr uint8_t  STATUS_LED_DIV       = 6;     // [spec] divide brightness; th
 //   blue steady    -- WLAN up (home WLAN or own access point)
 constexpr uint32_t STATUS_BLINK_MS      = 600;   // [spec] half period of the blue blink while looking for the WLAN
 // [spec] Colours (R, G, B at full scale, divided by STATUS_LED_DIV), statusled.cpp.
-constexpr uint8_t  STATUS_RGB_LINK[3]   = {0, 190, 0};      // a browser checks in
-constexpr uint8_t  STATUS_RGB_FAULT[3]  = {220, 0, 0};      // network fault
-constexpr uint8_t  STATUS_RGB_WLAN[3]   = {0, 0, 220};      // WLAN up / looking (blinking)
+constexpr uint8_t  STATUS_RGB_LINK[3]   = {0, 190, 0};      // [spec] a browser checks in
+constexpr uint8_t  STATUS_RGB_FAULT[3]  = {220, 0, 0};      // [spec] network fault
+constexpr uint8_t  STATUS_RGB_WLAN[3]   = {0, 0, 220};      // [spec] WLAN up / looking (blinking)
 
 // --------------------------------------------------------------------- LCD
 
@@ -1484,12 +1486,12 @@ constexpr uint8_t LCD_ROWS = 4;
 // [INFERRED] The pressure is a relative pressure (gauge pressure): 0.2 to 0.8 bar on
 // a tube that was let bleed. The absolute offset is still open there (§3.4).
 // At the stand: EXACTLY ONE sensor; the first one found is taken (tirepressure.cpp).
-constexpr char     AIRSPY_NAME_PREFIX[] = "AIRSPY";
-constexpr uint16_t AIRSPY_SVC_UUID16    = 0xFFF0;
-constexpr uint16_t AIRSPY_CHR_UUID16    = 0xFFF4;
-constexpr uint8_t  AIRSPY_TAG_PRESSURE  = 0x2E;
-constexpr uint8_t  AIRSPY_TAG_TEMP      = 0x22;
-constexpr uint8_t  AIRSPY_TAG_BATTERY   = 0x1E;
+constexpr char     AIRSPY_NAME_PREFIX[] = "AIRSPY";   // [meas]
+constexpr uint16_t AIRSPY_SVC_UUID16    = 0xFFF0;   // [meas]
+constexpr uint16_t AIRSPY_CHR_UUID16    = 0xFFF4;   // [meas]
+constexpr uint8_t  AIRSPY_TAG_PRESSURE  = 0x2E;   // [meas]
+constexpr uint8_t  AIRSPY_TAG_TEMP      = 0x22;   // [meas]
+constexpr uint8_t  AIRSPY_TAG_BATTERY   = 0x1E;   // [meas]
 constexpr uint8_t  AIRSPY_AVG_N         = 1;      // [spec] 1 = current value, no averaging (2026-11-24: the pressure hardly varies, prefer fresh); >1 = moving average over that many values
 constexpr uint32_t RUN_CHECK_REFRESH_MS = 1000;   // [spec] the system check page is rebuilt this often (live, no Again)
 constexpr uint32_t RUN_CHECK_ALIVE_MS   = 60000;  // [est] system check: an AirSpy value younger than this is green (Hall checks dropped 2026-11-30); turning the wheel by hand wakes the sensor (builder 2026-11-29)
@@ -1498,9 +1500,9 @@ constexpr uint32_t AIRSPY_STALE_MS      = 10000;  // [est] after this the value 
 // Connection interval in 1.25-ms units: 400..500 ms instead of 30..50, otherwise the
 // coin cell is empty within a day (airspy/docs/20-protocol.md §3.3). A request, not a
 // requirement -- the sensor may refuse.
-constexpr uint16_t AIRSPY_CONN_ITVL_MIN = 320;
-constexpr uint16_t AIRSPY_CONN_ITVL_MAX = 400;
-constexpr uint32_t AIRSPY_CONNECT_TIMEOUT_MS = 5000;
+constexpr uint16_t AIRSPY_CONN_ITVL_MIN = 320;   // [spec]
+constexpr uint16_t AIRSPY_CONN_ITVL_MAX = 400;   // [spec]
+constexpr uint32_t AIRSPY_CONNECT_TIMEOUT_MS = 5000;   // [est]
 constexpr uint32_t AIRSPY_MUTE_MS       = 6 * AIRSPY_STALE_MS;  // [est] connected, but silent this long -> disconnect and search again
 constexpr uint32_t AIRSPY_SEEN_MS       = 3000;   // [est] only connect if the sensor was heard this recently
 constexpr uint32_t AIRSPY_RETRY_MS      = 2000;   // [est] pause after a failed connection attempt
@@ -1509,9 +1511,9 @@ constexpr uint32_t AIRSPY_POLL_MS       = 500;    // [est] cycle of the BLE task
 constexpr uint32_t AIRSPY_TASK_MS       = 200;    // [est] cycle of the BLE task while searching
 constexpr uint32_t AIRSPY_STACK         = 6144;   // [est] BLE task stack
 constexpr float    AIRSPY_KPA_MIN       = -50.0f; // [est] plausible pressure in the sensor's unit (kPa, gauge); outside: dropped
-constexpr float    AIRSPY_KPA_MAX       = 1500.0f;
+constexpr float    AIRSPY_KPA_MAX       = 1500.0f;   // [est]
 constexpr uint16_t AIRSPY_SCAN_ITVL_MS  = 100;    // [est] active scan: interval and window
-constexpr uint16_t AIRSPY_SCAN_WIN_MS   = 30;
+constexpr uint16_t AIRSPY_SCAN_WIN_MS   = 30;   // [est]
 constexpr uint16_t AIRSPY_CONN_LATENCY  = 4;      // [est] connection events the sensor may skip
 constexpr uint16_t AIRSPY_CONN_SUP_10MS = 600;    // [est] supervision timeout in 10-ms units (6 s)
 constexpr int8_t   AIRSPY_TX_POWER_DBM  = 3;      // [est] BLE transmit power

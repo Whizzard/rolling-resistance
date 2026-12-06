@@ -558,7 +558,7 @@ measurement:
 | 6 Entry | this one |
 
 Consequences in the firmware: `MAX_DRUM_RPM` is now 604 rpm (103 km/h), `VESC_ERPM_MAX`
-9065; the default measurement speeds still end at 60 km/h, higher plateaus are added
+9060; the default measurement speeds still end at 60 km/h, higher plateaus are added
 with `h<kmh>`. At 100 km/h the drum carries 3.7 kJ (§1), 2.8 times the energy at 60 km/h.
 
 ## 6 Balancing the drum

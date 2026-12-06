@@ -2149,11 +2149,11 @@ cannot go stale. No LittleFS, no second flash operation.
 
 | Constant | Value | Note |
 |---|---|---|
-| `WEBUI_SSID` | `Pruefstand` | |
-| `WEBUI_PASSWORD` | `<see firmware/src/secrets.h>` | **WPA2**, not open — otherwise anyone in range can drive the motor. **Exactly 8 characters, the minimum**; below that the AP stays open without it being noticed. Deliberately trivial: it protects against accident, not against intent, and it is never typed — it is in the QR code. The literal lives in `firmware/src/secrets.h` (git-ignored, template `secrets.example.h`). If it is changed, **`hardware/qr-wlan.*` must be regenerated**, see §13.4. |
-| `WEBUI_AP_IP` | **4.3.2.1** | **not** 192.168.x.x, reasoning §13.3 |
-| `WEBUI_CHANNEL` | 6 | |
-| `WEBUI_MAX_CLIENTS` | 4 | the default of `softAP()` is also 4 |
+| `WEBUI_SSID` | `Pruefstand` | spec. |
+| `WEBUI_PASSWORD` | `<see firmware/src/secrets.h>` | spec. **WPA2**, not open — otherwise anyone in range can drive the motor. **Exactly 8 characters, the minimum**; below that the AP stays open without it being noticed. Deliberately trivial: it protects against accident, not against intent, and it is never typed — it is in the QR code. The literal lives in `firmware/src/secrets.h` (git-ignored, template `secrets.example.h`). If it is changed, **`hardware/qr-wlan.*` must be regenerated**, see §13.4. |
+| `WEBUI_AP_IP` | **4.3.2.1** | spec. **Not** 192.168.x.x, reasoning §13.3 |
+| `WEBUI_CHANNEL` | 6 | spec. |
+| `WEBUI_MAX_CLIENTS` | 4 | spec. The default of `softAP()` is also 4 |
 | `WEBUI_STACK` | 12288 bytes | est. Web server task stack. The /api/state buffer is static: on the stack it overflowed the task (reboot on every poll, 2026-11-30) |
 | `WEBUI_CMD_QUEUE_N` | 8 | est. Commands queued between web task and main loop; more: 503 "queue full". |
 | `WEBUI_LIST_JSON_MAX` | 24000 bytes | est. A file list answer ends after this (a few hundred entries). |
@@ -2183,9 +2183,9 @@ cannot go stale. No LittleFS, no second flash operation.
 | `WEBUI_VIEW_POLL_MS` | 1000 ms | est. A viewer gets /api/status this often (push or poll); built at most this often for all viewers together |
 | `WEBUI_SILENT_MS` | 300 ms | est. A connection without a request gives way after this if another client waits |
 | `WEBUI_PAGE_SEND_MS` | 4000 ms | est. The page must be sent within this, otherwise the connection is dropped; below `LINK_TIMEOUT_MS` |
-| `WEBUI_PORT` | 80 | 443 stays **closed**: the HTTPS checks of iOS and Android cannot be answered anyway, and a refused connection is faster than a timeout |
-| `WEBUI_HOSTNAME` | `tire` | mDNS → `tire.local`. **Short, because it is typed** — on a phone every character is one too many. Convenience, not a reliable path: Android cannot do mDNS in the browser (§13.5). |
-| `LINK_TIMEOUT_MS` | 10000 ms | **safety limit**, see [07-safety](07-safety.md) §4 and [03-parameters](03-parameters.md) |
+| `WEBUI_PORT` | 80 | spec. 443 stays **closed**: the HTTPS checks of iOS and Android cannot be answered anyway, and a refused connection is faster than a timeout |
+| `WEBUI_HOSTNAME` | `tire` | spec. mDNS → `tire.local`. **Short, because it is typed** — on a phone every character is one too many. Convenience, not a reliable path: Android cannot do mDNS in the browser (§13.5). |
+| `LINK_TIMEOUT_MS` | 10000 ms | spec. **Safety limit**, see [07-safety](07-safety.md) §4 and [03-parameters](03-parameters.md) |
 | `WEBUI_WS_PORT` | 81 | spec. WebSocket for the status push ([10-firmware](10-firmware.md) §3.1); the page learns it from /api/status |
 | `WEBUI_WS_ALIVE_MS` | 1000 ms | est. The page reports in over the socket this often; the holder's report is its dead-man check-in |
 | `WEBUI_WS_STALE_MS` | 2500 ms | est. Page: no push for this long, back to HTTP polling and reconnect |
@@ -2198,12 +2198,12 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 
 | Constant | Value | Note |
 |---|---|---|
-| `NET_MODE_DEFAULT` | 1 | 0 autark (access point as above), 1 home WLAN, falling back to the access point when the home WLAN is not found (since 2026-12-04 the default; no switch in the page any more, builder). Console `N0`/`N1`, kept in NVS. `HOME_SSID`, `HOME_PASSWORD` and `UPLOAD_TOKEN` are in `secrets.h` (git-ignored) |
+| `NET_MODE_DEFAULT` | 1 | spec. 0 autark (access point as above), 1 home WLAN, falling back to the access point when the home WLAN is not found (since 2026-12-04 the default; no switch in the page any more, builder). Console `N0`/`N1`, kept in NVS. `HOME_SSID`, `HOME_PASSWORD` and `UPLOAD_TOKEN` are in `secrets.h` (git-ignored) |
 | `NET_STA_CONNECT_MS` | 15000 ms | est. Home WLAN not joined within this: access point |
 | `NET_STA_LOST_MS` | 30000 ms | est. Home WLAN lost this long: logged and reconnect forced; since 2026-11-30 no access point, the stand stays in the home WLAN, also during a run |
 | `NET_STA_RETRY_MS` | 300000 ms | est. From the fallback the home WLAN is tried again, only with nobody on the access point and the stand idle (trying takes the access point down) |
-| `NET_TZ` | `CET-1CEST,M3.5.0,M10.5.0/3` | POSIX time zone for the NTP time; the browser's time still wins |
-| `NET_NTP_SERVER` | `pool.ntp.org` | |
+| `NET_TZ` | `CET-1CEST,M3.5.0,M10.5.0/3` | spec. POSIX time zone for the NTP time; the browser's time still wins |
+| `NET_NTP_SERVER` | `pool.ntp.org` | spec. |
 | `NET_NTP_RESYNC_MS` | 3600000 ms | est. NTP time handed to the wall clock this often |
 | `OTA_PORT` | 3232 | spec. TCP port of the firmware update over WLAN (`ota.h`, `tools/flash_wlan.py`, [10-firmware](10-firmware.md) §14). `OTA_KEY` is in `secrets.h` |
 | `OTA_KEY_MIN_LEN` | 16 | spec. A shorter `OTA_KEY` keeps the port closed |
@@ -2224,7 +2224,7 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `OTA_PULL_JSON_MAX` | 1024 bytes | est. latest.json is about 400 bytes |
 | `OTA_PULL_STACK` | 6144 bytes | est. Stack of the pull task (plain HTTP) |
 | `OTA_PULL_TASK_PRIO` | 1 | spec. As the web task, above the upload (idle priority) |
-| `UPLOAD_HOST`, `UPLOAD_PORT` | `vmrr.de`, 443 | HTTPS, Let's Encrypt roots ISRG X1 and X2 pinned in `upload_ca.h`; server side `tools/vmrr_api` |
+| `UPLOAD_HOST`, `UPLOAD_PORT` | `vmrr.de`, 443 | spec. HTTPS, Let's Encrypt roots ISRG X1 and X2 pinned in `upload_ca.h`; server side `tools/vmrr_api` |
 | `UPLOAD_CHECK_MS` | 10000 ms | est. Looks for a pending run this often |
 | `UPLOAD_RETRY_MS` | 120000 ms | est. Wait after a failed attempt |
 | `UPLOAD_TIMEOUT_MS` | 30000 ms | est. Socket timeout |
@@ -2233,14 +2233,14 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `UPLOAD_BLE_PAUSE_MS` | 10000 ms | est. Bluetooth is switched off for an upload (only outside a run): with it on only about 6 KB of internal RAM are free, TLS needs about 40 KB. Wait this long for it; console `Qp` toggles it by hand |
 | `UPLOAD_STACK` | 16384 bytes | est. Upload task stack; the TLS handshake needs about 8 KB |
 | `UPLOAD_TASK_PRIO` | 0 | spec. Idle priority: the TLS handshake computes for more than 5 s without yielding; at priority 1 it starved the idle task of core 0, the task watchdog rebooted the stand, and the upload restarted after every boot (2026-11-30) |
-| `NTFY_HOST`, `NTFY_PORT` | `ntfy.sh`, 80 | Push messages to the phone (`notify.h`, 2026-11-30). Plain HTTP: with WLAN and BLE running only about 6 KB of internal RAM are free, a TLS session needs about 40 KB. The topic `NTFY_TOPIC` is in `secrets.h`: its name is the only access control |
+| `NTFY_HOST`, `NTFY_PORT` | `ntfy.sh`, 80 | spec. Push messages to the phone (`notify.h`, 2026-11-30). Plain HTTP: with WLAN and BLE running only about 6 KB of internal RAM are free, a TLS session needs about 40 KB. The topic `NTFY_TOPIC` is in `secrets.h`: its name is the only access control |
 | `NOTIFY_TIMEOUT_MS` | 10000 ms | est. Connect and answer |
 | `NOTIFY_STACK` | 4096 bytes | est. Task stack |
 | `NOTIFY_QUEUE_N` | 6 | est. Messages waiting; more are dropped |
-| `NOTIFY_TITLE_LEN`, `NOTIFY_TEXT_LEN` | 48, 200 | Buffers incl. the zero |
+| `NOTIFY_TITLE_LEN`, `NOTIFY_TEXT_LEN` | 48, 200 | spec. Buffers incl. the zero |
 | `UPLOAD_MAX_BYTES` | 64 MiB | est. Largest file the server takes; `tools/vmrr_api` reads it from `config.h`, nginx has no limit of its own |
-| `RUN_ID_LEN` | 64 | Run id buffer incl. the terminating zero (`calc/runid.h`), so ids have at most 63 characters; the server's id check reads it from `config.h` |
-| `WALLCLOCK_MIN_EPOCH` | 1577836800 s | 2020-01-01: an earlier browser or NTP time counts as not set |
+| `RUN_ID_LEN` | 64 | spec. Run id buffer incl. the terminating zero (`calc/runid.h`), so ids have at most 63 characters; the server's id check reads it from `config.h` |
+| `WALLCLOCK_MIN_EPOCH` | 1577836800 s | spec. 2020-01-01: an earlier browser or NTP time counts as not set |
 
 Push messages (ntfy.sh, only in the home WLAN): *Lift wheel NOW* at the wizard's lift moment,
 *Lower wheel* after the idle-loss model, *Lift wheel* after the plateaus, *Stopped* on STOP or
@@ -2586,7 +2586,7 @@ a calculation and no longer an estimate, and `VESC_ERPM_MAX` is **derived** inst
 guessed:
 
 ```
-VESC_ERPM_MAX = MAX_DRUM_RPM · MOTOR_POLE_PAIRS = 353 · 15 = 5295
+VESC_ERPM_MAX = MAX_DRUM_RPM · MOTOR_POLE_PAIRS = 604 · 15 = 9060   (5295 until 2026-11-25)
 ```
 
 Previously it stood at 2400, from the assumption that 7 pole pairs were the smallest plausible value.

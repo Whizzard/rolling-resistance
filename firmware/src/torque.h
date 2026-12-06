@@ -31,8 +31,8 @@ uint16_t trace(long* out, uint16_t max);
 bool  isSaturated();      // raw value at the limit → cell overloaded or broken cable
 bool  isResponding();     // HX711 delivers values at all
 
-// Scaled quantities. All return NAN as long as LOADCELL_N_PER_COUNT is not
-// calibrated -- on purpose, so that an invented number never ends up in the log.
+// Scaled quantities. All return NAN as long as settings::calibrated() is false (no valid
+// calibration factor) -- on purpose, so that an invented number never ends up in the log.
 float countsToN(float counts);      // raw-value difference -> force at the cell, N
 float countsToNm(float counts);     // raw-value difference -> torque at the drum shaft, Nm (cell arm)
 // Load of the cell in % of its full scale: the tared force plus the preload the zero hides

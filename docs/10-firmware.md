@@ -11,7 +11,7 @@ As of 2026-11-01, first version as dictated.
 |---|---|---|
 | G1 | M | No `delay()` in the main loop path; the state machine is non-blocking. |
 | G2 | M | ISRs are short: timestamp into ring buffer, nothing else, `IRAM_ATTR`. |
-| G3 | M | As long as `LOADCELL_N_PER_COUNT` = 0, **no** forces and no Crr are output, only raw values. |
+| G3 | M | Without a valid calibration factor **no** forces and no Crr are output, only raw values: `settings::calibrated()` is false while the active factor (NVS, else `LOADCELL_N_PER_COUNT`) is 0, and a new factor is taken only within 0 < k < `LOADCELL_NPC_MAX`. |
 | G4 | M | All physical constants come from `config.h`, no literals in the code. |
 | G5 | S | Every operating mode is reachable via the serial console, even without a control panel. |
 
