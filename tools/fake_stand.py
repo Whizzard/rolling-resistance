@@ -73,7 +73,15 @@ UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battL
       "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "calMasses": [int(m) for m in _cfg_list("CAL_MASSES_G")],
       "calMax": _cfg("CAL_MAX_POINTS"), "calWaitMs": _cfg("CAL_READ_TIMEOUT_MS"), "uncK": _cfg("UNC_K_REL"),
       "spin": {"dt": _cfg("SPIN_ETA_SAMPLE_S"), "n": _cfg("SPIN_ETA_MIN_PTS"), "s": _cfg("SPIN_ETA_MIN_S"),
-               "half": _cfg("SPIN_ETA_HALF_S"), "loc": _cfg("SPIN_ETA_LOCAL_N"), "fit": _cfg("SPIN_ETA_FIT_N")}}
+               "half": _cfg("SPIN_ETA_HALF_S"), "loc": _cfg("SPIN_ETA_LOCAL_N"), "fit": _cfg("SPIN_ETA_FIT_N")},
+      "reqMs": _cfg("WEBUI_REQ_TIMEOUT_MS"), "slowMs": _cfg("WEBUI_SLOW_TIMEOUT_MS"), "stateMs": _cfg("WEBUI_STATE_TIMEOUT_MS"),
+      "runPollMs": _cfg("WEBUI_RUN_POLL_MS"), "runMs": _cfg("WEBUI_RUN_TIMEOUT_MS"), "runStuckMs": _cfg("WEBUI_RUN_POLL_STUCK_MS"),
+      "cmdRepollMs": _cfg("WEBUI_CMD_REPOLL_MS"), "busyMs": _cfg("WEBUI_BTN_BUSY_MAX_MS"), "stopStaleMs": _cfg("WEBUI_STOP_STALE_MS"),
+      "stopTickMs": _cfg("WEBUI_STOP_TICK_MS"), "reopenMs": _cfg("WEBUI_RUN_REOPEN_MS"), "filesMs": _cfg("WEBUI_FILES_REFRESH_MS"),
+      "fmtMs": _cfg("WEBUI_FORMAT_START_MS"), "noteMs": _cfg("NOTE_SHOW_MS"), "atTgt": _cfg("RAMP_AT_TARGET_KMH"),
+      "settleTol": _cfg("SETTLE_TOL_KMH"), "minEpoch": _cfg("WALLCLOCK_MIN_EPOCH")}
+UI["cs"] = {"min": _cfg("WEBUI_CS_MIN_HZ"), "beta": _cfg("WEBUI_CS_BETA"), "d": _cfg("WEBUI_CS_D_HZ"),
+            "hyst": _cfg("WEBUI_CS_HYST_KG"), "reset": _cfg("WEBUI_CS_RESET_S")}
 CHECK_ALIVE_S = _cfg("RUN_CHECK_ALIVE_MS") / 1000
 CHECK_AIRSPY_S = _cfg("RUN_CHECK_AIRSPY_MS") / 1000
 PLATEAUS = _cfg_list("PLATEAUS_KMH")
@@ -185,8 +193,8 @@ class Stand:
         f = self.force()
         nm = f * R_DRUM
         pw = f * v / 3.6
-        crr = (crr_true(v) + random.gauss(0, 0.00003)) if (self.loaded and v > 5) else None
-        steady = abs(self.target - v) < _cfg("SETTLE_TOL_KMH") and v > 5
+        crr = (crr_true(v) + random.gauss(0, 0.00003)) if (self.loaded and v > _cfg("V_MIN_KMH")) else None
+        steady = abs(self.target - v) < _cfg("SETTLE_TOL_KMH") and v > _cfg("V_MIN_KMH")
         erpm = v / 3.6 / DRUM_U * 60 * _cfg("MOTOR_POLE_PAIRS")
         sd_pct = {1: 37, 2: 81}.get(self.sd)
         d = {k: 0 for k in keys}
@@ -1006,7 +1014,7 @@ class Run:
             "wMinMs": _cfg("WARMUP_MIN_MS"), "wStMin": _cfg("WARMUP_STABLE_MIN"), "wStNm": _cfg("WARMUP_STABLE_NM"), "wTtK": _cfg("WARMUP_TTIRE_K_PER_MIN"), "spEndKmh": _cfg("SPINDOWN_MIN_KMH"),
             "arm": [0.81, 0.16, True] if getattr(S, "arm_stop", False) else [0.97, 0.085, False],
             "lvP": round(self.live_crr() * LOAD_N * 8 * random.uniform(0.98, 1.02), 1) if live else None,
-            "lvCrr": round(self.live_crr(), 5) if live else None, "lvM": round(self.live_crr() * LOAD_N * 0.4523, 4) if live else None,
+            "lvCrr": round(self.live_crr(), 5) if live else None, "lvM": round(self.live_crr() * LOAD_N * R_DRUM, 4) if live else None,
             "prog": self.prog, "progTxt": self.prog_txt, "tareSigma": self.tare_sigma,
             "tareSigmaN": self.tare_sigma, "tareChk": self.tare_chk, "zeroEnd": self.zero_end, "zeroLim": _cfg("RUN_ZERO_LIMIT_N"),
             "stopZero": getattr(self, "stop_zero", None),
@@ -1051,7 +1059,7 @@ def status_json(ctl):
     s, r = STAND.state(KEYS), STAND.run.json()
     return {
         "ctl": ctl or ("free" if LEASE.free() else "taken"), "by": LEASE.by,
-        "pollMs": _cfg("WEBUI_VIEW_POLL_MS"), "linkMs": _cfg("LINK_TIMEOUT_MS"), "ws": WS_CFG, "ms": STAND.up_ms(),
+        "pollMs": _cfg("WEBUI_VIEW_POLL_MS"), "linkMs": _cfg("LINK_TIMEOUT_MS"), "reqMs": UI["reqMs"], "cs": UI["cs"], "ws": WS_CFG, "ms": STAND.up_ms(),
         "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"), "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "tTire": s.get("tTire"),
         **{k: s.get(k) for k in ("build", "commit", "kmh", "target", "driving", "phase", "bar", "nWheel", "uWheel", "uWheelMem", "err", "ota")},
         **{k: s.get(k) for k in ("cal", "taring", "pct", "kg", "ripple", "counts", "npc", "arm", "fsN", "maxN", "preN", "g", "mMin", "mMax",

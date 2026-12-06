@@ -2160,6 +2160,24 @@ cannot go stale. No LittleFS, no second flash operation.
 | `WEBUI_TOUCH_BLOCKS` | 64 | est. A long file pass checks in as web link every this many read blocks. |
 | `WEBUI_ZIP_MAX_FILES` | 32 | est. Files per run ZIP. |
 | `WEBUI_POLL_MS` | 200 ms | spec. The stand pushes the state over the WebSocket this often, and without it the page polls /api/state this often, 5 Hz, the display rate ([10-firmware](10-firmware.md) W5); sent in its `ui` field. |
+| `WEBUI_REQ_TIMEOUT_MS` | 3000 ms | est. Page: a small request (status, fresh state) counts as lost after this; also in /api/status |
+| `WEBUI_SLOW_TIMEOUT_MS` | 5000 ms | est. Page: the same for a request that reads the SD (/api/refs) |
+| `WEBUI_STATE_TIMEOUT_MS` | 900 ms | est. Page: a state poll counts as lost after this |
+| `WEBUI_RUN_POLL_MS` | 500 ms | est. Page: the open run window asks /api/run this often |
+| `WEBUI_RUN_TIMEOUT_MS` | 1500 ms | est. Page: a run poll counts as lost after this |
+| `WEBUI_RUN_POLL_STUCK_MS` | 5000 ms | est. Page: a run poll without any end is replaced (iOS 12, 2026-11-30) |
+| `WEBUI_CMD_REPOLL_MS` | 300 ms | est. Page: asks the run again this long after a run command |
+| `WEBUI_BTN_BUSY_MAX_MS` | 10000 ms | est. Page: a pressed button shows busy at most this long without the step changing |
+| `WEBUI_STOP_STALE_MS` | 1500 ms | est. Page: STOP is hidden only while a state younger than this says the drum stands |
+| `WEBUI_STOP_TICK_MS` | 500 ms | est. Page: STOP visibility is checked this often |
+| `WEBUI_RUN_REOPEN_MS` | 4000 ms | est. Page: a closed run window is not reopened by a state still in flight |
+| `WEBUI_FILES_REFRESH_MS` | 4000 ms | est. Page: the file list reloads at most this often while recording |
+| `WEBUI_FORMAT_START_MS` | 15000 ms | est. Page: a format the stand does not report as running after this has no result |
+| `WEBUI_CS_MIN_HZ` | 0.3 Hz | est. Page: weight display, 1-euro filter corner frequency at rest (display only, measurement untouched) |
+| `WEBUI_CS_BETA` | 40 Hz·s/kg | est. Page: rise of the corner frequency per kg/s of change |
+| `WEBUI_CS_D_HZ` | 1.0 Hz | est. Page: corner frequency of the smoothed rate of change |
+| `WEBUI_CS_HYST_KG` | 0.0005 kg | est. Page: hysteresis of the shown weight (half a gram) |
+| `WEBUI_CS_RESET_S` | 3 s | est. Page: a gap longer than this restarts the filter |
 | `CONTROL_FREE_MS` | 30000 ms | est. Control lease: holder silent longer, somebody else can take it; above `LINK_TIMEOUT_MS` ([07-safety](07-safety.md) §4.w) |
 | `CONTROL_BYE_MS` | 5000 ms | est. Control lease: the holder closed the page, free after this; a reload checks in before and keeps it |
 | `WEBUI_VIEW_POLL_MS` | 1000 ms | est. A viewer gets /api/status this often (push or poll); built at most this often for all viewers together |

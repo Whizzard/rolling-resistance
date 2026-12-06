@@ -1122,6 +1122,26 @@ constexpr uint32_t WEBUI_VIEW_POLL_MS   = 1000;  // [est] a viewer polls /api/st
 constexpr uint32_t WEBUI_SILENT_MS      = 300;   // [est] a connection without a request gives way after this if another client waits (library: 5 s)
 constexpr uint32_t WEBUI_PAGE_SEND_MS   = 4000;  // [est] the page must be sent within this, otherwise the connection is dropped; below LINK_TIMEOUT_MS
 constexpr uint32_t WEBUI_POLL_MS        = 200;   // [spec] 5 Hz, the display rate (docs/10-firmware.md W5)
+// Times and display filters of the page itself (2026-12-06, from the review: no number of its own in
+// index.html). Sent in /api/state "ui"; reqMs also in /api/status for the viewers.
+constexpr uint32_t WEBUI_REQ_TIMEOUT_MS = 3000;  // [est] page: a small request (status, fresh state) counts as lost after this
+constexpr uint32_t WEBUI_SLOW_TIMEOUT_MS = 5000; // [est] page: the same for a request that reads the SD (/api/refs)
+constexpr uint32_t WEBUI_STATE_TIMEOUT_MS = 900; // [est] page: a state poll counts as lost after this (below LINK_TIMEOUT_MS, several per period)
+constexpr uint32_t WEBUI_RUN_POLL_MS    = 500;   // [est] page: the open run window asks /api/run this often
+constexpr uint32_t WEBUI_RUN_TIMEOUT_MS = 1500;  // [est] page: a run poll counts as lost after this
+constexpr uint32_t WEBUI_RUN_POLL_STUCK_MS = 5000; // [est] page: a run poll without any end is replaced after this (iOS 12 lost one, 2026-11-30)
+constexpr uint32_t WEBUI_CMD_REPOLL_MS  = 300;   // [est] page: asks the run again this long after a run command
+constexpr uint32_t WEBUI_BTN_BUSY_MAX_MS = 10000; // [est] page: a pressed button shows busy at most this long without the step changing
+constexpr uint32_t WEBUI_STOP_STALE_MS  = 1500;  // [est] page: STOP is hidden only while a state younger than this says the drum stands
+constexpr uint32_t WEBUI_STOP_TICK_MS   = 500;   // [est] page: STOP visibility is checked this often
+constexpr uint32_t WEBUI_RUN_REOPEN_MS  = 4000;  // [est] page: a closed run window is not reopened by a state still in flight for this long
+constexpr uint32_t WEBUI_FILES_REFRESH_MS = 4000; // [est] page: the file list reloads at most this often while recording
+constexpr uint32_t WEBUI_FORMAT_START_MS = 15000; // [est] page: a format the stand does not report as running after this has no result
+constexpr float    WEBUI_CS_MIN_HZ      = 0.3f;  // [est] page: weight display, 1-euro filter corner frequency at rest
+constexpr float    WEBUI_CS_BETA        = 40.0f; // [est] page: weight display, rise of the corner frequency per kg/s of change, Hz·s/kg
+constexpr float    WEBUI_CS_D_HZ        = 1.0f;  // [est] page: weight display, corner frequency of the smoothed rate of change
+constexpr float    WEBUI_CS_HYST_KG     = 0.0005f; // [est] page: weight display, hysteresis of the shown value (half a gram)
+constexpr float    WEBUI_CS_RESET_S     = 3.0f;  // [est] page: weight display, a gap longer than this restarts the filter
 constexpr float    AIRSPY_BATT_LOW_PCT  = 25.0f; // [est] sensor battery below this: "replace soon"
 constexpr float    MOTOR_TEMP_WARN_C    = 80.0f; // [est] the motor tile warns above this (display only; the controller limits by itself)
 constexpr float    FET_TEMP_WARN_C      = 80.0f; // [est] the same for the controller's FETs

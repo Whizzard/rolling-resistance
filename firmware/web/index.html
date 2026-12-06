@@ -1036,7 +1036,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   function sendFresh(cmd) {
     var x = new XMLHttpRequest();
     x.open("GET", "/api/state", true);
-    x.timeout = 3000;
+    x.timeout = U.reqMs;
     x.onload = function () { try { var j = JSON.parse(x.responseText); if (typeof j.up === "number") lastUp = j.up; } catch (e) {} send(cmd); };
     x.onerror = x.ontimeout = function () { send(cmd); };
     x.send();
@@ -1051,7 +1051,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       if (x.status >= 400) {
         btnIdle(); pendV = null; paintGrid(lastTgt);
         localErr = (x.responseText || "").trim() || ("Command rejected (" + x.status + ")");
-        localErrUntil = Date.now() + 4000;
+        localErrUntil = Date.now() + U.noteMs;
       }
       poll();
     };
@@ -1134,12 +1134,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     }
   }
 
-  /* pendV: speed pressed, not yet taken by the stand (blinks; BTN_BUSY_MAX_MS at most). */
+  /* pendV: speed pressed, not yet taken by the stand (blinks; U.busyMs at most). */
   var pendV = null, pendAt = 0, lastTgt = -1;
   function paintGrid(actualTgt) {
     var bs = $("grid").getElementsByTagName("button"), i, v;
     lastTgt = actualTgt;
-    if (pendV !== null && (Math.abs(pendV - actualTgt) < 0.05 || Date.now() - pendAt > BTN_BUSY_MAX_MS)) pendV = null;
+    if (pendV !== null && (Math.abs(pendV - actualTgt) < U.atTgt || Date.now() - pendAt > U.busyMs)) pendV = null;
     for (i = 0; i < bs.length; i++) {
       if (bs[i].id === "coast") continue;
       v = parseFloat(bs[i].getAttribute("data-v"));
@@ -1563,17 +1563,17 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      2012). The corner frequency rises with the rate of change: a real load step goes through
      at once, the small swinging and noise at rest are swallowed. Plus a hysteresis of half a
      gram so the last digit does not flicker. Only for the number; measurement untouched. */
-  var csX = null, csD = 0, csT = 0, csShown = null;
-  var CS_MIN_HZ = 0.3, CS_BETA = 40, CS_D_HZ = 1.0, CS_HYST_KG = 0.0005;
+  var csX = null, csD = 0, csT = 0, csShown = null, CS = null;   /* CS: the filter constants, "cs" of /api/state ui or /api/status */
   function cellSmooth(x) {
     if (x === null || x === undefined || !isFinite(x)) { csX = null; csShown = null; return null; }
+    if (!CS) return x;
     var t = Date.now() / 1000;
-    if (csX === null || t - csT > 3) { csX = x; csD = 0; csT = t; csShown = x; return x; }
+    if (csX === null || t - csT > CS.reset) { csX = x; csD = 0; csT = t; csShown = x; return x; }
     var dt = Math.max(0.02, t - csT); csT = t;
     var a = function (hz) { var tau = 1 / (2 * Math.PI * hz); return 1 / (1 + tau / dt); };
-    csD += a(CS_D_HZ) * ((x - csX) / dt - csD);                 /* smoothed rate of change, kg/s */
-    csX += a(CS_MIN_HZ + CS_BETA * Math.abs(csD)) * (x - csX);
-    if (csShown === null || Math.abs(csX - csShown) > CS_HYST_KG) csShown = csX;
+    csD += a(CS.d) * ((x - csX) / dt - csD);                 /* smoothed rate of change, kg/s */
+    csX += a(CS.min + CS.beta * Math.abs(csD)) * (x - csX);
+    if (csShown === null || Math.abs(csX - csShown) > CS.hyst) csShown = csX;
     return csShown;
   }
   function cellGraph(id, pct, mg0, mg1, ovP, sMin, sMax, usc, preP) {
@@ -1855,7 +1855,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     /* The listing only changes by the stand itself: a raw log growing, a run writing its
        files. So it reloads on its own while visible and recording, and when that flips;
        no Refresh button (2026-11-26). */
-    if (!$("files").hidden && $("fview").hidden && (s.rec || s.rec !== fbRecWas) && Date.now() - fbLoadedAt > 4000) fbLoad();
+    if (!$("files").hidden && $("fview").hidden && (s.rec || s.rec !== fbRecWas) && Date.now() - fbLoadedAt > U.filesMs) fbLoad();
     fbRecWas = s.rec;
     var b = $("bRec");
     b.className = s.rec ? "on" : "";
@@ -1942,12 +1942,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Steps of the guided run: mirror of enum Step in firmware/src/run.cpp (the only copy here). */
   var ST = { OFF: 0, META: 1, VISUAL: 2, CHECKS: 3, TARE: 4, CTRL: 5, BASE: 6, WHEEL: 7, READY: 8, WARMUP: 9,
              PLATEAUS: 10, ANCHOR: 11, STOP: 12, POST: 13, REPORT: 14, PRESSURE: 15, BLEED: 16, ABORT: 99 };
-  /* STOP bar: hidden only while the newest state is younger than this and says still. */
-  var STOP_STALE_MS = 1500, STOP_TICK_MS = 500;
-  /* Run buttons: the ring shows at most this long without the step changing (2026-11-30). */
-  var BTN_BUSY_MAX_MS = 10000;
-  /* Run poll: a request older than this counts as lost and is replaced. */
-  var RUN_POLL_STUCK_MS = 5000, runBusyAt = 0, runXhr = null;
+  /* Times of the page (STOP bar, busy ring, run poll ...) come from the stand: U = /api/state "ui"
+     (config.h WEBUI_*), set from the first state on; the timers start with it (uiStart). */
+  var U = null, runBusyAt = 0, runXhr = null;
   var busyBtn = null, busySig = "", busyAt = 0, runSig = "";
   function btnBusy(id) { var b = $(id); if (!b) return; b.classList.add("busy"); b.disabled = true; busyBtn = id; busySig = runSig; busyAt = Date.now(); }
   function btnIdle() { if (!busyBtn) return; var b = $(busyBtn); if (b) { b.classList.remove("busy"); b.disabled = false; } busyBtn = null; }
@@ -1955,7 +1952,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   function busyCheck(r) {
     runSig = (r.step || 0) + "." + (r.sub || 0);
     if (!busyBtn) return;
-    if (runSig !== busySig || Date.now() - busyAt > BTN_BUSY_MAX_MS) btnIdle(); else $(busyBtn).disabled = true;
+    if (runSig !== busySig || Date.now() - busyAt > U.busyMs) btnIdle(); else $(busyBtn).disabled = true;
   }
   var RUN_PAGES = [[ST.META, "Create run"], [ST.CHECKS, "System check"], [ST.TARE, "Zero, wheel lifted"],
     [ST.BASE, "No-load + wheel coast-down"], [ST.READY, "Wheel down, load"], [ST.WARMUP, "Warm-up"],
@@ -2000,7 +1997,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      the Arduino WebServer drops arguments without "="). Sessions live in /vmrr/<YYYY-MM-DD-HHMMSS>/. */
   var stoState = null, fbM = "sd", fbP = "/vmrr", fbData = null;
   function fbSize(n) { return n < 1024 ? n + " B" : n < 1048576 ? de(n / 1024, 0) + " kB" : de(n / 1048576, 1) + " MB"; }
-  function fbTime(t) { return t > 946684800 ? new Date(t * 1000).toISOString().substr(0, 16).replace("T", " ") : ""; }
+  function fbTime(t) { return t > U.minEpoch ? new Date(t * 1000).toISOString().substr(0, 16).replace("T", " ") : ""; }
   function fbUrl(n) { return "/fs/" + fbM + (fbP === "/" ? "" : fbP) + "/" + n; }
   function fbLoad() {
     var x = new XMLHttpRequest();
@@ -2089,9 +2086,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       var age = Date.now() - fbFmt.t0;
       if (fbFmt.n0 !== null && s.sdFmtN !== undefined && s.sdFmtN !== fbFmt.n0) {
         fbFmt.res = s.sdFmtRes || "ok"; fbFmt.t1 = Date.now(); fbLoad();
-      } else if (localErr && localErrUntil > Date.now() && age < 5000) { fbFmt.res = localErr; }
+      } else if (localErr && localErrUntil > Date.now() && age < U.noteMs) { fbFmt.res = localErr; }
       /* A 64 GB card takes minutes: give up only when the stand no longer formats. */
-      else if (age > 15000 && !s.sdFmt) { fbFmt.res = "no result"; fbLoad(); }
+      else if (age > U.fmtMs && !s.sdFmt) { fbFmt.res = "no result"; fbLoad(); }
     }
     if (!el) return;
     if (!fbFmt) { el.innerHTML = ""; return; }
@@ -2174,7 +2171,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (!j.ok) return h + "<p>Not a raw file (no sync line first). " + fbSize(j.size) + ".</p>";
     var dur = j.t1 - j.t0, secs = dur / 1e6, tot = 0;
     for (i = 0; i < j.types.length; i++) tot += j.types[i].n;
-    h += "<table class=\"kv\"><tr><td>Start</td><td>" + (j.unix > 946684800 ? esc(new Date(j.unix * 1000).toLocaleString()) : "clock not set at the start") + "</td></tr>"
+    h += "<table class=\"kv\"><tr><td>Start</td><td>" + (j.unix > U.minEpoch ? esc(new Date(j.unix * 1000).toLocaleString()) : "clock not set at the start") + "</td></tr>"
       + "<tr><td>Duration</td><td>" + rawDur(dur) + "</td></tr>"
       + "<tr><td>Size</td><td>" + fbSize(j.size) + " · " + tot + " lines"
       + (secs > 0 ? " · " + fbSize(Math.round(j.size / secs)) + "/s" : "") + "</td></tr>"
@@ -2368,7 +2365,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      started runs without the series tick (2026-12-03). */
   function cmdSeq(list, done) {
     var i = 0;
-    function stop(t) { localErr = t; localErrUntil = Date.now() + 4000; btnIdle(); if (done) done(); }
+    function stop(t) { localErr = t; localErrUntil = Date.now() + U.noteMs; btnIdle(); if (done) done(); }
     function next() {
       if (i >= list.length) { if (done) done(); return; }
       var x = new XMLHttpRequest();
@@ -2830,7 +2827,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       refsId = r.id; refs = null;
       var x = new XMLHttpRequest();
       x.open("GET", "/api/refs", true);
-      x.timeout = 5000;
+      x.timeout = U.slowMs;
       x.onload = function () { try { if (refsId === r.id) refs = JSON.parse(x.responseText).r || []; } catch (e) {} };
       x.send();
     }
@@ -3146,12 +3143,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (!runOpen) return;
     /* A request that never ends (iPad, iOS 12: one in flight while the stand rebooted fired
        neither onload nor ontimeout, 2026-11-30) must not stop the polling for good. */
-    if (runBusy && Date.now() - runBusyAt < RUN_POLL_STUCK_MS) return;
+    if (runBusy && Date.now() - runBusyAt < U.runStuckMs) return;
     if (runBusy && runXhr) { try { runXhr.abort(); } catch (e) {} }
     runBusy = true; runBusyAt = Date.now();
     var x = new XMLHttpRequest(); runXhr = x;
     x.open("GET", "/api/run", true);
-    x.timeout = 1500;
+    x.timeout = U.runMs;
     x.onload = function () {
       runBusy = false;
       try { var rj = JSON.parse(x.responseText); paintRun(rj); busyCheck(rj); }
@@ -3168,25 +3165,23 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      (review 2026-11-29: fail towards shown). */
   var stillAt = 0;
   function stopVis() {
-    var still = stillAt && Date.now() - stillAt < STOP_STALE_MS;
+    var still = stillAt && Date.now() - stillAt < U.stopStaleMs;
     $("stopbar").hidden = !!still;
     $("run").className = "wiz" + (runOpen && !still ? " turning" : "");
   }
-  setInterval(stopVis, STOP_TICK_MS);
   function runClose() { runClosedAt = Date.now(); runOpen = false; runShown = null; runFitKey = ""; $("run").hidden = true; }
   $("runOk").onclick = function () {
     if (runStep === ST.META) { runSubmitMeta(); return; }
     if (runStep === ST.REPORT || runStep === ST.ABORT) { send("Rk"); runClose(); tab(true); return; }   /* straight to Manual */
-    if (runStep === ST.CHECKS && runRed) { if (runAck) { runAck = false; btnBusy("runOk"); send("Rs"); setTimeout(pollRun, 300); } return; }
-    btnBusy("runOk"); send("Rk"); setTimeout(pollRun, 300);
+    if (runStep === ST.CHECKS && runRed) { if (runAck) { runAck = false; btnBusy("runOk"); send("Rs"); setTimeout(pollRun, U.cmdRepollMs); } return; }
+    btnBusy("runOk"); send("Rk"); setTimeout(pollRun, U.cmdRepollMs);
   };
   $("runAlt").onclick  = function () {
-    btnBusy("runAlt"); send("Rs"); setTimeout(pollRun, 300); };
-  $("runRedo").onclick = function () { btnBusy("runRedo"); send("Rn"); setTimeout(pollRun, 300); };
-  $("runBack").onclick = function () { btnBusy("runBack"); send("Rb"); runShown = null; setTimeout(pollRun, 300); };
+    btnBusy("runAlt"); send("Rs"); setTimeout(pollRun, U.cmdRepollMs); };
+  $("runRedo").onclick = function () { btnBusy("runRedo"); send("Rn"); setTimeout(pollRun, U.cmdRepollMs); };
+  $("runBack").onclick = function () { btnBusy("runBack"); send("Rb"); runShown = null; setTimeout(pollRun, U.cmdRepollMs); };
   $("runX").onclick = function () { send("Rk"); runClose(); tab(true); };
-  $("runCancel").onclick = function () { send("Rx"); setTimeout(pollRun, 300); };
-  setInterval(pollRun, 500);
+  $("runCancel").onclick = function () { send("Rx"); setTimeout(pollRun, U.cmdRepollMs); };
 
   /* ---------- Display ---------- */
   var build = null;   /* firmware build id; if it changes, this page is stale */
@@ -3249,7 +3244,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var tr = "";
     if (j.link && j.kmh >= j.still) {
       if (!j.driving || j.braking) tr = "\u2193";
-      else if (Math.abs(j.target - j.kmh) < 0.3) tr = "=";
+      else if (Math.abs(j.target - j.kmh) < U.settleTol) tr = "=";
       else tr = j.target > j.kmh ? "\u2191" : "\u2193";
     }
     $("trend").innerHTML = tr;
@@ -3328,7 +3323,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       rb.value = de(j.bar, 2);
       var lb = rb.parentNode && rb.parentNode.querySelector("label"); if (lb) lb.innerHTML = "Pressure bar (AirSpy)";
     }
-    if (j.rs > 0 && !runOpen && !runParked && Date.now() - runClosedAt > 4000) { runOpen = true; $("run").hidden = false; pollRun(); }
+    if (j.rs > 0 && !runOpen && !runParked && Date.now() - runClosedAt > U.reopenMs) { runOpen = true; $("run").hidden = false; pollRun(); }
     if (j.rs === ST.OFF) runParked = false;
     /* STOP only while the drum turns or is driven (builder 2026-11-29 in the run, 2026-12-04 everywhere). */
     var turning = !!(j.driving || j.kmh === null || j.kmh === undefined || Math.abs(j.kmh) >= j.still);   /* config.h STANDSTILL_KMH */
@@ -3360,7 +3355,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* ---------- Control lease (webui.cpp, 2026-12-02) ----------
      One client operates the stand, the others poll /api/status. The token decides; the page
      starts as a viewer and opens the full UI as soon as the stand answers "me". */
-  var viewer = true, vMs = 1000, vOk = 0, vLink = 10000;   /* before the first answer; then from the stand */
+  /* Until the stand's first answer the page has no times of its own; it asks again after BOOT_MS,
+     the one number here. Then pollMs, linkMs and reqMs come with /api/status. */
+  var BOOT_MS = 1000;
+  var viewer = true, vMs = BOOT_MS, vOk = 0, vLink = BOOT_MS, vReq = BOOT_MS;
   function setViewer(v) {
     if (viewer === v) return;
     viewer = v; $("view").hidden = !v;
@@ -3373,7 +3371,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (j.ws && !wsCfg) { wsCfg = j.ws; setInterval(wsTick, wsCfg.aliveMs); wsOpen(); }   /* before the return: a reloaded holder needs it too */
     if (j.ctl === "me") { setViewer(false); return; }
     otaPaint(j.ota, j, j.ms);
-    vMs = j.pollMs || vMs; vLink = j.linkMs || vLink;
+    vMs = j.pollMs || vMs; vLink = j.linkMs || vLink; vReq = j.reqMs || vReq; CS = j.cs || CS;
     $("vFw").textContent = (j.commit || "?") + " \u00b7 " + (j.build || "?");
     show("vTgt", j.target > 0 ? j.target : null, 1); show("vKmh", j.kmh, 1); show("vBar", j.bar, 2); show("vTt", j.tTire, 1);
     show("vWk", wheelKmh(j), 1); show("vWu", j.uWheel, 0);
@@ -3439,8 +3437,16 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     try { if (!j) throw "no JSON"; paintView(j); vOk = Date.now(); } catch (e) { vText("vErr", "Display error: " + e); }
     viewTick();
   }
+  /* The page's timers, once the stand's times are known. */
+  function uiStart(ui) {
+    var first = !U;
+    U = ui; CS = ui.cs;
+    if (!first) return;
+    setInterval(stopVis, U.stopTickMs);
+    setInterval(pollRun, U.runPollMs);
+  }
   function gotState(j) {
-    try { if (!j) throw "no JSON"; paint(j); lastOk = Date.now(); if (otaOn) otaBar(); }
+    try { if (!j) throw "no JSON"; if (j.ui) uiStart(j.ui); paint(j); lastOk = Date.now(); if (otaOn) otaBar(); }
     catch (e) {
       /* Don't swallow: an error in paint() would freeze the page silently,
          and a missing e-stop message would look exactly like that. */
@@ -3493,7 +3499,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       pollTimer = setTimeout(poll, viewer ? vMs : 0);
     };
     x.open("GET", "/api/status", true);
-    x.timeout = 3000;
+    x.timeout = vReq;
     x.onload = function () {
       gotView(json(x.responseText));
       next();
@@ -3510,7 +3516,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     busy = true;
     var x = new XMLHttpRequest();
     x.open("GET", "/api/state?now=" + localNow(), true);
-    x.timeout = 900;
+    x.timeout = U ? U.stateMs : vReq;
     var t0 = Date.now();
     /* Next poll one period after this one started (config.h WEBUI_POLL_MS); before the first
        answer right after this one ends. */

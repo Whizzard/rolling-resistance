@@ -239,7 +239,7 @@ constexpr size_t STATE_JSON_MAX = 7168;   // stateOut(), the largest push
 // Status for everybody: small, built at most once per WEBUI_VIEW_POLL_MS however many ask, no
 // SD or flash access, does not count as an operator. mine: the asking page holds the control.
 const char* statusOut(bool mine) {
-  static auto& body = psram<char[2560]>();   // 2026-12-03: + load cell and controller (statejson liveFields); 2026-12-06: + ws
+  static auto& body = psram<char[3072]>();   // 2026-12-03: + load cell and controller (statejson liveFields); 2026-12-06: + ws, reqMs (was at 2560 nearly full)
   static uint32_t at = 0;
   if (!body[0] || millis() - at >= WEBUI_VIEW_POLL_MS) { at = millis(); body[0] = '\0'; if (g_status) g_status(body, sizeof(body)); }
   if (strlen(body) < 3) snprintf(body, sizeof(body), "{\"ok\":0}");

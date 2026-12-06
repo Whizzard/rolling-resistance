@@ -68,7 +68,7 @@ joystick breakouts: they output a voltage, not five contacts.
 | W2 | M | **The same command vocabulary as the serial console.** `/api/cmd?c=…` passes the string on to the same parser; there is only one list of commands (G5). |
 | W3 | M | **Dead-man switch**: without a heartbeat from the operator's computer, the drum coasts and the guided run stops the current step ([07-safety](07-safety.md) §4, §4.y). |
 | W7 | M | **One operator, any number of viewers** (builder, 2026-12-02): a new client sees a status page only (speed, pressure, run step, progress, time left, sync). *Take control here* at the bottom takes the control lease while it is free and opens the full UI; a taken lease stays taken. Below. |
-| W4 | S | The same file runs as a draft in the browser (simulated) and on the device (live). If `/api/state` answers, the test stand leads; otherwise the page simulates itself. |
+| W4 | S | The same file is served by the stand and by `tools/fake_stand.py`, which simulates the stand for work on the page. The page has no numbers of its own: times, tolerances and display filters come from `config.h` through the `ui` block of /api/state (viewers: /api/status); only `BOOT_MS` paces the requests before the stand's first answer (2026-12-06). |
 | W5 | S | Refresh display values at most **5 times per second**. The HX711 delivers 80 SPS; the display shows the moving average over 40 values. A number jittering at 80 Hz is neither readable nor meaningful. |
 | W6 | K | Designed for an **iPad in landscape** in kiosk mode, but usable down to phone width. |
 
