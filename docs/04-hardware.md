@@ -2218,7 +2218,7 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `OTA_CONFIRM_MS` | 180000 ms | est. **Safety limit**, [07-safety](07-safety.md) §4.z: new firmware not confirmed this long after boot, back to the previous one |
 | `OTA_PULL_PORT` | 80 | spec. Pull update from vmrr.de (2026-12-05, [10-firmware](10-firmware.md) §14): plain HTTP to `UPLOAD_HOST`; the image is signed with `OTA_KEY` (HMAC-SHA256, `calc/otapull.h`), so no TLS and no Bluetooth pause for a check |
 | `OTA_PULL_LATEST` | `/firmware/latest.json` | spec. Newest release, written by `tools/release_fw.py` |
-| `OTA_PULL_CHECK_MS` | 90000 ms | spec. Check this often while idle, and right after joining the home WLAN (builder: every 1–2 min) |
+| `OTA_PULL_CHECK_MS` | 30000 ms | spec. Check this often while idle, and right after joining the home WLAN (builder 2026-12-06: 30 s; 1–2 min until then) |
 | `OTA_PULL_TICK_MS` | 2000 ms | est. The pull task looks this often whether a check is due |
 | `OTA_PULL_TIMEOUT_MS` | 10000 ms | est. Connect and answer of the server; also the stall limit of the download |
 | `OTA_PULL_JSON_MAX` | 1024 bytes | est. latest.json is about 400 bytes |
