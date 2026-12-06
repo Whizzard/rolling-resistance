@@ -10,6 +10,10 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-05
 
+**New drum: outer wall glued.** Strips for the outer wall cut to length, sanded and test-screwed
+onto the discs, then glued with epoxy thickened with cotton flock. A temporary boom with a pivot
+pin built on the milling machine table to mill the inner and outer edge true (builder).
+
 **vmrr.de chart: W axis turned over.** 0 W at the top, so good is up and the curves rise instead of
 falling, which reads more positively, although resistance is by nature a loss (builder).
 Hosts repo, sites/vmrr.de/runs.js.
