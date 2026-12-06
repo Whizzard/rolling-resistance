@@ -151,9 +151,10 @@ that is 0.035 Nm at 15 km/h (5 % of the signal), 0.067 Nm at 28.8 km/h (10 %) an
 (since 2026-11-24, [11-review](11-review.md) K1): the firmware
 fits a regression line v(t) over the whole point, takes its slope as the
 net acceleration and subtracts `J_eff·dω/dt`, with `J_eff = J + J_wheel·(r/r_wheel)²` in the
-measurement run. What remains is `UNC_J_REL` (5 %) of that; a point counts as valid as long as the
-net acceleration stays below `POINT_DVDT_NET_MAX_KMH_S` = 0.2 km/h/s, then the
-residual is below 1 %.
+measurement run. What remains is `UNC_J_REL` (3 %, 5 % until 2026-11-29) of that; a point counts
+as valid as long as the net acceleration stays below `POINT_DVDT_NET_MAX_KMH_S` = 0.02 km/h/s
+(`SETTLE_DVDT_KMH_S · POINT_DVDT_HYST`; 0.2 km/h/s until 2026-11-29), then the residual is
+below 0.1 % (as of 2026-12-06).
 
 The same relation can be used in reverse during spin-down:
 
@@ -315,7 +316,8 @@ The reference is the target from [01-requirements](01-requirements.md) M1:
 |---|---|---|---|---|
 | Cell noise, single sample | 0.0017 N | 0.8 % | 0.11 % | Type A |
 | Cell noise after 10 revolutions | 0.0001 N | 0.1 % | 0.01 % | Type A |
-| Cell, FS error 0.02 % (creep, repeatability) | 0.0017 N | 0.8 % | 0.11 % | `UNC_K_REL` |
+| Cell, FS error 0.02 % (creep, repeatability) | 0.0017 N | 0.8 % | 0.11 % | within `UNC_K_REL` |
+| Calibration factor: weights, averaging, linearity (as of 2026-12-06) | 0.0031 N | 1.5 % | 0.2 % | `UNC_K_REL` = 0.2 % |
 | Cell arm L to ±0.1 mm on 84 mm (0.12 %, since 2026-11-28) | 0.0019 N | 0.9 % | 0.12 % | `UNC_ARM_REL` |
 | Circumference U to ±1 mm | 0.0005 N | 0.3 % | 0.03 % | — |
 | Wheel load ±0.5 % | 0.0077 N | 3.7 % | 0.50 % | `UNC_N_REL` |
@@ -324,7 +326,7 @@ The reference is the target from [01-requirements](01-requirements.md) M1:
 | J_wheel estimated, ±10 % *(as long as there is no bifilar pendulum)* | 0.0540 N | 26 % | 3.5 % | `UNC_WHEEL_EST_REL` |
 | **Drum bearings, load-dependent (4.7 mNm)** | 0.0104 N | 5.0 % | 0.67 % | `UNC_BEARING_REL` |
 | **Baseline drift, criterion 0.02 N** (0.04 N since 2026-11-30, §8.8) | 0.0200 N | 9.6 % | 1.30 % | drift pre/post, otherwise criterion |
-| Inertia correction, residual 5 % of J·Δω/T (0.2 km/h over 10 rev at 28.8) | 0.0074 N | 3.6 % | 0.48 % | `UNC_J_REL`·M_inert |
+| Inertia correction, residual 3 % of J·Δω/T (0.2 km/h over 10 rev at 28.8; 5 % until 2026-11-29) | 0.0044 N | 2.1 % | 0.29 % | `UNC_J_REL`·M_inert |
 | Averaging without a true index: ripple 20 %, a/N at N = 10 | 0.0155 N | 7.4 % | 1.0 % | ripple/2/N, only without index |
 | Zero point (cogging torque, drift), both checks passed | ≤ 0.0200 N | 9.6 % | 1.3 % | W13/W14 as warning |
 | *Baseline drift, old criterion 0.10 N* | *0.1000 N* | *48.0 %* | *6.48 %* | — |
@@ -675,9 +677,10 @@ Checklist in [05-test-procedure](05-test-procedure.md) §B0, safety part in
 ### 8.1 Static Tare
 
 Drum stationary, **wheel lifted, rotor free** (§5.3), `t` on the console. The firmware
-averages `TARE_SAMPLES` = 200 samples (≈ 2.5 s at 80 SPS) and sets the offset. Captures
+averages `TARE_SAMPLES` = 80 samples (≈ 1 s at 80 SPS; 200 until 2026-11-24) and sets the
+offset; in the guided run the step stops if fewer values came (as of 2026-12-06). Captures
 ADC offset, dead weight of the weighing part on the lever arm and the drift since the last
-adjustment. Then quarter revolution and counter-reading.
+adjustment. The quarter-turn counter-reading is no longer part of the guided run.
 
 **Repeat as soon as anything on the setup has changed** — also after adjusting
 the boom height or rerouting a cable.
