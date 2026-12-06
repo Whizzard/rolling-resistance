@@ -21,6 +21,12 @@ namespace settings {
 
 // Loads from NVS. If a value is missing, the default from config.h applies.
 void begin();
+// Writes what the setters changed to NVS (main loop). The setters change only the value in RAM:
+// a flash write locks the cache and the non-IRAM Hall ISRs, so NVS is written once the drum
+// stands (storage::flashWritable(), since 2026-12-06). force: now, whatever turns (before a
+// restart). pending(): something still waits for that.
+void service(bool force = false);
+bool pending();
 
 float drumCircumferenceM();
 float drumRadiusM();            // derived, U / 2π
@@ -38,7 +44,7 @@ int8_t directionSign();
 bool calibrated();
 
 // Setters. Return false and change nothing if the value is implausible --
-// a mistyped drum circumference of 28.37 m should not silently apply.
+// a mistyped drum circumference of 28.37 m should not silently apply. NVS: see service().
 bool setDrumCircumferenceM(float m);
 bool setTorqueArmM(float m);
 // epoch: local time in s (from the browser), 0 = unknown. For "calibrated ... ago" in the display.
@@ -89,6 +95,7 @@ uint32_t baselineAgeMs(); uint32_t wheelModelAgeMs(); uint32_t tareAgeMs();
 const char* standRev(); bool setStandRev(const char* t);
 // AirSpy chosen by the operator (2026-11-29, tirepressure.h); "" = take the only one in range.
 const char* airspyPick(); bool setAirspyPick(const char* name);
+void airspyPickCopy(char* out, size_t n);   // consistent copy for another task (the BLE task)
 // Network mode (net.h, 2026-11-30): 0 autark (own access point), 1 home WLAN with fallback.
 // Hardware choice like the AirSpy: survives reset().
 uint8_t netMode(); bool setNetMode(uint8_t m);
@@ -174,7 +181,7 @@ bool setTareOffset(long counts);
 // m_wheel, u_wheel, j_wheel, arm_at_cal, ctrl_kg, ld_empty, ld_weight, ld_arm.
 size_t stampsJson(char* out, size_t n);
 
-// Back to the defaults from config.h, NVS is cleared.
+// Back to the defaults from config.h; NVS is cleared by the next service().
 void reset();
 
 // true if at least one value differs from its default.

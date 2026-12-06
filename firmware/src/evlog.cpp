@@ -17,6 +17,7 @@ auto&    g_ring = psram<char[EVLOG_RING_BYTES]>();
 uint32_t g_head = 0, g_tail = 0;   // free-running byte counters, index = counter % size
 uint32_t g_dropped = 0;
 uint32_t g_lastFlush = 0, g_lastBeat = 0;
+constexpr size_t PATH_BYTES = 48;   // storage::ROOT_DIR + "/events-old.log" with room
 
 const char* resetName(esp_reset_reason_t r) {
   switch (r) {
@@ -51,7 +52,7 @@ void rotate(fs::FS& f, const char* path) {
   const size_t sz = h ? h.size() : 0;
   if (h) h.close();
   if (sz < EVLOG_MAX_BYTES) return;
-  char old[48]; snprintf(old, sizeof(old), "%s/events-old.log", storage::ROOT_DIR);
+  char old[PATH_BYTES]; snprintf(old, sizeof(old), "%s/events-old.log", storage::ROOT_DIR);
   f.remove(old);
   f.rename(path, old);
 }
@@ -61,7 +62,7 @@ void writeSd() {
   if (storage::info(storage::SD_CARD).state != storage::READY) return;
   fs::FS* f = storage::fs(storage::SD_CARD);
   if (!f || !storage::makeDir(*f, storage::ROOT_DIR)) return;
-  char path[48]; snprintf(path, sizeof(path), "%s/events.log", storage::ROOT_DIR);
+  char path[PATH_BYTES]; snprintf(path, sizeof(path), "%s/events.log", storage::ROOT_DIR);
   rotate(*f, path);
   File h = f->open(path, FILE_APPEND);
   if (!h) return;
@@ -74,8 +75,10 @@ void writeSd() {
     portEXIT_CRITICAL(&g_mux);
     if (!n) break;
     if (h.write(reinterpret_cast<const uint8_t*>(buf), n) != n) break;   // stays in the ring
+    // [t0, t0 + n) is in the file. push() may have dropped lines meanwhile (tail moved on):
+    // the tail goes to whichever is further, so nothing is written twice.
     portENTER_CRITICAL(&g_mux);
-    if (g_tail == t0) g_tail += n;   // push() may have dropped lines meanwhile: then write again
+    if (static_cast<int32_t>(g_tail - (t0 + n)) < 0) g_tail = t0 + n;
     portEXIT_CRITICAL(&g_mux);
   }
   h.close();

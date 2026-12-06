@@ -75,20 +75,20 @@ uint8_t batteryPct(float v) {
   return static_cast<uint8_t>(f <= 0 ? 0 : f >= 1 ? 100 : f * 100.0f + 0.5f);
 }
 
-// Status, 8 bytes: battery mV (uint16), level % (uint8), flags (bit0 charging, bit1 at rest,
-// bit2 IMU ok), packets sent (uint32).
+// Status, PEND_STAT_BYTES: battery mV (uint16), level % (uint8), flags (PEND_FLAG_*), packets
+// sent (uint32).
 void sendStatus() {
   const float v = batteryV();
   const uint8_t pct = batteryPct(v);
-  uint8_t s[8];
+  uint8_t s[PEND_STAT_BYTES];
   calc::pend::put16(s, static_cast<uint16_t>(v * 1000.0f + 0.5f));
   s[2] = pct;
-  s[3] = (digitalRead(PIN_CHG_N) == LOW ? 1 : 0) | (g_still.still() ? 2 : 0) | (g_imuOk ? 4 : 0);
+  s[3] = (digitalRead(PIN_CHG_N) == LOW ? PEND_FLAG_CHARGING : 0) | (g_still.still() ? PEND_FLAG_REST : 0) | (g_imuOk ? PEND_FLAG_IMU_OK : 0);
   memcpy(s + 4, &g_sent, 4);
   g_stat.write(s, sizeof(s));
   if (Bluefruit.connected()) { g_stat.notify(s, sizeof(s)); g_bas.notify(pct); } else g_bas.write(pct);
-  Serial.printf("# %.3f V %u %% %s%s, %lu packets\n", v, pct, (s[3] & 1) ? "charging" : "not charging",
-                (s[3] & 2) ? ", at rest" : "", static_cast<unsigned long>(g_sent));
+  Serial.printf("# %.3f V %u %% %s%s, %lu packets\n", v, pct, (s[3] & PEND_FLAG_CHARGING) ? "charging" : "not charging",
+                (s[3] & PEND_FLAG_REST) ? ", at rest" : "", static_cast<unsigned long>(g_sent));
 }
 
 void flush() {

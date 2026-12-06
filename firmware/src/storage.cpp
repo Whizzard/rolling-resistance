@@ -29,6 +29,10 @@ namespace {
 
 constexpr const char* SD_MOUNT = "/sd";
 constexpr spi_host_device_t SD_HOST = SPI2_HOST;
+// Format layout (SD Physical Layer spec, FatFs), not tunables:
+constexpr uint32_t SECTOR_BYTES      = 512;                    // SD sector in SPI mode (SDHC/SDXC fixed)
+constexpr uint32_t SECTORS_PER_MB    = (1UL << 20) / SECTOR_BYTES;
+constexpr uint32_t FAT32_ENTRY_BYTES = 4;                      // one FAT32 table entry per cluster
 
 portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;
 Info g_info[MEDIA_N];
@@ -120,7 +124,7 @@ void sdStats() {
   char drv[4] = {static_cast<char>('0' + ff_diskio_get_pdrv_card(g_card)), ':', 0, 0};
   FATFS* f = nullptr; DWORD freeClust = 0;
   if (f_getfree(drv, &freeClust, &f) != FR_OK || !f) return;
-  const uint64_t clust = static_cast<uint64_t>(f->csize) * 512u;   // SD: sector 512 bytes
+  const uint64_t clust = static_cast<uint64_t>(f->csize) * SECTOR_BYTES;
   i.total = static_cast<uint64_t>(f->n_fatent - 2) * clust;
   i.used  = i.total - static_cast<uint64_t>(freeClust) * clust;
   i.pct   = pctOf(i.used, i.total);
@@ -186,9 +190,9 @@ volatile uint16_t g_fmtDone[MEDIA_N] = {0, 0};   // finished formats since boot,
 
 // Progress while formatting (2026-11-26: a 64 GB card took minutes without a sign of
 // life). f_mkfs has no callback, so for its duration the card's FatFs driver is replaced
-// by a thin one that counts the sectors written. Expected: two FATs plus root directory
-// and reserved area; the FATs are almost everything. Console line every 2 s, UI via
-// formatPct()/formatSec().
+// by a thin one that counts the sectors written. Expected: ONE FAT (f_mkfs writes one, see
+// sdFormat) plus a cluster of root directory and SD_FMT_EXTRA_SECTORS of reserved area; the FAT
+// is almost everything. Console line every SD_FMT_PRINT_MS, UI via formatPct()/formatSec().
 volatile uint8_t  g_fmtPct = 0;
 volatile uint32_t g_fmtT0 = 0, g_fmtSecs = 0;
 uint32_t g_fmtExpect = 1, g_fmtWritten = 0, g_fmtLastPrint = 0;
@@ -203,7 +207,7 @@ DRESULT fmtWrite(BYTE, const BYTE* b, uint32_t s, unsigned n) {
   if (millis() - g_fmtLastPrint >= SD_FMT_PRINT_MS) {
     g_fmtLastPrint = millis();
     Serial.printf("# SD: formatting %u %%, %lu MB written, %lu s\n", (unsigned)g_fmtPct,
-                  (unsigned long)(g_fmtWritten / 2048), (unsigned long)((millis() - g_fmtT0) / 1000));
+                  (unsigned long)(g_fmtWritten / SECTORS_PER_MB), (unsigned long)((millis() - g_fmtT0) / 1000));
   }
   return RES_OK;
 }
@@ -223,9 +227,12 @@ const ff_diskio_impl_t FMT_IO = {fmtInit, fmtStatus, fmtRead, fmtWrite, fmtIoctl
 // Now: FatFs f_mkfs on the card's drive, FAT type chosen by size (FAT32 above about 2 GB),
 // allocation unit 16 kB as at mounting, then a fresh mount. An unreadable card that does
 // not mount at all still goes through format_if_mount_failed. Under the SD lock: the web
-// task must not read in between. Takes a few seconds on a 4 GB card (FAT tables).
+// task must not read in between. Takes a few seconds on a 4 GB card (FAT tables), minutes on
+// 64 GB. The state goes to ABSENT first, so fs() and protocolMedia() no longer offer the card
+// and nobody queues up behind the lock (the main loop only tries it, storage.h).
 void sdFormat() {
   Serial.println("# SD: formatting ...");
+  setState(SD_CARD, ABSENT);
   if (g_sdLock) xSemaphoreTake(g_sdLock, portMAX_DELAY);
   // One path for a readable and an unreadable card (until 2026-11-26 the unreadable one
   // went through format_if_mount_failed: no progress, 4 kB pieces): unmount, address the
@@ -240,9 +247,9 @@ void sdFormat() {
   sdspi_dev_handle_t dev = -1;
   sdmmc_card_t* card = static_cast<sdmmc_card_t*>(calloc(1, sizeof(sdmmc_card_t)));
   BYTE pdrv = 0xFF;
-  // 32 kB work buffer: f_mkfs writes the FATs in pieces of this size (4 kB until
-  // 2026-11-26), DMA-capable because it goes straight to the SPI driver.
-  const UINT workLen = 32 * 1024;
+  // Work buffer: f_mkfs writes the FATs in pieces of this size (4 kB until 2026-11-26),
+  // DMA-capable because it goes straight to the SPI driver.
+  const UINT workLen = SD_MKFS_WORK_BYTES;
   void* work = heap_caps_malloc(workLen, MALLOC_CAP_DMA);
   if (card && work && sdspi_host_init() == ESP_OK && sdspi_host_init_device(&slot, &dev) == ESP_OK) {
     host.slot = dev;
@@ -252,19 +259,19 @@ void sdFormat() {
       sdSetClock(card);
       g_card = card;   // the counting driver works on g_card
       const uint64_t sectors = static_cast<uint64_t>(card->csd.capacity);
-      const uint32_t auSec = SD_ALLOC_UNIT_BYTES / 512;
-      const uint32_t fatSec = static_cast<uint32_t>((sectors / auSec * 4 + 511) / 512);
-      g_fmtExpect = fatSec + auSec + 64;   // ONE FAT: f_mkfs writes 1 (measured 2026-11-26, 64 GB: 14 MB)
+      const uint32_t auSec = SD_ALLOC_UNIT_BYTES / SECTOR_BYTES;
+      const uint32_t fatSec = static_cast<uint32_t>((sectors / auSec * FAT32_ENTRY_BYTES + SECTOR_BYTES - 1) / SECTOR_BYTES);
+      g_fmtExpect = fatSec + auSec + SD_FMT_EXTRA_SECTORS;   // ONE FAT: f_mkfs writes 1 (measured 2026-11-26, 64 GB: 14 MB)
       g_fmtWritten = 0; g_fmtPct = 0; g_fmtT0 = g_fmtLastPrint = millis();
       Serial.printf("# SD: %llu MB card, clusters %lu kB, about %lu MB of FAT tables to write\n",
-                    (unsigned long long)(sectors / 2048), (unsigned long)(SD_ALLOC_UNIT_BYTES / 1024), (unsigned long)(g_fmtExpect / 2048));
+                    (unsigned long long)(sectors / SECTORS_PER_MB), (unsigned long)(SD_ALLOC_UNIT_BYTES / 1024), (unsigned long)(g_fmtExpect / SECTORS_PER_MB));
       ff_diskio_register(pdrv, &FMT_IO);
       char drv[3] = {static_cast<char>('0' + pdrv), ':', 0};
       fr = f_mkfs(drv, FM_ANY, SD_ALLOC_UNIT_BYTES, work, workLen);
       ff_diskio_unregister(pdrv);
       g_fmtSecs = (millis() - g_fmtT0) / 1000;
       Serial.printf("# SD: f_mkfs %s after %lu s, %lu MB written\n", fr == FR_OK ? "done" : "FAILED",
-                    (unsigned long)g_fmtSecs, (unsigned long)(g_fmtWritten / 2048));
+                    (unsigned long)g_fmtSecs, (unsigned long)(g_fmtWritten / SECTORS_PER_MB));
       g_card = nullptr;
     }
   } else Serial.println("# SD: no memory or SPI device for formatting");
@@ -344,7 +351,7 @@ void task(void*) {
 
 void begin() {
   g_sdLock = xSemaphoreCreateMutex();
-  // Flash first and here, not in the task: run::begin() needs /runs immediately.
+  // Flash first and here, not in the task: profiles::begin() and run::begin() need it at once.
   // NO formatting on failure (until 2026-11-25 LittleFS.begin(true)): an
   // unreadable flash is reported and only formatted after confirmation.
   g_flashWritable = true;   // at boot the drum stands still; from now on the main loop sets it
@@ -367,8 +374,8 @@ void begin() {
 Info info(Media m) { return getInfo(m); }
 
 fs::FS* fs(Media m) {
-  const State s = getInfo(m).state;
-  if (s != READY && s != READONLY) return nullptr;
+  const Info i = getInfo(m);
+  if ((i.state != READY && i.state != READONLY) || i.formatting) return nullptr;
   return m == SD_CARD ? &g_sdFs : static_cast<fs::FS*>(&LittleFS);
 }
 
@@ -416,7 +423,25 @@ const char* formatResult(Media m) { return m < MEDIA_N ? g_fmtResult[m] : ""; }
 uint16_t formatsDone(Media m) { return m < MEDIA_N ? g_fmtDone[m] : 0; }
 
 Media protocolMedia() {
-  return getInfo(SD_CARD).state == READY ? SD_CARD : FLASH;
+  const Info i = getInfo(SD_CARD);
+  return i.state == READY && !i.formatting ? SD_CARD : FLASH;
+}
+
+bool replaceFile(fs::FS& f, const char* path, const char* tmp, const std::function<bool(File&)>& fill) {
+  File o = f.open(tmp, FILE_WRITE);
+  if (!o) return false;
+  const bool ok = fill(o) && o.getWriteError() == 0;
+  o.close();
+  if (!ok) { f.remove(tmp); return false; }
+  if (&f == &g_sdFs && f.exists(path)) f.remove(path);   // FatFs: no rename onto an existing file
+  return f.rename(tmp, path);
+}
+
+bool recoverTmp(fs::FS& f, const char* path, const char* tmp) {
+  if (f.exists(path)) return true;
+  if (!f.exists(tmp) || !f.rename(tmp, path)) return false;
+  Serial.printf("# Storage: %s restored from %s\n", path, tmp);
+  return true;
 }
 
 // SD read benchmark past the file system (console Gb, 2026-11-26): 128 sectors (64 kB)
@@ -425,7 +450,7 @@ Media protocolMedia() {
 void sdBench() {
   if (!g_card || !g_sdMounted) { Serial.println("# SD bench: no card"); return; }
   constexpr size_t N = 128;
-  uint8_t* b = static_cast<uint8_t*>(heap_caps_malloc(N * 512, MALLOC_CAP_DMA));
+  uint8_t* b = static_cast<uint8_t*>(heap_caps_malloc(N * SECTOR_BYTES, MALLOC_CAP_DMA));
   if (!b) { Serial.println("# SD bench: no memory"); return; }
   const size_t start = static_cast<size_t>(g_card->csd.capacity) / 2;
   lockSd();
@@ -449,6 +474,7 @@ void sdBench() {
 }
 
 void lockSd()   { if (g_sdLock) xSemaphoreTake(g_sdLock, portMAX_DELAY); }
+bool tryLockSd() { return !g_sdLock || xSemaphoreTake(g_sdLock, 0) == pdTRUE; }
 void unlockSd() { if (g_sdLock) xSemaphoreGive(g_sdLock); }
 
 void setFlashWritable(bool ok) { g_flashWritable = ok; }

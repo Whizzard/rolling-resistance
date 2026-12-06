@@ -138,6 +138,7 @@ void loop() {
     const bool fresh = torque::update();
     if (fresh && state::phase() == state::POINT) torque::accumulate(revsrc::markIndexInRev());
     live::service(fresh);
+    settings::service();      // pending settings into NVS, at standstill
     profiles::service();      // pending profile changes, written at standstill
     pendulum::service();      // IMU pendulum: swings, raw samples
     rawlog::service(fresh);   // raw data: edges, cell, controller, pressure, setpoints

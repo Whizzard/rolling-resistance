@@ -9,7 +9,8 @@
 // of the controller (speed, tacho, currents, voltage, temperatures), the tire pressure, plus
 // setpoint/duty/brake/phase on every change and the messages.
 //
-// WHERE: ONLY to the SD, into /raw/ (since 2026-11-26; until then the flash as fallback).
+// WHERE: ONLY to the SD, into /vmrr/<session>/ (storage.h; SD only since 2026-11-26, until
+// then the flash as fallback).
 // Without a ready SD no recording: writing to the flash locks the sensor ISRs.
 // DATA PATH: the main loop encodes into a ring in PSRAM (RAWLOG_BUF_BYTES),
 // the storage task writes it out in RAWLOG_CHUNK_BYTES chunks. The main loop
@@ -36,7 +37,7 @@ bool active();                       // requested or file open
 bool manual();
 bool draining();                     // stopped, ring still being written
 storage::Media media();
-const char* fileName();              // "/vmrr/<session>/raw_<session>.csv" or ""
+String fileName();                   // "/vmrr/<session>/raw_<session>.csv" or "", a copy (any task)
 uint32_t bytesWritten();
 uint32_t bytesPending();             // still in the ring
 uint32_t bytesDropped();             // dropped since start

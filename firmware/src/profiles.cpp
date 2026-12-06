@@ -20,6 +20,9 @@ uint8_t attrCount(List l) { return l == TUBE ? 3 : l == RIM ? 4 : 0; }
 std::vector<Item>    g_list[LIST_N];
 std::vector<Profile> g_prof;
 bool                 g_dirty = false;
+// The lists in RAM are the flash's: loaded, or there is no file yet. false (flash unreadable,
+// unknown format): the SD copy is never written from them, it would show empty tables.
+bool                 g_loaded = false;
 SemaphoreHandle_t    g_mx = nullptr;
 
 struct Lock {
@@ -81,11 +84,13 @@ int split(const String& line, String* f, int n) {
 
 void load() {
   fs::FS* fs = storage::fs(storage::FLASH);
-  if (!fs || !fs->exists(FILE_NAME)) return;
+  if (!fs) return;
+  if (!storage::recoverTmp(*fs, FILE_NAME, FILE_TMP)) { g_loaded = true; return; }   // none yet: empty is right
   File f = fs->open(FILE_NAME, "r");
   if (!f) return;
   const String magic = f.readStringUntil('\n');
   if (magic != "RRP1" && magic != "RRP2") { f.close(); Serial.println("# Profiles: unknown file format, ignored"); return; }
+  g_loaded = true;
   String fl[17];
   while (f.available()) {
     String line = f.readStringUntil('\n');
@@ -122,37 +127,33 @@ void load() {
   f.close();
 }
 
-// Write to a temporary file, then replace: a power cut leaves the old file.
+// Through a temporary file (storage::replaceFile): a power cut leaves the old file or the new one.
 bool save() {
   fs::FS* fs = storage::fs(storage::FLASH);
   if (!fs) return false;
-  File f = fs->open(FILE_TMP, "w");
-  if (!f) return false;
-  f.print("RRP2\n");
-  for (uint8_t l = 0; l < LIST_N; l++)
-    for (auto& it : g_list[l]) {
-      f.print(LIST_TAG[l]); f.print('\t'); f.print(it.name);
-      if (l == TIRE) { f.print('\t'); f.print(it.etrto); }
-      for (uint8_t k = 0; k < attrCount(static_cast<List>(l)); k++) { f.print('\t'); f.print(it.at.a[k]); }
-      if (l == HUB) {
-        f.print('\t'); f.print(it.hub.spokes); f.print('\t'); f.print(it.hub.axle); f.print('\t'); f.print(it.hub.brake);
-        f.print('\t'); if (it.hub.drive >= 0) f.print(it.hub.drive); f.print('\t'); f.print(it.hub.colour);
+  return storage::replaceFile(*fs, FILE_NAME, FILE_TMP, [](File& f) {
+    f.print("RRP2\n");
+    for (uint8_t l = 0; l < LIST_N; l++)
+      for (auto& it : g_list[l]) {
+        f.print(LIST_TAG[l]); f.print('\t'); f.print(it.name);
+        if (l == TIRE) { f.print('\t'); f.print(it.etrto); }
+        for (uint8_t k = 0; k < attrCount(static_cast<List>(l)); k++) { f.print('\t'); f.print(it.at.a[k]); }
+        if (l == HUB) {
+          f.print('\t'); f.print(it.hub.spokes); f.print('\t'); f.print(it.hub.axle); f.print('\t'); f.print(it.hub.brake);
+          f.print('\t'); if (it.hub.drive >= 0) f.print(it.hub.drive); f.print('\t'); f.print(it.hub.colour);
+        }
+        f.print('\t'); f.print(it.epoch); f.print('\n');
       }
-      f.print('\t'); f.print(it.epoch); f.print('\n');
+    for (auto& p : g_prof) {
+      f.print("P\t"); f.print(p.tire); f.print('\t'); f.print(p.tube); f.print('\t'); f.print(p.rim); f.print('\t'); f.print(p.hub);
+      f.print('\t'); f.print(num(p.a1, 6)); f.print('\t'); f.print(num(p.b1, 9)); f.print('\t'); f.print(num(p.uWheel, 4));
+      f.print('\t'); f.print(num(p.mWheel, 3)); f.print('\t'); f.print(num(p.jWheel, 5)); f.print('\t'); f.print(num(p.bar, 2));
+      f.print('\t'); f.print(p.run); f.print('\t'); f.print(p.epoch);
+      f.print('\t'); f.print(num(p.bifD, 1)); f.print('\t'); f.print(num(p.bifL, 1)); f.print('\t'); f.print(num(p.bifN, 0)); f.print('\t'); f.print(num(p.bifT, 2));
+      f.print('\n');
     }
-  for (auto& p : g_prof) {
-    f.print("P\t"); f.print(p.tire); f.print('\t'); f.print(p.tube); f.print('\t'); f.print(p.rim); f.print('\t'); f.print(p.hub);
-    f.print('\t'); f.print(num(p.a1, 6)); f.print('\t'); f.print(num(p.b1, 9)); f.print('\t'); f.print(num(p.uWheel, 4));
-    f.print('\t'); f.print(num(p.mWheel, 3)); f.print('\t'); f.print(num(p.jWheel, 5)); f.print('\t'); f.print(num(p.bar, 2));
-    f.print('\t'); f.print(p.run); f.print('\t'); f.print(p.epoch);
-    f.print('\t'); f.print(num(p.bifD, 1)); f.print('\t'); f.print(num(p.bifL, 1)); f.print('\t'); f.print(num(p.bifN, 0)); f.print('\t'); f.print(num(p.bifT, 2));
-    f.print('\n');
-  }
-  const bool ok = f.getWriteError() == 0;
-  f.close();
-  if (!ok) { fs->remove(FILE_TMP); return false; }
-  fs->remove(FILE_NAME);
-  return fs->rename(FILE_TMP, FILE_NAME);
+    return true;
+  });
 }
 
 void jstr(String& o, const String& s) {
@@ -283,14 +284,7 @@ bool writeMd() {
   if (!storage::makeDir(*f, storage::ROOT_DIR)) return false;
   const String body = mdText();
   char stamp[40]; snprintf(stamp, sizeof(stamp), "\n%s%08lx -->\n", MD_STAMP, static_cast<unsigned long>(crcOf(body)));
-  File o = f->open(MD_TMP, "w");
-  if (!o) return false;
-  o.print(body); o.print(stamp);
-  const bool ok = o.getWriteError() == 0;
-  o.close();
-  if (!ok) { f->remove(MD_TMP); return false; }
-  f->remove(MD_NAME);
-  return f->rename(MD_TMP, MD_NAME);
+  return storage::replaceFile(*f, MD_NAME, MD_TMP, [&](File& o) { o.print(body); o.print(stamp); return true; });
 }
 
 // Split a Markdown table row into cells; 0 for anything that is not a data row.
@@ -340,7 +334,7 @@ bool applyRow(List l, String* c, int n) {
 void importMd() {
   fs::FS* f = storage::fs(storage::SD_CARD);
   if (!f) return;
-  if (!f->exists(MD_NAME)) { g_mdDirty = true; return; }   // new or empty card: write the copy from the flash
+  if (!storage::recoverTmp(*f, MD_NAME, MD_TMP)) { g_mdDirty = true; return; }   // new or empty card: write the copy from the flash
   File in = f->open(MD_NAME, "r");
   if (!in) return;
   if (in.size() > PROFILE_MD_MAX) { in.close(); Serial.println("# Parts: wheels.md too large, ignored"); return; }
@@ -426,19 +420,19 @@ void service() {
   // Only at standstill, like the flash (no SD traffic in the middle of a run).
   const bool sdOk = storage::info(storage::SD_CARD).state == storage::READY;
   if (!sdOk || storage::sdMounts() != g_sdMountSeen) g_sdSeen = false;
-  if (sdOk && !g_sdSeen && storage::flashWritable()) {
-    Lock l; storage::lockSd(); importMd(); storage::unlockSd(); g_sdSeen = true; g_sdMountSeen = storage::sdMounts();
+  // The SD lock is only tried (storage.h): held by a web download or a format, next round.
+  if (sdOk && !g_sdSeen && storage::flashWritable() && storage::tryLockSd()) {
+    Lock l; importMd(); storage::unlockSd(); g_sdSeen = true; g_sdMountSeen = storage::sdMounts();
   }
   if (!g_dirty && !g_mdDirty) return;
   if (!storage::flashWritable()) return;
   Lock l;
   if (g_dirty) {
     g_mdDirty = true;
-    if (save()) g_dirty = false;
+    if (save()) { g_dirty = false; g_loaded = true; }   // RAM and flash agree now
     else { Serial.println("# Profiles: not saved (flash)"); g_dirty = false; }   // no retry loop on a broken flash
   }
-  if (g_mdDirty && g_sdSeen) {
-    storage::lockSd();
+  if (g_mdDirty && g_sdSeen && g_loaded && storage::tryLockSd()) {
     if (writeMd()) g_mdDirty = false;
     storage::unlockSd();
   }

@@ -1,5 +1,6 @@
 #include "pendulum.h"
 #include <NimBLEDevice.h>
+#include "blelink.h"
 #include <atomic>
 #include "calc/pendulum.h"
 #include "config.h"
@@ -50,7 +51,7 @@ void onRaw(NimBLERemoteCharacteristic*, uint8_t* d, size_t len, bool) {
   }
 }
 void onStat(NimBLERemoteCharacteristic*, uint8_t* d, size_t len, bool) {
-  if (len != 8) return;
+  if (len != PEND_STAT_BYTES) return;
   g_mv = calc::pend::get16(d); g_pct = d[2]; g_flags = d[3];
 }
 
@@ -126,15 +127,8 @@ bool wanted() { return g_req && !tirepressure::pauseRequested(); }
 void clear() { g_clear = true; }
 
 void session() {
-  NimBLEDevice::init("");
-  NimBLEDevice::setPower(AIRSPY_TX_POWER_DBM);
+  blelink::up(&g_scanCB);
   NimBLEScan* scan = NimBLEDevice::getScan();
-  scan->setScanCallbacks(&g_scanCB, false);
-  scan->setActiveScan(true);           // the name is in the scan response
-  scan->setInterval(AIRSPY_SCAN_ITVL_MS);
-  scan->setWindow(AIRSPY_SCAN_WIN_MS);
-  scan->setMaxResults(0);
-  scan->setDuplicateFilter(0);
   g_heardMs = 0;
   evlog::add("pendulum on");
   NimBLEClient* c = NimBLEDevice::createClient();
@@ -147,21 +141,13 @@ void session() {
       if (h && millis() - h < AIRSPY_SEEN_MS) {
         scan->stop();
         if (!connect(c, a)) { g_heardMs = 0; evlog::add("pendulum connect failed"); vTaskDelay(pdMS_TO_TICKS(AIRSPY_RETRY_MS)); }
-      } else if (!scan->isScanning()) scan->start(0, false, true);
+      } else blelink::scan();
     }
     vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS));
   }
-  scan->stop();
-  if (c) {   // disconnected and deleted before deinit, see bleDown() in tirepressure.cpp
-    if (c->isConnected()) {
-      c->disconnect();
-      const uint32_t t0 = millis();
-      while (c->isConnected() && millis() - t0 < AIRSPY_CONNECT_TIMEOUT_MS) vTaskDelay(pdMS_TO_TICKS(AIRSPY_POLL_MS / 10));
-    }
-    NimBLEDevice::deleteClient(c);
-  } else { g_req = false; evlog::add("pendulum: no client (NimBLE)"); }
+  if (!c) { g_req = false; evlog::add("pendulum: no client (NimBLE)"); }
+  blelink::down(c, [&c] { return !c->isConnected(); }, "pendulum");
   g_conn = false;
-  NimBLEDevice::deinit(true);
   evlog::add("pendulum off");
 }
 
@@ -174,11 +160,17 @@ void service() {
     was = conn;
     if (conn) { reset(); g_rawTried = false; }
   }
-  if (conn && !g_rawTried) {           // raw stream with the pendulum; without an SD only the live result
+  if (conn && !g_rawTried && !run::busy()) {   // raw stream with the pendulum; without an SD only the live result
     g_rawTried = true;
     if (!rawlog::active()) g_rawOurs = rawlog::start();
   }
-  if (!g_req && !conn && g_rawOurs) { g_rawOurs = false; if (!run::busy()) rawlog::stop(); }
+  // Our manual log ends with the pendulum, and AT ONCE when a run becomes busy: a manual log
+  // keeps the run from opening its own (rawlog.cpp starts it only when none is manual), and its
+  // data would land in a clock session without the run id (until 2026-12-06 it ran on).
+  if (g_rawOurs && (run::busy() || (!g_req && !conn))) {
+    g_rawOurs = false;
+    if (rawlog::manual()) rawlog::stop();   // only while it is still a manual log (not the run's)
+  }
   for (uint32_t t = g_tail.load(); t != g_head.load(); g_tail.store(++t)) sample(g_ring[t % PEND_RING]);
 }
 
@@ -191,7 +183,8 @@ void json(char* b, size_t len) {
   const uint8_t fl = g_flags;
   add("{\"on\":%d,\"conn\":%d,\"mv\":%lu,\"pct\":%u,\"low\":%d,\"chg\":%d,\"imu\":%d,\"rest\":%d,\"bias\":%d,\"smp\":%lu,\"lost\":%lu,\"raw\":%d",
       g_req ? 1 : 0, g_conn ? 1 : 0, static_cast<unsigned long>(g_mv.load()), g_pct.load(),
-      g_mv && g_mv < PEND_BAT_LOW_V * 1000.0f ? 1 : 0, fl & 1, (fl >> 2) & 1, g_rest ? 1 : 0, g_haveBias ? 1 : 0,
+      g_mv && g_mv < PEND_BAT_LOW_V * 1000.0f ? 1 : 0, fl & PEND_FLAG_CHARGING ? 1 : 0, fl & PEND_FLAG_IMU_OK ? 1 : 0,
+      g_rest ? 1 : 0, g_haveBias ? 1 : 0,
       static_cast<unsigned long>(g_total.load()), static_cast<unsigned long>(g_lost.load()), g_rawOurs ? 1 : 0);
   add(",\"n\":%d,\"fitN\":%d,\"extrap\":%d", n, f.n, f.extrap ? 1 : 0);
   if (!isnan(f.T0)) add(",\"T0\":%.5f,\"u\":%.5f,\"ppMin\":%.1f,\"ppMax\":%.1f", f.T0, f.u, f.ppMin, f.ppMax);

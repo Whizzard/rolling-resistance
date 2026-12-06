@@ -298,6 +298,7 @@ constexpr uint8_t  CAL_MAX_POINTS = 16;
 constexpr uint16_t CAL_MASSES_G[] = {200, 500, 1000, 2000};
 constexpr uint32_t CAL_READ_TIMEOUT_MS = 3 * CAL_AVG_MS;   // [est] web UI compare (test only): no reading within this, give up
 constexpr float    CAL_SAME_KG    = 1e-4f;   // [est] two readings closer than this are the same mass (hysteresis)
+constexpr double   CAL_FIT_MIN_DEN_N2 = 1e-9; // [est] least-squares fit: n*sum(F^2) - sum(F)^2 at or below this = all masses equal, no slope
 // [spec] Longest stand revision text (settings::standRev), characters.
 constexpr uint16_t STAND_REV_LEN = 160;
 // [spec] Profiles (profiles.cpp): longest part name (longer is cut; display, run header) and the
@@ -365,8 +366,9 @@ constexpr float    WHEEL_CIRC_MAX_CHANGE_REL = 0.05f;
 // rolling, inertia of the wheel. 0 m comes from a wheel turned by hand with the drum standing.
 constexpr float    WHEEL_CIRC_MIN_M = 0.5f;
 constexpr float    WHEEL_CIRC_MAX_M = 3.0f;
-// [est] The NVS gets a new wheel circumference at most every WHEEL_CIRC_STORE_MS and only on a
-// change above WHEEL_CIRC_STORE_MIN_M, not on every revolution (wheel.cpp).
+// [est] The settings get a new wheel circumference at most every WHEEL_CIRC_STORE_MS and only on a
+// change above WHEEL_CIRC_STORE_MIN_M, not on every revolution (wheel.cpp); NVS takes it at
+// standstill (settings::service, since 2026-12-06).
 constexpr uint32_t WHEEL_CIRC_STORE_MS    = 10000;
 constexpr float    WHEEL_CIRC_STORE_MIN_M = 0.001f;
 // Tire watch in the guided run (calc/tirewatch.h, docs/07-safety.md §4), 2026-11-28.
@@ -943,6 +945,8 @@ constexpr uint32_t EVLOG_HEARTBEAT_MS  = 600000;  // [est] "alive" line with hea
 constexpr uint32_t EVLOG_MAX_BYTES     = 4UL << 20; // [est] then events.log becomes events-old.log
 constexpr uint32_t SD_FMT_PRINT_MS     = 2000;    // [est] formatting progress on the console this often
 constexpr uint32_t SD_ALLOC_UNIT_BYTES = 16 * 1024; // [est] FAT cluster when mounting with format and when formatting
+constexpr uint32_t SD_MKFS_WORK_BYTES  = 32 * 1024; // [est] f_mkfs work buffer (DMA RAM): the FAT goes out in pieces of this size
+constexpr uint32_t SD_FMT_EXTRA_SECTORS = 64;     // [est] formatting progress: reserved area and boot sectors besides FAT and root cluster
 constexpr int      SD_SPI_MAX_TRANSFER = 4096;    // [est] largest SPI DMA transfer, bytes
 constexpr int      SD_MAX_FILES        = 4;       // [est] files open at once on the SD
 constexpr uint8_t  FLASH_MAX_FILES     = 6;       // [est] the same on the flash (LittleFS)
@@ -956,6 +960,7 @@ constexpr uint32_t RAWLOG_SYNC_MS      = 1000;    // [spec] sync line: wall cloc
 constexpr uint32_t RAWLOG_FLUSH_MS     = 2000;    // [spec] commit the file: at most this much is lost on a power failure
 constexpr uint8_t  RAWLOG_STOP_PCT     = 95;      // [spec] recording ends at this usage
 constexpr uint16_t RAWLOG_EDGE_RING    = 256;     // [spec] edges between ISR and main loop, power of two
+constexpr uint8_t  RAWLOG_EDGE_BATCH   = 32;      // [est] edges fetched from that ring per call (stack buffer), repeated until it is empty
 // THE FLASH BLOCKS. During a flash write or erase operation, cache and all interrupts
 // outside IRAM are blocked on BOTH cores — including the sensor ISRs
 // (attachInterrupt without ESP_INTR_FLAG_IRAM). A sector erase takes tens of ms:
@@ -1526,7 +1531,12 @@ constexpr uint8_t  AIRSPY_NAME_LEN      = 23;     // [spec] "AIRSPY-<serial>" pl
 constexpr char     PEND_NAME[]          = "VMRR-PEND";   // [spec] advertised name (scan response)
 constexpr char     PEND_SVC_UUID[]      = "6b1e0001-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] own service, random
 constexpr char     PEND_RAW_UUID[]      = "6b1e0002-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] notify: raw samples
-constexpr char     PEND_STAT_UUID[]     = "6b1e0003-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] notify/read: status, 8 bytes
+constexpr char     PEND_STAT_UUID[]     = "6b1e0003-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] notify/read: status, PEND_STAT_BYTES
+// Status: uint16 battery mV, uint8 level %, uint8 flags (PEND_FLAG_*), uint32 packets sent.
+constexpr uint8_t  PEND_STAT_BYTES      = 8;       // [spec]
+constexpr uint8_t  PEND_FLAG_CHARGING   = 1 << 0;  // [spec] status flags
+constexpr uint8_t  PEND_FLAG_REST       = 1 << 1;  // [spec]
+constexpr uint8_t  PEND_FLAG_IMU_OK     = 1 << 2;  // [spec]
 constexpr uint8_t  PEND_IMU_ADDR        = 0x6A;    // [DS] LSM6DS3TR-C I2C address on the XIAO Sense (SA0 high)
 constexpr uint16_t PEND_ODR_HZ          = 104;     // [spec] gyro and accel output rate set in the sketch (LSM6DS3TR-C ODR code 0100)
 // Raw packet: uint32 micros of the first sample, uint16 sequence, uint8 count, uint8 reserved, then
