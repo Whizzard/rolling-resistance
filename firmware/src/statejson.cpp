@@ -350,9 +350,11 @@ void status(char* buf, size_t len) {
   if (!upload::json(up, sizeof(up))) snprintf(up, sizeof(up), "null");
   if (!ota::json(oj, sizeof(oj))) snprintf(oj, sizeof(oj), "null");
   const int n = snprintf(buf, len,
-    "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"phase\":\"%s\","
+    "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"ws\":{\"port\":%u,\"aliveMs\":%lu,\"staleMs\":%lu,\"retryMs\":%lu},\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"phase\":\"%s\","
     "\"bar\":%s,\"tTire\":%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,%s}",
     FW_BUILD, FW_COMMIT, static_cast<unsigned long>(WEBUI_VIEW_POLL_MS), static_cast<unsigned long>(LINK_TIMEOUT_MS),
+    static_cast<unsigned>(WEBUI_WS_PORT), static_cast<unsigned long>(WEBUI_WS_ALIVE_MS), static_cast<unsigned long>(WEBUI_WS_STALE_MS),
+    static_cast<unsigned long>(WEBUI_WS_RETRY_MS),
     static_cast<unsigned long>(millis()), static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS),
     static_cast<unsigned long>(OTA_CONFIRM_MS),
     kmh, tgt, vesc::driving() ? "true" : "false", state::name(), bar, tt, nw, uw, um, err, rj, up, oj, lf);

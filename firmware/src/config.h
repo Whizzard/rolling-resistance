@@ -982,6 +982,15 @@ constexpr size_t   WEBUI_LIST_JSON_MAX = 24000;     // [est] a file list answer 
 constexpr uint32_t WEBUI_TOUCH_BLOCKS  = 64;        // [est] a long file pass checks in as web link every this many read blocks
 constexpr uint8_t  WEBUI_ZIP_MAX_FILES = 32;        // [est] files per run ZIP
 constexpr uint16_t WEBUI_PORT      = 80;            // [spec] captive portal needs 80
+// Status push over a WebSocket (webui.cpp, 2026-12-06): the stand sends the state to the holder of the
+// control every WEBUI_POLL_MS and the status to the viewers every WEBUI_VIEW_POLL_MS, over one standing
+// connection per page; HTTP polling stays as the fallback. Page, files and commands stay on HTTP.
+constexpr uint16_t WEBUI_WS_PORT       = 81;        // [spec] own port next to the HTTP server; the page learns it from /api/status
+constexpr uint32_t WEBUI_WS_ALIVE_MS   = 1000;      // [est] the page reports in this often (its script runs); the holder's report is the dead-man check-in
+constexpr uint32_t WEBUI_WS_STALE_MS   = 2500;      // [est] page: no push for this long, back to HTTP polling and reconnect
+constexpr uint32_t WEBUI_WS_RETRY_MS   = 5000;      // [est] page: pause before the next connection attempt
+constexpr uint32_t WEBUI_WS_SILENT_MS  = 5000;      // [est] stand: a page silent this long, or whose push does not get out within it, is dropped (frees its socket)
+constexpr uint8_t  WEBUI_WS_MAX_CLIENTS = 3;        // [est] standing connections: the operator and two viewers; more pages poll over HTTP. Each holds a socket (lwIP: 16 in all) and up to one push in internal RAM
 // [spec] mDNS name → http://tire.local/. Short, because it is typed by hand.
 //
 // WHAT ANSWERS WHAT, so that this does not get mixed up:

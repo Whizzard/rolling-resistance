@@ -100,6 +100,28 @@ Viewers must not disturb a measurement:
   `WEBUI_PAGE_SEND_MS` if a client does not take it (library: up to 10 s).
 - As before the web server has its own task on core 0; control and measurement run on core 1.
 
+**Status push over a WebSocket, since 2026-12-06** (`webui.cpp`, library `links2004/WebSockets`).
+Every page keeps one connection on `WEBUI_WS_PORT` instead of opening a new HTTP request every
+`WEBUI_POLL_MS`. The stand pushes `S` + the /api/state JSON to the holder every `WEBUI_POLL_MS` and
+`V` + the /api/status JSON to the others every `WEBUI_VIEW_POLL_MS`; each JSON is built once per
+period for all. The page sends `k <token>` (who it is, again after taking the control) and
+`a <local time>` every `WEBUI_WS_ALIVE_MS`; the holder's `a` is its dead-man check-in and sets the
+clock, as `/api/state?now=` does. Commands, files, run JSON and the page itself stay on HTTP.
+
+- **Fallback.** The page learns port and times from /api/status. Without a push for
+  `WEBUI_WS_STALE_MS` it closes the socket and polls as before; it tries again after
+  `WEBUI_WS_RETRY_MS`. During an update transfer the pushes go on (`serveAll`).
+- **Never blocking.** The library does the handshake and reads; the pushes are written by
+  `webui.cpp` with `MSG_DONTWAIT`, as the page itself. A frame that does not get out is finished in
+  the next turns and the page skips updates meanwhile; a page silent or blocked for
+  `WEBUI_WS_SILENT_MS` is dropped. No library heartbeat: its pings could cut into a half-written frame.
+- **Resources.** At most `WEBUI_WS_MAX_CLIENTS` standing connections, further pages poll. Each holds
+  one lwIP socket (16 in all: HTTP, DNS, mDNS, WS listener, upload and OTA share them) and a
+  7 kB frame buffer in PSRAM; the library's slots take 1.6 kB of internal RAM. lwIP may put its send
+  buffers in PSRAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP`). Less radio time than polling, which
+  leaves more air for the BLE tire sensor sharing the antenna (coexistence).
+- `tools/fake_stand.py` serves the same push on its port + 1.
+
 **Web server in its own task, since 2026-11-23.** The Arduino library blocks for up
 to 5 s when a browser opens a connection but sends nothing, which iOS does as a
 precaution. In the main loop, control stalled for 2.8 s as a result, the motor

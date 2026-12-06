@@ -8,6 +8,7 @@
 
 #include <WiFi.h>
 #include <WebServer.h>
+#include <WebSocketsServer.h>
 #include <DNSServer.h>
 #include <LittleFS.h>
 
@@ -74,7 +75,8 @@ bool     g_webOperator = false;
 uint32_t g_lastSeen = 0;
 
 bool     g_byHolder = false;   // the request being served comes from the holder of the control
-void touch() { if (g_byHolder) { g_seen = true; g_lastSeen = millis(); } }   // only the operator counts
+void checkIn() { g_seen = true; g_lastSeen = millis(); }   // the operator's page is alive (dead-man check)
+void touch() { if (g_byHolder) checkIn(); }                // only the operator counts
 
 // ------------------------------------------------------------- Control lease
 // The page keeps the token itself and sends it as a header, a download link as argument k.
@@ -116,7 +118,8 @@ template <void (*Handler)()> void ctl() {
 // (that shows whether the connectivity check takes effect), who connects,
 // and is the UI's cyclic polling running. /api/state is NOT logged
 // individually -- 5 lines per second would be unreadable; a count instead.
-uint32_t g_polls = 0, g_cmds = 0, g_other = 0, g_lastSummary = 0;
+uint32_t g_polls = 0, g_cmds = 0, g_other = 0, g_pushes = 0, g_lastSummary = 0;
+uint8_t wsCount();
 
 void logReq(const char* what) {
   Serial.print("# HTTP ");
@@ -135,15 +138,16 @@ void summary() {
   const uint32_t now = millis();
   if (now - g_lastSummary < HTTP_SUMMARY_MS) return;
   g_lastSummary = now;
-  if (!g_polls && !g_cmds && !g_other) return;
+  if (!g_polls && !g_cmds && !g_other && !g_pushes) return;
   Serial.printf("# HTTP %lu s: ", static_cast<unsigned long>(HTTP_SUMMARY_MS / 1000));
   Serial.print(g_polls);  Serial.print(" x /api/state, ");
   Serial.print(g_cmds);   Serial.print(" x /api/cmd, ");
-  Serial.print(g_other);  Serial.print(" x other, clients ");
+  Serial.print(g_other);  Serial.print(" x other, ");
+  Serial.print(g_pushes); Serial.print(" x push to "); Serial.print(wsCount()); Serial.print(" ws, clients ");
   Serial.print(WiFi.softAPgetStationNum());
   Serial.print(", Link ");
   Serial.println(linkAlive() ? "up" : "LOST");
-  g_polls = g_cmds = g_other = 0;
+  g_polls = g_cmds = g_other = g_pushes = 0;
 }
 
 // WLAN events: net.cpp.
@@ -227,16 +231,26 @@ void sendIndex() {
 
 // Status for everybody: small, built at most once per WEBUI_VIEW_POLL_MS however many ask, no
 // SD or flash access, does not count as an operator.
-void handleStatus() {
-  g_other++;
-  static auto& body = psram<char[2400]>();   // 2026-12-03: + load cell and controller (statejson liveFields)
+// The answers to /api/status and /api/state, also pushed over the WebSocket. One character in front
+// of the JSON names the kind there (WS_STATUS, WS_STATE); HTTP sends from the second one on.
+constexpr char WS_STATUS = 'V', WS_STATE = 'S';
+
+// Status for everybody: small, built at most once per WEBUI_VIEW_POLL_MS however many ask, no
+// SD or flash access, does not count as an operator. mine: the asking page holds the control.
+const char* statusOut(bool mine) {
+  static auto& body = psram<char[2560]>();   // 2026-12-03: + load cell and controller (statejson liveFields); 2026-12-06: + ws
   static uint32_t at = 0;
   if (!body[0] || millis() - at >= WEBUI_VIEW_POLL_MS) { at = millis(); body[0] = '\0'; if (g_status) g_status(body, sizeof(body)); }
   if (strlen(body) < 3) snprintf(body, sizeof(body), "{\"ok\":0}");
   static auto& out = psram<char[sizeof(body) + sizeof(g_ctlBy) + 40]>();
-  snprintf(out, sizeof(out), "{\"ctl\":\"%s\",\"by\":\"%s\",%s", holder() ? "me" : g_lease.isFree(millis(), CONTROL_FREE_MS) ? "free" : "taken", g_ctlBy, body + 1);
+  snprintf(out, sizeof(out), "%c{\"ctl\":\"%s\",\"by\":\"%s\",%s", WS_STATUS, mine ? "me" : g_lease.isFree(millis(), CONTROL_FREE_MS) ? "free" : "taken", g_ctlBy, body + 1);
+  return out;
+}
+
+void handleStatus() {
+  g_other++;
   g_server.sendHeader("Cache-Control", "no-store");
-  g_server.send(200, "application/json; charset=utf-8", out);
+  g_server.send(200, "application/json; charset=utf-8", statusOut(holder()) + 1);
 }
 
 // POST /api/control: take the lease (answer = token), with op=release give it back,
@@ -280,12 +294,7 @@ void handleControl() {
   g_server.send(200, "text/plain", g_lease.token);
 }
 
-void handleState() {
-  touch();
-  g_polls++;
-  if (g_server.hasArg("now")) wallclock::set(strtoul(g_server.arg("now").c_str(), nullptr, 10));
-
-  // The variant knows the content, not the web server.
+// The variant knows the content, not the web server.
   // 1.5 kB: about 700 bytes for load cell, drive, temperatures, currents and
   // settings, plus since 2026-11-22 the sensor wiring test and the
   // test wheel (together a good 150 bytes). Too small, and snprintf truncates silently --
@@ -294,13 +303,21 @@ void handleState() {
   // Since 2026-11-25 also: storage and raw data (about 200 bytes).
   // static since 2026-11-30: on the stack it overflowed the web task (stack canary, reboot on
   // every /api/state). Only this task builds it, one request at a time.
+const char* stateOut() {
   static auto& buf = psram<char[7168]>();   // 2026-11-30: + network and upload (about 300), + UI constants (about 500); 2026-11-26: + calibration procedure (up to about 900), + change timestamps of the settings (about 450 bytes), stand revision and commit (up to 350)
-  buf[0] = '\0';
-  if (g_state) g_state(buf, sizeof(buf));
-  if (buf[0] == '\0') snprintf(buf, sizeof(buf), "{}");
+  buf[0] = WS_STATE;
+  buf[1] = '\0';
+  if (g_state) g_state(buf + 1, sizeof(buf) - 1);
+  if (buf[1] == '\0') snprintf(buf + 1, sizeof(buf) - 1, "{}");
+  return buf;
+}
 
+void handleState() {
+  touch();
+  g_polls++;
+  if (g_server.hasArg("now")) wallclock::set(strtoul(g_server.arg("now").c_str(), nullptr, 10));
   g_server.sendHeader("Cache-Control", "no-store");
-  g_server.send(200, "application/json; charset=utf-8", buf);
+  g_server.send(200, "application/json; charset=utf-8", stateOut() + 1);
 }
 
 // Guided run: own buffer, up to 48 measurement points plus reference points,
@@ -927,13 +944,152 @@ void handleCmd() {
   else                           g_server.send(503, "text/plain", "queue full");
 }
 
+// ------------------------------------------------------------ Status push (WebSocket, 2026-12-06)
+//
+// One standing connection per page on WEBUI_WS_PORT instead of a new HTTP request every
+// WEBUI_POLL_MS. The stand pushes WS_STATE + /api/state to the holder of the control and
+// WS_STATUS + /api/status to everybody else; each JSON is built once per period for all.
+// The page sends
+//   "k <token>"   who it is (again after taking the control; empty = viewer)
+//   "a <now>"     every WEBUI_WS_ALIVE_MS: its script runs; local time in s as in /api/state?now=
+// The holder's "a" is its dead-man check-in, as its polls are. Commands, files and the page itself
+// stay on HTTP; when the socket fails, the page polls as before (index.html).
+//
+// The library does the handshake and reads the frames. The pushes are written here, non-blocking
+// as sendIndex: a phone that stops taking data must not stall this task (the library would wait
+// up to 5 s per frame). A frame that does not get out is finished in the next turns; a page that
+// stays silent or blocked for WEBUI_WS_SILENT_MS is dropped. No library heartbeat: its pings
+// could cut into a half-written frame.
+class WsServer : public WebSocketsServer {
+ public:
+  using WebSocketsServer::WebSocketsServer;
+  int fd(uint8_t i) {
+    const WSclient_t& c = _clients[i];
+    return c.status == WSC_CONNECTED && c.tcp ? c.tcp->fd() : -1;
+  }
+};
+static_assert(WEBUI_WS_MAX_CLIENTS <= WEBSOCKETS_SERVER_CLIENT_MAX, "WEBUI_WS_MAX_CLIENTS above the library's slots");
+static_assert(WEBUI_WS_ALIVE_MS < WEBUI_WS_SILENT_MS, "a live page would be dropped");
+WsServer g_ws(WEBUI_WS_PORT);
+
+constexpr uint8_t WS_SLOTS = WEBSOCKETS_SERVER_CLIENT_MAX;
+constexpr size_t  WS_FRAME_MAX = 7168 + 8;   // stateOut() plus the frame header
+struct WsPeer {
+  bool     on = false;
+  bool     kick = false;     // refused at connect: closed in wsService, not inside the library's callback
+  char     tok[calc::LEASE_TOKEN_LEN + 1] = "";
+  uint32_t heard = 0;        // last message from the page
+  size_t   len = 0, off = 0; // frame being written: out[off..len)
+  uint32_t since = 0;        // when that frame was started
+  uint8_t* out = nullptr;    // PSRAM, WS_FRAME_MAX
+};
+WsPeer   g_peer[WS_SLOTS];
+uint32_t g_wsStateAt = 0, g_wsViewAt = 0;
+
+uint8_t wsCount() { uint8_t n = 0; for (const WsPeer& c : g_peer) n += c.on; return n; }
+bool wsHolder(const WsPeer& c) { return c.on && g_lease.owns(c.tok); }
+
+void wsDrop(uint8_t i, const char* why) {
+  Serial.printf("# WS %u dropped: %s\n", i, why);
+  g_peer[i].on = false;
+  g_ws.disconnect(i);
+}
+
+void wsEvent(uint8_t i, WStype_t type, uint8_t* p, size_t n) {
+  if (i >= WS_SLOTS) return;
+  WsPeer& c = g_peer[i];
+  switch (type) {
+    case WStype_CONNECTED:
+      if (!c.out) c.out = static_cast<uint8_t*>(ps_malloc(WS_FRAME_MAX));   // once per slot, kept
+      if (wsCount() >= WEBUI_WS_MAX_CLIENTS || !c.out) { Serial.printf("# WS %u refused: %u open\n", i, wsCount()); c.kick = true; return; }
+      c.on = true; c.tok[0] = '\0'; c.heard = millis(); c.len = c.off = 0;
+      Serial.print("# WS "); Serial.print(i); Serial.print(" open <- "); Serial.println(g_ws.remoteIP(i));
+      return;
+    case WStype_DISCONNECTED:
+      if (c.on) Serial.printf("# WS %u closed\n", i);
+      c.on = false;
+      return;
+    case WStype_TEXT:   // the library ends the payload with a 0
+      if (!c.on || n < 1) return;
+      c.heard = millis();
+      if (p[0] == 'k') {
+        const char* t = n > 2 ? reinterpret_cast<const char*>(p) + 2 : "";
+        strncpy(c.tok, t, sizeof(c.tok) - 1); c.tok[sizeof(c.tok) - 1] = '\0';
+        g_wsStateAt = g_wsViewAt = millis() - WEBUI_VIEW_POLL_MS;   // answer at once in its new role
+      } else if (p[0] == 'a' && wsHolder(c)) {
+        g_lease.seen(millis());
+        checkIn();
+        if (n > 2) wallclock::set(strtoul(reinterpret_cast<const char*>(p) + 2, nullptr, 10));
+      }
+      return;
+    default:
+      return;
+  }
+}
+
+// Goes on with the frame of slot i; false = the connection was dropped.
+bool wsFlush(uint8_t i) {
+  WsPeer& c = g_peer[i];
+  const int fd = g_ws.fd(i);
+  if (fd < 0) { c.on = false; return false; }
+  while (c.off < c.len) {
+    const int k = lwip_send(fd, c.out + c.off, c.len - c.off, MSG_DONTWAIT);
+    if (k > 0) { c.off += k; continue; }
+    if (errno != EAGAIN && errno != EWOULDBLOCK) { wsDrop(i, "send failed"); return false; }
+    if (millis() - c.since > WEBUI_WS_SILENT_MS) { wsDrop(i, "push stuck"); return false; }
+    return true;
+  }
+  return true;
+}
+
+// One unmasked text frame (RFC 6455 §5.2) into the slot's buffer; skipped while the last one is
+// still on its way, so a slow page simply gets fewer updates.
+void wsQueue(uint8_t i, const char* text) {
+  WsPeer& c = g_peer[i];
+  if (c.off < c.len) return;
+  const size_t n = strlen(text);
+  if (n > 0xFFFF || n + 4 > WS_FRAME_MAX) return;
+  size_t h = 0;
+  c.out[h++] = 0x81;   // FIN, text
+  if (n < 126) c.out[h++] = static_cast<uint8_t>(n);
+  else { c.out[h++] = 126; c.out[h++] = static_cast<uint8_t>(n >> 8); c.out[h++] = static_cast<uint8_t>(n); }
+  memcpy(c.out + h, text, n);
+  c.len = h + n; c.off = 0; c.since = millis();
+  g_pushes++;
+}
+
+void wsService() {
+  g_ws.loop();
+  const uint32_t now = millis();
+  const bool st = now - g_wsStateAt >= WEBUI_POLL_MS, vw = now - g_wsViewAt >= WEBUI_VIEW_POLL_MS;
+  const char* state = nullptr;
+  const char* view = nullptr;
+  for (uint8_t i = 0; i < WS_SLOTS; i++) {
+    WsPeer& c = g_peer[i];
+    if (c.kick) { c.kick = false; g_ws.disconnect(i); continue; }
+    if (!c.on) continue;
+    if (now - c.heard > WEBUI_WS_SILENT_MS) { wsDrop(i, "silent"); continue; }
+    if (wsHolder(c)) { if (st) wsQueue(i, state ? state : (state = stateOut())); }
+    else if (vw) wsQueue(i, view ? view : (view = statusOut(false)));
+    wsFlush(i);
+  }
+  if (st) g_wsStateAt = now;
+  if (vw) g_wsViewAt = now;
+}
+
+// Everything the web task answers; also called during an update transfer (ota::netService).
+void serveAll() {
+  g_server.serve();
+  wsService();
+}
+
 // The network task: DNS, web server, summary. May block.
 void webTask(void*) {
   for (;;) {
     net::service();
     g_dns.processNextRequest();
-    g_server.serve();
-    ota::netService([]() { g_server.serve(); });
+    serveAll();
+    ota::netService(serveAll);
     summary();
     vTaskDelay(1);   // one tick, so that WLAN and idle task on core 0 get their turn
   }
@@ -1015,6 +1171,8 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonF
   g_server.collectHeaders(collect, sizeof(collect) / sizeof(collect[0]));
   g_server.onNotFound(handleNotFound);
   g_server.begin();
+  g_ws.onEvent(wsEvent);
+  g_ws.begin();
   Serial.print("# Control panel: http://"); Serial.print(net::ip());
   Serial.println("/  — no portal, network counts as fine immediately");
 

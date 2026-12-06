@@ -2159,15 +2159,21 @@ cannot go stale. No LittleFS, no second flash operation.
 | `WEBUI_LIST_JSON_MAX` | 24000 bytes | est. A file list answer ends after this (a few hundred entries). |
 | `WEBUI_TOUCH_BLOCKS` | 64 | est. A long file pass checks in as web link every this many read blocks. |
 | `WEBUI_ZIP_MAX_FILES` | 32 | est. Files per run ZIP. |
-| `WEBUI_POLL_MS` | 200 ms | spec. The page polls /api/state this often, 5 Hz, the display rate ([10-firmware](10-firmware.md) W5); sent in its `ui` field. |
+| `WEBUI_POLL_MS` | 200 ms | spec. The stand pushes the state over the WebSocket this often, and without it the page polls /api/state this often, 5 Hz, the display rate ([10-firmware](10-firmware.md) W5); sent in its `ui` field. |
 | `CONTROL_FREE_MS` | 30000 ms | est. Control lease: holder silent longer, somebody else can take it; above `LINK_TIMEOUT_MS` ([07-safety](07-safety.md) §4.w) |
 | `CONTROL_BYE_MS` | 5000 ms | est. Control lease: the holder closed the page, free after this; a reload checks in before and keeps it |
-| `WEBUI_VIEW_POLL_MS` | 1000 ms | est. A viewer polls /api/status this often; built at most this often for all viewers together |
+| `WEBUI_VIEW_POLL_MS` | 1000 ms | est. A viewer gets /api/status this often (push or poll); built at most this often for all viewers together |
 | `WEBUI_SILENT_MS` | 300 ms | est. A connection without a request gives way after this if another client waits |
 | `WEBUI_PAGE_SEND_MS` | 4000 ms | est. The page must be sent within this, otherwise the connection is dropped; below `LINK_TIMEOUT_MS` |
 | `WEBUI_PORT` | 80 | 443 stays **closed**: the HTTPS checks of iOS and Android cannot be answered anyway, and a refused connection is faster than a timeout |
 | `WEBUI_HOSTNAME` | `tire` | mDNS → `tire.local`. **Short, because it is typed** — on a phone every character is one too many. Convenience, not a reliable path: Android cannot do mDNS in the browser (§13.5). |
-| `LINK_TIMEOUT_MS` | 2000 ms | **safety limit**, see [07-safety](07-safety.md) §4 |
+| `LINK_TIMEOUT_MS` | 10000 ms | **safety limit**, see [07-safety](07-safety.md) §4 and [03-parameters](03-parameters.md) |
+| `WEBUI_WS_PORT` | 81 | spec. WebSocket for the status push ([10-firmware](10-firmware.md) §3.1); the page learns it from /api/status |
+| `WEBUI_WS_ALIVE_MS` | 1000 ms | est. The page reports in over the socket this often; the holder's report is its dead-man check-in |
+| `WEBUI_WS_STALE_MS` | 2500 ms | est. Page: no push for this long, back to HTTP polling and reconnect |
+| `WEBUI_WS_RETRY_MS` | 5000 ms | est. Page: pause before the next connection attempt |
+| `WEBUI_WS_SILENT_MS` | 5000 ms | est. Stand: a page silent this long, or whose push does not get out within it, is dropped |
+| `WEBUI_WS_MAX_CLIENTS` | 3 | est. Standing connections (operator and two viewers); further pages poll over HTTP. Each holds a socket (lwIP 16 in all) |
 
 Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 

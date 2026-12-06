@@ -3373,6 +3373,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (j.ctl === "me") { setViewer(false); return; }
     otaPaint(j.ota, j, j.ms);
     vMs = j.pollMs || vMs; vLink = j.linkMs || vLink;
+    if (j.ws && !wsCfg) { wsCfg = j.ws; setInterval(wsTick, wsCfg.aliveMs); wsOpen(); }
     $("vFw").textContent = (j.commit || "?") + " \u00b7 " + (j.build || "?");
     show("vTgt", j.target > 0 ? j.target : null, 1); show("vKmh", j.kmh, 1); show("vBar", j.bar, 2); show("vTt", j.tTire, 1);
     show("vWk", wheelKmh(j), 1); show("vWu", j.uWheel, 0);
@@ -3408,7 +3409,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     x.onload = function () { done(x); };
     x.send();
   }
-  function takeCtl() { $("vCtl").disabled = true; control("", function (x) { if (x.status === 200) ctlKey(x.responseText); poll(); }); }
+  function takeCtl() { $("vCtl").disabled = true; control("", function (x) { if (x.status === 200) ctlKey(x.responseText); wsKey(); poll(); }); }
   $("vCtl").onclick = takeCtl;
   /* An iPad takes a free control by itself (builder 2026-12-03); the first one gets it, it never
      overrides. Not again after Release control on this page. From iPadOS 13 on it calls itself a Mac. */
@@ -3427,21 +3428,74 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   function ovrAsk(on) { $("vOvrA").hidden = on; $("vOvrQ").hidden = !on; }
   $("vOvrA").onclick = function () { ovrAsk(true); };
   $("vOvrN").onclick = function () { ovrAsk(false); };
-  $("vOvrY").onclick = function () { ovrAsk(false); control("override", function (x) { if (x.status === 200) ctlKey(x.responseText); poll(); }); };
+  $("vOvrY").onclick = function () { ovrAsk(false); control("override", function (x) { if (x.status === 200) ctlKey(x.responseText); wsKey(); poll(); }); };
+  /* After every status, polled or pushed: link dot, control button, update bar. */
+  function viewTick() {
+    $("vSt").className = Date.now() - vOk < vLink ? "dot ok" : "dot";
+    if (Date.now() - vOk >= vLink) $("vCtl").disabled = true;
+    if (otaOn) { if (Date.now() - vOk > otaUi.otaConfirmMs) otaPaint(null); else otaBar(); }
+  }
+  function gotView(j) {
+    try { if (!j) throw "no JSON"; paintView(j); vOk = Date.now(); } catch (e) { vText("vErr", "Display error: " + e); }
+    viewTick();
+  }
+  function gotState(j) {
+    try { if (!j) throw "no JSON"; paint(j); lastOk = Date.now(); if (otaOn) otaBar(); }
+    catch (e) {
+      /* Don't swallow: an error in paint() would freeze the page silently,
+         and a missing e-stop message would look exactly like that. */
+      $("note").innerHTML = "Display error: " + e;
+      $("note").className = "note bad";
+      $("note").hidden = false;
+    }
+  }
+  function json(t) { try { return JSON.parse(t); } catch (e) { return null; } }
+  /* Local time in s for the stand, which has no clock of its own (wallclock.h). */
+  function localNow() { var nw = new Date(); return Math.round((nw.getTime() - nw.getTimezoneOffset() * 60000) / 1000); }
+
+  /* ---------- Status push over a WebSocket (webui.cpp, 2026-12-06) ----------
+     One standing connection instead of a request every pollMs. The stand pushes "S" + state to the
+     holder of the control and "V" + status to the others; the page says who it is ("k <token>")
+     and reports in every aliveMs ("a <local time>"), which for the holder is the dead-man check-in.
+     Port and times come with /api/status. Without a live socket the page polls as before. */
+  var ws = null, wsCfg = null, wsAt = 0, wsTry = 0;
+  function wsLive() { return !!ws && ws.readyState === 1 && Date.now() - wsAt < wsCfg.staleMs; }
+  function wsSend(m) { if (ws && ws.readyState === 1) { try { ws.send(m); } catch (e) {} } }
+  function wsKey() { wsSend("k " + ctlKey()); }
+  function wsOpen() {
+    if (!wsCfg || ws || !window.WebSocket || Date.now() - wsTry < wsCfg.retryMs) return;
+    wsTry = Date.now();
+    var s;
+    try { s = new WebSocket("ws://" + location.hostname + ":" + wsCfg.port + "/"); } catch (e) { return; }
+    ws = s;
+    s.onopen = function () { wsAt = Date.now(); wsKey(); wsSend("a " + localNow()); };
+    s.onmessage = function (ev) {
+      var t = String(ev.data), j = json(t.substring(1));
+      if (!j) return;
+      wsAt = Date.now();
+      if (t.charAt(0) === "S") { setViewer(false); gotState(j); }
+      else { setViewer(true); gotView(j); }
+    };
+    s.onclose = s.onerror = function () { if (ws !== s) return; ws = null; poll(); };
+  }
+  function wsTick() {
+    if (ws && ws.readyState === 1 && Date.now() - wsAt >= wsCfg.staleMs) { var s = ws; ws = null; try { s.close(); } catch (e) {} poll(); }
+    wsSend("a " + localNow());
+    wsOpen();
+  }
+
   function pollView() {
     if (busy) return;
     busy = true; clearTimeout(pollTimer);
     var x = new XMLHttpRequest(), next = function () {
       busy = false;
-      $("vSt").className = Date.now() - vOk < vLink ? "dot ok" : "dot";
-      if (Date.now() - vOk >= vLink) $("vCtl").disabled = true;
-      if (otaOn) { if (Date.now() - vOk > otaUi.otaConfirmMs) otaPaint(null); else otaBar(); }
+      viewTick();
       pollTimer = setTimeout(poll, viewer ? vMs : 0);
     };
     x.open("GET", "/api/status", true);
     x.timeout = 3000;
     x.onload = function () {
-      try { paintView(JSON.parse(x.responseText)); vOk = Date.now(); } catch (e) { vText("vErr", "Display error: " + e); }
+      gotView(json(x.responseText));
       next();
     };
     x.onerror = x.ontimeout = next;
@@ -3449,13 +3503,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
 
   function poll() {
+    /* Pushed over the WebSocket: only look again whether it still is. */
+    if (wsLive()) { clearTimeout(pollTimer); pollTimer = setTimeout(poll, wsCfg.staleMs); return; }
     if (viewer) { pollView(); return; }
     if (busy) return;
     busy = true;
     var x = new XMLHttpRequest();
-    /* Send local time along: the stand has no clock of its own (wallclock.h). */
-    var nw = new Date();
-    x.open("GET", "/api/state?now=" + Math.round((nw.getTime() - nw.getTimezoneOffset() * 60000) / 1000), true);
+    x.open("GET", "/api/state?now=" + localNow(), true);
     x.timeout = 900;
     var t0 = Date.now();
     /* Next poll one period after this one started (config.h WEBUI_POLL_MS); before the first
@@ -3464,14 +3518,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     x.onload = function () {
       busy = false;
       if (x.status === 403) { setViewer(true); next(); return; }   /* control lost: somebody else took it, or the stand restarted */
-      try { paint(JSON.parse(x.responseText)); lastOk = Date.now(); if (otaOn) otaBar(); }
-      catch (e) {
-        /* Don't swallow: an error in paint() would freeze the page silently,
-           and a missing e-stop message would look exactly like that. */
-        $("note").innerHTML = "Display error: " + e;
-        $("note").className = "note bad";
-        $("note").hidden = false;
-      }
+      var j = json(x.responseText);
+      gotState(j);
       next();
     };
     x.onerror = x.ontimeout = function () {

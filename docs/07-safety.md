@@ -411,7 +411,11 @@ panel. `q` on the console still acknowledges, likewise only at standstill.
 
 - What counts is a **heartbeat**, not the TCP connection: a phone that has been put
   down or has gone to sleep is noticed by TCP only after minutes. Every request to
-  `/api/state` counts as a sign of life; the UI polls 5× per second.
+  `/api/state` counts as a sign of life; the UI polls 5× per second. Since 2026-12-06 the state
+  comes as a push over a WebSocket, and the sign of life is the page's own report on it every
+  `WEBUI_WS_ALIVE_MS` (1 s): sent by the page's script, not by the browser's network layer, so a
+  page that stands still stops it, as it stopped the polls ([10-firmware](10-firmware.md) §3.1).
+  Without the socket the page polls as before.
 - The criterion is **armed only after a client has been present**
   (`webui::clientSeen()`). Without a control panel, the stand can still be operated via
   the serial console alone — otherwise every console run would immediately be a fault.
@@ -493,7 +497,7 @@ brake or shutdown criteria somebody is at the stand before the motor turns.
 |---|---|
 | One operator | Driving and runs only with the lease; settings also from API clients, but not while a run is open or the drum is driven (`calc/lease.h`); a taken one only by *Override* after a question that names the holder and an open run or a driven drum; the old holder drops to the status page, the new one takes over the dead-man duty |
 | STOP always works | `s` is accepted from every client, also without the lease. The viewer page has no STOP button; the button of an operator who just lost the lease still works |
-| The dead-man check follows the operator | Only the holder's requests count. A viewer who keeps the page open does not keep a drive alive |
+| The dead-man check follows the operator | Only the holder's requests and its reports over the WebSocket count. A viewer who keeps the page open does not keep a drive alive |
 | No handover while driving | *Release control* is refused while the drum is driven; a lost holder first trips the dead-man check (`LINK_TIMEOUT_MS`), then the lease becomes free (`CONTROL_FREE_MS`) |
 
 An iPad takes a **free** lease by itself when its page is open (builder, 2026-12-03): the first one gets

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fake test stand for UI work: serves firmware/web/index.html and simulates the firmware.
 
-No ESP32 needed. Endpoints as on the stand: /api/state, /api/cmd, /api/run, /api/refs, /api/profiles, /api/files, /fs.
+No ESP32 needed. Endpoints as on the stand: /api/state, /api/cmd, /api/run, /api/refs, /api/profiles, /api/files, /fs,
+and the status push over a WebSocket (webui.cpp) on the next port (--port + 1).
 The guided measurement run (14 steps) runs on a shortened clock, so a whole run takes
 a few minutes. Physics is a rough stand-in -- good enough to see every screen, not for
 judging numbers.
@@ -17,12 +18,16 @@ Cancel); "!f" through /api/cmd simulates a FAULT the same way (tire pressure dro
 The page is re-read on every request: edit index.html, reload the browser.
 """
 import argparse
+import base64
 import functools
+import hashlib
 import json
 import math
 import pathlib
 import random
 import re
+import socket
+import socketserver
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1041,6 +1046,21 @@ class Run:
 
 
 # ------------------------------------------------------------------- HTTP
+def status_json(ctl):
+    """/api/status as statejson.cpp status() + webui.cpp statusOut(); ctl "me" for the holder."""
+    s, r = STAND.state(KEYS), STAND.run.json()
+    return {
+        "ctl": ctl or ("free" if LEASE.free() else "taken"), "by": LEASE.by,
+        "pollMs": _cfg("WEBUI_VIEW_POLL_MS"), "linkMs": _cfg("LINK_TIMEOUT_MS"), "ws": WS_CFG, "ms": STAND.up_ms(),
+        "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"), "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "tTire": s.get("tTire"),
+        **{k: s.get(k) for k in ("build", "commit", "kmh", "target", "driving", "phase", "bar", "nWheel", "uWheel", "uWheelMem", "err", "ota")},
+        **{k: s.get(k) for k in ("cal", "taring", "pct", "kg", "ripple", "counts", "npc", "arm", "fsN", "maxN", "preN", "g", "mMin", "mMax",
+                                 "stopMin", "stopMax", "stopBar", "link", "imot", "iin", "watt", "vin", "tmot", "tfet")},   # statejson liveFields
+        "up": s["net"]["up"],
+        "run": {**{k: r.get(k) for k in ("step", "id", "eta", "prog", "progTxt", "subMs", "warmMs")},
+                "tire": (r.get("meta") or {}).get("t", ""), "stopped": STAND.run.stopped or ""}}
+
+
 class Lease:
     """Control lease as firmware/src/calc/lease.h + webui.cpp: one token operates, the others watch."""
     token, last, by = "", 0.0, ""
@@ -1082,17 +1102,7 @@ class H(BaseHTTPRequestHandler):
                 if STAND.ota() == "silent":
                     self.close_connection = True
                     return None
-                s, r = STAND.state(KEYS), STAND.run.json()
-                return self.out(200, json.dumps({
-                    "ctl": "me" if LEASE.owns(self) else "free" if LEASE.free() else "taken", "by": LEASE.by,
-                    "pollMs": _cfg("WEBUI_VIEW_POLL_MS"), "linkMs": _cfg("LINK_TIMEOUT_MS"), "ms": STAND.up_ms(),
-                    "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"), "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "tTire": s.get("tTire"),
-                    **{k: s.get(k) for k in ("build", "commit", "kmh", "target", "driving", "phase", "bar", "nWheel", "uWheel", "uWheelMem", "err", "ota")},
-                    **{k: s.get(k) for k in ("cal", "taring", "pct", "kg", "ripple", "counts", "npc", "arm", "fsN", "maxN", "preN", "g", "mMin", "mMax",
-                                             "stopMin", "stopMax", "stopBar", "link", "imot", "iin", "watt", "vin", "tmot", "tfet")},   # statejson liveFields
-                    "up": s["net"]["up"],
-                    "run": {**{k: r.get(k) for k in ("step", "id", "eta", "prog", "progTxt", "subMs", "warmMs")},
-                            "tire": (r.get("meta") or {}).get("t", ""), "stopped": STAND.run.stopped or ""}}))
+                return self.out(200, json.dumps(status_json("me" if LEASE.owns(self) else None)))
             if (u.path.startswith("/api/") or u.path.startswith("/fs/")) and not LEASE.owns(self) and (self.headers.get("X-Ctl") or "k" in q):
                 return self.out(403, json.dumps({"err": "No control", "build": STAND.state(KEYS)["build"]}))
             if u.path == "/api/state":
@@ -1402,6 +1412,95 @@ class Profiles:
 
 PROFILES = Profiles()
 
+# ------------------------------------------------------------------- WebSocket
+WS_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"   # RFC 6455
+WS_CFG = {}   # "ws" of /api/status; the port is set in main
+
+
+def ws_frame(b):
+    """One frame from the client off the front of b: ((opcode, payload) or None, rest)."""
+    if len(b) < 2:
+        return None, b
+    n, i = b[1] & 127, 2
+    if n >= 126:
+        k = 2 if n == 126 else 8
+        if len(b) < 2 + k:
+            return None, b
+        n, i = int.from_bytes(b[2:2 + k], "big"), 2 + k
+    m = b[i:i + 4] if b[1] & 128 else b"\0\0\0\0"
+    i += 4 if b[1] & 128 else 0
+    if len(b) < i + n:
+        return None, b
+    return (b[0] & 15, bytes(x ^ m[k % 4] for k, x in enumerate(b[i:i + n]))), b[i + n:]
+
+
+def ws_text(t):
+    p = t.encode()
+    n = len(p)
+    return bytes([0x81]) + (bytes([n]) if n < 126 else bytes([126]) + n.to_bytes(2, "big")) + p
+
+
+class WsPage(socketserver.BaseRequestHandler):
+    """One page as webui.cpp wsEvent/wsService: "k <token>", "a <now>" in; "S"/"V" + JSON out."""
+    def handle(self):
+        sock, req = self.request, b""
+        while b"\r\n\r\n" not in req:
+            d = sock.recv(1024)
+            if not d:
+                return
+            req += d
+        key = re.search(rb"Sec-WebSocket-Key:\s*(\S+)", req, re.I)
+        if not key:
+            return
+        acc = base64.b64encode(hashlib.sha1(key.group(1) + WS_GUID).digest())
+        sock.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                     b"Sec-WebSocket-Accept: " + acc + b"\r\n\r\n")
+        sock.settimeout(0.02)
+        tok, buf, st_at, vw_at, heard = "", b"", 0.0, 0.0, time.time()
+        while True:
+            try:
+                d = sock.recv(4096)
+                if not d:
+                    return
+                buf += d
+            except socket.timeout:
+                pass
+            while True:
+                f, buf = ws_frame(buf)
+                if not f:
+                    break
+                op, p = f
+                if op == 8:
+                    return
+                if op != 1 or not p:
+                    continue
+                heard, t = time.time(), p.decode(errors="replace")
+                if t[0] == "k":
+                    tok, st_at, vw_at = t[2:], 0.0, 0.0
+                elif t[0] == "a" and LEASE.token and tok == LEASE.token:
+                    LEASE.last = time.time()
+                    if t[2:]:
+                        STAND.wall = int(float(t[2:]))
+            now = time.time()
+            if now - heard > _cfg("WEBUI_WS_SILENT_MS") / 1000:
+                return
+            mine = bool(LEASE.token) and tok == LEASE.token
+            with LOCK:
+                if STAND.ota() == "silent":
+                    continue
+                if mine and now - st_at >= _cfg("WEBUI_POLL_MS") / 1000:
+                    st_at, out = now, "S" + json.dumps(STAND.state(KEYS))
+                elif not mine and now - vw_at >= _cfg("WEBUI_VIEW_POLL_MS") / 1000:
+                    vw_at, out = now, "V" + json.dumps(status_json(None))
+                else:
+                    continue
+            sock.sendall(ws_text(out))
+
+
+class WsServer(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
 
 def ticker():
     last = time.time()
@@ -1422,5 +1521,7 @@ if __name__ == "__main__":
     KEYS = sorted(set(re.findall(r'\\"(\w+)\\":', STATEJSON.read_text())))
     STAND = Stand(a.sd, a.fast)
     threading.Thread(target=ticker, daemon=True).start()
+    WS_CFG.update(port=a.port + 1, aliveMs=_cfg("WEBUI_WS_ALIVE_MS"), staleMs=_cfg("WEBUI_WS_STALE_MS"), retryMs=_cfg("WEBUI_WS_RETRY_MS"))
+    threading.Thread(target=WsServer(("", a.port + 1), WsPage).serve_forever, daemon=True).start()
     print(f"fake stand on http://localhost:{a.port}/  (SD {a.sd})")
     ThreadingHTTPServer(("", a.port), H).serve_forever()
