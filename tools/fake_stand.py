@@ -198,8 +198,19 @@ class Stand:
             self.spin_t0 = 0
         return {"spindown": on, "spindownN": int(t * 3), "nWheel": round(v / 2.105 * 60, 1)}
 
+    def motion(self):
+        """mot and trend as statejson.cpp motion()."""
+        v, brk, drv = self.kmh, getattr(self, "braking", False), self.target > 0
+        mot = "drive" if drv else "stop" if (brk or self.err) else "coast"
+        trend = ""
+        if v >= STANDSTILL_KMH:
+            trend = ("brk" if brk else "down" if not drv else "eq" if abs(self.target - v) < _cfg("SETTLE_TOL_KMH")
+                     else "up" if self.target > v else "down")
+        return mot, trend
+
     def state(self, keys):
         v = self.kmh
+        mot, trend = self.motion()
         f = self.force()
         nm = f * R_DRUM
         pw = f * v / 3.6
@@ -210,7 +221,7 @@ class Stand:
         d = {k: 0 for k in keys}
         d.update({
             "link": True, "fault": 0, "faultTxt": "", "status": "", "age": 40, "fw": "6.05", "note": self.note,
-            "noteBad": False, "braking": getattr(self, "braking", False) and v >= STANDSTILL_KMH, "kmh": round(v, 2),
+            "noteBad": False, "braking": getattr(self, "braking", False) and v >= STANDSTILL_KMH, "kmh": round(v, 2), "mot": mot, "trend": trend,
             "target": self.target, "ramp": 0, "duty": round(v / 100, 3), "driving": self.target > 0, "erpm": round(erpm), "rpm": round(v / 3.6 / DRUM_U * 60, 1),
             "vin": 36.4, "imot": round(0.4 + pw / 36, 2), "iin": round(pw / 36 * 0.6, 2), "watt": round(pw * 1.6, 1),
             "tfet": 31.2, "tmot": 27.5, "tmotOpen": False, "counts": round(f / self.set["npc"] * R_DRUM / ARM),
@@ -1073,7 +1084,7 @@ def status_json(ctl):
         "ctl": ctl or ("free" if LEASE.free() else "taken"), "by": LEASE.by,
         "pollMs": _cfg("WEBUI_VIEW_POLL_MS"), "linkMs": _cfg("LINK_TIMEOUT_MS"), "reqMs": UI["reqMs"], "steps": STEPS, "cs": UI["cs"], "ws": WS_CFG, "ms": STAND.up_ms(),
         "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"), "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "tTire": s.get("tTire"),
-        **{k: s.get(k) for k in ("build", "commit", "kmh", "target", "driving", "phase", "bar", "nWheel", "uWheel", "uWheelMem", "err", "ota")},
+        **{k: s.get(k) for k in ("build", "commit", "kmh", "target", "driving", "mot", "trend", "phase", "bar", "nWheel", "uWheel", "uWheelMem", "err", "ota")},
         **{k: s.get(k) for k in ("cal", "taring", "pct", "kg", "ripple", "counts", "npc", "arm", "fsN", "maxN", "preN", "g", "mMin", "mMax",
                                  "stopMin", "stopMax", "stopBar", "link", "imot", "iin", "watt", "vin", "tmot", "tfet")},   # statejson liveFields
         "up": s["net"]["up"],

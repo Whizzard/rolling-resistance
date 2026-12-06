@@ -35,6 +35,23 @@
 namespace statejson {
 namespace {
 constexpr size_t STEPS_JSON_MAX = 256;   // run::stepsJson, 18 steps of up to 13 bytes
+
+// Target and trend as every page shows them, decided once here (builder 2026-12-06: the viewer
+// had no trend; all displays the same). mot: "drive" (target shown), "stop" (0: STOP brakes, or
+// e-stop, open motor, FAULT), "coast" (dash). trend while the drum turns: "brk" (controller or
+// relays brake), "down" (coasting), else "eq" within SETTLE_TOL_KMH of the target or "up"/"down";
+// "" at standstill or without the controller.
+struct Motion { const char* mot; const char* trend; };
+Motion motion() {
+  const bool  brk = vesc::braking() || brake::active();
+  const bool  drv = speedctl::running();
+  const bool  stopped = brk || speedctl::motorOpen() || speedctl::estopInput() || state::phase() == state::FAULT;
+  const float v = revsrc::kmh(), t = speedctl::targetKmh();
+  Motion m{drv ? "drive" : stopped ? "stop" : "coast", ""};
+  if (vesc::connected() && !isnan(v) && v >= STANDSTILL_KMH)
+    m.trend = brk ? "brk" : !drv ? "down" : fabsf(t - v) < SETTLE_TOL_KMH ? "eq" : t > v ? "up" : "down";
+  return m;
+}
 }
 
 namespace {
@@ -155,6 +172,7 @@ void build(char* buf, size_t len) {
   char sSpR[16], sSpP[16];   // end-stop test of the last spin-up: state, lowest cell/motor, highest cell load
   num(sSpR, sizeof(sSpR), live::spin().ratio, 2); num(sSpP, sizeof(sSpP), live::spin().peakPct, 0);
   num(sKmh, sizeof(sKmh), revsrc::kmh(), 1);
+  const Motion mo = motion();
   num(sNDrum, sizeof(sNDrum), nDrum * 60.0f, 1);
   num(sNWheel, sizeof(sNWheel), nWheel * 60.0f, 1);
   snprintf(buf, len,
@@ -169,7 +187,7 @@ void build(char* buf, size_t len) {
     "\"nm\":%s,\"roll\":%s,\"pw\":%s,\"crr\":%s,\"corr\":%s,\"steady\":%s,"
     "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"spindown\":%s,\"spindownN\":%lu,"
     "\"bar\":%s,\"tTire\":%s,\"pSrc\":\"%s\",\"pName\":%s,\"pBatt\":%s,\"pAge\":%s,\"pFresh\":%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"revSrc\":\"%s\","
-    "\"relayBrake\":\"%s\",\"wiz\":%u,\"wizKmh\":%.0f,\"taring\":%s,\"descending\":%s,\"uWheelMem\":%s,"
+    "\"relayBrake\":\"%s\",\"mot\":\"%s\",\"trend\":\"%s\",\"wiz\":%u,\"wizKmh\":%.0f,\"taring\":%s,\"descending\":%s,\"uWheelMem\":%s,"
     "\"err\":%s,"
     "\"cal\":%s,\"saturated\":%s,\"cellOk\":%s,"
     "\"dir\":%d,\"learning\":%s,\"brk\":%s,\"brkDuty\":%.4f,\"brkAmps\":%.1f,\"dirDet\":%s,\"dirRes\":%d,\"dirDN\":%.3f,"
@@ -197,7 +215,7 @@ void build(char* buf, size_t len) {
     static_cast<unsigned long>(wheel::spindownRevs()),
     sBar, sTTire, tirepressure::sourceName(), sPName, sPBatt, sPAge,
     tirepressure::fresh() ? "true" : "false", tirepressure::connected() ? "true" : "false", sPList, sPPick, tirepressure::ambiguous() ? "true" : "false", revsrc::sourceName(),
-    brake::stateName(), static_cast<unsigned>(state::wizardStep()), WIZ_KMH, torque::tareBusy() ? "true" : "false",
+    brake::stateName(), mo.mot, mo.trend, static_cast<unsigned>(state::wizardStep()), WIZ_KMH, torque::tareBusy() ? "true" : "false",
     speedctl::slowingDown() ? "true" : "false", sUWheelMem,
     sErr,
     settings::calibrated() ? "true" : "false",
@@ -357,6 +375,7 @@ void status(char* buf, size_t len) {
   char steps[STEPS_JSON_MAX]; run::stepsJson(steps, sizeof(steps));
   liveFields(lf, sizeof(lf));
   num(kmh, sizeof(kmh), revsrc::kmh(), 1);
+  const Motion mo = motion();
   num(tgt, sizeof(tgt), speedctl::targetKmh(), 1);
   num(bar, sizeof(bar), tirepressure::bar(), 2);
   num(tt,  sizeof(tt),  tirepressure::tempC(), 1);
@@ -368,7 +387,7 @@ void status(char* buf, size_t len) {
   if (!upload::json(up, sizeof(up))) snprintf(up, sizeof(up), "null");
   if (!ota::json(oj, sizeof(oj))) snprintf(oj, sizeof(oj), "null");
   const int n = snprintf(buf, len,
-    "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"reqMs\":%lu,\"steps\":%s,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"ws\":{\"port\":%u,\"aliveMs\":%lu,\"staleMs\":%lu,\"retryMs\":%lu},\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"phase\":\"%s\","
+    "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"reqMs\":%lu,\"steps\":%s,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"ws\":{\"port\":%u,\"aliveMs\":%lu,\"staleMs\":%lu,\"retryMs\":%lu},\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"mot\":\"%s\",\"trend\":\"%s\",\"phase\":\"%s\","
     "\"bar\":%s,\"tTire\":%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,%s}",
     FW_BUILD, FW_COMMIT, static_cast<unsigned long>(WEBUI_VIEW_POLL_MS), static_cast<unsigned long>(LINK_TIMEOUT_MS),
     static_cast<unsigned long>(WEBUI_REQ_TIMEOUT_MS), steps, WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S,
@@ -376,7 +395,7 @@ void status(char* buf, size_t len) {
     static_cast<unsigned long>(WEBUI_WS_RETRY_MS),
     static_cast<unsigned long>(millis()), static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS),
     static_cast<unsigned long>(OTA_CONFIRM_MS),
-    kmh, tgt, vesc::driving() ? "true" : "false", state::name(), bar, tt, nw, uw, um, err, rj, up, oj, lf);
+    kmh, tgt, vesc::driving() ? "true" : "false", mo.mot, mo.trend, state::name(), bar, tt, nw, uw, um, err, rj, up, oj, lf);
   if (n <= 0 || static_cast<size_t>(n) >= len) snprintf(buf, len, "{}");
 }
 

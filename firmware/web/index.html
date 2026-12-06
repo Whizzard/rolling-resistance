@@ -99,7 +99,7 @@ body {
        font-variant-numeric: tabular-nums; line-height: 1.15; }
 .val small { font-size: 19px; color: #8795a1; margin-left: 4px; font-weight: 400; }
 .tile.big .val small, .tile.full .val small { font-size: 24px; }
-.val.dim { color: #aab4bd; }
+.val.dim, .val .dim { color: #aab4bd; }
 .vals { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 22px; }   /* two values in one tile */
 .vals.mid { display: grid; grid-template-columns: 1fr 1fr; }   /* second value from the middle */
 .tile.full .val { font-size: 58px; }
@@ -866,7 +866,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   <h1>Test stand</h1>
   <div class="tiles">
     <div class="tile half big"><div><div class="lab">Target</div><div class="val"><span id="vTgt">—</span><small>km/h</small></div></div></div>
-    <div class="tile half big"><div><div class="lab">Actual</div><div class="val"><span id="vKmh">—</span><small>km/h</small></div></div></div>
+    <div class="tile half big"><div><div class="lab">Actual</div><div class="val"><span id="vKmh">—</span><small>km/h</small><span class="trend" id="vTrend"></span></div></div></div>
     <div class="tile half"><div><div class="lab">Wheel</div><div class="vals mid"><div class="val"><span id="vWk">—</span><small>km/h</small></div><div class="val"><span id="vWu">—</span><small>mm</small></div></div></div></div>
     <div class="tile half"><div><div class="lab">AirSpy</div><div class="vals mid"><div class="val"><span id="vBar">—</span><small>bar</small></div><div class="val"><span id="vTt">—</span><small>°C</small></div></div></div></div>
   </div>
@@ -1947,6 +1947,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Brake warning lamp: ring, brake-lining arcs, "!" (trend beside the actual speed). */
   var BRAKE_SIGN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
     '<circle cx="12" cy="12" r="6.5"/><path d="M5 5.5a9.5 9.5 0 0 0 0 13M19 5.5a9.5 9.5 0 0 1 0 13M12 8.8v4M12 15.6v.1"/></svg>';
+  /* Target and trend, the same on every page: the stand decides (statejson motion(): mot, trend). */
+  var TREND = { up: "\u2191", down: "\u2193", eq: "=", brk: BRAKE_SIGN };
+  function paintMotion(j, tgtId, trId) {
+    $(tgtId).innerHTML = j.mot === "drive" ? de(j.target, 1) : j.mot === "stop" ? "0" : "\u2014";
+    $(tgtId).className = j.mot === "coast" ? "dim" : "";
+    $(trId).innerHTML = j.link === false ? "" : (TREND[j.trend] || "");
+    $(trId).className = "trend" + (j.trend === "brk" ? " brk" : "");
+  }
   function setSteps(o) { if (o) for (var k in o) ST[k] = o[k]; }
   /* Times of the page (STOP bar, busy ring, run poll ...) come from the stand: U = /api/state "ui"
      (config.h WEBUI_*), set from the first state on; the timers start with it (uiStart). */
@@ -3245,25 +3253,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("st").title = j.link ? "Controller connected" : "No controller";
 
     show("kmh", j.link ? j.kmh : null, 1);
-    /* Braking: the controller or the relays brake. Until 2026-12-04 only the controller's braking
-       counted, and "descending" (also true during a STOP) hid it. */
-    var brk = j.braking || j.relayBrake === "shorted" || j.relayBrake === "dropping";
-    var stopped = brk || j.motorOpen || j.estop || j.phase === "FAULT";
-    /* Trend while the drum turns: the red brake sign while braking, down while coasting, else
-       = within U.settleTol of the target or towards it (builder 2026-12-06). */
-    var tr = "";
-    if (j.link && j.kmh >= j.still) {
-      if (brk) tr = BRAKE_SIGN;
-      else if (!j.driving) tr = "\u2193";
-      else if (Math.abs(j.target - j.kmh) < U.settleTol) tr = "=";
-      else tr = j.target > j.kmh ? "\u2191" : "\u2193";
-    }
-    $("trend").innerHTML = tr;
-    $("trend").className = "trend" + (tr === BRAKE_SIGN ? " brk" : "");
-    /* Target: the setpoint while driving; 0 after STOP (braking) or a stop by a fault (e-stop,
-       FAULT); a dash while coasting (builder 2026-12-06; BRK until then). */
-    $("tgt").innerHTML = j.driving ? de(j.target, 1) : (stopped ? "0" : "\u2014");
-    $("tgt").className  = "val" + ((j.driving || stopped) ? "" : " dim");
+    paintMotion(j, "tgt", "trend");
     paintGrid(j.driving ? j.target : -1);
 
     paintLive(j, "");
@@ -3381,7 +3371,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     otaPaint(j.ota, j, j.ms);
     vMs = j.pollMs || vMs; vLink = j.linkMs || vLink; vReq = j.reqMs || vReq; CS = j.cs || CS;
     $("vFw").textContent = (j.commit || "?") + " \u00b7 " + (j.build || "?");
-    show("vTgt", j.target > 0 ? j.target : null, 1); show("vKmh", j.kmh, 1); show("vBar", j.bar, 2); show("vTt", j.tTire, 1);
+    paintMotion(j, "vTgt", "vTrend"); show("vKmh", j.kmh, 1); show("vBar", j.bar, 2); show("vTt", j.tTire, 1);
     show("vWk", wheelKmh(j), 1); show("vWu", j.uWheel, 0);
     vText("vErr", j.err || "");
     if (j.fsN) paintLive(j, "vw");
