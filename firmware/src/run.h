@@ -2,16 +2,19 @@
 //
 // GUIDED MEASUREMENT RUN ("Measurement" on the measurement page), since 2026-11-23.
 //
-// Fourteen steps, rationale in docs/11-review.md §3:
+// Steps, rationale in docs/11-review.md §3 (numbers fixed, UI and protocols use them):
 //
-//   A Preparation (hands)        1 Create run  2 Visual inspection  3 System check
-//                                4 Zeroing (wheel lifted, rotor free) + zero check
-//                                  by turning further  5 Load cell end stop + zero after it
-//                                  (check weight dropped 2026-11-28, calib.h)  6 Idle-loss model
-//                                7 Wheel model  8 Wheel placed
+//   A Preparation (hands)        1 Create run  3 System check  4 Zeroing (wheel lifted, rotor
+//                                free)  6 Idle-loss and wheel model (one spin-down)
+//                                7 Wheel model (only when missing)  8 Wheel placed
 //   B Measurement drive (alone)  9 Warm-up  10 Reference point + plateaus
 //                                11 Reference point after  12 Stopping
+//                                15 Next pressure, 16 letting air out (pressure series)
 //   C Completion                 13 Zero point + idle-loss post-run (optional)  14 Report
+//
+// 2 (visual inspection, dropped 2026-11-29) and 5 (load-cell end stop, dropped 2026-11-28: the
+// stop is checked in every spin-up, live.h) are never entered; nor is the quarter-turn zero
+// check that followed step 4 until 2026-11-28.
 //
 // Since 2026-11-24 (docs/11-review.md): every point is corrected for J*dw/dt, the
 // reference point (WARMUP_KMH) is driven right after the warm-up and after the

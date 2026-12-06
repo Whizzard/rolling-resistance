@@ -779,10 +779,9 @@ constexpr float    TREAD_MAX_MM = 20.0f;
 // protocol.md and as the QR code in report.pdf. A macro, so it joins string literals.
 #define REPORT_URL_BASE "https://vmrr.de/logs/"
 constexpr uint32_t RUN_ZERO_AVG_MS   = 2000;      // [est] averaging time of the zero checks
-constexpr float    RUN_TURN_DEG       = 90.0f;     // [est] zero check: the drum is turned on by hand this far (monitored via the controller's tachometer)
-// [est] Accepted short of RUN_TURN_DEG (builder, 2026-11-26: "88 or so"). The tachometer
-// counts 4 degrees per step (VESC_TACHO_PER_REV = 90), so 88 passes, 84 does not.
-constexpr float    RUN_TURN_TOL_DEG   = 5.0f;
+// [est] Quarter-turn zero check, dropped from the firmware 2026-11-28; only tools/fake_stand.py
+// still reads it.
+constexpr float    RUN_TURN_DEG       = 90.0f;
 // TEST ONLY (2026-11-28, builder): zero by spinning the drum forwards and backwards
 // (autozero.h, console Z), restored to compare it against the zero at rest. Not used by
 // calibration or run. Remove with autozero.* after the comparison.
@@ -806,7 +805,6 @@ constexpr float    CRAWL_DUTY_MAX       = 0.15f;
 constexpr float    CRAWL_RAMP_PER_S     = 0.02f;
 constexpr float    CRAWL_TRIM_PER_KMH_S = 0.002f;
 constexpr float    CRAWL_MAX_FACTOR     = 1.5f;
-constexpr uint32_t RUN_TURN_STANDSTILL_MS  = 1500;      // [est] then still for this long before the Measure button appears (no automatic start since 2026-11-26)
 // Type B components of the uncertainty per point (R9), relative. Origin docs/03-parameters.md.
 constexpr float    UNC_K_REL     = 0.002f;        // [est] calibration factor: weights, averaging, linearity
 constexpr float    UNC_ARM_REL   = 0.0012f;       // [est] TORQUE_ARM_M: 0.1 mm on 84 mm (direct calibration since 2026-11-28)

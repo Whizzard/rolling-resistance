@@ -11,7 +11,6 @@
 #include "calc/loss.h"
 #include "calc/timefmt.h"
 #include "calc/runid.h"
-#include "calc/report_pdf.h"
 #include "upload.h"
 #include "notify.h"
 #include "calc/drift.h"
@@ -42,9 +41,9 @@ namespace run {
 namespace {
 
 // ------------------------------------------------------------- Steps
-// S_CTRL (load-cell end stop, before that the check weight) is no longer entered since
-// 2026-11-28 (builder): the end stop is checked on the live graph of the Manual page.
-// The number stays so the step numbers in UI and protocols do not shift.
+// S_VISUAL (visual inspection, dropped 2026-11-29) and S_CTRL (load-cell end stop, dropped
+// 2026-11-28: checked in every spin-up, live.h) are never entered. Their numbers stay so the step
+// numbers of the UI, the fake stand and the protocols do not shift.
 enum Step : uint8_t { S_OFF = 0, S_META = 1, S_VISUAL, S_CHECKS, S_TARE, S_CTRL, S_BASE,
                       S_WHEEL, S_READY, S_WARMUP, S_PLATEAUS, S_ANCHOR, S_STOP, S_POST,
                       S_REPORT, S_PRESSURE, S_BLEED, S_ABORT = 99 };   // S_PRESSURE: pressure series (2026-11-30), S_BLEED: automatic (2026-12-03)
@@ -89,16 +88,7 @@ struct Record {
   long     tareRaw = 0;                   // zero point taken in step 4, raw counts
   bool     tareTaken = false;
   char     rawFile[160] = "";              // raw-data file of this run ("" = none, no SD)
-  float    tareCheckN = NAN;             // zero check by turning further, on F_roll
-  bool     tareCheckOk = false;
-  int32_t  turnTacho0 = 0;                // tachometer at the start of turning further
-  float    turnDeg = NAN;                 // turned so far, degrees (NAN without controller)
-  uint32_t turnStandstillMs = 0;               // since when still after the quarter turn
-  bool     turnReady = false;                  // quarter turn done and still long enough: button shown
   float    stRatio = NAN, stPeakPct = NAN;   // end-stop test, all spin-ups of this pressure: lowest cell/motor block, highest cell load
-  float    stopPeakPct = NAN;             // end-stop check: peak in % of the cell's full scale
-  bool     stopSkipped = false;
-  float    stopZeroN = NAN;               // zero point after the end-stop press, N on F_roll (overload bias)
   Point    pre[PRE_N];  uint8_t preN = 0;
   Point    post[PRE_N]; uint8_t postN = 0;
   float    a0 = NAN, b0 = NAN, a0Old = NAN, b0Old = NAN;   // idle-loss model of this run and the one before
@@ -132,7 +122,7 @@ struct Record {
   float    seq[SEQ_MAX]; uint8_t seqN = 0;   // measurement drive: reference, plateau, reference, plateau, ...
   int8_t   seqPl[SEQ_MAX];                   // per sequence index: plateau index, or -1 for a reference point
   float    loadN = NAN;
-  char     fileMd[112] = "", fileCsv[112] = "", filePdf[112] = "";   // full paths on fileMedia
+  char     fileMd[112] = "", fileCsv[112] = "";   // full paths on fileMedia
   uint8_t  fileMedia = 0;                        // storage::Media of the two files
   // Pressure series (builder 2026-11-30): one wheel, several pressures, high to low. Idle loss,
   // wheel model and tare once; per pressure warm-up, measurement and a zero check; idle loss
@@ -1012,71 +1002,6 @@ void writeCsv(Print& o, const Record& r) {
   for (uint8_t i = 0; i < r.postN; i++)   csvPoint(o, r, "baseline_post", r.post[i]);
 }
 
-// report.pdf (2026-11-28): the two-page test report, layout in calc/report_pdf.h, the same
-// code as the host tool tools/report_pdf. Fills its Data from the run record.
-bool writePdf(const Record& r, fs::FS* fsp) {
-  if (!fsp || !r.filePdf[0]) return false;
-  std::unique_ptr<calc::report::Data> dp(new (std::nothrow) calc::report::Data());
-  if (!dp) { logger::fail("report.pdf: no memory"); return false; }
-  calc::report::Data& d = *dp;
-  const Meta& m = r.meta;
-  snprintf(d.id, sizeof(d.id), "%s", r.id);
-  snprintf(d.url, sizeof(d.url), REPORT_URL_BASE "%s", r.id);
-  snprintf(d.tire, sizeof(d.tire), "%s", m.tire); snprintf(d.etrto, sizeof(d.etrto), "%s", m.etrto);
-  snprintf(d.tube, sizeof(d.tube), "%s", m.tube); snprintf(d.rim, sizeof(d.rim), "%s", m.rim);
-  snprintf(d.hub, sizeof(d.hub), "%s", m.hub); snprintf(d.note, sizeof(d.note), "%s", m.note);
-  fmtTime(m.epoch, d.start, sizeof(d.start), true);
-  if (isnan(m.treadMm)) snprintf(d.tireState, sizeof(d.tireState), "%s · thickness not measured", m.tireNew == 1 ? "new" : m.tireNew == 0 ? "ridden" : "state not stated");
-  else snprintf(d.tireState, sizeof(d.tireState), "%s · thickness %.2f mm", m.tireNew == 1 ? "new" : m.tireNew == 0 ? "ridden" : "state not stated", m.treadMm);
-  snprintf(d.fw, sizeof(d.fw), "%s", FW_COMMIT);
-  snprintf(d.ctrlFw, sizeof(d.ctrlFw), "%u.%u", static_cast<unsigned>(vesc::fwMajor()), static_cast<unsigned>(vesc::fwMinor()));
-  snprintf(d.source, sizeof(d.source), "%s", revsrc::sourceName());
-  fmtTime(settings::calibEpoch(), d.calWhen, sizeof(d.calWhen), true);
-  { char why[150]; calib::validity(why, sizeof(why));   // "23.696 µN/count · 2026-11-28 13:18, direct"
-    const char* c = strrchr(why, ','); snprintf(d.calMethod, sizeof(d.calMethod), "%s", c ? c + 2 : "—"); }
-  snprintf(d.fileMd, sizeof(d.fileMd), "%s", r.fileMd); snprintf(d.fileCsv, sizeof(d.fileCsv), "%s", r.fileCsv);
-  snprintf(d.fileRaw, sizeof(d.fileRaw), "%s", r.rawFile);
-  d.barCold = m.bar; d.barWarm = r.barWarm; d.loadKg = m.loadKg; d.loadN = r.loadN; d.loadMeasured = !isnan(m.loadMeasKg);
-  d.tTireWarm = r.tTireWarm; d.tAirStart = m.tempC; d.tAirEnd = m.tempEndC; d.durationMin = static_cast<int>((r.endMs - r.startMs) / 60000);
-  d.refKmh = r.anchorKmh; d.rDrum = rDrum(); d.uDrum = settings::drumCircumferenceM(); d.jDrum = CELL_INERTIA_KGM2; d.uJRel = UNC_J_REL;
-  d.arm = settings::torqueArmM(); d.npc = settings::loadcellNPerCount();
-  d.a0 = r.a0; d.b0 = r.b0; d.a0Old = r.a0Old; d.b0Old = r.b0Old; d.haveBase = !isnan(r.a0);
-  d.a1 = settings::wheelA1(); d.b1 = settings::wheelB1(); d.uWheel = settings::wheelCircM(); d.wheelUsed = r.wheelUsed;
-  d.jWheel = wheel::jWheelKgm2(); d.jMeasured = wheel::jWheelMeasured();
-  d.tareSigmaN = countsToFrollN(r.tareSigma); d.tarePpN = countsToFrollN(r.tarePp); d.zeroEndN = r.zeroEndN;
-  d.zeroLimitN = RUN_ZERO_LIMIT_N; d.driftLimitN = RUN_DRIFT_LIMIT_N;
-  d.uncK = UNC_K_REL; d.uncArm = UNC_ARM_REL; d.uncN = UNC_N_REL; d.uncP = UNC_P_REL; d.uncBearing = UNC_BEARING_REL;
-  d.uncWheel = wheel::jWheelMeasured() ? UNC_WHEEL_REL : UNC_WHEEL_EST_REL;
-  d.uncRemount = UNC_REMOUNT_REL; d.uncDriftFrac = UNC_DRIFT_FRAC;
-  d.warmSettledMin = r.warmSettledMin; d.warmStableMin = WARMUP_STABLE_MIN; d.warmStableNm = WARMUP_STABLE_NM;
-  for (uint8_t i = 0; i < r.warmN && d.warmN < calc::report::MAX_WARM; i++) {
-    const Warm& w = r.warm[i]; d.warm[d.warmN++] = {w.min, w.m, w.p, w.crr, w.bar, w.tTire}; }
-  for (uint8_t i = 0; i < r.plateauN && d.plN < calc::report::MAX_PL; i++) {
-    const PlStat s = plateauStat(r, i);
-    calc::report::Pl& p = d.pl[d.plN++];
-    p.v = s.v; p.vNom = r.plateaus[i]; p.m = s.m; p.sd = s.sd; p.froll = s.froll; p.cRaw = s.cRaw; p.cCorr = s.cCorr; p.u = s.u; p.uA = s.uA;
-    p.uIdleRel = s.uIdleRel; p.uSyncRel = s.uSyncRel; p.uInertRel = s.uInertRel; p.n = s.n; p.all = s.all; p.dof = s.dof;
-    p.kDrift = s.kDrift; p.nuEff = s.nuEff;
-    // The report shows the drift-normalised values, as vmrr.de does (review 2026-11-30).
-    if (!isnan(s.kDrift) && !isnan(s.cNorm)) { d.driftNorm = true; p.froll *= s.kDrift; p.cCorr = s.cNorm; p.u *= s.kDrift; p.uA *= s.kDrift; }
-  }
-  auto add = [&](uint8_t kind, const Point* p, uint8_t n) {
-    for (uint8_t i = 0; i < n && d.ptN < calc::report::MAX_PT; i++)
-      d.pt[d.ptN++] = {kind, p[i].plateau, p[i].v, p[i].vSd, p[i].m, p[i].mInert, p[i].sd, p[i].ripple, p[i].bar, p[i].tTire, p[i].ok};
-  };
-  add(calc::report::PRE, r.pre, r.preN); add(calc::report::ANCHOR_PRE, r.anchorPre, r.anchorPreN);
-  add(calc::report::MEAS, r.meas, r.measN); add(calc::report::ANCHOR_POST, r.anchor, r.anchorN);
-  add(calc::report::POST, r.post, r.postN);
-  for (uint8_t i = 0; i < r.warnN && d.warnN < calc::report::MAX_WARN; i++) snprintf(d.warn[d.warnN++], sizeof(d.warn[0]), "%s", r.warn[i]);
-  File f = fsp->open(r.filePdf, "w");
-  if (!f) return false;
-  const bool ok = calc::report::write(d, [](void* ctx, const char* p, size_t n) {
-    return static_cast<File*>(ctx)->write(reinterpret_cast<const uint8_t*>(p), n) == n; }, &f);
-  f.close();
-  if (!ok) logger::fail("report.pdf: write failed");
-  return ok;
-}
-
 // /vmrr/timing.md: copy of the learned machine times (read only, the flash holds them).
 void writeTimingMd(fs::FS& f) {
   char p[48]; snprintf(p, sizeof(p), "%s/timing.md", storage::ROOT_DIR);
@@ -1119,7 +1044,6 @@ void writeFiles(Record& r, bool completed) {
   snprintf(dir, sizeof(dir), "%s/%s", storage::ROOT_DIR, r.id);
   snprintf(r.fileMd, sizeof(r.fileMd), "%s/protocol.md", dir);
   snprintf(r.fileCsv, sizeof(r.fileCsv), "%s/points.csv", dir);
-  snprintf(r.filePdf, sizeof(r.filePdf), "%s/report.pdf", dir);
   const storage::Media m = storage::protocolMedia();
   r.fileMedia = static_cast<uint8_t>(m);
   fs::FS* fsp = storage::fs(m);
@@ -1129,11 +1053,10 @@ void writeFiles(Record& r, bool completed) {
   if (f) { writeMd(f, r); f.close(); } else { r.fileMd[0] = '\0'; logger::fail("Report not written: file system"); }
   f = fsp ? fsp->open(r.fileCsv, "w") : File();
   if (f) { writeCsv(f, r); f.close(); } else r.fileCsv[0] = '\0';
-  // report.pdf is no longer written on the stand (builder 2026-11-28): calc::report::write()
+  // report.pdf is not written on the stand (builder 2026-11-28): calc::report::write()
   // needs about 5.4 KB of stack and overflowed the 8 KB loopTask at the end of run
   // schwalbe-sx-r-42-406-2026-11-28-1806 (protocol and points were already written). The PDF is
   // made on the PC when the run is pulled off the card (tools/report_pdf, same layout code).
-  r.filePdf[0] = '\0'; (void)writePdf;
   if (m == storage::SD_CARD && fsp) writeTimingMd(*fsp);
   // Into the index of reference runs for later warm-ups (refruns.h, 2026-12-05): only a completed
   // run whose warm-up settled or ran its full time; an aborted run or a warm-up cut short (W11)
@@ -1448,8 +1371,7 @@ void wheelModelOrPage() {
 // A press while the drum still turns is answered, not acted on, and the step stays.
 bool needsStill() {
   switch (g_step) {
-    case S_TARE:  return g_sub == 0 || g_sub == 2;                         // zero: reads at rest
-    case S_CTRL:  return g_sub == 0;                                       // starts the zero reading
+    case S_TARE:  return g_sub == 0;                                       // zero: reads at rest
     case S_BASE:  return g_sub == 1;                                       // starts the wizard from rest
     case S_READY: return true;                                             // starts the warm-up from rest
     case S_POST:  return g_sub == 0;                                       // post-run zero at rest
@@ -1508,19 +1430,6 @@ void onOk() {
       break;
     case S_TARE:
       if (g_sub == 0) { state::startTare(); sub(1); }                 // wheel lifted -> zero by hand at rest
-      else if (g_sub == 2 && (isnan(g_r.turnDeg) || g_r.turnReady)) { torque::sampleBegin(); sub(3); }   // turned, still -> measure
-      else if (g_sub == 4) { go(S_BASE); }   // result -> idle-loss model (end stop dropped 2026-11-28)
-      break;
-    case S_CTRL:
-      // Since 2026-11-28 without the check weight (calibration is a Setup procedure, calib.h):
-      //   0 end stop pressed by hand -> 4 read the zero at rest -> 5 result.
-      // Sub numbers kept from the check-weight sequence (1-3, 6, 7 are gone).
-      if (g_sub == 0) {                                                // end stop reached and released
-        if (isnan(g_r.stopPeakPct) || g_r.stopPeakPct < RUN_STOP_MIN_PCT || g_r.stopPeakPct > RUN_STOP_MAX_PCT)
-          warn("W16", "End stop at %.0f %% FS, target %.0f to %.0f %%", g_r.stopPeakPct, RUN_STOP_MIN_PCT, RUN_STOP_MAX_PCT);
-        g_r.stopZeroN = NAN; torque::sampleBegin(); sub(4);
-      }
-      else if (g_sub == 5 && !isnan(g_r.stopZeroN) && fabsf(g_r.stopZeroN) <= RUN_ZERO_LIMIT_N) go(S_BASE);
       break;
     case S_BASE:
       if (g_sub == 0) {                             // drive new -> confirm wheel placed
@@ -1573,11 +1482,6 @@ void onAlt() {
     case S_TARE:
       // Zero point already set since boot (tare at start-up or by hand): adopt it.
       if (g_sub == 0 && !isnan(torque::tareSigma())) { warn("W20", "Zeroing skipped: existing zero point %ld counts", torque::tareOffset()); go(S_BASE); }
-      if (g_sub == 4) { warn("W13", "Zero point depends on angle: %.3f N on F_roll, continued anyway", g_r.tareCheckN); go(S_BASE); }
-      break;
-    case S_CTRL:
-      if (g_sub == 0) { g_r.stopSkipped = true; g_r.stopPeakPct = NAN; warn("W17", "End-stop check skipped"); go(S_BASE); }
-      else if (g_sub == 5) { warn("W21", "Zero after end stop off by %.3f N on F_roll, continued anyway", g_r.stopZeroN); go(S_BASE); }
       break;
     case S_BASE:
       if (g_sub == 0 && storedBaselineUsable() && storedWheelUsable()) {
@@ -1610,8 +1514,7 @@ bool canBack() {
   if (g_r.stopped) return state::phase() == state::IDLE && g_step >= S_CHECKS && g_step <= S_PLATEAUS;
   switch (g_step) {
     case S_CHECKS: case S_WHEEL: case S_READY: return true;
-    case S_TARE: return g_sub != 1 && g_sub != 3;
-    case S_CTRL: return g_sub != 4;
+    case S_TARE: return g_sub != 1;
     case S_BASE: return g_sub == 0 || g_sub == 1 || g_sub == 4;
     default: return false;
   }
@@ -1627,7 +1530,6 @@ void onBack() {
   switch (g_step) {
     case S_CHECKS: go(S_META); break;
     case S_TARE:   runChecks(); go(S_CHECKS, 1); break;
-    case S_CTRL:   if (g_sub == 0) go(S_TARE); else { g_r.stopPeakPct = NAN; sub(0); } break;
     case S_BASE:   if (g_sub == 1) sub(0); else go(S_TARE); break;
     case S_WHEEL:  go(S_BASE); break;
     case S_READY:  go(S_BASE); break;   // the wheel-model page is shown only when the model is missing
@@ -1665,9 +1567,6 @@ void repeatStep() {
 void onRedo() {
   if (g_r.stopped) { repeatStep(); return; }
   if (!stillOrSay()) return;
-  if (g_step == S_CTRL && g_sub == 0) { g_r.stopPeakPct = NAN; sub(0); }
-  if (g_step == S_CTRL && g_sub == 5) go(S_TARE);                        // zero shifted: zero again
-  if (g_step == S_TARE && g_sub == 4) { g_r.tareCheckN = NAN; sub(0); }
 }
 
 }  // namespace
@@ -1737,39 +1636,6 @@ void service() {
         // cogging offset it measured cancels in Crr, because the idle-loss curve and the
         // measurement share this zero; drift is caught by the zero check after the run (W14).
         go(S_BASE);
-      }
-      if (g_sub == 2) {
-        // The controller's tachometer counts the Hall steps also when turned by hand.
-        // Quarter turn reached and still for RUN_TURN_STANDSTILL_MS: the button appears.
-        // The operator starts the reading -- no automatic start (2026-11-26: it started
-        // while the drum was still creeping).
-        if (vesc::connected()) {
-          const int32_t d = vesc::values().tacho - g_r.turnTacho0;
-          g_r.turnDeg = fabsf(static_cast<float>(d)) * 360.0f / VESC_TACHO_PER_REV;
-          const bool still = revsrc::revPerSec() < STANDSTILL_RPS && fabsf(static_cast<float>(vesc::values().erpm)) < STANDSTILL_RPM * MOTOR_POLE_PAIRS;
-          if (g_r.turnDeg >= RUN_TURN_DEG - RUN_TURN_TOL_DEG && still) {
-            if (g_r.turnStandstillMs == 0) g_r.turnStandstillMs = millis();
-            else if (millis() - g_r.turnStandstillMs >= RUN_TURN_STANDSTILL_MS) g_r.turnReady = true;
-          } else { g_r.turnStandstillMs = 0; g_r.turnReady = false; }
-        } else { g_r.turnDeg = NAN; g_r.turnReady = false; }
-      }
-      if (g_sub == 3 && inSubMs() >= RUN_ZERO_AVG_MS) {
-        torque::sampleStop();
-        g_r.tareCheckN = zeroDeviationN();
-        g_r.tareCheckOk = !isnan(g_r.tareCheckN) && fabsf(g_r.tareCheckN) <= RUN_ZERO_LIMIT_N;
-        sub(4);
-      }
-      break;
-    case S_CTRL:
-      if (g_sub == 0) {   // end stop: track the peak of the cell force in % FS
-        const float fN = torque::newtons();
-        if (!isnan(fN)) { const float pct = fabsf(fN) / LOADCELL_CAPACITY_N * 100.0f; if (isnan(g_r.stopPeakPct) || pct > g_r.stopPeakPct) g_r.stopPeakPct = pct; }
-      }
-      if (g_sub == 4 && inSubMs() >= RUN_ZERO_AVG_MS) {               // zero after the end-stop press
-        torque::sampleStop();
-        g_r.stopZeroN = zeroDeviationN();
-        rawNote("zero_after_stop f_roll_n=%.4f", g_r.stopZeroN);
-        sub(5);
       }
       break;
     case S_BASE:
@@ -1938,9 +1804,8 @@ float etaS() {
   full[ST_POST]   = RUN_ZERO_AVG_MS / 1000.0f + calc::seqRemainS(m, 0.0f, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
   int st; float cur;
   switch (g_step) {
-    case S_META: case S_VISUAL: case S_CHECKS: st = ST_TARE; cur = full[ST_TARE]; break;
+    case S_META: case S_CHECKS: st = ST_TARE; cur = full[ST_TARE]; break;
     case S_TARE: st = ST_TARE; cur = g_sub == 0 ? full[ST_TARE] : (g_sub == 1 ? left(full[ST_TARE], since(g_subMs)) : 0.0f); break;
-    case S_CTRL: st = ST_TARE; cur = 0.0f; break;
     case S_BASE: st = ST_BASE;
       if (g_r.stopped || g_sub <= 1) cur = full[ST_BASE];
       else if (g_sub == 2 && state::phase() == state::WIZ_SPINUP)
@@ -1993,9 +1858,7 @@ float progress(char* ptxt, size_t n) {
     const float byCount = static_cast<float>(torque::tareCount()) / TARE_SAMPLES, byTime = static_cast<float>(inSubMs()) / TARE_TIMEOUT_MS;
     prog = byCount > byTime ? byCount : byTime;
     snprintf(ptxt, n, "Zeroing: %u of %u values", torque::tareCount(), static_cast<unsigned>(TARE_SAMPLES)); }
-  else if (g_step == S_TARE && g_sub == 2 && !isnan(g_r.turnDeg)) { prog = g_r.turnDeg / RUN_TURN_DEG;
-    snprintf(ptxt, n, g_r.turnReady ? "%.0f degrees, still" : g_r.turnDeg >= RUN_TURN_DEG - RUN_TURN_TOL_DEG ? "%.0f degrees, still moving" : "%.0f of %.0f degrees turned", g_r.turnDeg, RUN_TURN_DEG); }
-  else if ((g_step == S_TARE && g_sub == 3) || (g_step == S_POST && g_sub == 1) || (g_step == S_CTRL && g_sub == 4)) { prog = static_cast<float>(inSubMs()) / RUN_ZERO_AVG_MS; snprintf(ptxt, n, "Reading zero point, %lu s", static_cast<unsigned long>(RUN_ZERO_AVG_MS / 1000)); }
+  else if (g_step == S_POST && g_sub == 1) { prog = static_cast<float>(inSubMs()) / RUN_ZERO_AVG_MS; snprintf(ptxt, n, "Reading zero point, %lu s", static_cast<unsigned long>(RUN_ZERO_AVG_MS / 1000)); }
   else if (g_step == S_BASE && g_sub == 2 && state::wizardStep() < state::WS_COAST) { snprintf(ptxt, n, state::wizardStep() == state::WS_SPINUP ? "Drum running up to %.0f km/h with wheel" : "Lift wheel now (%.0f km/h)", WIZ_KMH); }
   else if (g_step == S_BLEED) {
     if (g_sub == 0) snprintf(ptxt, n, "Slowing down to %.0f km/h", BLEED_KMH);
@@ -2050,7 +1913,6 @@ void json(char* buf, size_t len) {
     case S_META:   title = "Create run"; ok = "Next";   // refused in onOk without a complete profile
       if (g_r.profile >= 0 && profiles::missing(g_r.profile).length()) { static char tm[120]; snprintf(tm, sizeof(tm), "Profile incomplete: %s. Setup \xe2\x86\x92 Wheels.", profiles::missing(g_r.profile).c_str()); txt = tm; }
       break;
-    case S_VISUAL: title = "Visual inspection"; txt = "Drum and weighing part free; Wheel secured; E-stop within reach"; ok = "Checked"; break;   // "; " = one bullet each in the UI
     case S_CHECKS: title = "System check";
       // Next always shown (builder 2026-11-29); with red it needs the Acknowledge tick in the UI,
       // which sends alt (W24 in the protocol).
@@ -2061,28 +1923,7 @@ void json(char* buf, size_t len) {
       if (g_sub == 0) { txt = "LIFT the wheel with the eccentric. Nudge the drum by hand and let it swing out: the rotor must fall freely into its detent position, otherwise the cogging torque ends up in the zero point."; wheelCue = "up"; ok = "Wheel free, drum still";
                         if (!isnan(torque::tareSigma())) alt = "Use stored"; }
       else if (g_sub == 1) { static char ttxt[40]; snprintf(ttxt, sizeof(ttxt), "Hands off. %u values.", static_cast<unsigned>(TARE_SAMPLES)); txt = ttxt; }
-      else if (g_sub == 2) { txt = isnan(g_r.turnDeg) ? "Turn the drum a quarter turn further by hand, let it swing out."
-                                 : g_r.turnReady ? "Quarter turn reached, drum still. Hands off, then measure."
-                                 : g_r.turnDeg >= RUN_TURN_DEG - RUN_TURN_TOL_DEG ? "Quarter turn reached. Wait until the drum is still."
-                                 : "Turn the drum further by hand until the bar is full, then let go.";
-                             ok = isnan(g_r.turnDeg) ? "Turned" : (g_r.turnReady ? "Measure" : ""); }
-      else if (g_sub == 3) txt = "Hands off, measuring.";
-      else { ok = g_r.tareCheckOk ? "Next" : ""; alt = g_r.tareCheckOk ? "" : "Next anyway"; redo = "Again";
-             txt = g_r.tareCheckOk ? "" : "Zero point depends on the angle: is something holding the rotor (wheel on the drum, cable)?"; }
       break;
-    case S_CTRL: {
-      static char ctxt[640];
-      title = "Load cell end stop";
-      if (g_sub == 4) { title = "Zero after end stop"; txt = "Hands off, measuring."; }
-      else if (g_sub == 5) { title = "Zero after end stop";
-        const bool zok = !isnan(g_r.stopZeroN) && fabsf(g_r.stopZeroN) <= RUN_ZERO_LIMIT_N;
-        txt = zok ? "Zero unchanged: the overload left no bias." : "Zero shifted after the press: the cell may be bent or the arm is caught. Zero again, or continue with W21.";
-        ok = zok ? "Next" : ""; alt = zok ? "" : "Next anyway"; redo = zok ? "" : "Zero again"; }
-      else {
-        snprintf(ctxt, sizeof(ctxt), "Wheel lifted. Push the arm by hand SLOWLY in the pull direction against the end stop until the bar stops rising, then let go and wait until the arm is still. The end stop must engage between %.0f and %.0f %% of the cell's full scale: below that it limits the measurement, above that it does not protect the cell (%.0f %% is the limit). If the value rises above %.0f %% without holding: let go.",
-                 RUN_STOP_MIN_PCT, RUN_STOP_MAX_PCT, LOADCELL_OVERLOAD_PCT, RUN_STOP_MAX_PCT);
-        txt = ctxt; ok = "Released, still"; alt = "Skip"; redo = "Again"; }
-      break; }
     case S_BASE:   title = "Idle-loss model";
       if (g_sub == 0) { ok = "Measure new";
         // Stored only within a series on the same wheel (same tire, tube, rim).
@@ -2181,8 +2022,7 @@ void json(char* buf, size_t len) {
   // Live raw-value trace while zeroing (step 4) and at the zero point after the run
   // (step 13, sub 1): deviations from the trace mean in counts, plus the scale to N
   // on F_roll. The UI draws it with a scale, so that fine flutter is visible.
-  // Zero after the end stop (step 5, sub 4/5) too.
-  if (g_step == S_TARE || (g_step == S_POST && g_sub == 1) || (g_step == S_CTRL && g_sub >= 4)) {
+  if (g_step == S_TARE || (g_step == S_POST && g_sub == 1)) {
     static long tr[TRACE_N];
     const uint16_t n = torque::trace(tr, TRACE_N);
     double sum = 0;
@@ -2194,17 +2034,12 @@ void json(char* buf, size_t len) {
     J("]");
   }
   J(",\"tareSigma\":"); JN(g_r.tareSigma, 1); J(",\"tareSigmaN\":"); JN(countsToFrollN(g_r.tareSigma), 4);
-  J(",\"tareChk\":"); JN(g_r.tareCheckN, 3); J(",\"zeroEnd\":"); JN(g_r.zeroEndN, 3); J(",\"zeroLim\":%.3f", RUN_ZERO_LIMIT_N);
-  J(",\"turnDeg\":"); JN(g_r.turnDeg, 1); J(",\"turnTarget\":%.0f,\"turnMin\":%.0f", static_cast<double>(RUN_TURN_DEG), static_cast<double>(RUN_TURN_DEG - RUN_TURN_TOL_DEG));
+  J(",\"zeroEnd\":"); JN(g_r.zeroEndN, 3); J(",\"zeroLim\":%.3f", RUN_ZERO_LIMIT_N);
   // How old zero point and calibration are: zero point since it was set (ESP clock, so
   // at most since boot), calibration as local time from storage.
   { const uint32_t ta = settings::tareAgeMs();
     J(",\"tareAgeS\":"); if (ta == UINT32_MAX) J("null"); else J("%lu", static_cast<unsigned long>(ta / 1000));
     J(",\"calEpoch\":%lu,\"nowEpoch\":%lu", static_cast<unsigned long>(settings::calibEpoch()), static_cast<unsigned long>(epochNow(g_r))); }
-  { const float fN = torque::newtons();
-    J(",\"stopLive\":"); JN(isnan(fN) ? NAN : fabsf(fN) / LOADCELL_CAPACITY_N * 100.0f, 1);
-    J(",\"stopPeak\":"); JN(g_r.stopPeakPct, 1); J(",\"stopZero\":"); JN(g_r.stopZeroN, 3);
-    J(",\"stopMin\":%.0f,\"stopMax\":%.0f,\"stopBar\":%.0f", RUN_STOP_MIN_PCT, RUN_STOP_MAX_PCT, RUN_STOP_BAR_PCT); }
   J(",\"bar\":"); JN(tirepressure::bar(), 2); J(",\"barWarm\":"); JN(g_r.barWarm, 2); J(",\"tTire\":"); JN(tirepressure::tempC(), 1);
   J(",\"ser\":%s,\"serK\":%u,\"serN\":%u", g_r.series ? "true" : "false", static_cast<unsigned>(g_r.seriesK), static_cast<unsigned>(g_ser.n));
   // Automatic series: entries, and the pressure change under way (nominal next pressure, doses given, last dose).
