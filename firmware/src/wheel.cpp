@@ -132,7 +132,9 @@ void service() {
         const double w = 2.0 * PI / WHEEL_MARKS_PER_REV / dt;   // mean w of this interval
         // Below SPINDOWN_MIN_KMH at the wheel it ends -- reaching standstill takes
         // minutes, and the slow revolutions hardly contribute.
-        const double uWheel = isnan(g_circ) ? settings::wheelCircM() : g_circ;
+        // The STORED circumference first, as in jWheelKgm2(): with the wheel lifted g_circ is
+        // only the drum/wheel speed ratio (calc/wheelmodel.h), not the wheel's (review 2026-12-06).
+        const double uWheel = isnan(settings::wheelCircM()) ? g_circ : settings::wheelCircM();
         if (!isnan(uWheel) && w * uWheel / (2.0 * PI) * MS_TO_KMH < SPINDOWN_MIN_KMH) {
           spindownFinish();
           g_sdPrevUs = lastUs;

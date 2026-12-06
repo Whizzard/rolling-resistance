@@ -172,7 +172,7 @@ regression stood five times in the firmware with five different degeneracy guard
 The firmware calls these headers; so do the tests:
 
 ```sh
-cd firmware && pio test -e native          # Unity, 34 cases + the VESC frame test
+cd firmware && pio test -e native          # Unity, 73 cases (2026-12-06) + the VESC frame test
 .venv/bin/python -m pytest analysis -q     # crr.py: header, loss model, plateau statistics, drift
 tools/report_pdf/check.sh                  # report PDF of every run in data/sd/vmrr: no nan/inf, two pages
 ```
@@ -185,7 +185,9 @@ test next to the fix, named after what went wrong:
 | `calc/settle.h` (state.cpp SPINUP/SETTLE) | run 2026-11-28-1709: steady judged against the ramp, points at 60 and 100 km/h taken while accelerating; an unreachable target (ramp only `SPEEDCTL_LEAD_KMH` ahead) would have hung in SPINUP; run 2026-11-28-2011 (review 2026-11-29): in the band but still creeping at 0.03 km/h/s, now also net dv/dt < `SETTLE_DVDT_KMH_S` | `test_settle_*` |
 | `calc/wheelmodel.h` (profiles.cpp, wheel.cpp, tools/report_pdf) | wheel model fitted with the estimated J_wheel; UI rounding of J must not drop a model; 0.8485 instead of 1.524 m wheel circumference stored from the end of a spin-down | `test_wheel_*` |
 | `calc/runid.h` | 40 + 12 + 16 characters did not fit the 64-byte id, the time stamp was cut | `test_run_id_length` |
-| `calc/runtime.h` (run.cpp etaS, state.cpp samples) | remaining time of the guided run (2026-11-29): window of the last three runs, plateau change = settle + rate · Δv, never a negative rest | `test_runtime_*` |
+| `calc/runtime.h` (run_json.cpp etaS, state.cpp samples) | remaining time of the guided run (2026-11-29): window of the last three runs, plateau change = settle + rate · Δv, never a negative rest | `test_runtime_*` |
+| `calc/runstats.h` (run.cpp, run_report.cpp, run_json.cpp) | review 2026-12-06: the u(Crr) budget, drift and reference statistics lived untested in run.cpp | `test_runstats_*` |
+| `calc/warmup.h` `WarmAvg` (run.cpp warm-up) | review 2026-12-06: a live value without Crr (no wheel load) counted as Crr 0 in the minute mean | `test_warmup_minute_mean` |
 | `calc/report_pdf.h`, `calc/pdfw.h` | a plateau without a valid point broke page 1 (NaN in the path); NaN printed in the header | `test_pdf_*`, `tools/report_pdf/check.sh` |
 
 Not covered by a host test: the stack overflow of the loopTask when the stand wrote the PDF
@@ -358,8 +360,8 @@ dv/dt                                    = 0.010 km/h/s
 
 | | P | Requirement |
 |---|---|---|
-| L9 | M | The apparent torque is **subtracted per point**: `M = M_raw − J_eff·dω/dt` with the net acceleration as the slope of the regression line v(t) over the point (since 2026-11-24, `state.cpp`). Residual: `UNC_J_REL` = 5 % of it. |
-| L10 | M | Measurement points whose net acceleration exceeds `POINT_DVDT_NET_MAX_KMH_S` = 0.2 km/h/s (residual > 1 %) are **marked invalid**, in the display, in the report (W03) and in the CSV row. Peak |dv/dt| and M_inert are listed per point alongside. |
+| L9 | M | The apparent torque is **subtracted per point**: `M = M_raw − J_eff·dω/dt` with the net acceleration as the slope of the regression line v(t) over the point (since 2026-11-24, `state.cpp`). Residual: `UNC_J_REL` = 3 % of it (5 % until 2026-11-29). |
+| L10 | M | Measurement points whose net acceleration exceeds `POINT_DVDT_NET_MAX_KMH_S` = 0.02 km/h/s (`SETTLE_DVDT_KMH_S · POINT_DVDT_HYST`, 0.2 km/h/s until 2026-11-29) are **marked invalid**, in the display, in the report (W03) and in the CSV row. Peak |dv/dt| and M_inert are listed per point alongside. |
 | ~~L11~~ | — | The tighter window has been dropped: the correction replaces it. |
 
 For perspective: over an averaging window of 10 revolutions at 60 km/h (1.7 s),
@@ -376,7 +378,7 @@ remaining machine time. Pages: create run, system check, zero, no-load + wheel c
 down/load, warm-up, reference + plateaus, reference after, stop, after-run; the wheel-model page
 only when the model is missing, the visual check is gone.
 
-**Remaining time** (`calc/runtime.h`, `run.cpp` `etaS`): machine time only, no waiting for
+**Remaining time** (`calc/runtime.h`, `run_json.cpp` `etaS`): machine time only, no waiting for
 buttons. state.cpp records per run the plateau changes (seconds from the end of the last point to
 the first point at the new speed, with Δv and whether the wheel is on the drum), the duration of
 every point (as km/h · s), braking to rest and the wizard spin-up; run.cpp the warm-up. Warm-up page (2026-11-29): graph of W and Crr over the elapsed time — minute means of the stand, live trace of the browser, the settle band. Load arm on its stop (2026-11-29, `live.cpp`, `calc/armcheck.h`): at steady speed the raw cell torque is compared with kt·I_motor in `ARM_WINDOW_MS` windows; outside `ARM_RATIO_MIN`…`ARM_RATIO_MAX` → W25 and a red line in warm-up and plateaus, measuring points outside the band invalid; the run goes on (the arm can be freed while it runs). Every window as `event arm` in the raw log. At the end
@@ -862,7 +864,7 @@ appends them every `EVLOG_FLUSH_MS`. Above `EVLOG_MAX_BYTES` the file becomes
 
 As of 2026-11-28. Code: `calc/pdfw.h` (PDF writer), `calc/pdffont.h` (Helvetica widths),
 `calc/report_pdf.h` (layout), `calc/runid.h` (run id), `lib/qrcodegen` (Nayuki, MIT, v1.8.0);
-filled from the run record in `run.cpp` `writePdf()`.
+filled by `tools/report_pdf` on the PC; the stand's `writePdf()` was removed 2026-12-06.
 
 - **Run id** (builder 2026-11-28): tire type, ETRTO, date and time, lower case with dashes,
   e.g. `schwalbe-sx-r-42-406-2026-11-28-1319`. Set when step 1 is confirmed, so the session

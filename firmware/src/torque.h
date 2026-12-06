@@ -33,6 +33,11 @@ bool  isResponding();     // HX711 delivers values at all
 
 // Scaled quantities. All return NAN as long as LOADCELL_N_PER_COUNT is not
 // calibrated -- on purpose, so that an invented number never ends up in the log.
+float countsToN(float counts);      // raw-value difference -> force at the cell, N
+float countsToNm(float counts);     // raw-value difference -> torque at the drum shaft, Nm (cell arm)
+// Load of the cell in % of its full scale: the tared force plus the preload the zero hides
+// (CELL_PRELOAD_N), absolute -- as MAX_FORCE_N and the Manual page judge it (docs/03).
+float cellPctFS(float taredN);
 float newtons();
 float momentNm();
 float rollForceN();                 // tangential force at the drum surface
@@ -46,8 +51,8 @@ float powerW(float omega);
 // and it violated docs/10-firmware.md G1 (no delay() in the main path).
 void     tareBegin();
 bool     tareBusy();
-uint16_t tareCount();      // 0..TARE_SAMPLES, for the progress
-float    tareSigma();      // standard deviation of the raw values of the last tare, NAN before
+uint16_t tareCount();      // 0..TARE_SAMPLES values of the current or last tare (fewer: ended by TARE_TIMEOUT_MS)
+float    tareSigma();      // standard deviation of the raw values of the last tare, NAN before, during and without values
 long     tareOffset();
 
 // --- Revolution-synchronous averaging ---------------------------------------

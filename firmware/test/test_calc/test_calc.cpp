@@ -37,6 +37,7 @@
 #include "calc/bleed.h"
 #include "calc/refruns.h"
 #include "calc/otapull.h"
+#include "calc/runstats.h"
 #include <string>
 #include <vector>
 
@@ -404,6 +405,136 @@ void test_warmup_settled() {
   TEST_ASSERT_FALSE(calc::warmupSettled(gap, tFlat, 5, 0.025f, 0.2f));     // a missing minute
 }
 
+// Warm-up minute mean (calc/warmup.h WarmAvg): a sample without Crr (no wheel load) does not
+// count as Crr 0 (review 2026-12-06); without finite torque or power it does not count at all.
+void test_warmup_minute_mean() {
+  calc::WarmAvg a;
+  float m, p, c;
+  TEST_ASSERT_FALSE(a.mean(m, p, c));
+  a.add(1.0f, 10.0f, 0.004f); a.add(1.2f, 12.0f, NAN); a.add(NAN, 99.0f, 1.0f); a.add(5.0f, INFINITY, 1.0f);
+  TEST_ASSERT_TRUE(a.mean(m, p, c));
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.1f, m);
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, 11.0f, p);
+  TEST_ASSERT_FLOAT_WITHIN(1e-7f, 0.004f, c);
+  a.reset(); a.add(1.0f, 10.0f, NAN);
+  TEST_ASSERT_TRUE(a.mean(m, p, c));
+  TEST_ASSERT_TRUE(std::isnan(c));
+}
+
+// ---- Statistics of a run (calc/runstats.h, 2026-12-06): the u(Crr) budget, by hand.
+// The same run as analysis/tests/test_crr.py: r 0.45 m, 400 N, two plateaus.
+static const float RS_R = 0.45f, RS_LOAD = 400.0f;
+static calc::Point rsPt(uint8_t pl, float v, float m, bool ok = true, uint32_t tMs = 0) {
+  calc::Point p; p.plateau = pl; p.v = v; p.m = m; p.ok = ok; p.tMs = tMs; p.revs = 1; return p;
+}
+static float rsLoss(float kmh) {   // A0 + B0 w^2 + (A1 + B1 w_wheel^2) r_drum / r_wheel, written out
+  const float w = kmh / 3.6f / RS_R, rw = 1.5f / (2.0f * PI_F), ww = w * RS_R / rw;
+  return 0.05f + 0.0005f * w * w + (0.01f + 0.00005f * ww * ww) * RS_R / rw;
+}
+static calc::RunData rsRun(const calc::Point* meas, uint8_t n, const float* pl, uint8_t pn) {
+  calc::RunData d;
+  d.meas = {meas, n}; d.plateaus = pl; d.plateauN = pn; d.anchorKmh = 25.0f;
+  d.rDrum = RS_R; d.loadN = RS_LOAD; d.a0 = 0.05f; d.b0 = 0.0005f;
+  d.a1 = 0.01f; d.b1 = 0.00005f; d.wheelCircM = 1.5f; d.wheelUsed = true; d.jWheelMeasured = true;
+  return d;
+}
+void test_runstats_plateau() {
+  const float pl[2] = {20.0f, 30.0f};
+  const calc::Point meas[7] = {rsPt(0, 20, 1.00f), rsPt(0, 20, 1.02f), rsPt(0, 20, 0.98f),
+                               rsPt(1, 30, 1.5f), rsPt(1, 30, 1.5f), rsPt(1, 30, 1.5f), rsPt(1, 30, 9.99f, false)};
+  calc::RunData d = rsRun(meas, 7, pl, 2);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, rsLoss(20.0f), calc::lossNm(d, 20.0f));
+  uint8_t dof = 0;
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, std::sqrt(0.0008f / 4), calc::pooledSd(d, dof));
+  TEST_ASSERT_EQUAL(4, dof);
+  const calc::PlStat s0 = calc::plateauStat(d, calc::RUN_CFG, 0), s1 = calc::plateauStat(d, calc::RUN_CFG, 1);
+  TEST_ASSERT_EQUAL(3, s0.n); TEST_ASSERT_EQUAL(3, s0.all); TEST_ASSERT_EQUAL(3, s1.n); TEST_ASSERT_EQUAL(4, s1.all);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.0f, s0.m);
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.02f, s0.sd);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, s1.sd);
+  TEST_ASSERT_FLOAT_WITHIN(1e-8f, 1.0f / RS_R / RS_LOAD, s0.cRaw);
+  TEST_ASSERT_FLOAT_WITHIN(1e-8f, (1.0f - rsLoss(20.0f)) / RS_R / RS_LOAD, s0.cCorr);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, std::sqrt(0.0008f / 4) / std::sqrt(3.0f), s0.uA);
+  // No post-run: idle part = the criterion; budget = root sum of squares of the parts.
+  const calc::RunCfg& c = calc::RUN_CFG;
+  const float mR = 1.0f - rsLoss(20.0f), sq = s0.uA / mR, idle = c.driftLimitN * RS_R / mR;
+  const float rel = std::sqrt(sq * sq + c.uK * c.uK + c.uArm * c.uArm + c.uN * c.uN + c.uP * c.uP + c.uBearing * c.uBearing
+                              + idle * idle + c.uWheel * c.uWheel + c.uRemount * c.uRemount);
+  TEST_ASSERT_FLOAT_WITHIN(1e-9f, s0.cCorr * rel, s0.u);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, idle, s0.uIdleRel);
+  TEST_ASSERT_TRUE(s0.nuEff > 0);
+  // Without references there is no drift factor.
+  TEST_ASSERT_TRUE(std::isnan(s0.kDrift) && std::isnan(s0.cNorm));
+  // Estimated J_wheel: the larger wheel part.
+  d.jWheelMeasured = false;
+  TEST_ASSERT_TRUE(calc::plateauStat(d, calc::RUN_CFG, 0).u > s0.u);
+}
+void test_runstats_drift() {
+  const float pl[2] = {20.0f, 30.0f};
+  const calc::Point meas[1] = {rsPt(0, 20, 1.0f)};
+  const calc::Point pre[3] = {rsPt(0, 20, 0.30f), rsPt(0, 20, 0.32f), rsPt(1, 30, 0.40f)};
+  const calc::Point post[2] = {rsPt(0, 20, 0.33f), rsPt(1, 30, 0.40f)};
+  calc::RunData d = rsRun(meas, 1, pl, 2);
+  d.pre = {pre, 3}; d.post = {post, 2};
+  const calc::Drift x = calc::drift(d, 0);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.31f, x.pre); TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.02f, x.preSpread);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.02f / RS_R, x.n);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, calc::drift(d, 1).n);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.02f / RS_R, calc::baselineUncN(d, calc::RUN_CFG));
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.02f / RS_R, calc::worstDriftN(d));
+  // A plateau without a comparison: the criterion.
+  d.post = {post, 1};
+  TEST_ASSERT_FLOAT_WITHIN(1e-7f, calc::RUN_CFG.driftLimitN, calc::baselineUncN(d, calc::RUN_CFG));
+  // Pre-run skipped, model adopted: "pre" is the model at the plateau.
+  d.pre = {nullptr, 0}; d.baseTaken = true; d.post = {post, 2};
+  const float w = 20.0f / 3.6f / RS_R;
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.05f + 0.0005f * w * w, calc::drift(d, 0).pre);
+  TEST_ASSERT_TRUE(std::isnan(calc::drift(d, 0).preSpread));
+  // No post-run at all: the criterion.
+  d.post = {nullptr, 0};
+  TEST_ASSERT_FLOAT_WITHIN(1e-7f, calc::RUN_CFG.driftLimitN, calc::baselineUncN(d, calc::RUN_CFG));
+}
+void test_runstats_anchor_and_references() {
+  const float pl[1] = {20.0f};
+  // Reference 25 km/h before (t 100 s) and after (t 300 s), the plateau in between (t 200 s).
+  const calc::Point meas[2] = {rsPt(0, 20, 1.0f, true, 200000), rsPt(0, 20, 1.0f, true, 200000)};
+  const calc::Point a0[1] = {rsPt(0, 25, 1.2f, true, 100000)}, a1[1] = {rsPt(0, 25, 1.1f, true, 300000)};
+  calc::RunData d = rsRun(meas, 2, pl, 1);
+  float dNm; bool have;
+  calc::anchorDrift(d, calc::RUN_CFG, dNm, have);
+  TEST_ASSERT_FALSE(have);
+  d.anchorPre = {a0, 1}; d.anchor = {a1, 1};
+  calc::anchorDrift(d, calc::RUN_CFG, dNm, have);
+  TEST_ASSERT_TRUE(have); TEST_ASSERT_FLOAT_WITHIN(1e-6f, -0.1f, dNm);
+  calc::RefSample rs[calc::REF_SAMPLES_MAX];
+  TEST_ASSERT_EQUAL(2, calc::refSamples(d, calc::RUN_CFG, rs, calc::REF_SAMPLES_MAX));
+  const float f0 = (1.2f - rsLoss(25.0f)) / RS_R, f1 = (1.1f - rsLoss(25.0f)) / RS_R;
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, f0, rs[0].fN); TEST_ASSERT_FLOAT_WITHIN(1e-3f, 300.0f, rs[1].tS);
+  const calc::PlStat s = calc::plateauStat(d, calc::RUN_CFG, 0);
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, f0 / (0.5f * (f0 + f1)), s.kDrift);
+  TEST_ASSERT_FLOAT_WITHIN(1e-8f, s.cCorr * s.kDrift, s.cNorm);
+  // Reference speed only: the block's thirds stand in for before and after.
+  const float ref[1] = {25.0f};
+  calc::Point blk[9];
+  for (int i = 0; i < 9; i++) blk[i] = rsPt(0, 25, i < 3 ? 1.0f : i < 6 ? 1.05f : 1.1f, true, 1000u * (i + 1));
+  calc::RunData r = rsRun(blk, 9, ref, 1);
+  TEST_ASSERT_TRUE(calc::refOnly(r, calc::RUN_CFG));
+  calc::anchorDrift(r, calc::RUN_CFG, dNm, have);
+  TEST_ASSERT_TRUE(have); TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.1f, dNm);
+  TEST_ASSERT_EQUAL(3, calc::refSamples(r, calc::RUN_CFG, rs, calc::REF_SAMPLES_MAX));
+}
+void test_runstats_fit_ab() {
+  const float a = 0.04f, b = 0.0006f;
+  calc::Point p[4];
+  const float v[4] = {10, 20, 30, 40};
+  for (int i = 0; i < 4; i++) { const float w = v[i] / 3.6f / RS_R; p[i] = rsPt(static_cast<uint8_t>(i), v[i], a + b * w * w); }
+  float fa = 0, fb = 0;
+  TEST_ASSERT_TRUE(calc::fitAB({p, 4}, RS_R, fa, fb));
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, a, fa); TEST_ASSERT_FLOAT_WITHIN(1e-7f, b, fb);
+  TEST_ASSERT_FALSE(calc::fitAB({p, 2}, RS_R, fa, fb));
+  float lo, hi; calc::speedRange({p, 4}, lo, hi);
+  TEST_ASSERT_EQUAL_FLOAT(10.0f, lo); TEST_ASSERT_EQUAL_FLOAT(40.0f, hi);
+}
 
 // Run id: tire type + ETRTO + date and time (2026-11-28).
 void test_run_id() {
@@ -571,9 +702,9 @@ void test_wheel_loss_delta_run_1709() {
 // from the end of the wheel spin-down (lifted wheel faster than the coasting drum).
 
 // ---- Tire watch (calc/tirewatch.h, 2026-11-28, before the first 6 bar run)
-// Automatic pressure change (calc/bleed.h). Constants of the firmware, as config.h on 2026-12-03.
-static const calc::BleedCfg BCFG = {0.5f, 0.02f, 0.7f, 4.0f, 40, 15, 4, 30000, 120000, 10000, 0.02f};
-static const calc::BleedLim BLIM = {1.5f, 0.02f, 0.25f, 8};
+// Automatic pressure change (calc/bleed.h): the firmware's settings from config.h.
+static const calc::BleedCfg& BCFG = calc::BLEED_CFG;
+static const calc::BleedLim& BLIM = calc::BLEED_LIM;
 void test_stop_test() {
   const float kt = 0.389f;
   calc::StopTest t; t.start();                                     // good: 1.08 all the way
@@ -845,6 +976,20 @@ void test_run_id_length() {
   TEST_ASSERT_TRUE(6 + L + 5 + L + 2 + 1 <= 144);
   calc::runId(b, sizeof(b), "Schwalbe SX-R", "42-406", 1795871991u);
   TEST_ASSERT_EQUAL_STRING("schwalbe-sx-r-42-406-2026-11-28-1319", b);
+}
+
+// Pressure k of a series without a clock (review 2026-12-06): series id + "-p<k+1>", never
+// "-p2-p3", and a 63-character id is cut so the suffix fits.
+void test_series_stage_id() {
+  char b[64];
+  calc::seriesStageId(b, sizeof(b), "schwalbe-sx-r-42-406-2026-11-28-1319", 1);
+  TEST_ASSERT_EQUAL_STRING("schwalbe-sx-r-42-406-2026-11-28-1319-p2", b);
+  calc::seriesStageId(b, sizeof(b), "schwalbe-sx-r-42-406-2026-11-28-1319", 2);
+  TEST_ASSERT_EQUAL_STRING("schwalbe-sx-r-42-406-2026-11-28-1319-p3", b);
+  char longId[64]; memset(longId, 'a', 63); longId[63] = '\0';
+  calc::seriesStageId(b, sizeof(b), longId, 7);
+  TEST_ASSERT_EQUAL(63u, strlen(b));
+  TEST_ASSERT_EQUAL_STRING("-p8", b + 60);
 }
 
 // PDF: a plateau without a valid point (100 km/h in run 2026-11-28-1709) put NaN into the
@@ -1163,6 +1308,11 @@ int main(int, char**) {
   RUN_TEST(test_json_str_escapes);
   RUN_TEST(test_json_str_truncates_safely);
   RUN_TEST(test_warmup_settled);
+  RUN_TEST(test_warmup_minute_mean);
+  RUN_TEST(test_runstats_plateau);
+  RUN_TEST(test_runstats_drift);
+  RUN_TEST(test_runstats_anchor_and_references);
+  RUN_TEST(test_runstats_fit_ab);
   RUN_TEST(test_run_id);
   RUN_TEST(test_settle_ramp_following_is_not_steady);
   RUN_TEST(test_settle_creeping_is_not_steady);
@@ -1188,6 +1338,7 @@ int main(int, char**) {
   RUN_TEST(test_tire_reference_only_when_steady);
   RUN_TEST(test_tire_wheel_still_trips);
   RUN_TEST(test_run_id_length);
+  RUN_TEST(test_series_stage_id);
   RUN_TEST(test_pdf_plateau_without_result);
   RUN_TEST(test_pdf_all_nan_does_not_crash);
   RUN_TEST(test_arm_ratio_free_and_on_stop);

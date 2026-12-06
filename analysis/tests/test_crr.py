@@ -83,11 +83,12 @@ def test_plateau_stat_mean_sd_pooled(tmp_path):
 
 
 def test_baseline_drift_flags_limit(tmp_path):
-    meta, _, rows = crr.parse_file(fixture(tmp_path, drift_post=0.31))
+    lim = crr.BASELINE_DRIFT_LIMIT_N   # config.h RUN_DRIFT_LIMIT_N
+    meta, _, rows = crr.parse_file(fixture(tmp_path, drift_post=0.30 + 1.1 * lim * R))
     drift = crr.Run(meta, rows).baseline_drift()
-    assert math.isclose(drift, 0.01 / R) and drift > crr.BASELINE_DRIFT_LIMIT_N
-    meta, _, rows = crr.parse_file(fixture(tmp_path, drift_post=0.305))
-    assert crr.Run(meta, rows).baseline_drift() < crr.BASELINE_DRIFT_LIMIT_N
+    assert math.isclose(drift, 1.1 * lim) and drift > lim
+    meta, _, rows = crr.parse_file(fixture(tmp_path, drift_post=0.30 + 0.9 * lim * R))
+    assert crr.Run(meta, rows).baseline_drift() < lim
 
 
 def test_fit_ab_recovers_model():

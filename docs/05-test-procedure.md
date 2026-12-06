@@ -105,14 +105,13 @@ weighed wheel of its profile, step 1 only shows the sum (since 2026-12-02); meas
 ## B Measurement
 
 Firmware: main variant `esp32s3` (state machine, plateaus, report) — see **Status
-today** at the end. About two hours, of which 30 min warm-up. (11)
+today** at the end. About two hours, of which 10 to 30 min warm-up. (11)
 
 > **Since 2026-11-23 the firmware guides through B3 to B9:** *Measurement* in the web UI
 > opens the guided measurement run (`run.h`, [11-review](11-review.md) §3).
 > Before starting it checks motor controller, cell, noise, calibration status, lever arm
-> and models, tares with the wheel lifted and checks the zero by turning the drum further,
-> checks the load-cell end stop (live bar, peak 100 to 140 % of full scale) and the zero
-> after it, runs the idle pre-run baseline if needed, then on its own
+> and models, tares with the wheel lifted (the step stops if fewer than `TARE_SAMPLES`
+> values came from the cell), runs the idle pre-run baseline if needed, then on its own
 > warm-up, reference point, plateaus with three points each, reference point and stop,
 > optionally zero check and post-run baseline, and stores report and data under
 > `/vmrr/<id>/`. Every point is corrected by `J·dω/dt`; pressure and tire temperature come
@@ -127,11 +126,14 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 > window only while the drum turns; **STOP or a fault ends only the current step**: the drum
 > brakes, then Repeat (the whole step again, in B6 all plateaus), Back or Cancel run.
 > The system check holds only what is vital and follows live (no Again): controller, motor
-> and emergency stop, load cell, calibration, drum Hall and wheel Hall (a pulse within
-> `RUN_CHECK_ALIVE_MS` = 60 s: turn drum and wheel briefly by hand), AirSpy (up to 1 min old green, up to
+> and emergency stop, load cell (with its load in % of full scale, preload included),
+> calibration, AirSpy (up to `RUN_CHECK_ALIVE_MS` = 1 min old green, up to
 > `RUN_CHECK_AIRSPY_MS` = 5 min orange, older red: turn the wheel), storage only when not
-> ready. Red Hall or AirSpy can be acknowledged (tick *Acknowledge*, then Next; W24 in the
-> protocol); red controller, emergency stop, load cell or calibration cannot. Wheel load and pressure are checked in step 1. Cancel run closes straight to Manual.
+> ready. Drum and wheel Hall are not checked here since 2026-11-30 (a missing drum pulse stops
+> the spin-up, a missing wheel pulse shows in the spin-down). The quarter-turn zero check and
+> the end-stop step are gone (the end stop is tested in every spin-up, see B5). A red AirSpy
+> can be acknowledged (tick *Acknowledge*, then Next; W24 in the protocol); red controller,
+> emergency stop, load cell or calibration cannot. Wheel load and pressure are checked in step 1. Cancel run closes straight to Manual.
 
 | # | Step | Duration |
 |---|---|---|
@@ -140,7 +142,7 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 | B2 | Prepare tire | 5 min |
 | B3 | Static tare `t`, wheel lifted | 1 min |
 | B4 | Pre-run baseline `b`, wheel lifted | 15 min |
-| B5 | Warm-up, wheel lowered | 30 min |
+| B5 | Warm-up, wheel lowered | 10–30 min |
 | B6 | Measurement run: reference 28.8 → plateaus with 28.8 between two → reference 28.8 | 10 min |
 | B7 | Check zero, post-run baseline `b`, wheel lifted | 5 min |
 | B8 | Let spin down | 5–30 min |
@@ -202,7 +204,11 @@ today** at the end. About two hours, of which 30 min warm-up. (11)
 ### B5 Warm-up
 
 1. Lower the wheel.
-2. **30 min at 28.8 km/h** (`WARMUP_MS`). (17)
+2. **At 28.8 km/h until settled** (17): at least `WARMUP_MIN_MS` = 10 min, then it ends as
+   soon as the last `WARMUP_STABLE_MIN` minute values of M span at most `WARMUP_STABLE_NM` and
+   the tire temperature has stopped rising; at most `WARMUP_MS` = 30 min. Only runs whose
+   warm-up ran to its own end (not cut short by the operator) feed the warm-up reference
+   (reference curves of earlier runs, `refruns.h`; 2026-12-06).
 
 **End-stop test (2026-12-03, builder).** Every spin-up tests it by itself, in the run and in manual
 driving: the cell torque must follow the motor current (`STOPTEST_*`), from `STOPTEST_MIN_KMH` until

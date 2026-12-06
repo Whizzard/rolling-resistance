@@ -12,6 +12,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include "../config.h"
+
 namespace calc {
 
 // ------------------------------------------------------------- plan of the series
@@ -95,6 +97,12 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
   b.before = bar;
   return BLEED_PRESS;
 }
+
+// The firmware's settings (config.h BLEED_*), for run.cpp and the host tests alike.
+constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
+                                BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR};
+// Window at most half the floor: "too much" must be told from the floor.
+constexpr BleedLim BLEED_LIM = {BLEED_MIN_END_BAR, BLEED_MIN_DROP_BAR, TIRE_DROP_BAR / 2.0f, RUN_SERIES_MAX};
 
 inline const char* bleedWhy(BleedOut o) {
   switch (o) {

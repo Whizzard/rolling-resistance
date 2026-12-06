@@ -48,9 +48,7 @@ calc::StopTest g_stopTest;
 Spin     g_spin = {SPIN_NONE, NAN, NAN, 0, 0};
 // Raw cell torque, not loss-corrected; NAN without calibration.
 float rawTorqueNm() {
-  if (!settings::calibrated()) return NAN;
-  return (static_cast<float>(torque::lastRaw()) - static_cast<float>(torque::tareOffset()))
-         * settings::loadcellNPerCount() * settings::torqueArmM();
+  return torque::countsToNm(static_cast<float>(torque::lastRaw()) - static_cast<float>(torque::tareOffset()));
 }
 void spinDone(SpinState st) {
   g_spin.st = st; g_spin.seq++;
@@ -71,7 +69,7 @@ void spinService(bool newSample) {
   }
   if (newSample && driven && !g_stopTest.bad && v >= STOPTEST_MIN_KMH) {
     g_stopTest.step(millis(), rawTorqueNm(), vesc::values().currentMotor, MOTOR_KT_NM_PER_A, STOPTEST_MIN_A, STOPTEST_BLOCK_MS, STOPTEST_RATIO_MIN, STOPTEST_BAD_N);
-    const float pct = (torque::newtons() + CELL_PRELOAD_N) / LOADCELL_CAPACITY_N * 100.0f;
+    const float pct = torque::cellPctFS(torque::newtons());
     if (!isnan(pct) && !(g_spin.peakPct >= pct)) g_spin.peakPct = pct;
     g_spin.ratio = g_stopTest.worst; g_spin.blocks = g_stopTest.blocks;
     if (g_stopTest.bad) spinDone(SPIN_BAD);
@@ -149,8 +147,7 @@ Result result() {
   if (isnan(r.dvdtNet) || fabsf(r.dvdtNet) >= STEADY_DVDT_KMH_S) return r;
   const float raw = static_cast<float>(sraw / n);
   const float w   = static_cast<float>(sw / n);
-  float m = (raw - static_cast<float>(torque::tareOffset())) * settings::loadcellNPerCount()
-            * settings::torqueArmM();
+  float m = torque::countsToNm(raw - static_cast<float>(torque::tareOffset()));
   // The STORED circumference comes from steady driving (wheel.cpp); the live value only
   // as a substitute while none is stored yet.
   const float uWheel = !isnan(settings::wheelCircM()) ? settings::wheelCircM() : wheel::circumferenceM();

@@ -2,16 +2,19 @@
 //
 // GUIDED MEASUREMENT RUN ("Measurement" on the measurement page), since 2026-11-23.
 //
-// Fourteen steps, rationale in docs/11-review.md §3:
+// Steps, rationale in docs/11-review.md §3 (numbers fixed, UI and protocols use them):
 //
-//   A Preparation (hands)        1 Create run  2 Visual inspection  3 System check
-//                                4 Zeroing (wheel lifted, rotor free) + zero check
-//                                  by turning further  5 Load cell end stop + zero after it
-//                                  (check weight dropped 2026-11-28, calib.h)  6 Idle-loss model
-//                                7 Wheel model  8 Wheel placed
+//   A Preparation (hands)        1 Create run  3 System check  4 Zeroing (wheel lifted, rotor
+//                                free)  6 Idle-loss and wheel model (one spin-down)
+//                                7 Wheel model (only when missing)  8 Wheel placed
 //   B Measurement drive (alone)  9 Warm-up  10 Reference point + plateaus
 //                                11 Reference point after  12 Stopping
+//                                15 Next pressure, 16 letting air out (pressure series)
 //   C Completion                 13 Zero point + idle-loss post-run (optional)  14 Report
+//
+// 2 (visual inspection, dropped 2026-11-29) and 5 (load-cell end stop, dropped 2026-11-28: the
+// stop is checked in every spin-up, live.h) are never entered; nor is the quarter-turn zero
+// check that followed step 4 until 2026-11-28.
 //
 // Since 2026-11-24 (docs/11-review.md): every point is corrected for J*dw/dt, the
 // reference point (WARMUP_KMH) is driven right after the warm-up and after the
@@ -42,8 +45,32 @@
 //              empty = by hand), g pressure step bar, j window +- bar
 //
 #include <Arduino.h>
+#include "config.h"
 
 namespace run {
+
+// Sizes of the run record (run.cpp). Public because they bound the answer of json().
+constexpr uint8_t CHECK_N     = 14;    // system-check lines
+constexpr uint8_t CHECK_VAL_LEN = 160; // text of one check line
+constexpr uint8_t WARN_N      = 16;    // warnings per run
+constexpr uint8_t WARN_LEN    = 120;   // text of one warning
+constexpr uint8_t WARM_N      = WARMUP_MS / MS_PER_MIN + 1;   // warm-up minute values
+constexpr uint8_t PRE_N       = PLATEAU_MAX * RUN_BASELINE_POINTS;   // idle-loss points pre and post
+constexpr uint8_t MEAS_N      = PLATEAU_MAX * RUN_POINTS_PER_PLATEAU >= RUN_REF_ONLY_POINTS ? PLATEAU_MAX * RUN_POINTS_PER_PLATEAU : RUN_REF_ONLY_POINTS;
+
+// Longest answer of json(), bytes: every list full, every number at its widest. Per entry the
+// bytes it prints at most (a measured point with Crr and power about 110, strings escaped
+// twice their length). The buffer of /api/run (webui.cpp) is this big; json() falls back to
+// a minimal object should it ever not fit (review 2026-12-06: 16384 B were short of ~17 kB).
+constexpr size_t JSON_FIXED_MAX  = 4096;   // step texts, buttons, meta, scalars, file URLs
+constexpr size_t JSON_POINT_MAX  = 160;    // [v,k,M,sd,Crr raw,Crr corr,ok,M_inert,dv/dt,P,bar,T,T_fet,T_mot]
+constexpr size_t JSON_ROW_MAX    = 96;     // a warm-up minute, a plateau result, a post-run line
+constexpr size_t JSON_TRACE_MAX  = 12;     // one raw-value deviation of the zero trace
+constexpr size_t JSON_MAX = JSON_FIXED_MAX
+    + (2 * PRE_N + 2 * MEAS_N + 2 * RUN_POINTS_PER_PLATEAU) * JSON_POINT_MAX
+    + (WARM_N + 2 * PLATEAU_MAX) * JSON_ROW_MAX
+    + WARN_N * (2 * WARN_LEN + 4) + CHECK_N * (2 * CHECK_VAL_LEN + 2 * JSON_ROW_MAX)
+    + TRACE_N * JSON_TRACE_MAX;
 
 // Live values come from main.cpp (power loss and Crr at steady speed).
 struct LiveVals { float mNm, pW, crr; bool corr; };
@@ -62,7 +89,7 @@ const char* id();                     // run id = session directory under storag
 void refsJson(char* buf, size_t n);
 uint8_t step();                       // 0 off, 1..14, 99 aborted
 
-// State of the run for /api/run, JSON into the buffer.
+// State of the run for /api/run, JSON into the buffer (JSON_MAX is always enough).
 void json(char* buf, size_t len);
 void statusJson(char* buf, size_t len);   // short, for the viewers (/api/status)
 

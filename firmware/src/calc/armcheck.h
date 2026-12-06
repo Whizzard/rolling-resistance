@@ -14,7 +14,16 @@
 #include <cmath>
 #include <cstdint>
 
+#include "linfit.h"
+
 namespace calc {
+
+// M_cell / (kt·I), signed: torque and current carry the same sign while the motor drives or
+// brakes. NAN below minA (cogging and no-load scatter) or with a NAN input.
+inline float armRatio(float mNm, float iA, float kt, float minA) {
+  if (std::isnan(mNm) || std::isnan(iA) || std::fabs(iA) < minA || kt <= 0) return NAN;
+  return mNm / (kt * iA);
+}
 
 struct ArmBlock {
   double sm = 0, smm = 0, si = 0; uint32_t n = 0;
@@ -25,17 +34,9 @@ struct ArmBlock {
   }
   float meanM() const { return n ? static_cast<float>(sm / n) : NAN; }
   float meanI() const { return n ? static_cast<float>(si / n) : NAN; }
-  // M_cell / (kt·I); NAN below minA (cogging and no-load scatter) or without samples.
-  float ratio(float kt, float minA) const {
-    const float i = meanI();
-    if (std::isnan(i) || std::fabs(i) < minA || kt <= 0) return NAN;
-    return meanM() / (kt * i);
-  }
-  float sd() const {
-    if (n < 2) return NAN;
-    const double m = sm / n, v = (smm - n * m * m) / (n - 1);
-    return static_cast<float>(v > 0 ? std::sqrt(v) : 0.0);
-  }
+  // armRatio() of the means; NAN without samples.
+  float ratio(float kt, float minA) const { return armRatio(meanM(), meanI(), kt, minA); }
+  float sd() const { return sdFromSums(sm, smm, n); }
 };
 
 // true = plausible (or not judgeable: NAN), false = outside [lo, hi]

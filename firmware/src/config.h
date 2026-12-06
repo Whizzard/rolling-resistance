@@ -20,6 +20,7 @@ constexpr float PI_F        = 3.14159265358979f;   // π as float (Arduino's PI 
 constexpr float GRAVITY_MS2 = 9.80665f;            // [spec] standard gravity (CGPM 1901), m/s²
 constexpr float KMH_TO_MS = 1.0f / 3.6f;
 constexpr float MS_TO_KMH = 3.6f;
+constexpr uint32_t MS_PER_MIN = 60000;             // unit conversion, ms per minute
 
 // ---------------------------------------------------------------- Geometry
 
@@ -435,7 +436,7 @@ constexpr uint32_t WARMUP_MIN_MS          = 600000;
 constexpr uint8_t  WARMUP_STABLE_MIN      = 5;
 // [spec] Pressure series (2026-11-30): after a pressure change the tire is warm and only has to settle
 // again; the settle test needs WARMUP_STABLE_MIN minute values anyway, so that is the minimum.
-constexpr uint32_t WARMUP_SERIES_MIN_MS   = WARMUP_STABLE_MIN * 60000UL;
+constexpr uint32_t WARMUP_SERIES_MIN_MS   = WARMUP_STABLE_MIN * MS_PER_MIN;
 constexpr float    WARMUP_STABLE_NM       = 0.025f;
 constexpr float    WARMUP_TTIRE_K_PER_MIN = 0.2f;
 // [spec] Speed at which the warm-up counts, and the band around it.
@@ -785,10 +786,9 @@ constexpr float    TREAD_MAX_MM = 20.0f;
 // protocol.md and as the QR code in report.pdf. A macro, so it joins string literals.
 #define REPORT_URL_BASE "https://vmrr.de/logs/"
 constexpr uint32_t RUN_ZERO_AVG_MS   = 2000;      // [est] averaging time of the zero checks
-constexpr float    RUN_TURN_DEG       = 90.0f;     // [est] zero check: the drum is turned on by hand this far (monitored via the controller's tachometer)
-// [est] Accepted short of RUN_TURN_DEG (builder, 2026-11-26: "88 or so"). The tachometer
-// counts 4 degrees per step (VESC_TACHO_PER_REV = 90), so 88 passes, 84 does not.
-constexpr float    RUN_TURN_TOL_DEG   = 5.0f;
+// [est] Quarter-turn zero check, dropped from the firmware 2026-11-28; only tools/fake_stand.py
+// still reads it.
+constexpr float    RUN_TURN_DEG       = 90.0f;
 // Console only (Z): zero by spinning the drum forwards and backwards (autozero.h), restored
 // 2026-11-28 (builder) to compare it against the zero at rest. Not used by calibration or run.
 // Kept (review 2026-12-06); the crawl drive it uses is gated like every drive: shutdown
@@ -813,7 +813,6 @@ constexpr float    CRAWL_DUTY_MAX       = 0.15f;
 constexpr float    CRAWL_RAMP_PER_S     = 0.02f;
 constexpr float    CRAWL_TRIM_PER_KMH_S = 0.002f;
 constexpr float    CRAWL_MAX_FACTOR     = 1.5f;
-constexpr uint32_t RUN_TURN_STANDSTILL_MS  = 1500;      // [est] then still for this long before the Measure button appears (no automatic start since 2026-11-26)
 // Type B components of the uncertainty per point (R9), relative. Origin docs/03-parameters.md.
 constexpr float    UNC_K_REL     = 0.002f;        // [est] calibration factor: weights, averaging, linearity
 constexpr float    UNC_ARM_REL   = 0.0012f;       // [est] TORQUE_ARM_M: 0.1 mm on 84 mm (direct calibration since 2026-11-28)
@@ -1493,7 +1492,7 @@ constexpr uint8_t  AIRSPY_TAG_TEMP      = 0x22;
 constexpr uint8_t  AIRSPY_TAG_BATTERY   = 0x1E;
 constexpr uint8_t  AIRSPY_AVG_N         = 1;      // [spec] 1 = current value, no averaging (2026-11-24: the pressure hardly varies, prefer fresh); >1 = moving average over that many values
 constexpr uint32_t RUN_CHECK_REFRESH_MS = 1000;   // [spec] the system check page is rebuilt this often (live, no Again)
-constexpr uint32_t RUN_CHECK_ALIVE_MS   = 60000;  // [est] system check: drum Hall and wheel Hall must have reported within this; a short turn by hand turns it green (builder 2026-11-29)
+constexpr uint32_t RUN_CHECK_ALIVE_MS   = 60000;  // [est] system check: an AirSpy value younger than this is green (Hall checks dropped 2026-11-30); turning the wheel by hand wakes the sensor (builder 2026-11-29)
 constexpr uint32_t RUN_CHECK_AIRSPY_MS  = 300000; // [est] system check: AirSpy value older than this is red (turn the wheel, wait for fresh values); between RUN_CHECK_ALIVE_MS and this orange (builder 2026-11-29)
 constexpr uint32_t AIRSPY_STALE_MS      = 10000;  // [est] after this the value counts as stale (sensor sleeps ~10 min after standstill)
 // Connection interval in 1.25-ms units: 400..500 ms instead of 30..50, otherwise the
