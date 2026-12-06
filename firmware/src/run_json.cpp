@@ -344,4 +344,12 @@ void json(char* buf, size_t len) {
 #undef JN
 #undef JS
 
+void stepsJson(char* buf, size_t len) {
+  size_t n = snprintf(buf, len, "{");
+#define RUN_STEP_JSON(name, num) if (n < len) n += snprintf(buf + n, len - n, "%s\"" #name "\":%u", n > 1 ? "," : "", static_cast<unsigned>(num));
+  RUN_STEPS(RUN_STEP_JSON)
+#undef RUN_STEP_JSON
+  if (n < len) snprintf(buf + n, len - n, "}");
+}
+
 }  // namespace run

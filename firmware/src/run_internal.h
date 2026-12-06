@@ -23,9 +23,12 @@ namespace detail {
 // S_VISUAL (visual inspection, dropped 2026-11-29) and S_CTRL (load-cell end stop, dropped
 // 2026-11-28: checked in every spin-up, live.h) are never entered. Their numbers stay so the step
 // numbers of the UI, the fake stand and the protocols do not shift.
-enum Step : uint8_t { S_OFF = 0, S_META = 1, S_VISUAL, S_CHECKS, S_TARE, S_CTRL, S_BASE,
-                      S_WHEEL, S_READY, S_WARMUP, S_PLATEAUS, S_ANCHOR, S_STOP, S_POST,
-                      S_REPORT, S_PRESSURE, S_BLEED, S_ABORT = 99 };   // S_PRESSURE: pressure series (2026-11-30), S_BLEED: automatic (2026-12-03)
+// The list is in run.h (RUN_STEPS): the page and the fake stand take the numbers from /api/state.
+enum Step : uint8_t {
+#define RUN_STEP_ENUM(name, num) S_##name = num,
+  RUN_STEPS(RUN_STEP_ENUM)
+#undef RUN_STEP_ENUM
+};
 
 // ------------------------------------------------------------- Run record
 struct Meta {

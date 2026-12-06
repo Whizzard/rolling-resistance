@@ -34,6 +34,10 @@
 
 namespace statejson {
 namespace {
+constexpr size_t STEPS_JSON_MAX = 256;   // run::stepsJson, 18 steps of up to 13 bytes
+}
+
+namespace {
 
 // A number or null. No invented values — what is not measured is null, and the
 // user interface shows a dash for it.
@@ -246,6 +250,7 @@ void build(char* buf, size_t len) {
     constexpr size_t NM = sizeof(CAL_MASSES_G) / sizeof(CAL_MASSES_G[0]);
     char ms[NM * 7 + 1] = ""; size_t mp = 0;
     for (size_t i = 0; i < NM; i++) mp += snprintf(ms + mp, sizeof(ms) - mp, "%s%u", i ? "," : "", static_cast<unsigned>(CAL_MASSES_G[i]));
+    char steps[STEPS_JSON_MAX]; run::stepsJson(steps, sizeof(steps));
     const size_t u = strlen(buf);
     if (u < 2 || buf[u - 1] != '}') return;
     const int w = snprintf(buf + u - 1, len - u + 1,
@@ -254,7 +259,7 @@ void build(char* buf, size_t len) {
       "\"spin\":{\"dt\":%g,\"n\":%u,\"s\":%g,\"half\":%g,\"loc\":%u,\"fit\":%u},"
       "\"reqMs\":%lu,\"slowMs\":%lu,\"stateMs\":%lu,\"runPollMs\":%lu,\"runMs\":%lu,\"runStuckMs\":%lu,\"cmdRepollMs\":%lu,"
       "\"busyMs\":%lu,\"stopStaleMs\":%lu,\"stopTickMs\":%lu,\"reopenMs\":%lu,\"filesMs\":%lu,\"fmtMs\":%lu,\"noteMs\":%lu,"
-      "\"atTgt\":%g,\"settleTol\":%g,\"minEpoch\":%lu,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g}}}",
+      "\"atTgt\":%g,\"settleTol\":%g,\"minEpoch\":%lu,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"steps\":%s}}",
       static_cast<unsigned long>(LINK_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_POLL_MS), AIRSPY_BATT_LOW_PCT, MOTOR_TEMP_WARN_C, FET_TEMP_WARN_C,
       static_cast<unsigned long>(SENSOR_ACTIVE_MS), static_cast<unsigned long>(RAWLOG_PEND_WARN_KB), static_cast<unsigned>(BIFILAR_N_DEFAULT),
       static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS), static_cast<unsigned long>(OTA_CONFIRM_MS),
@@ -269,7 +274,7 @@ void build(char* buf, size_t len) {
       static_cast<unsigned long>(WEBUI_RUN_REOPEN_MS), static_cast<unsigned long>(WEBUI_FILES_REFRESH_MS),
       static_cast<unsigned long>(WEBUI_FORMAT_START_MS), static_cast<unsigned long>(NOTE_SHOW_MS),
       RAMP_AT_TARGET_KMH, SETTLE_TOL_KMH, static_cast<unsigned long>(WALLCLOCK_MIN_EPOCH),
-      WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S);
+      WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S, steps);
     if (w <= 0 || static_cast<size_t>(w) >= len - u + 1) { buf[u - 1] = '}'; buf[u] = '\0'; return; }
   }
 
@@ -349,6 +354,7 @@ void status(char* buf, size_t len) {
   static auto& rj  = psram<char[560]>();
   static auto& up  = psram<char[240]>();
   static auto& lf  = psram<char[480]>();
+  char steps[STEPS_JSON_MAX]; run::stepsJson(steps, sizeof(steps));
   liveFields(lf, sizeof(lf));
   num(kmh, sizeof(kmh), revsrc::kmh(), 1);
   num(tgt, sizeof(tgt), speedctl::targetKmh(), 1);
@@ -362,10 +368,10 @@ void status(char* buf, size_t len) {
   if (!upload::json(up, sizeof(up))) snprintf(up, sizeof(up), "null");
   if (!ota::json(oj, sizeof(oj))) snprintf(oj, sizeof(oj), "null");
   const int n = snprintf(buf, len,
-    "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"reqMs\":%lu,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"ws\":{\"port\":%u,\"aliveMs\":%lu,\"staleMs\":%lu,\"retryMs\":%lu},\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"phase\":\"%s\","
+    "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"reqMs\":%lu,\"steps\":%s,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"ws\":{\"port\":%u,\"aliveMs\":%lu,\"staleMs\":%lu,\"retryMs\":%lu},\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"phase\":\"%s\","
     "\"bar\":%s,\"tTire\":%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,%s}",
     FW_BUILD, FW_COMMIT, static_cast<unsigned long>(WEBUI_VIEW_POLL_MS), static_cast<unsigned long>(LINK_TIMEOUT_MS),
-    static_cast<unsigned long>(WEBUI_REQ_TIMEOUT_MS), WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S,
+    static_cast<unsigned long>(WEBUI_REQ_TIMEOUT_MS), steps, WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S,
     static_cast<unsigned>(WEBUI_WS_PORT), static_cast<unsigned long>(WEBUI_WS_ALIVE_MS), static_cast<unsigned long>(WEBUI_WS_STALE_MS),
     static_cast<unsigned long>(WEBUI_WS_RETRY_MS),
     static_cast<unsigned long>(millis()), static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS),

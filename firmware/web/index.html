@@ -1939,9 +1939,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Pages of the run (2026-11-29): [firmware step, title]. Dropped steps keep their firmware
      number but get no page: 2 visual check (2026-11-29), 5 end stop (2026-11-28). Step 7, the
      wheel model, is shown only when the model is missing and then shares the number of step 6. */
-  /* Steps of the guided run: mirror of enum Step in firmware/src/run.cpp (the only copy here). */
-  var ST = { OFF: 0, META: 1, VISUAL: 2, CHECKS: 3, TARE: 4, CTRL: 5, BASE: 6, WHEEL: 7, READY: 8, WARMUP: 9,
-             PLATEAUS: 10, ANCHOR: 11, STOP: 12, POST: 13, REPORT: 14, PRESSURE: 15, BLEED: 16, ABORT: 99 };
+  /* Steps of the guided run, name -> number: from the stand ("steps" in /api/state ui and
+     /api/status, run.h RUN_STEPS), filled by setSteps before the first run paint. */
+  var ST = {};
+  function setSteps(o) { if (o) for (var k in o) ST[k] = o[k]; }
   /* Times of the page (STOP bar, busy ring, run poll ...) come from the stand: U = /api/state "ui"
      (config.h WEBUI_*), set from the first state on; the timers start with it (uiStart). */
   var U = null, runBusyAt = 0, runXhr = null;
@@ -1954,13 +1955,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (!busyBtn) return;
     if (runSig !== busySig || Date.now() - busyAt > U.busyMs) btnIdle(); else $(busyBtn).disabled = true;
   }
-  var RUN_PAGES = [[ST.META, "Create run"], [ST.CHECKS, "System check"], [ST.TARE, "Zero, wheel lifted"],
-    [ST.BASE, "No-load + wheel coast-down"], [ST.READY, "Wheel down, load"], [ST.WARMUP, "Warm-up"],
-    [ST.PLATEAUS, "Reference + plateaus"], [ST.ANCHOR, "Reference after"], [ST.STOP, "Stop"], [ST.PRESSURE, "Next pressure"], [ST.POST, "After-run: zero, no-load"]];
+  var RUN_PAGES = [["META", "Create run"], ["CHECKS", "System check"], ["TARE", "Zero, wheel lifted"],
+    ["BASE", "No-load + wheel coast-down"], ["READY", "Wheel down, load"], ["WARMUP", "Warm-up"],
+    ["PLATEAUS", "Reference + plateaus"], ["ANCHOR", "Reference after"], ["STOP", "Stop"], ["PRESSURE", "Next pressure"], ["POST", "After-run: zero, no-load"]];
   function runPageOf(s) {   /* index into RUN_PAGES of firmware step s; -1 none */
     if (s === ST.WHEEL) s = ST.BASE;
     if (s === ST.BLEED) s = ST.PRESSURE;   /* the same page, by servo */
-    for (var i = 0; i < RUN_PAGES.length; i++) if (RUN_PAGES[i][0] === s) return i;
+    for (var i = 0; i < RUN_PAGES.length; i++) if (ST[RUN_PAGES[i][0]] === s) return i;
     return -1;
   }
   /* Remaining machine time: rough, so in minutes. */
@@ -3118,7 +3119,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var N = RUN_PAGES.length, pg = (s === ST.REPORT) ? N : (s === ST.ABORT ? runPageOf(runAbortStep) : runPageOf(s)), segs = "";
     for (i = 0; i < N; i++) {
       var cls = (s === ST.REPORT || i < pg) ? "done" : (i === pg ? (s === ST.ABORT || r.stopped ? "bad" : "now") : "");
-      if (cls === "done" && wsteps[RUN_PAGES[i][0]]) cls = "done warn";
+      if (cls === "done" && wsteps[ST[RUN_PAGES[i][0]]]) cls = "done warn";
       segs += '<i class="' + cls + '"></i>';
     }
     $("runSteps").innerHTML = segs;
@@ -3434,13 +3435,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (otaOn) { if (Date.now() - vOk > otaUi.otaConfirmMs) otaPaint(null); else otaBar(); }
   }
   function gotView(j) {
-    try { if (!j) throw "no JSON"; paintView(j); vOk = Date.now(); } catch (e) { vText("vErr", "Display error: " + e); }
+    try { if (!j) throw "no JSON"; setSteps(j.steps); paintView(j); vOk = Date.now(); } catch (e) { vText("vErr", "Display error: " + e); }
     viewTick();
   }
   /* The page's timers, once the stand's times are known. */
   function uiStart(ui) {
     var first = !U;
-    U = ui; CS = ui.cs;
+    U = ui; CS = ui.cs; setSteps(ui.steps);
     if (!first) return;
     setInterval(stopVis, U.stopTickMs);
     setInterval(pollRun, U.runPollMs);

@@ -90,6 +90,14 @@ void refsJson(char* buf, size_t n);
 uint8_t step();                       // 0 off, 1..14, 99 aborted
 
 // State of the run for /api/run, JSON into the buffer (JSON_MAX is always enough).
+// The steps of the guided run, name and number, in ONE place (2026-12-06): the enum in
+// run_internal.h, the "steps" object of /api/state ui and /api/status (stepsJson), and through it
+// the page and tools/fake_stand.py. S_PRESSURE: pressure series (2026-11-30), S_BLEED: automatic
+// (2026-12-03). VISUAL and CTRL are never entered any more; their numbers stay.
+#define RUN_STEPS(X) X(OFF, 0) X(META, 1) X(VISUAL, 2) X(CHECKS, 3) X(TARE, 4) X(CTRL, 5) X(BASE, 6) \
+  X(WHEEL, 7) X(READY, 8) X(WARMUP, 9) X(PLATEAUS, 10) X(ANCHOR, 11) X(STOP, 12) X(POST, 13)          \
+  X(REPORT, 14) X(PRESSURE, 15) X(BLEED, 16) X(ABORT, 99)
+void stepsJson(char* buf, size_t len);   // {"OFF":0,"META":1,...}
 void json(char* buf, size_t len);
 void statusJson(char* buf, size_t len);   // short, for the viewers (/api/status)
 
