@@ -37,8 +37,7 @@ inline float wheelLossDeltaN(float kmh, float rDrum, float a1, float b1, float u
   return (1.0f - k) * lossOld / rDrum;
 }
 
-// Plausible wheel circumference, m (settings, measurement while rolling).
-inline bool wheelCircPlausible(float circM) { return circM > WHEEL_CIRC_MIN_M && circM < WHEEL_CIRC_MAX_M; }
+// wheelCircPlausible(): calc/loss.h, which needs it too.
 
 // May the circumference just measured (drum revolutions per wheel revolution) be stored?
 // Lesson 2026-11-28, run schwalbe-sx-r-42-406-2026-11-28-1806: at the end of the wheel spin-down

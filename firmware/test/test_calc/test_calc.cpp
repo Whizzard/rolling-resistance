@@ -556,9 +556,9 @@ void test_wheel_loss_delta_run_1709() {
 // from the end of the wheel spin-down (lifted wheel faster than the coasting drum).
 
 // ---- Tire watch (calc/tirewatch.h, 2026-11-28, before the first 6 bar run)
-// Automatic pressure change (calc/bleed.h). Constants of the firmware, as config.h on 2026-12-03.
-static const calc::BleedCfg BCFG = {0.5f, 0.02f, 0.7f, 4.0f, 40, 15, 4, 30000, 120000, 10000, 0.02f};
-static const calc::BleedLim BLIM = {1.5f, 0.02f, 0.25f, 8};
+// Automatic pressure change (calc/bleed.h): the firmware's settings from config.h.
+static const calc::BleedCfg& BCFG = calc::BLEED_CFG;
+static const calc::BleedLim& BLIM = calc::BLEED_LIM;
 void test_stop_test() {
   const float kt = 0.389f;
   calc::StopTest t; t.start();                                     // good: 1.08 all the way

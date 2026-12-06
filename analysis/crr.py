@@ -26,8 +26,10 @@ import math
 import re
 import sys
 
-# Pre-/post-run baseline of the idle-loss curve, on F_roll. docs/09 §8.8, config.h RUN_DRIFT_LIMIT_N.
-BASELINE_DRIFT_LIMIT_N = 0.02
+from fwconfig import cfg
+
+# Pre-/post-run baseline of the idle-loss curve, on F_roll. docs/09 §8.8, read from config.h.
+BASELINE_DRIFT_LIMIT_N = cfg("RUN_DRIFT_LIMIT_N")
 
 
 # ---------------------------------------------------------------- reading

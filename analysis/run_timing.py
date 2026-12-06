@@ -24,6 +24,8 @@ import re
 import sys
 from statistics import mean
 
+from fwconfig import cfg
+
 J = re.compile(r"^\s*([\d.]+)\s+# J \d+ actual=([-\d.]+) ramp=([-\d.]+) .*?phase=([A-Z_]+)")
 PT = re.compile(r"^\s*([\d.]+)\s+\d+,POINT,\d+,([\d.]+),.*,(\w+)\s*$")
 
@@ -53,7 +55,7 @@ def segments(path):
     return segs
 
 
-def timing(segs, settle0=15.0):
+def timing(segs, settle0=cfg("RT_SETTLE_S")):
     out = {k: [] for k in ("settle", "up", "upload", "down", "stop", "point", "warmup", "wizup")}
     trans = []   # (seconds, dv, kind of the new point)
     prev = None  # (end time, mean v) of the last POINT or of the warm-up HOLD

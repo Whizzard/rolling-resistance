@@ -40,10 +40,16 @@ is fitted per baseline run and interpolated in time, that format has no wheel mo
 | `no idle-loss model in the header` | no baseline run driven or adopted; Crr contains the drum losses |
 | `no wheel-loss model in the header` | W09, Crr contains the wheel's own losses |
 | `no post-run baseline (W05)` | drift unchecked, the budget assumes the criterion |
-| `DISCARD SERIES (W08)` | baseline drift above 0.02 N |
+| `DISCARD SERIES (W08)` | baseline drift above `RUN_DRIFT_LIMIT_N` (config.h, 0.04 N) |
 | `N_per_count=0` | old format, load cell was uncalibrated |
 
 The script never writes back into the raw file.
+
+## fwconfig.py
+
+`cfg("NAME")` reads a constant from `firmware/src/config.h` (expressions of other constants
+evaluated), so `crr.py` (`RUN_DRIFT_LIMIT_N`) and `run_timing.py` (`RT_SETTLE_S`) carry no
+copies of firmware limits.
 
 ## check_params.py
 

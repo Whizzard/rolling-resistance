@@ -432,7 +432,7 @@ constexpr uint32_t WARMUP_MIN_MS          = 600000;
 constexpr uint8_t  WARMUP_STABLE_MIN      = 5;
 // [spec] Pressure series (2026-11-30): after a pressure change the tire is warm and only has to settle
 // again; the settle test needs WARMUP_STABLE_MIN minute values anyway, so that is the minimum.
-constexpr uint32_t WARMUP_SERIES_MIN_MS   = WARMUP_STABLE_MIN * 60000UL;
+constexpr uint32_t WARMUP_SERIES_MIN_MS   = WARMUP_STABLE_MIN * MS_PER_MIN;
 constexpr float    WARMUP_STABLE_NM       = 0.025f;
 constexpr float    WARMUP_TTIRE_K_PER_MIN = 0.2f;
 // [spec] Speed at which the warm-up counts, and the band around it.

@@ -164,10 +164,13 @@ bool isResponding() {
   return g_haveValue && (millis() - g_lastValueMs) < HX711_FRESH_MS;
 }
 
-float newtons() {
-  if (!isCalibrated()) return NAN;
-  return static_cast<float>(g_raw - g_offset) * settings::loadcellNPerCount();
+float countsToN(float counts) {
+  return (!isCalibrated() || isnan(counts)) ? NAN : counts * settings::loadcellNPerCount();
 }
+float countsToNm(float counts) { return countsToN(counts) * settings::torqueArmM(); }
+float cellPctFS(float taredN) { return fabsf(taredN + CELL_PRELOAD_N) / LOADCELL_CAPACITY_N * 100.0f; }
+
+float newtons() { return countsToN(static_cast<float>(g_raw - g_offset)); }
 
 float momentNm() {
   const float f = newtons();
@@ -228,10 +231,7 @@ float averageRaw() {
   return static_cast<float>(g_sum / g_count);
 }
 
-float averageN() {
-  if (!isCalibrated() || g_count == 0) return NAN;
-  return (averageRaw() - static_cast<float>(g_offset)) * settings::loadcellNPerCount();
-}
+float averageN() { return countsToN(averageRaw() - static_cast<float>(g_offset)); }
 
 long rippleRaw() { return g_count ? g_accMax - g_accMin : 0; }
 

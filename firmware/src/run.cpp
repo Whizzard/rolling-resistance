@@ -229,16 +229,12 @@ uint32_t epochNow(const Record& r) {
 void fmtTime(uint32_t t, char* out, size_t n, bool withTime) { calc::fmtTime(t, out, n, withTime); }
 
 float omegaOf(float kmh) { return kmh * KMH_TO_MS / settings::drumRadiusM(); }
-// Raw-value difference of the cell as force on F_roll, N. NAN without calibration.
-float countsToFrollN(float counts) {
-  if (!settings::calibrated() || isnan(counts)) return NAN;
-  return counts * settings::loadcellNPerCount() * settings::torqueArmM() / settings::drumRadiusM();
-}
 float rDrum() { return settings::drumRadiusM(); }
+// Raw-value difference of the cell as force on F_roll, N. NAN without calibration.
+float countsToFrollN(float counts) { return torque::countsToNm(counts) / rDrum(); }
 // Raw-value mean of the sample as torque above the tare, Nm. NAN without calibration.
 float sampleOffsetNm() {
-  if (!settings::calibrated() || torque::sampleN() == 0) return NAN;
-  return (torque::sampleMean() - torque::tareOffset()) * settings::loadcellNPerCount() * settings::torqueArmM();
+  return torque::sampleN() ? torque::countsToNm(torque::sampleMean() - torque::tareOffset()) : NAN;
 }
 
 // Loss models for the correction: idle loss from this run (or adopted),
@@ -306,7 +302,7 @@ Drift drift(const Record& r, uint8_t k) {
   // Pre-run skipped (stored model adopted): the post-run is checked against the model at this
   // plateau (2026-11-30); before, drift and its uncertainty silently came out as nothing.
   if (isnan(d.pre) && r.baseTaken && k < r.plateauN) {
-    const float w = r.plateaus[k] * KMH_TO_MS / rDrum();
+    const float w = omegaOf(r.plateaus[k]);
     d.pre = r.a0 + r.b0 * w * w; d.preSpread = NAN;
   }
   if (!isnan(d.pre) && !isnan(d.post)) d.n = (d.post - d.pre) / rDrum();
@@ -390,12 +386,10 @@ void fromStats(Point& p, const state::PointStats& st) {
   p.revs = st.revs; p.ok = st.ok; p.realRevs = st.realRevs; p.tMs = st.tMs;
   p.bar = tirepressure::bar(); p.tTire = tirepressure::tempC();
   // Load arm on its stop (calc/armcheck.h): the cell must see what the motor drives.
-  if (!isnan(p.imot) && fabsf(p.imot) >= ARM_MIN_A && !isnan(p.mRaw)) {
-    const float r = p.mRaw / (MOTOR_KT_NM_PER_A * p.imot);
-    if (!calc::armRatioOk(r, ARM_RATIO_MIN, ARM_RATIO_MAX)) {
-      p.ok = false;
-      if (!g_r.armPtWarned) { g_r.armPtWarned = true; warn("W25", "Point at %.1f km/h invalid: cell/motor %.2f, load arm on its stop?", p.v, r); }
-    }
+  const float r = calc::armRatio(p.mRaw, p.imot, MOTOR_KT_NM_PER_A, ARM_MIN_A);
+  if (!calc::armRatioOk(r, ARM_RATIO_MIN, ARM_RATIO_MAX)) {
+    p.ok = false;
+    if (!g_r.armPtWarned) { g_r.armPtWarned = true; warn("W25", "Point at %.1f km/h invalid: cell/motor %.2f, load arm on its stop?", p.v, r); }
   }
 }
 // A point into a list: filled first, then counted (the web task reads the count).
@@ -540,10 +534,8 @@ void nextPressure() {
 // pulse, 3 valve pushed for the dose.
 calc::Bleed g_bl;
 uint32_t    g_blRev = 0;   // wheel revolution at the start of sub 2 and 3
-constexpr calc::BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
-                                      BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR};
-// Window at most half the floor: "too much" must be told from the floor.
-constexpr calc::BleedLim BLEED_LIM = {BLEED_MIN_END_BAR, BLEED_MIN_DROP_BAR, TIRE_DROP_BAR / 2.0f, RUN_SERIES_MAX};
+using calc::BLEED_CFG;
+using calc::BLEED_LIM;
 bool bleedAuto() { return g_r.series && !isnan(g_r.endBar) && !g_r.bleedWhy[0]; }
 // Nominal next pressure, by servo or by hand; NAN = none (end reached, or too low).
 float seriesNext() {
@@ -713,7 +705,7 @@ void runChecks() {
   else {
     const float fN = torque::newtons();
     if (isnan(fN)) addCheck("Load cell", 1, "responding");
-    else addCheck("Load cell", 1, "responding · %.1f %% of full scale", fabsf(fN) / LOADCELL_CAPACITY_N * 100.0f);
+    else addCheck("Load cell", 1, "responding · %.1f %% of full scale", torque::cellPctFS(fN));
   }
   // The factor holds only for the conditions it was calibrated under (calib.h): HX711 rate
   // and gain; a lever calibration from before 2026-11-28 counts as unknown. Changed -> red.
@@ -826,7 +818,7 @@ void writeMd(Print& o, const Record& r) {
   o.print(" °C · after warm-up: "); pf(o, r.tTireWarm, 1); o.print(" °C · start ");
   fmtTime(r.meta.epoch, t, sizeof(t), true); o.print(t); o.print(" · end ");
   fmtTime(r.meta.epoch && r.endMs ? r.meta.epoch + (r.endMs - r.meta.epochMs) / 1000 : epochNow(r), t, sizeof(t), true); o.print(t);
-  o.print(" · duration "); o.print((r.endMs - r.startMs) / 60000); o.print(" min · firmware " FW_BUILD);
+  o.print(" · duration "); o.print((r.endMs - r.startMs) / MS_PER_MIN); o.print(" min · firmware " FW_BUILD);
   o.print(" · controller FW "); o.print(vesc::fwMajor()); o.print("."); o.print(vesc::fwMinor());
   o.print(" · speed source "); o.println(revsrc::sourceName());
   o.print("Tire state: "); o.print(r.meta.tireNew == 1 ? "new" : r.meta.tireNew == 0 ? "already ridden" : "not stated");
@@ -946,7 +938,7 @@ void writeMd(Print& o, const Record& r) {
     else o.println("no valid comparison (reference before or after missing)");
     { calc::RefSample rs[SEQ_MAX + 2]; const int nr = refSamples(r, rs, SEQ_MAX + 2);
       if (nr >= 2) { o.println(); o.println("| t s | F_roll N | k |"); o.println("|---|---|---|");
-        for (int i = 0; i < nr; i++) { o.print("| "); o.print(rs[i].tS, 0); o.print(" | "); pf(o, rs[i].fN, 3); o.print(" | "); pf(o, rs[0].fN / rs[i].fN, 4); o.println(" |"); } } }
+        for (int i = 0; i < nr; i++) { o.print("| "); o.print(rs[i].tS, 0); o.print(" | "); pf(o, rs[i].fN, 3); o.print(" | "); pf(o, calc::driftFactor(rs, nr, rs[i].tS), 4); o.println(" |"); } } }
     o.println();
   }
   o.println("## Idle loss pre/post");
@@ -1495,7 +1487,7 @@ void onAlt() {
       }
       break;
     case S_WARMUP:
-      warn("W11", "Warm-up cut short after %lu min", static_cast<unsigned long>(inSubMs() / 60000));
+      warn("W11", "Warm-up cut short after %lu min", static_cast<unsigned long>(inSubMs() / MS_PER_MIN));
       g_r.warmCut = true;
       sub(1);   // -> plateaus
       break;
@@ -1663,7 +1655,7 @@ void service() {
     case S_WARMUP:
       if (g_sub == 0) {
         // one live point per minute; continue after WARMUP_MS
-        const uint8_t minute = inSubMs() / 60000;
+        const uint8_t minute = inSubMs() / MS_PER_MIN;
         // Track the live value: the minute point takes the last valid one of the minute,
         // not whatever the moment happens to give (at 30 km/h it was mostly not steady).
         // Since 2026-11-26 the minute value is the MEAN of all valid live values of that
@@ -1843,7 +1835,7 @@ void jpoint(char* buf, size_t len, size_t& p, const Point& x, bool withCrr) {
   J("%s,", x.ok ? "true" : "false"); JN(x.mInert, 4); J(","); JN(x.dvdtNet, 3);
   // Since 2026-11-30 (builder): power at the tire, pressure, valve, controller and motor
   // temperature per point, shown compactly in the run window. Indices 9..13.
-  if (withCrr) { J(","); JN(crrKor(g_r, x.v, x.m) * g_r.loadN * x.v / 3.6f, 1); J(","); JN(x.bar, 2); J(","); JN(x.tTire, 1); J(","); JN(x.tfet, 0); J(","); JN(x.tmot, 0); }
+  if (withCrr) { J(","); JN(crrKor(g_r, x.v, x.m) * g_r.loadN * x.v * KMH_TO_MS, 1); J(","); JN(x.bar, 2); J(","); JN(x.tTire, 1); J(","); JN(x.tfet, 0); J(","); JN(x.tmot, 0); }
   J("]");
 }
 // Progress where something is measured: fraction 0..1 (NAN = none) and one line of text with it.

@@ -7,15 +7,20 @@
 // and report (run.cpp); analysis/crr.py computes the same in Python.
 #include <cmath>
 
+#include "../config.h"
+
 namespace calc {
+
+// Plausible wheel circumference, m (settings, measurement while rolling, loss model).
+inline bool wheelCircPlausible(float circM) { return circM > WHEEL_CIRC_MIN_M && circM < WHEEL_CIRC_MAX_M; }
 
 inline float lossNm(float omegaDrum, float rDrum,
                     float a0, float b0, bool haveBase,
                     float a1, float b1, bool haveWheel, float uWheel) {
   float m = 0.0f;
   if (haveBase && !std::isnan(a0) && !std::isnan(b0)) m += a0 + b0 * omegaDrum * omegaDrum;
-  if (haveWheel && !std::isnan(uWheel) && uWheel > 0.1f && rDrum > 0.0f) {
-    const float rWheel = uWheel / (2.0f * static_cast<float>(M_PI));
+  if (haveWheel && wheelCircPlausible(uWheel) && rDrum > 0.0f) {
+    const float rWheel = uWheel / (2.0f * PI_F);
     const float wWheel = omegaDrum * rDrum / rWheel;
     m += (a1 + b1 * wWheel * wWheel) * rDrum / rWheel;
   }
