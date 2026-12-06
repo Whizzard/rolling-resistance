@@ -155,7 +155,7 @@ class Stand:
         self.chg[k] = self.wall or int(time.time())
 
     def tick(self, dt):
-        rate = 6.0 * dt
+        rate = (6.0 if self.target > 0 or getattr(self, "braking", False) else 1.5) * dt   # coasting rolls out slower
         self.kmh += max(-rate, min(rate, self.target - self.kmh))
         if self.kmh > 0.5:
             self.turned_at = time.time()
@@ -210,8 +210,8 @@ class Stand:
         d = {k: 0 for k in keys}
         d.update({
             "link": True, "fault": 0, "faultTxt": "", "status": "", "age": 40, "fw": "6.05", "note": self.note,
-            "noteBad": False, "braking": False, "kmh": round(v, 2), "target": self.target, "ramp": 0,
-            "duty": round(v / 100, 3), "driving": v > 0.5, "erpm": round(erpm), "rpm": round(v / 3.6 / DRUM_U * 60, 1),
+            "noteBad": False, "braking": getattr(self, "braking", False) and v >= STANDSTILL_KMH, "kmh": round(v, 2),
+            "target": self.target, "ramp": 0, "duty": round(v / 100, 3), "driving": self.target > 0, "erpm": round(erpm), "rpm": round(v / 3.6 / DRUM_U * 60, 1),
             "vin": 36.4, "imot": round(0.4 + pw / 36, 2), "iin": round(pw / 36 * 0.6, 2), "watt": round(pw * 1.6, 1),
             "tfet": 31.2, "tmot": 27.5, "tmotOpen": False, "counts": round(f / self.set["npc"] * R_DRUM / ARM),
             "raw": 81234 + round(f / self.set["npc"]), "rawNow": True, "tare": self.set["tare"], "ripple": 0.04,
@@ -390,8 +390,9 @@ class Stand:
             self.jog_until, self.note = time.time() + 3, "Slow test, keep clear"
         elif k == "v" and arg is not None:
             self.target = max(0.0, min(_cfg("V_MAX_KMH"), arg))
+            self.braking = False
         elif k == "s":
-            self.target, self.note = 0.0, "STOP"
+            self.target, self.note, self.braking = 0.0, "STOP", True
             self.run.stop_step("STOP pressed")
         elif c == "!a":   # a second AirSpy in range (fake only), again: back to one
             self.p_two = not getattr(self, "p_two", False)
@@ -405,11 +406,11 @@ class Stand:
         elif c == "!t":   # drum and wheel turned by hand (fake only)
             self.turned_at = time.time()
         elif c == "!f":   # simulated FAULT (fake only)
-            self.target, self.err = 0.0, "FAULT: tire pressure drop"
+            self.target, self.err, self.braking = 0.0, "FAULT: tire pressure drop", True
             self.fault_until = time.time() + 6
             self.run.stop_step("FAULT: tire pressure drop")
         elif k == "c":
-            self.target = 0.0
+            self.target, self.braking = 0.0, False
         elif k == "t":
             self.stamp("tare")
         elif k == "F":

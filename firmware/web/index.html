@@ -138,6 +138,8 @@ h2.sec svg.bi { width: 24px; height: 24px; margin: 0 10px -5px 0; stroke: #2f6f9
 /* Coast: colour and size as the speeds (builder 2026-12-04) */
 /* Trend next to the actual speed: up accelerating, down slowing, = steady. */
 .trend { display: inline-block; min-width: 1em; margin-left: 8px; font-size: 26px; color: #2f6f99; }
+.trend.brk { color: #c0392b; }
+.trend svg { width: 1em; height: 1em; vertical-align: -0.12em; }
 .grid button.on { background: #2f6f99; color: #fff; border-bottom-color: #1d4b69; }
 /* Press feedback (builder 2026-12-03): buttons sink while pressed; a speed blinks until the
    stand has taken it, STOP flashes once. */
@@ -1942,6 +1944,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Steps of the guided run, name -> number: from the stand ("steps" in /api/state ui and
      /api/status, run.h RUN_STEPS), filled by setSteps before the first run paint. */
   var ST = {};
+  /* Brake warning lamp: ring, brake-lining arcs, "!" (trend beside the actual speed). */
+  var BRAKE_SIGN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+    '<circle cx="12" cy="12" r="6.5"/><path d="M5 5.5a9.5 9.5 0 0 0 0 13M19 5.5a9.5 9.5 0 0 1 0 13M12 8.8v4M12 15.6v.1"/></svg>';
   function setSteps(o) { if (o) for (var k in o) ST[k] = o[k]; }
   /* Times of the page (STOP bar, busy ring, run poll ...) come from the stand: U = /api/state "ui"
      (config.h WEBUI_*), set from the first state on; the timers start with it (uiStart). */
@@ -3240,22 +3245,24 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("st").title = j.link ? "Controller connected" : "No controller";
 
     show("kmh", j.link ? j.kmh : null, 1);
-    /* Trend: = within 0.3 km/h of the target while driving, otherwise towards it;
-       slowing whenever the drive is off and the drum still turns. */
+    /* Braking: the controller or the relays brake. Until 2026-12-04 only the controller's braking
+       counted, and "descending" (also true during a STOP) hid it. */
+    var brk = j.braking || j.relayBrake === "shorted" || j.relayBrake === "dropping";
+    var stopped = brk || j.motorOpen || j.estop || j.phase === "FAULT";
+    /* Trend while the drum turns: the red brake sign while braking, down while coasting, else
+       = within U.settleTol of the target or towards it (builder 2026-12-06). */
     var tr = "";
     if (j.link && j.kmh >= j.still) {
-      if (!j.driving || j.braking) tr = "\u2193";
+      if (brk) tr = BRAKE_SIGN;
+      else if (!j.driving) tr = "\u2193";
       else if (Math.abs(j.target - j.kmh) < U.settleTol) tr = "=";
       else tr = j.target > j.kmh ? "\u2191" : "\u2193";
     }
     $("trend").innerHTML = tr;
-    /* Target: the setpoint while driving; BRK while the controller or the relays brake, 0 after
-       a stop by a fault (e-stop, FAULT); a dash only while coasting freely. Until 2026-12-04 only
-       the controller's braking counted, and "descending" (also true during a STOP) hid it: the
-       relay brake showed a dash. */
-    var brk = j.braking || j.relayBrake === "shorted" || j.relayBrake === "dropping";
-    var stopped = brk || j.motorOpen || j.estop || j.phase === "FAULT";
-    $("tgt").innerHTML = j.driving ? de(j.target, 1) : brk ? "BRK" : (stopped ? "0" : "\u2014");
+    $("trend").className = "trend" + (tr === BRAKE_SIGN ? " brk" : "");
+    /* Target: the setpoint while driving; 0 after STOP (braking) or a stop by a fault (e-stop,
+       FAULT); a dash while coasting (builder 2026-12-06; BRK until then). */
+    $("tgt").innerHTML = j.driving ? de(j.target, 1) : (stopped ? "0" : "\u2014");
     $("tgt").className  = "val" + ((j.driving || stopped) ? "" : " dim");
     paintGrid(j.driving ? j.target : -1);
 
