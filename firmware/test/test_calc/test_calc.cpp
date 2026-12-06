@@ -1073,6 +1073,18 @@ void test_arm_ratio_low_current_not_judged() {
 }
 
 // Drum marks with missed pulses (calc/markspeed.h): spacings of run 2026-11-29-1857, 28.8 km/h.
+void test_mark_rev_overdue() {
+  // 2.2 km/h on U 2.842 m: one revolution 4.65 s, a mark every 581 ms
+  const float rev = 4650000.0f;
+  // next mark not yet due, or only a little late (uneven marks, within tol): unchanged
+  TEST_ASSERT_FLOAT_WITHIN(1.0f, rev, calc::markRevOverdueUs(rev, 300000.0f, 8, 0.05f));
+  TEST_ASSERT_FLOAT_WITHIN(1.0f, rev, calc::markRevOverdueUs(rev, 600000.0f, 8, 0.05f));
+  // 1 s overdue: at most one spacing per 1 s -> revolution 8 s / 1.05, speed falls smoothly
+  TEST_ASSERT_FLOAT_WITHIN(1.0f, 8000000.0f / 1.05f, calc::markRevOverdueUs(rev, 1000000.0f, 8, 0.05f));
+  // monotonic in the age
+  TEST_ASSERT_TRUE(calc::markRevOverdueUs(rev, 1500000.0f, 8, 0.05f) > calc::markRevOverdueUs(rev, 1000000.0f, 8, 0.05f));
+}
+
 void test_mark_rev_missed_pulses() {
   // all 9 pulses: span = one revolution 355 ms, median regular 44.2 ms -> span kept
   TEST_ASSERT_FLOAT_WITHIN(0.1f, 355000.0f, calc::markRevUs(355000.0f, 44200.0f, 8, 0.05f));
@@ -1343,6 +1355,7 @@ int main(int, char**) {
   RUN_TEST(test_pdf_all_nan_does_not_crash);
   RUN_TEST(test_arm_ratio_free_and_on_stop);
   RUN_TEST(test_arm_ratio_low_current_not_judged);
+  RUN_TEST(test_mark_rev_overdue);
   RUN_TEST(test_mark_rev_missed_pulses);
   RUN_TEST(test_mark_echo_ref_capped);
   RUN_TEST(test_idle_one_speed);

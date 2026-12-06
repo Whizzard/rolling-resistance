@@ -27,4 +27,14 @@ inline float markRevUs(float spanUs, float medianUs, uint8_t marksPerRev, float 
   return (d > tolRel * expect || -d > tolRel * expect) ? expect : spanUs;
 }
 
+// One drum revolution in us while the next mark is overdue (2026-12-06, builder: below 3 km/h the
+// display jumped between 0 and 2.2 km/h on a roll-out). The drum cannot be faster than one mark
+// spacing over the time since the last mark, so the revolution is at least ageUs * marksPerRev;
+// tolRel keeps a regular, slightly long spacing (uneven marks) from pulling the value down at
+// steady speed. The value falls smoothly instead of dropping to 0 and coming back.
+inline float markRevOverdueUs(float revUs, float ageUs, uint8_t marksPerRev, float tolRel) {
+  const float bound = ageUs * marksPerRev / (1.0f + tolRel);
+  return bound > revUs ? bound : revUs;
+}
+
 }  // namespace calc

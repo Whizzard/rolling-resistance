@@ -302,18 +302,19 @@ float revPerSec() {
   const uint32_t span = tNew - tOld;   // one full revolution, independent of the spacing
   if (span == 0) return 0.0f;
 
-  // Is the drum standing right now? Then the last timestamp is old. The yardstick is the
-  // MARK INTERVAL, not the revolution: with two revolutions as the deadline the display
-  // hung at 1.7 km/h for twelve seconds in the braking comparison on 2026-11-25 while the
-  // drum had long stopped (one revolution takes 6 s there) -- and the relay brake
-  // waited that long for "standstill".
-  if (micros() - lastUs > (span / ppr) * SPEED_STALE_INTERVALS + SPEED_STALE_GRACE_US) return 0.0f;
+  // Standing: no mark for SPEED_STOP_US. Before that, an overdue mark caps the speed at one mark
+  // spacing over its age (calc::markRevOverdueUs), so a roll-out falls smoothly to 0. Until
+  // 2026-12-06 the speed dropped to 0 after two mark intervals plus a grace and came back with the
+  // next mark (0 / 2.2 km/h below 3 km/h); until 2026-11-25 the deadline was two revolutions
+  // and the display hung at 1.7 km/h for 12 s after the drum had stopped.
+  const uint32_t ageUs = micros() - lastUs;
+  if (ageUs > SPEED_STOP_US) return 0.0f;
 
   // Missed pulses (calc/markspeed.h): the median of the recent spacings gives the revolution.
   const bool haveMed = cnt > MARK_REF_N + 1u && (cnt - 1u - MARK_REF_N) + BUF > cnt;
   const float rev = calc::markRevUs(static_cast<float>(span), haveMed ? medianIntervalUs(cnt - 1) : 0.0f,
                                     MARKS_PER_REV, MARK_SPAN_TOL_REL);
-  return 1000000.0f / rev;
+  return 1000000.0f / calc::markRevOverdueUs(rev, static_cast<float>(ageUs), MARKS_PER_REV, MARK_SPAN_TOL_REL);
 }
 
 float kmh() { return kmhFromRevPerSec(revPerSec()); }

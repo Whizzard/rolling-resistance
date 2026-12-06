@@ -219,7 +219,10 @@ constexpr uint8_t MOTOR_POLE_PAIRS = 15;
 constexpr uint8_t MOTOR_PULSES_PER_REV = MOTOR_POLE_PAIRS;   // [calc]
 constexpr uint32_t MOTOR_HALL_MIN_US = 100;      // [est] noise filter on the motor Hall; at 480 rpm and 15 edges the spacing is 8.3 ms
 constexpr uint32_t MOTOR_HALL_STALE_US = 500000;  // [est] no motor Hall edge for this long: the motor stands (rps 0)
-constexpr uint32_t SPEED_STALE_INTERVALS = 2;     // [est] drum and wheel stand when the last pulse is older than this many mark intervals (plus the grace below)
+// [est] Drum: no mark for this long = standing (2026-12-06). Until then the speed is capped at one
+// mark spacing over the time since the last mark: at 2 s that is 0.64 km/h (U 2.842 m, 8 marks).
+constexpr uint32_t SPEED_STOP_US = 2000000;
+constexpr uint32_t SPEED_STALE_INTERVALS = 2;     // [est] the wheel stands when the last pulse is older than this many mark intervals (plus the grace below)
 constexpr uint32_t SPEED_STALE_GRACE_US = 100000; // [est] if the last pulse is older than two mark spacings plus this, the drum is stationary (until 2026-11-25: two revolutions)
 constexpr uint16_t VESC_TACHO_PER_REV = 6 * MOTOR_POLE_PAIRS;   // [meas] 900 tachometer steps over 10 revolutions (hardware/vesc-config-fw7.01); also counts when turned by hand
 
