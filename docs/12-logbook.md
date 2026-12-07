@@ -8,6 +8,12 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-06
+
+**New drum: halves milled and glued together.** The cured halves milled true on the inside and
+roughly pre-milled on the outside, then glued together with epoxy and the lateral runout pressed
+out as far as it would go (builder; photos on vmrr.de/build).
+
 ## 2026-12-05
 
 **New drum: outer wall glued.** Strips for the outer wall cut to length, sanded and test-screwed
