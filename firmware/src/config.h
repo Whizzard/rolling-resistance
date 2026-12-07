@@ -1546,7 +1546,7 @@ constexpr uint8_t  AIRSPY_NAME_LEN      = 23;     // [spec] "AIRSPY-<serial>" pl
 // the stand finds the swings, fits the period over the amplitude and extrapolates to zero
 // amplitude (a bifilar swing gets slower the wider it is), and records the raw stream on the SD.
 // Both devices read these constants.
-constexpr char     PEND_NAME[]          = "VMRR-PEND";   // [spec] advertised name (scan response)
+constexpr char     PEND_NAME[]          = "bifilar";     // [spec] advertised name (scan response); the stand connects by it (builder 2026-12-07, VMRR-PEND before)
 constexpr char     PEND_SVC_UUID[]      = "6b1e0001-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] own service, random
 constexpr char     PEND_RAW_UUID[]      = "6b1e0002-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] notify: raw samples
 constexpr char     PEND_STAT_UUID[]     = "6b1e0003-7a3c-4d52-9e1f-0c2b5a8d4f10";   // [spec] notify/read: status, PEND_STAT_BYTES

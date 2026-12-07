@@ -19,6 +19,7 @@
 // Battery: one Li-ion/LiPo cell on the BAT+/BAT- pads; the BQ25101 charges it from USB-C
 // (about 50 mA with P0.13 left floating, as here). P0.14 (VBAT_ENABLE) stays LOW for good: HIGH
 // would put the full cell voltage on P0.31 and can damage it (Seeed wiki, Q3).
+#include <Adafruit_TinyUSB.h>   // USB serial; without it the Seeed core keeps USB silent
 #include <bluefruit.h>
 #include <Wire.h>
 
@@ -74,7 +75,11 @@ bool imuRead(uint8_t reg, uint8_t* p, uint8_t n) {
   return true;
 }
 bool imuBegin() {
-  pinMode(PIN_LSM6DS3TR_C_POWER, OUTPUT); digitalWrite(PIN_LSM6DS3TR_C_POWER, HIGH);
+  // The pin is the IMU's supply (and its I2C pull-ups): high drive, the standard 0.5 mA is not enough
+  // and the first I2C transfer hangs (found 2026-12-07).
+  nrf_gpio_cfg(g_ADigitalPinMap[PIN_LSM6DS3TR_C_POWER], NRF_GPIO_PIN_DIR_OUTPUT, NRF_GPIO_PIN_INPUT_DISCONNECT,
+               NRF_GPIO_PIN_NOPULL, NRF_GPIO_PIN_H0H1, NRF_GPIO_PIN_NOSENSE);
+  digitalWrite(PIN_LSM6DS3TR_C_POWER, HIGH);
   delay(20);   // power-up of the IMU, once in setup
   Wire1.begin(); Wire1.setClock(400000);
   uint8_t who = 0;

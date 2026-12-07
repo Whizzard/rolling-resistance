@@ -706,7 +706,7 @@ fits the period over the amplitude and extrapolates to zero amplitude ([09-measu
 
 | Constant | Value | Origin | Determination |
 |---|---|---|---|
-| `PEND_NAME` | VMRR-PEND | spec | Advertised name of the XIAO. |
+| `PEND_NAME` | bifilar | spec | Advertised name of the XIAO; the stand connects by it (builder 2026-12-07; VMRR-PEND before). |
 | `PEND_SVC_UUID` | 6b1e0001-… | spec | Own 128-bit service (random); there is no standard BLE profile for an IMU. Battery level goes through the standard Battery Service 0x180F as well. |
 | `PEND_RAW_UUID` | 6b1e0002-… | spec | Notify: raw samples, `PEND_PKT_SAMPLES` per packet. |
 | `PEND_STAT_UUID` | 6b1e0003-… | spec | Notify/read: battery voltage, level, charging, packets sent; `PEND_STAT_BYTES`. |
