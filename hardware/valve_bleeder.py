@@ -104,7 +104,8 @@ P = dict(
     ear_nut_r=5.4,                 # eye radius of the ear with the nut pocket: hex corner + wall [est]
     hinge_gap=0.5,                 # tongue eye to the ring wall [est]
     gusset=9.0, gusset_r=14.5,     # 45 deg gussets from the ears down to ring wall, ring top and bed: reach on the bed; kept outside this radius (bearing goes in from the top) [est]
-    tongue_t=5.0, boss_s0=6.0,     # swivel: tongue thickness, 45 deg cone to the boss starts this far from the hinge [est]
+    tongue_t=5.0, boss_s0=6.0,     # swivel: tongue thickness, 45 deg flare to the boss starts this far from the hinge [est]
+    boss_ch=2.0,                   # swivel boss: 45 deg chamfers of its top edges, it prints lying (builder 2026-12-07) [est]
     # cap
     head_od=5.5,                   # valve (builder 2026-12-03)
     cap_fit=0.5, cap_wall=2.0,     # loose on the diameter [est]
@@ -237,17 +238,22 @@ ring = ring.cut(cyl(p.m4_hole, 40, -20, hy, hz, X)).cut(hexp(p.nut_af, p.nut_d +
 assert p.ear_nut_r - nut_rc >= p.nut_floor - 1e-9 and hz - z0 - p.nut_af / 2 >= p.nut_floor - 1e-9 and ear_nt - p.nut_d >= p.nut_floor - 1e-9
 
 # --- swivel, local: hinge = x axis, spoke along +y. Placed: turned by the swing angle from radial towards the wheel
-s1 = p.boss_s0 + (p.spoke_boss_d - p.tongue_t) / 2           # end of the 45 deg cone
-# Lying on a tongue face, the boss is cut flat there: its round flank starts at asin(tongue_t / spoke_boss_d) from vertical
-# (39 deg), under 45 deg, so nothing needs support; the layers run along the spoke. The pilot is a small horizontal hole.
-assert math.degrees(math.asin(p.tongue_t / p.spoke_boss_d)) <= 45 and p.tongue_t / 2 - p.spoke_pilot / 2 >= p.wall
+s1 = p.boss_s0 + (p.spoke_boss_d - p.tongue_t) / 2           # end of the 45 deg flare
+# Prints LYING on a tongue face (builder 2026-12-07: lying, flat faces): x = -tongue_t/2 is the bed. The boss is a prism along
+# the spoke, flat on the bed, flat sides, 45 deg chamfers to a flat top, the pilot on its axis; it flares out of the tongue
+# at 45 deg. Layers run along the spoke. Its top sits as far above the pilot axis as its sides (half of spoke_boss_d).
+xb0, zb_ = -p.tongue_t / 2, p.spoke_boss_d / 2
+def sprof(y, xt):                                             # boss cross-section at y, top at xt, 45 deg chamfers
+    c = min(p.boss_ch, xt - xb0 - 1e-3)
+    return Part.makePolygon([V(xb0, y, -zb_), V(xt - c, y, -zb_), V(xt, y, -zb_ + c), V(xt, y, zb_ - c), V(xt - c, y, zb_), V(xb0, y, zb_), V(xb0, y, -zb_)])
+assert p.tongue_t / 2 - p.spoke_pilot / 2 >= p.wall and (2 * zb_ - p.boss_ch) / math.sqrt(2) - p.spoke_pilot / 2 >= p.wall   # pilot to the chamfers
 sb = p.spoke_boss_l + 1.0                                     # boss with 1 mm floor under the pilot
 swivel = cyl(2 * p.eye_r, p.tongue_t, -p.tongue_t / 2, 0, 0, X)
-swivel = swivel.fuse(Part.makeBox(p.tongue_t, s1, p.spoke_boss_d, V(-p.tongue_t / 2, 0, -p.spoke_boss_d / 2)))
-swivel = swivel.fuse(Part.makeCone(p.tongue_t / 2, p.spoke_boss_d / 2, s1 - p.boss_s0, V(0, p.boss_s0, 0), Y))
-swivel = swivel.fuse(Part.makeCylinder(p.spoke_boss_d / 2, sb, V(0, s1, 0), Y))
+swivel = swivel.fuse(Part.makeBox(p.tongue_t, p.boss_s0 + 1e-3, p.spoke_boss_d, V(xb0, 0, -zb_)))
+swivel = swivel.fuse(Part.makeLoft([sprof(p.boss_s0, p.tongue_t / 2), sprof(s1, zb_)], True))
+swivel = swivel.fuse(Part.makeLoft([sprof(s1, zb_), sprof(s1 + sb, zb_)], True))
 swivel = swivel.cut(cyl(p.m4_hole, 20, -10, 0, 0, X)).cut(Part.makeCylinder(p.spoke_pilot / 2, p.spoke_boss_l + 1, V(0, s1 + sb - p.spoke_boss_l, 0), Y))
-swivel = swivel.common(Part.makeBox(20, 60, 20, V(-p.tongue_t / 2, -20, -10))).removeSplitter()   # prints LYING on a tongue face (builder 2026-12-07)
+swivel = swivel.removeSplitter()
 sw_spoke = Part.makeCylinder(p.spoke_d / 2, 60, V(0, s1 + 1.0, 0), Y)     # from the bottom of the pilot
 
 
