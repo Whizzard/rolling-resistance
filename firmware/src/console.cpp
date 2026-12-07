@@ -36,6 +36,7 @@ extern "C" {
 #include "wheel.h"
 #include "run.h"
 #include "bleeder.h"
+#include "calc/bleed.h"
 #include "storage.h"
 #include "rawlog.h"
 #include "calc/crc32.h"
@@ -151,7 +152,7 @@ void printHelp() {
   Serial.println("#   C0 / Cm<kg> / Cz / Ce / Ca / Cx  calibration: zero, load with mass, zero, evaluate, accept, cancel");
   Serial.println("#   X<n>    relay pulse test at standstill: n drop/pull-in cycles, edges and load cell per cycle");
   Serial.println("#   B<text> stand revision (free text into every protocol), B alone clears");
-  Serial.println("#   V<us>   valve bleeder servo: pulse width, V0 signal off (find BLEED_ZERO_US, BLEED_PRESS_US)");
+  Serial.println("#   V<us>   valve bleeder servo: move to pulse width, V0 signal off; Vz<us> / Vp<us> store rest / press (0 = not taught); only V0 while turning");
   Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now, Nq<id> queue a run again, Nt test push message, Ns0/Ns1 Wi-Fi sleep off/on (test, Qp first)");
   Serial.println("#   n<A0> <B0>  set baseline model (m0 fits it itself)");
   Serial.println("#   w<A1> <B1>  set wheel loss model   y<kg>  wheel mass");
@@ -577,11 +578,14 @@ void handleCommand(const String& cmd) {
     if (autozero::start(false)) note("Auto zero: drum spins both ways, keep clear"); else fail(autozero::why());
     return;
   }
-  if (cmd[0] == 'V') {   // servo of the valve bleeder (bleeder.h): find the two positions
-    if (run::busy()) { fail("Not during a run"); return; }
-    const long us = cmd.substring(1).toInt();
-    if (us >= 0 && us <= BLEED_US_MAX && bleeder::testUs(static_cast<uint16_t>(us))) note("");
-    else fail("Servo pulse out of range");
+  if (cmd[0] == 'V') {   // servo of the valve bleeder (bleeder.h): move, or store a position (Setup sliders)
+    // A pushed valve on a turning wheel lets air out: only V0 while driven, turning or in a run.
+    const bool moving = speedctl::driving() || run::busy() || fabsf(revsrc::kmh()) >= STANDSTILL_KMH;
+    calc::BleedServoCmd v;
+    if (const char* e = calc::bleedServoParse(cmd.c_str() + 1, moving, v)) { fail(e); return; }
+    const bool ok = v.kind == 'z' ? settings::setBleedZeroUs(v.us)
+                  : v.kind == 'p' ? settings::setBleedPressUs(v.us) : bleeder::testUs(v.us);
+    if (ok) note(""); else fail("Servo pulse out of range");
     return;
   }
   if (cmd[0] == 'G') { fileGet(cmd); return; }

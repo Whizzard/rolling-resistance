@@ -7,8 +7,10 @@
 // the signal is switched off after BLEED_SERVO_OFF_MS, so the servo does not hum next to the load
 // cell during a measurement; at boot it is driven to ZERO once.
 //
-// The positions are TBD (BLEED_ZERO_US, BLEED_PRESS_US = 0): until then positionsKnown() is
-// false and the automatic series refuses. To find them: console V<us> moves, V0 signal off.
+// The positions are taught at the stand (settings bleedZeroUs / bleedPressUs, since 2026-12-07;
+// defaults BLEED_ZERO_US, BLEED_PRESS_US = 0 = not taught): until both are set positionsKnown() is
+// false and the automatic series refuses. Setup -> Valve servo (two sliders), or the console:
+// V<us> moves, V0 signal off, Vz<us> / Vp<us> store (calc::bleedServoParse).
 //
 #include <Arduino.h>
 

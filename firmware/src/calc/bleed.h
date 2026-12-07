@@ -165,6 +165,25 @@ constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN, B
 // Window at most half the floor: "too much" must be told from the floor.
 constexpr BleedLim BLEED_LIM = {BLEED_MIN_END_BAR, BLEED_MIN_DROP_BAR, TIRE_DROP_BAR / 2.0f, RUN_SERIES_MAX};
 
+// ------------------------------------------------------------- servo commands (console.cpp)
+// After the "V": "<us>" moves (0 = signal off), "z<us>" / "p<us>" store the rest / press position
+// (0 = not taught). Only V0 while the drum is driven or turns, or a run is busy: a pushed valve on
+// a turning wheel lets air out (docs/07-safety.md). nullptr = fine, else why not.
+struct BleedServoCmd { char kind = 'm'; uint16_t us = 0; };   // 'm' move, 'z' rest, 'p' press
+inline const char* bleedServoParse(const char* a, bool moving, BleedServoCmd& o,
+                                   uint16_t usMin = BLEED_US_MIN, uint16_t usMax = BLEED_US_MAX) {
+  o = BleedServoCmd();
+  if (!a) return "Servo pulse out of range";
+  if (*a == 'z' || *a == 'p') o.kind = *a++;
+  if (!std::isdigit(static_cast<unsigned char>(*a))) return "Servo pulse out of range";
+  char* e = nullptr;
+  const long us = std::strtol(a, &e, 10);
+  if (*e || (us != 0 && (us < usMin || us > usMax))) return "Servo pulse out of range";
+  o.us = static_cast<uint16_t>(us);
+  if (moving && !(o.kind == 'm' && o.us == 0)) return "Not while turning";
+  return nullptr;
+}
+
 inline const char* bleedWhy(BleedOut o) {
   switch (o) {
     case BLEED_TOO_MUCH:  return "too much air let out";

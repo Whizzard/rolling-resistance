@@ -406,12 +406,15 @@ constexpr float    BLEED_C_MIN_M3     = 1e-8f;   // [est] plausible valve consta
 constexpr float    BLEED_C_MAX_M3     = 2e-4f;   // [est] (choked flow, 3 mm² open for 0.3 s at about 200 m/s)
 constexpr float    BLEED_VOL_MIN_M3   = 2e-4f;   // [est] plausible air volume from the ETRTO size (18-622 about 5e-4 m³)
 constexpr float    BLEED_VOL_MAX_M3   = 3e-2f;   // [est] (100-559 fat bike about 1.6e-2 m³)
-// Servo. [TBD] pulse widths of the two positions: find them with the console command V<us> on the
-// mounted slider (docs/04-hardware.md §16.1). While one is 0 the automatic series refuses.
-constexpr uint16_t BLEED_ZERO_US      = 0;       // [TBD] bearing concentric, valve not touched
-constexpr uint16_t BLEED_PRESS_US     = 0;       // [TBD] valve pushed once per turn
-constexpr uint16_t BLEED_US_MIN       = 800;     // [est] range of the console test
+// Servo. [TBD] pulse widths of the two positions: taught on the mounted slider under Setup -> Valve
+// servo (or console Vz<us> / Vp<us>) and held in the settings (NVS) since 2026-12-07; these are the
+// defaults (docs/04-hardware.md §16.1). While one is 0 the automatic series refuses.
+constexpr uint16_t BLEED_ZERO_US      = 0;       // [TBD] default: bearing concentric, valve not touched
+constexpr uint16_t BLEED_PRESS_US     = 0;       // [TBD] default: valve pushed once per turn
+constexpr uint16_t BLEED_US_MIN       = 800;     // [est] range of the sliders and of V<us>
 constexpr uint16_t BLEED_US_MAX       = 2200;    // [est]
+constexpr uint16_t BLEED_US_STEP      = 10;      // [spec] slider step in Setup (the LEDC resolves 1.2 us)
+constexpr uint32_t BLEED_SLIDE_MS     = 200;     // [est] Setup slider: at most one move command this often while dragging
 constexpr uint32_t BLEED_SERVO_HZ     = 50;      // [spec] analog servo frame rate
 constexpr uint32_t BLEED_SERVO_OFF_MS = 1000;    // [est] at zero the signal goes off after this (longer than the travel)
 constexpr uint8_t  BLEED_LEDC_CH      = 0;       // [spec] only LEDC user

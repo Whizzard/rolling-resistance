@@ -2733,17 +2733,23 @@ mounted); the 15 mm shaft and the space are there on the second side too. Bearin
 
 ### 16.1 Servo and firmware
 
-As of 2026-12-03, firmware on the stand, bleeding not tried there, nothing wired.
+As of 2026-12-07, firmware on the stand (teaching in Setup not flashed yet), bleeding not tried there, nothing wired.
 
 - **Signal** GPIO 14 (`PIN_BLEED_SERVO`), 10 kΩ to GND, so the line is low during reset. 3.3 V level;
   whether the servo takes it: **TBD**, with the servo on the bench. For the V variant both servos
   hang on the same signal.
 - **Supply** 5 V of its own, not from the ESP32 board; GND in common. Source and current: **TBD**,
   from the servo's datasheet.
-- **Positions:** `BLEED_ZERO_US` and `BLEED_PRESS_US` are **TBD** (0); until both are entered the
-  firmware refuses the automatic series. Slider mounted, drum standing: `V1500` on the console
-  moves the servo, `V0` switches the signal off. Zero = bearing concentric, the spoke tip clear of
-  the pin over a whole turn; press = the pin is pushed. Range `BLEED_US_MIN` to `BLEED_US_MAX`.
+- **Positions** (as of 2026-12-07): taught on the stand and kept in the settings (NVS, with their
+  time; a settings reset clears them); `BLEED_ZERO_US` and `BLEED_PRESS_US` in config.h are only the
+  defaults, both **TBD** (0). Until both are taught the firmware refuses the automatic series.
+  Slider mounted, drum standing: *Setup → Valve servo* has a slider each for **Rest** and **Press**
+  (`BLEED_US_MIN` to `BLEED_US_MAX` in steps of `BLEED_US_STEP`); dragging moves the servo live, at
+  most one command per `BLEED_SLIDE_MS`; *Set* stores the slider's value, *Off* switches the signal
+  off. Rest = bearing concentric, the spoke tip clear of the pin over a whole turn (turn the wheel by
+  hand); press = the pin is pushed. The same on the console: `V1500` moves, `V0` signal off,
+  `Vz<us>` / `Vp<us>` store rest / press (`Vz0` forgets). Refused, except `V0`, while the drum turns
+  or a run is open ([07-safety](07-safety.md) §4.x).
 - **At zero the signal is off** (`BLEED_SERVO_OFF_MS` after the move): no hum next to the load cell.
   Every press ends by itself after the longest time the dose can take.
 - **Procedure:** [05-test-procedure](05-test-procedure.md) §B9b.

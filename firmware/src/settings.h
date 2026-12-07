@@ -104,6 +104,11 @@ uint8_t netMode(); bool setNetMode(uint8_t m);
 // learned; setBleedCM3(0) forgets it, reset() too. Epoch: local time of the last change
 // (UINT32_MAX = never). Written to NVS once the drum stands (service()).
 float bleedCM3(); bool setBleedCM3(float c); uint32_t bleedCEpoch();
+// Servo positions of the valve bleeder [us] (bleeder.h, 2026-12-07): taught under Setup -> Valve
+// servo or with the console (Vz<us>, Vp<us>). Default config.h BLEED_ZERO_US / BLEED_PRESS_US
+// (0 = not taught); 0 or BLEED_US_MIN..BLEED_US_MAX, else false. reset() clears them.
+uint16_t bleedZeroUs(); bool setBleedZeroUs(uint16_t us);
+uint16_t bleedPressUs(); bool setBleedPressUs(uint16_t us);
 // Wheel mass with tire [kg]; gives J_wheel = WHEEL_J_FACTOR m r_wheel^2. NAN = unknown.
 float wheelMassKg(); bool setWheelMassKg(float kg);
 // MEASURED J_wheel [kg m^2] from the bifilar pendulum (docs/09-measurement-theory.md §9.2).
@@ -183,7 +188,8 @@ bool setTareOffset(long counts);
 // If a key is missing, the default from config.h applies; 0 = set, time unknown
 // (set without a browser clock, or before 2026-11-26). Keys: drum_u, arm, calib_arm,
 // n_per_count, dir_sign, plateaus, tare, load_n, a0 (no-load model), a1 (wheel model),
-// m_wheel, u_wheel, j_wheel, arm_at_cal, ctrl_kg, ld_empty, ld_weight, ld_arm, bl_c.
+// m_wheel, u_wheel, j_wheel, arm_at_cal, ctrl_kg, ld_empty, ld_weight, ld_arm, bl_c,
+// bl_zero, bl_press.
 size_t stampsJson(char* out, size_t n);
 
 // Back to the defaults from config.h; NVS is cleared by the next service().

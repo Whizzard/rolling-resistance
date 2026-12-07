@@ -1,5 +1,6 @@
 #include "bleeder.h"
 #include "config.h"
+#include "settings.h"
 
 namespace bleeder {
 namespace {
@@ -18,18 +19,18 @@ void begin() {
   ledcAttachPin(PIN_BLEED_SERVO, BLEED_LEDC_CH);
   zero();
 }
-bool positionsKnown() { return BLEED_ZERO_US != 0 && BLEED_PRESS_US != 0; }
+bool positionsKnown() { return settings::bleedZeroUs() != 0 && settings::bleedPressUs() != 0; }
 bool pressed() { return g_pressed; }
 
 void press(uint32_t maxMs) {
   if (!positionsKnown()) return;
   g_pressed = true; g_pressMs = millis(); g_maxMs = maxMs;
-  out(BLEED_PRESS_US);
+  out(settings::bleedPressUs());
 }
 void zero() {
   if (!positionsKnown()) return;
   g_pressed = false; g_zeroMs = millis();
-  out(BLEED_ZERO_US);
+  out(settings::bleedZeroUs());
 }
 void service() {
   const uint32_t now = millis();

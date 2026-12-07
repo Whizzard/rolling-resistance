@@ -1414,6 +1414,23 @@ void test_bleed_model_run() {
   TEST_ASSERT_EQUAL(calc::BLEED_TOO_MUCH, bleedRunExp(small, V, c / 3.0f, c, 5.0f));
 }
 
+// Servo commands V<us>, Vz<us>, Vp<us> (2026-12-07): range, and only V0 while turning or in a run.
+void test_bleed_servo_cmd() {
+  calc::BleedServoCmd o;
+  TEST_ASSERT_NULL(calc::bleedServoParse("1500", false, o)); TEST_ASSERT_EQUAL('m', o.kind); TEST_ASSERT_EQUAL(1500, o.us);
+  TEST_ASSERT_NULL(calc::bleedServoParse("0", true, o));    TEST_ASSERT_EQUAL(0, o.us);     // off: always
+  TEST_ASSERT_NULL(calc::bleedServoParse("z1200", false, o)); TEST_ASSERT_EQUAL('z', o.kind); TEST_ASSERT_EQUAL(1200, o.us);
+  TEST_ASSERT_NULL(calc::bleedServoParse("p0", false, o));  TEST_ASSERT_EQUAL('p', o.kind);  // forget
+  TEST_ASSERT_NULL(calc::bleedServoParse("800", false, o));
+  TEST_ASSERT_NULL(calc::bleedServoParse("2200", false, o));
+  TEST_ASSERT_NOT_NULL(calc::bleedServoParse("1500", true, o));   // moving
+  TEST_ASSERT_NOT_NULL(calc::bleedServoParse("z1500", true, o));
+  TEST_ASSERT_NOT_NULL(calc::bleedServoParse("z0", true, o));
+  const char* bad[] = {"", "z", "799", "2201", "-5", "15x", "x1500", "1500 ", "q1500"};
+  for (const char* b : bad) TEST_ASSERT_NOT_NULL_MESSAGE(calc::bleedServoParse(b, false, o), b);
+  TEST_ASSERT_NOT_NULL(calc::bleedServoParse(nullptr, false, o));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc32_catalog_value);
@@ -1494,6 +1511,7 @@ int main(int, char**) {
   RUN_TEST(test_bleed_learns_c);
   RUN_TEST(test_bleed_fallback);
   RUN_TEST(test_bleed_model_run);
+  RUN_TEST(test_bleed_servo_cmd);
   RUN_TEST(test_refruns);
   RUN_TEST(test_ota_pull);
   return UNITY_END();

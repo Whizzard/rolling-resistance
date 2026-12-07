@@ -359,10 +359,12 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_C_MAX_M3` | 2e-4 | m³/turn | est | Dose model: largest plausible valve constant, choked flow through 3 mm² open for 0.3 s at about 200 m/s. A dose giving more (sensor jump, tire off the rim) is not learned. |
 | `BLEED_VOL_MIN_M3` | 2e-4 | m³ | est | Dose model: smallest plausible air volume from the ETRTO size (torus `2π² R r²`; 18-622 gives 5.1e-4). Outside: no volume, the dose falls back to the drop per turn. |
 | `BLEED_VOL_MAX_M3` | 3e-2 | m³ | est | Dose model: largest plausible air volume (100-559 gives 1.6e-2). |
-| `BLEED_ZERO_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): bearing concentric, valve not touched. Console `V<us>` on the mounted slider, [04-hardware](04-hardware.md) §16.1 |
-| `BLEED_PRESS_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): valve pushed once per turn. Console `V<us>` on the mounted slider, [04-hardware](04-hardware.md) §16.1 |
-| `BLEED_US_MIN` | 800 | µs | est | Automatic pressure series (2026-12-03): range of the console test |
-| `BLEED_US_MAX` | 2200 | µs | est | Automatic pressure series (2026-12-03):  |
+| `BLEED_ZERO_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): bearing concentric, valve not touched. **Default only** since 2026-12-07: the position is taught on the mounted slider under *Setup → Valve servo* (or console `Vz<us>`) and kept in the settings (NVS); 0 = not taught, the series refuses. [04-hardware](04-hardware.md) §16.1 |
+| `BLEED_PRESS_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): valve pushed once per turn. **Default only** since 2026-12-07: taught under *Setup → Valve servo* (or console `Vp<us>`), kept in the settings (NVS). [04-hardware](04-hardware.md) §16.1 |
+| `BLEED_US_MIN` | 800 | µs | est | Automatic pressure series (2026-12-03): range of the Setup sliders, of `V<us>` and of a stored position |
+| `BLEED_US_MAX` | 2200 | µs | est | Automatic pressure series (2026-12-03): upper end of that range |
+| `BLEED_US_STEP` | 10 | µs | spec | Setup → Valve servo (2026-12-07): step of the two sliders; the LEDC resolves 1.2 µs |
+| `BLEED_SLIDE_MS` | 200 | ms | est | Setup → Valve servo (2026-12-07): while a slider is dragged at most one move command this often, the final value on release |
 | `BLEED_SERVO_HZ` | 50 | Hz | spec | Automatic pressure series (2026-12-03): analog servo frame rate |
 | `BLEED_SERVO_OFF_MS` | 1000 | ms | est | Automatic pressure series (2026-12-03): at zero the signal goes off after this (longer than the travel) |
 | `BLEED_LEDC_CH` | 0 | – | spec | Automatic pressure series (2026-12-03): only LEDC user |

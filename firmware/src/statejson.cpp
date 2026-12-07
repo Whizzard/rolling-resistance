@@ -313,6 +313,17 @@ void build(char* buf, size_t len) {
   const int r = snprintf(buf + u3 - 1, len - u3 + 1, ",\"rev\":%s,\"commit\":\"" FW_COMMIT "\"}", rev);
   if (r <= 0 || static_cast<size_t>(r) >= len - u3 + 1) { buf[u3 - 1] = '}'; buf[u3] = '\0'; return; }
 
+  // Valve servo (bleeder.h, Setup sliders), since 2026-12-07: range and pace of the sliders and the
+  // taught positions (0 = not taught).
+  {
+    const size_t uv = strlen(buf);
+    const int wv = snprintf(buf + uv - 1, len - uv + 1, ",\"valve\":{\"usMin\":%u,\"usMax\":%u,\"usStep\":%u,\"slideMs\":%lu,\"zero\":%u,\"press\":%u}}",
+      static_cast<unsigned>(BLEED_US_MIN), static_cast<unsigned>(BLEED_US_MAX), static_cast<unsigned>(BLEED_US_STEP),
+      static_cast<unsigned long>(BLEED_SLIDE_MS), static_cast<unsigned>(settings::bleedZeroUs()),
+      static_cast<unsigned>(settings::bleedPressUs()));
+    if (wv <= 0 || static_cast<size_t>(wv) >= len - uv + 1) { buf[uv - 1] = '}'; buf[uv] = '\0'; return; }
+  }
+
   // Calibration (calib.h), since 2026-11-26: validity of the stored factor always, the
   // procedure while it is open.
   char why[160], whyJ[200];

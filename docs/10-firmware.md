@@ -393,6 +393,14 @@ of a completed run the per-key means go into a window of the last three runs (NV
 `test_bleed_*`), servo in `bleeder.cpp`, console `V<us>` / `V0`; entries `Rmf` end pressure, `Rmg`
 step, `Rmj` window. Procedure [05-test-procedure](05-test-procedure.md) §B9b, events `bleed`, `bleed_model` and `bleed_giveup`.
 
+*Servo positions* (2026-12-07): settings `bleedZeroUs` / `bleedPressUs` (NVS keys `bl_zero`, `bl_press`,
+with time stamps, cleared by a settings reset; defaults `BLEED_ZERO_US` / `BLEED_PRESS_US`, 0 = not
+taught). Commands, parsed by `calc::bleedServoParse`: `V<us>` moves (`V0` signal off), `Vz<us>` /
+`Vp<us>` store rest / press (0 forgets), range `BLEED_US_MIN` … `BLEED_US_MAX`; all but `V0` refused
+while the drum is driven or turns or a run is open ([07-safety](07-safety.md) §4.x); they need the
+control lease. `/api/state` `valve`: `usMin`, `usMax`, `usStep`, `slideMs`, `zero`, `press`; stamps `bl_zero`, `bl_press` in `chg`. *Setup → Valve servo*: sliders **Rest** and **Press** move the servo live (at most
+one `V<us>` per `slideMs`, the last on release), *Set* stores, *Off* sends `V0`; greyed while the drum turns or a run is open.
+
 *Dose model* (2026-12-07, `calc/bleed.h`, host tests `test_bleed_etrto_volume`, `_model_dose`,
 `_learns_c`, `_fallback`, `_model_run`). The end pressure is at least `BLEED_MIN_END_BAR` gauge, so
 the flow through the pushed valve is always choked and the air let out per push is proportional to
@@ -438,6 +446,7 @@ Via the serial console, single-line, and included in the CSV header.
 | `t` | static tare | | offset |
 | `R` | **Guided measurement run** | `R`, then `Rk`/`Rs`/`Rn`/`Rx`, `Rm<k>=<v>` | Steps ([11-review](11-review.md) §3; since 2026-11-29 without the visual check and with the wheel-model page only when the model is missing, §7.2): create run, system check, zeroing, end stop and zero after it (check weight dropped 2026-11-28), idle-loss model (adopt, or since 2026-11-25 the spin-down wizard inside the run: wheel resting to 40 km/h, lift, wheel spin-down and idle pre-run together), wheel model, wheel resting; then on its own warm-up (`WARMUP_MS` at `WARMUP_KMH`, live point every minute), plateaus with `RUN_POINTS_PER_PLATEAU` points, anchor point, stop; optional idle post-run; report `protocol.md` and data `points.csv` in the session directory `/vmrr/<id>/` (SD, else flash), retrievable in the file browser (§11.7). Numbered warnings in the report ([11-review](11-review.md) R10). In the web UI *Start measurement* on the Manual page (§7.2). Since 2026-11-23 |
 | `Q` | AirSpy choice (tirepressure.h) | `Q<name>`, `Q`, `Qx`, `Qr` | Several sensors (2026-11-29): every `AIRSPY-*` heard is listed with serial and signal, the pressure only of the connected one (it is not in the advertisement). `Q<name>` uses that one, `Q` automatic (the only one in range), `Qx` releases (none connects until one is chosen), `Qr` forgets the list and listens afresh. **Never switches by itself**: in automatic mode only the sensor connected first is taken back. Web UI: Manual, under the i of Pressure: the connected sensor in bold with *current*, every other one with *Use* in its row (asks first), *Rescan* below; no automatic or disconnect button (`Qx` stays on the console). Run step 1 switches nothing: with a second sensor heard the connected one must be confirmed (*Right sensor*) before Next. System check: red with several and none chosen or released, orange when chosen but others are heard. |
+| `V<us>`, `Vz<us>`, `Vp<us>` | Valve servo (bleeder.h) | `V1500`, `V0`, `Vz1180`, `Vp1640` | Move the bleeder servo (`V0` signal off), store the rest / press position (0 forgets). Only `V0` while the drum turns or a run is open. In the web UI *Setup → Valve servo* (two sliders). Since 2026-12-03, storing since 2026-12-07 (§7.2) |
 
 ### 8.1 Wheel profiles (since 2026-11-26)
 

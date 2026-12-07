@@ -477,6 +477,13 @@ With the next warm-up the watch is armed again, with the new pressure and circum
 **Not covered:** a valve that stays open above that floor (it ends as "pressure does not settle" or
 "too much air let out"); the AirSpy lags.
 
+**Servo moves only with the drum still (2026-12-07).** A pushed valve on a turning wheel lets air out.
+The servo commands outside the series (`V<us>` move, `Vz<us>` / `Vp<us>` store a position, Setup →
+Valve servo sliders) are refused while the drum is driven (`speedctl::driving()`), turns at
+`STANDSTILL_KMH` or more, or a run is open (`run::busy()`); only `V0` (signal off) is taken then.
+The rule is `calc::bleedServoParse` (host test `test_bleed_servo_cmd`); they also need the control
+lease (not in `calc::settingsCmd`).
+
 ### 4.y STOP and FAULT in the guided run end the step, not the run (2026-11-29)
 
 Builder's decision. What the drum does is unchanged: STOP brakes as before, a FAULT brakes or

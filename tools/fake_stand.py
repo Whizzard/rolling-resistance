@@ -143,6 +143,8 @@ class Stand:
         self.chg = {"drum_u": now - 9 * day, "arm": now - 3 * day, "n_per_count": now - 3 * day,
                     "load_n": now - 2 * day, "plateaus": now - 5 * day,
                     "tare": now - 3600, "a0": now - 2 * day, "a1": now - 2 * day, "m_wheel": now - 6 * day}
+        # valve servo (bleeder.h, Setup sliders): taught positions (0 = not taught)
+        self.sv_zero, self.sv_press, self.sv_us = int(_cfg("BLEED_ZERO_US")), int(_cfg("BLEED_PRESS_US")), 0
         self.run = Run(self)
         self.cal = None          # calibration procedure (calib.h), None = off
         self.trace = []          # raw values at 80 SPS, last TRACE_N
@@ -255,6 +257,8 @@ class Stand:
                     "rssi": -61 if self.net_mode else 0, "host": _cfg_text("WEBUI_HOSTNAME"),
                     "up": {"on": True, **self.upload(), "last": "schwalbe-sx-r-42-406-2026-11-29-1911", "err": ""}},
             "chg": self.chg, "ota": self.ota(),
+            "valve": {"usMin": _cfg("BLEED_US_MIN"), "usMax": _cfg("BLEED_US_MAX"), "usStep": _cfg("BLEED_US_STEP"),
+                      "slideMs": _cfg("BLEED_SLIDE_MS"), "zero": self.sv_zero, "press": self.sv_press},
             "calV": 1, "calWhy": f"{self.set['npc'] * 1e6:.3f} \u00b5N/count \u00b7 direct (FAKE)",
         })
         c = self.cal_json()
@@ -382,6 +386,20 @@ class Stand:
             try: v = float(c[2:].replace(",", "."))
             except ValueError: return 400, "bad"
             self.ld0 = v if v > 0 else _cfg("LOAD_NO_WHEEL_KG")
+            return 200, "ok"
+        if c.startswith("V"):   # valve servo (calc/bleed.h bleedServoParse): V<us> move, Vz/Vp<us> store
+            m2 = re.match(r"^V([zp]?)([0-9]+)$", c)
+            us = int(m2.group(2)) if m2 else -1
+            if not m2 or (us and not _cfg("BLEED_US_MIN") <= us <= _cfg("BLEED_US_MAX")):
+                return 400, "Servo pulse out of range"
+            if (self.target > 0 or self.kmh >= STANDSTILL_KMH or self.run.step) and (m2.group(1) or us):
+                return 400, "Not while turning"
+            if m2.group(1) == "z":
+                self.sv_zero = us; self.stamp("bl_zero")
+            elif m2.group(1) == "p":
+                self.sv_press = us; self.stamp("bl_press")
+            else:
+                self.sv_us = us
             return 200, "ok"
         if c.startswith("Q"):   # AirSpy choice (tirepressure.h); "Q" alone = automatic, Qx release, Qr rescan
             if c == "Qr":
