@@ -1074,6 +1074,34 @@ void test_arm_ratio_low_current_not_judged() {
 }
 
 // Drum marks with missed pulses (calc/markspeed.h): spacings of run 2026-11-29-1857, 28.8 km/h.
+void test_mark_span_count() {
+  TEST_ASSERT_EQUAL_UINT8(8, calc::markSpanCount(370000.0f, 8, 1000000.0f));    // 28.8 km/h: whole revolution
+  TEST_ASSERT_EQUAL_UINT8(8, calc::markSpanCount(1000000.0f, 8, 1000000.0f));
+  TEST_ASSERT_EQUAL_UINT8(2, calc::markSpanCount(3500000.0f, 8, 1000000.0f));   // 3 km/h
+  TEST_ASSERT_EQUAL_UINT8(1, calc::markSpanCount(20000000.0f, 8, 1000000.0f));
+}
+
+// Relay braking from 4 km/h, drum 2.0, marks of raw_2026-12-07-234225 (s): the speed as speed.cpp
+// takes it, every 0.3 s, never rises by more than the spacing scatter (before: 3.8 2.9 3.4 2.2 3.1 ...).
+void test_mark_speed_braking() {
+  const double m[] = {106.192, 106.409, 106.626, 106.861, 107.107, 107.369, 107.648, 107.933, 108.239, 108.571, 108.916, 109.300,
+                      109.719, 110.185, 110.706, 111.274, 111.930, 112.728, 113.695, 114.854, 116.170, 117.683, 119.438, 121.501};
+  const int n = sizeof(m) / sizeof(m[0]);
+  float last = 1e9f;
+  for (double t = 108.3; t < 121.5; t += 0.3) {
+    int c = 0;
+    while (c < n && m[c] <= t) c++;            // marks so far
+    const float span = static_cast<float>((m[c - 1] - m[c - 9]) * 1e6);
+    const uint8_t k = calc::markSpanCount(span, 8, 1000000.0f);
+    const float rev = static_cast<float>((m[c - 1] - m[c - 1 - k]) * 1e6) * 8 / k;
+    const float r = calc::markRevOverdueUs(rev, static_cast<float>((t - m[c - 1]) * 1e6), 8, 0.05f);
+    const float kmh = 2.934f / (r * 1e-6f) * 3.6f;
+    char msg[48]; snprintf(msg, sizeof msg, "t %.1f: %.2f after %.2f", t, kmh, last);
+    TEST_ASSERT_TRUE_MESSAGE(kmh <= last * 1.03f, msg);   // magnet spacing scatters -2.6 to +2.0 %
+    last = kmh;
+  }
+}
+
 void test_mark_rev_overdue() {
   // 2.2 km/h on U 2.842 m: one revolution 4.65 s, a mark every 581 ms
   const float rev = 4650000.0f;
@@ -1554,6 +1582,8 @@ int main(int, char**) {
   RUN_TEST(test_arm_ratio_free_and_on_stop);
   RUN_TEST(test_arm_ratio_low_current_not_judged);
   RUN_TEST(test_mark_rev_overdue);
+  RUN_TEST(test_mark_span_count);
+  RUN_TEST(test_mark_speed_braking);
   RUN_TEST(test_mark_rev_missed_pulses);
   RUN_TEST(test_mark_echo_ref_capped);
   RUN_TEST(test_idle_one_speed);

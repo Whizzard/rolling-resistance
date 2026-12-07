@@ -37,4 +37,15 @@ inline float markRevOverdueUs(float revUs, float ageUs, uint8_t marksPerRev, flo
   return bound > revUs ? bound : revUs;
 }
 
+// How many of the last pulses make up the speed (2026-12-07, builder: below 3 km/h the speed jumped
+// up and down). A whole revolution cancels the uneven spacing of the magnets (drum 2.0: -2.6 to
+// +2.0 %, repeatable to 0.02 %), but at 3 km/h it takes 3.5 s: braking, it read 3.1 km/h while the
+// overdue mark said 2.0, and the two took turns. So: a whole revolution while it lasts at most
+// maxSpanUs, below that as many spacings as fit into it, at least one.
+inline uint8_t markSpanCount(float revSpanUs, uint8_t pulsesPerRev, float maxSpanUs) {
+  if (!(revSpanUs > maxSpanUs)) return pulsesPerRev;
+  const int k = static_cast<int>(pulsesPerRev * maxSpanUs / revSpanUs);
+  return static_cast<uint8_t>(k < 1 ? 1 : k);
+}
+
 }  // namespace calc

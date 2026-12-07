@@ -45,6 +45,7 @@ constexpr char K_AIRSPY[] = "airspy";       // chosen AirSpy name (2026-11-29); 
 constexpr char K_NET[] = "net_mode";        // network mode (net.h, 2026-11-30); survives a reset
 constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)
 constexpr char K_TIMING[] = "run_timing";  // calc::Timing as bytes (2026-11-29)
+constexpr char K_JDRIVE[] = "j_drive"; constexpr char K_JDRIVE_U[] = "j_drive_u";   // inertia the drive measured, on which drum (2026-12-07)
 constexpr char K_BL_ZERO[] = "bl_zero"; constexpr char K_BL_PRESS[] = "bl_press";   // taught servo positions, us (2026-12-07)
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
 constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a different layout is ignored
@@ -85,13 +86,13 @@ void writeStamp(const char* k) {
 // Until then wheel.cpp stored the wheel circumference every WHEEL_CIRC_STORE_MS while driving.
 enum Item : uint8_t { I_DRUM, I_ARM, I_NPC, I_DIR, I_PLAT, I_TARE, I_LOAD, I_BASE, I_WMODEL,
                       I_MWHEEL, I_UWHEEL, I_JWHEEL, I_LD_EMPTY, I_LD_WEIGHT, I_LD_ARM, I_LD0,
-                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_BL_ZERO, I_BL_PRESS, I_N };
+                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_BL_ZERO, I_BL_PRESS, I_JDRIVE, I_N };
 static_assert(I_N <= 32, "one bit per item in g_dirty");
 const char* const ITEM_NAME[I_N] = {"drum circumference", "cell arm", "calibration factor", "direction",
   "measuring speeds", "tare", "load", "no-load model", "wheel model", "wheel mass", "wheel circumference",
   "J_wheel", "lever scale empty", "lever scale weight", "lever scale arm", "load without wheel",
   "stand revision", "AirSpy choice", "network mode", "calibration record", "run timing",
-  "wheel model origin", "run inputs", "servo rest", "servo press"};
+  "wheel model origin", "run inputs", "servo rest", "servo press", "drive inertia"};
 std::atomic<uint32_t> g_dirty{0};
 std::atomic<bool>     g_clearReq{false};   // reset(): clear the namespace before the next writes
 void mark(Item i) { g_dirty.fetch_or(1UL << i); }
@@ -120,6 +121,7 @@ RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
 WheelOrigin g_wo = {};
 float   g_ldEmpty = LOAD_EMPTY_KG, g_ldWeight = LOAD_WEIGHT_KG, g_ldArm = LOAD_ARM_A_M;
 float   g_ld0 = LOAD_NO_WHEEL_KG;   // load without wheel, measured (loadNoWheelKg)
+float g_jDrive = NAN, g_jDriveU = NAN;   // inertia the drive measured, the drum circumference it was on
 uint16_t g_blZero = BLEED_ZERO_US, g_blPress = BLEED_PRESS_US;   // servo positions, 0 = not taught
 float   g_plat[PLATEAU_MAX];
 uint8_t g_platN = 0;
@@ -208,6 +210,7 @@ void begin() {
       }
     }
     if (g_nvs.isKey(K_BL_ZERO))   g_blZero  = static_cast<uint16_t>(g_nvs.getFloat(K_BL_ZERO, BLEED_ZERO_US));
+    if (g_nvs.isKey(K_JDRIVE) && g_nvs.isKey(K_JDRIVE_U)) { g_jDrive = g_nvs.getFloat(K_JDRIVE, NAN); g_jDriveU = g_nvs.getFloat(K_JDRIVE_U, NAN); }
     if (g_nvs.isKey(K_BL_PRESS))  g_blPress = static_cast<uint16_t>(g_nvs.getFloat(K_BL_PRESS, BLEED_PRESS_US));
     if (g_nvs.isKey(K_LD_EMPTY))  g_ldEmpty  = g_nvs.getFloat(K_LD_EMPTY,  LOAD_EMPTY_KG);
     if (g_nvs.isKey(K_LD0))       g_ld0      = g_nvs.getFloat(K_LD0, LOAD_NO_WHEEL_KG);
@@ -316,6 +319,7 @@ bool writeItem(Item i) {
     case I_LD0:       return putStamped(K_LD0, g_ld0);
     case I_BL_ZERO:   return putStamped(K_BL_ZERO, g_blZero);
     case I_BL_PRESS:  return putStamped(K_BL_PRESS, g_blPress);
+    case I_JDRIVE:    return g_nvs.putFloat(K_JDRIVE_U, g_jDriveU) && g_nvs.putFloat(K_JDRIVE, g_jDrive);
     case I_REV:       // an empty text is stored as such (putString returns 0 for it)
       if (!g_nvs.putString(K_REV, g_rev) && g_rev[0]) return false;
       writeStamp(K_REV); return true;
@@ -436,6 +440,12 @@ bool  setWheelMassKg(float kg) {
 }
 
 float wheelJKgm2() { return g_jWheel; }
+// Only for the drum it was measured on: another circumference is another drum.
+float driveJKgm2() { return fabsf(g_jDriveU - g_drum) < 1e-3f ? g_jDrive : NAN; }
+void  setDriveJKgm2(float j) {   // written at standstill (service), not from the control round
+  if (!(j > 0.0f) || (fabsf(j - g_jDrive) < 1e-3f && fabsf(g_jDriveU - g_drum) < 1e-3f)) return;
+  g_jDrive = j; g_jDriveU = g_drum; mark(I_JDRIVE);
+}
 uint32_t g_jSetMs = 0;
 uint32_t wheelJSetMs() { return g_jSetMs; }
 bool  setWheelJKgm2(float j) {

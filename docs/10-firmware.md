@@ -223,8 +223,8 @@ an error then is a wrong inertia and would be a wrong I part the moment the drum
 the no-load duty of the actual speed (no regeneration). J starts as `CELL_INERTIA_KGM2` plus the
 wheel seen from the drum and is measured in every run-up from the momentum it took (JFit, from
 `SPEEDCTL_DVDT_MIN_KMH` to `SPEEDCTL_J_FIT_HOLD_S` after arrival; the load comes off with the
-current of the hold); the next run-up uses it. In RAM only: the first run-up after a restart (the
-warm-up) measures it again. State JSON `jDrive`, raw-log note `event jfit J=...`. Live 2026-12-07,
+current of the hold); the next run-up uses it. Stored at standstill (NVS `j_drive` with the drum circumference
+it was measured on) and used from the first run-up after a restart until a run-up measures it again. State JSON `jDrive`, raw-log note `event jfit J=...`. Live 2026-12-07,
 drum 2.0 lifted: J 1.6 against 1.82 assumed; on 1.82 the drum hung 0.5 km/h below the target, then
 went 0.6 over. Until 2026-12-07 the load came from hold
 duties learned per mode, and four conditions froze the I part: a drum heavier than learned stuck

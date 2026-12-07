@@ -22,6 +22,7 @@ float    g_target = 0.0f;   // requested km/h
 float    g_duty   = 0.0f;   // breakaway measurement: its rising duty (the drive's is in g_loop)
 // The loop proper (calc/speedloop.h): reference, clamp, feed-forward, PI-D.
 calc::SpeedLoop g_loop;
+bool g_jKnown = false;   // the loop's inertia is a measured one (this run-up or stored, settings::driveJKgm2)
 bool     g_run    = false;
 bool     g_fresh  = true;   // preset from the actual speed on the next pass
 float         g_markOfs = 0.0f;     // drum marks minus controller speed at steady speed, km/h
@@ -398,6 +399,14 @@ void pickUp(float actualKmh) {
   // to 1.8 km/h -- a jolt. The marks count too when they show more.
   const float vMarks = revsrc::angleReference() ? revsrc::kmh() : NAN;
   const float vPick  = !isnan(vMarks) && vMarks > actualKmh ? vMarks : actualKmh;
+  // The inertia measured before on this drum, until a run-up measures it again: the first run-up
+  // after a restart went 0.6 km/h over on the assumed one (2026-12-07 live, drum 2.0 lifted).
+  if (!g_loop.jFits) {
+    const calc::SpeedCfg c = loopCfg();
+    const float j = settings::driveJKgm2();
+    g_jKnown = !isnan(j);
+    g_loop.jScale = g_jKnown ? fminf(c.jScaleMax, fmaxf(c.jScaleMin, j / c.jEffKgm2)) : 1.0f;
+  }
   g_loop.pickUp(loopCfg(), vPick, vesc::values().vIn, vesc::values().currentMotor);
 }
 
@@ -486,6 +495,8 @@ void serviceDrive(uint32_t now, float dt) {
   if (g_loop.jFits != fits) {   // a run-up measured the inertia: into the raw log, for the evaluation
     char t[48]; snprintf(t, sizeof(t), "event jfit J=%.3f", g_loop.jKgm2(loopCfg()));
     rawlog::text(t); Serial.printf("# %s\n", t);
+    g_jKnown = true;
+    settings::setDriveJKgm2(g_loop.jKgm2(loopCfg()));   // into NVS at standstill
   }
 
   if (detectEstop(out)) return;
@@ -534,7 +545,7 @@ void service() {
 bool motorOpen()  { return g_motorOpen; }
 
 float targetKmh() { return g_target; }
-float driveJKgm2() { return g_loop.jFits ? g_loop.jKgm2(loopCfg()) : NAN; }
+float driveJKgm2() { return g_jKnown ? g_loop.jKgm2(loopCfg()) : NAN; }
 float rampKmh()   { return g_run ? g_loop.ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }
 // An output is also applied during the breakaway measurement -- without g_brk here

@@ -278,10 +278,19 @@ float revPerSec() {
   const uint32_t ageUs = micros() - lastUs;
   if (ageUs > SPEED_STOP_US) return 0.0f;
 
-  // Missed pulses (calc/markspeed.h): the median of the recent spacings gives the revolution.
-  const bool haveMed = cnt > MARK_REF_N + 1u && (cnt - 1u - MARK_REF_N) + BUF > cnt;
-  const float rev = calc::markRevUs(static_cast<float>(span), haveMed ? medianIntervalUs(cnt - 1) : 0.0f,
-                                    MARKS_PER_REV, MARK_SPAN_TOL_REL);
+  // Slow: the last spacings that fit into MARK_SPAN_MAX_US instead of the whole revolution, which
+  // lags seconds behind (calc::markSpanCount). No median check there: the median lags as much, and
+  // a missed pulse at that speed is a short dip (the magnet check trips on it at speed).
+  const uint8_t k = calc::markSpanCount(static_cast<float>(span), ppr, static_cast<float>(MARK_SPAN_MAX_US));
+  float rev;
+  if (k < ppr) {
+    rev = static_cast<float>(tNew - g_markUs[(cnt - 1 - k) % BUF]) * ppr / k;
+  } else {
+    // Missed pulses (calc/markspeed.h): the median of the recent spacings gives the revolution.
+    const bool haveMed = cnt > MARK_REF_N + 1u && (cnt - 1u - MARK_REF_N) + BUF > cnt;
+    rev = calc::markRevUs(static_cast<float>(span), haveMed ? medianIntervalUs(cnt - 1) : 0.0f,
+                          MARKS_PER_REV, MARK_SPAN_TOL_REL);
+  }
   return 1000000.0f / calc::markRevOverdueUs(rev, static_cast<float>(ageUs), MARKS_PER_REV, MARK_SPAN_TOL_REL);
 }
 

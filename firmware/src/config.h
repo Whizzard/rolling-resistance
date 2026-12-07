@@ -184,6 +184,9 @@ constexpr float    IDLE_ONE_SPEED_TOL_KMH = 1.0f;
 // revolution (calc/markspeed.h, 2026-11-29). The regular spacings scatter +-2.5 % (magnet
 // positions, raw log 2026-11-29), a missed intermediate pulse makes +12.5 %.
 constexpr float    MARK_SPAN_TOL_REL = 0.05f;
+// [est] Longest span the speed is taken over (calc::markSpanCount, 2026-12-07): a whole revolution
+// up to this, below as many mark spacings as fit (drum 2.0: whole revolution from 10.6 km/h on).
+constexpr uint32_t MARK_SPAN_MAX_US = 1000000;
 // [est] The same for the TEST WHEEL (one magnet per revolution): an edge after less than
 // WHEEL_ECHO_PCT % of the last wheel interval is a phantom. Found on 2026-11-26 in the raw
 // log of run 2026-11-26-1542: when the brake relays dropped (227.995 s, 1495.8 s) a second
