@@ -1391,18 +1391,14 @@ constexpr float SPEEDCTL_MEAS_LAG_S = 0.3f;
 // [est] The I part holds while the plan accelerates, in full from this planned acceleration on
 // (calc/speedloop.h, 2026-12-07): an error then is a wrong inertia, measured instead (below).
 constexpr float SPEEDCTL_I_HOLD_KMH_S = 1.0f;
-// Inertia learned while the drum speeds up (calc/speedloop.h JFit, 2026-12-07): momentum balance in
-// blocks of [est] SPEEDCTL_J_FIT_BLOCK_S from [est] SPEEDCTL_J_FIT_FROM_KMH on (below, the drum breaks
-// loose); used from [est] SPEEDCTL_J_FIT_MIN_BLOCKS blocks whose acceleration spreads by [est]
-// SPEEDCTL_J_FIT_SPREAD_KMH_S (standard deviation); learning ends [est] SPEEDCTL_J_FIT_HOLD_S after
-// the plan arrived. [est] Bounds over the assumed inertia (CELL_INERTIA_KGM2 plus wheel), which is
-// only the start value of the very first run-up on a drum.
-constexpr float SPEEDCTL_J_FIT_FROM_KMH    = 4.0f;
-constexpr float SPEEDCTL_J_FIT_BLOCK_S     = 0.5f;
-constexpr float SPEEDCTL_J_FIT_SPREAD_KMH_S = 0.3f;
-constexpr float SPEEDCTL_J_FIT_MIN_BLOCKS  = 4.0f;
-constexpr float SPEEDCTL_J_FIT_HOLD_S      = 6.0f;
-constexpr float SPEEDCTL_J_FIT_TAU_S       = 1.0f;   // [est] the feed-forward goes over to what was learned within this
+// Inertia measured in every run-up (calc/speedloop.h JFit, 2026-12-07): the current summed from
+// SPEEDCTL_DVDT_MIN_KMH on, the holding current taken as the mean over the last [est] SPEEDCTL_J_FIT_AVG_S
+// of the [est] SPEEDCTL_J_FIT_HOLD_S after the plan arrived; only a run-up of [est] at least
+// SPEEDCTL_J_FIT_MIN_KMH counts. [est] Bounds of the measured inertia over the assumed one
+// (CELL_INERTIA_KGM2 plus wheel): drum 2.0 lifted measured 1.6 against 1.82 assumed (0.88).
+constexpr float SPEEDCTL_J_FIT_HOLD_S   = 6.0f;
+constexpr float SPEEDCTL_J_FIT_AVG_S    = 2.0f;
+constexpr float SPEEDCTL_J_FIT_MIN_KMH  = 5.0f;
 constexpr float SPEEDCTL_J_SCALE_MIN   = 0.5f;
 constexpr float SPEEDCTL_J_SCALE_MAX   = 2.0f;
 // [est] The acceleration limit starts from the model (force target over J) and is trimmed along the

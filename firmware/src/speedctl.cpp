@@ -22,6 +22,7 @@ float    g_target = 0.0f;   // requested km/h
 float    g_duty   = 0.0f;   // breakaway measurement: its rising duty (the drive's is in g_loop)
 // The loop proper (calc/speedloop.h): reference, clamp, feed-forward, PI-D.
 calc::SpeedLoop g_loop;
+bool g_jKnown = false;   // the loop's inertia is a measured one (this run-up or stored, settings::driveJKgm2)
 bool     g_run    = false;
 bool     g_fresh  = true;   // preset from the actual speed on the next pass
 float         g_markOfs = 0.0f;     // drum marks minus controller speed at steady speed, km/h
@@ -140,7 +141,7 @@ calc::SpeedCfg loopCfg() {
   c.noLoadRpmPerV = MOTOR_NO_LOAD_RPM_PER_V; c.vinFloorV = NOLOAD_VIN_FLOOR_V;
   c.rpmPerKmh = rpmFromKmh(1.0f);
   c.drumRadiusM = settings::drumCircumferenceM() / (2.0f * PI_F); c.jEffKgm2 = jEffKgm2();
-  c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.iHoldKmhS = SPEEDCTL_I_HOLD_KMH_S; c.jFitFromKmh = SPEEDCTL_J_FIT_FROM_KMH; c.jFitBlockS = SPEEDCTL_J_FIT_BLOCK_S; c.jFitSpreadKmhS = SPEEDCTL_J_FIT_SPREAD_KMH_S; c.jFitMinBlocks = SPEEDCTL_J_FIT_MIN_BLOCKS; c.jFitHoldS = SPEEDCTL_J_FIT_HOLD_S; c.jFitTauS = SPEEDCTL_J_FIT_TAU_S; c.jScaleMin = SPEEDCTL_J_SCALE_MIN; c.jScaleMax = SPEEDCTL_J_SCALE_MAX; c.ktNmPerA = MOTOR_KT_NM_PER_A; c.armM = settings::torqueArmM();
+  c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.iHoldKmhS = SPEEDCTL_I_HOLD_KMH_S; c.jFitHoldS = SPEEDCTL_J_FIT_HOLD_S; c.jFitAvgS = SPEEDCTL_J_FIT_AVG_S; c.jFitMinKmh = SPEEDCTL_J_FIT_MIN_KMH; c.jScaleMin = SPEEDCTL_J_SCALE_MIN; c.jScaleMax = SPEEDCTL_J_SCALE_MAX; c.ktNmPerA = MOTOR_KT_NM_PER_A; c.armM = settings::torqueArmM();
   c.clampFactor = SPEEDCTL_CLAMP_FACTOR; c.clampOffset = SPEEDCTL_CLAMP_OFFSET; c.startDuty = SPEEDCTL_START_DUTY;
   c.maxDuty = VESC_MAX_DUTY;
   c.upPerS = SPEEDCTL_DUTY_UP_PER_S; c.downPerS = SPEEDCTL_DUTY_DOWN_PER_S;
@@ -400,11 +401,11 @@ void pickUp(float actualKmh) {
   const float vPick  = !isnan(vMarks) && vMarks > actualKmh ? vMarks : actualKmh;
   // The inertia measured before on this drum, until a run-up measures it again: the first run-up
   // after a restart went 0.6 km/h over on the assumed one (2026-12-07 live, drum 2.0 lifted).
-  if (!g_loop.jLearned) {
+  if (!g_loop.jFits) {
     const calc::SpeedCfg c = loopCfg();
     const float j = settings::driveJKgm2();
-    g_loop.jLearned = !isnan(j);
-    g_loop.jScale = g_loop.jLearned ? fminf(c.jScaleMax, fmaxf(c.jScaleMin, j / c.jEffKgm2)) : 1.0f;
+    g_jKnown = !isnan(j);
+    g_loop.jScale = g_jKnown ? fminf(c.jScaleMax, fmaxf(c.jScaleMin, j / c.jEffKgm2)) : 1.0f;
   }
   g_loop.pickUp(loopCfg(), vPick, vesc::values().vIn, vesc::values().currentMotor);
 }
@@ -494,6 +495,7 @@ void serviceDrive(uint32_t now, float dt) {
   if (g_loop.jFits != fits) {   // a run-up measured the inertia: into the raw log, for the evaluation
     char t[48]; snprintf(t, sizeof(t), "event jfit J=%.3f", g_loop.jKgm2(loopCfg()));
     rawlog::text(t); Serial.printf("# %s\n", t);
+    g_jKnown = true;
     settings::setDriveJKgm2(g_loop.jKgm2(loopCfg()));   // into NVS at standstill
   }
 
@@ -543,7 +545,8 @@ void service() {
 bool motorOpen()  { return g_motorOpen; }
 
 float targetKmh() { return g_target; }
-float driveJKgm2() { return g_loop.jLearned ? g_loop.jKgm2(loopCfg()) : NAN; }
+void loopInner(float o[5]) { o[0] = g_loop.iPart; o[1] = g_loop.loadA; o[2] = g_loop.ff; o[3] = g_loop.aRef; o[4] = g_loop.jScale; }
+float driveJKgm2() { return g_jKnown ? g_loop.jKgm2(loopCfg()) : NAN; }
 float rampKmh()   { return g_run ? g_loop.ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }
 // An output is also applied during the breakaway measurement -- without g_brk here

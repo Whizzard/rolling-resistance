@@ -40,7 +40,9 @@ void service();
 bool setTargetKmh(float kmh);
 
 float targetKmh();     // what is requested
-float driveJKgm2();   // inertia the drive measured in its last run-up (calc/speedloop.h JFit), NAN before
+float driveJKgm2();
+// The loop's inner values for the state JSON "loop": I part, load estimate (A), feed-forward, planned acceleration, inertia factor.
+void loopInner(float out[5]);   // inertia the drive measured in its last run-up (calc/speedloop.h JFit), NAN before
 float rampKmh();       // what the controller is aiming at right now, ramped
 float kmh();           // actual value, from the controller speed
 float duty();          // output being sent
