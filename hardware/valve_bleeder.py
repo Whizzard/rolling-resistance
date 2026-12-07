@@ -27,6 +27,7 @@ z towards the wheel, y towards the guide slot, slider drawn in its ZERO position
     Swivel   tongue between the ears on an M4, the nut 2/3 sunk in a hex pocket of one ear (builder
              2026-12-07: one tool), boss with the pilot for the spoke thread; the spoke line runs through
              the hinge axis. Swings radial-axial: one ring for every wheel size, the M4 locks the angle.
+             Prints lying on a tongue face, the boss cut flat there (builder 2026-12-07).
     Cap      LOOSELY over the head of the Schwalbe Clik Valve (SCV), turns with it (builder): the skirt
              centres the tip (a threaded spoke stub in the roof) on the spring-loaded pin, the tip stays
              clear of it at zero and presses only when the slider moves. Above it a clevis like the top
@@ -92,7 +93,7 @@ P = dict(
 
     aim_d=120.0, aim_z=80.0,       # the spoke pointed at a circle of this diameter, this far from the ring (builder 2026-12-03)
     # hinges, both tangential (x), the spoke swings radial-axial (builder 2026-12-07)
-    swing_min=20.0, swing_max=70.0,   # spoke angle from the radial direction, checked range: about 45 deg (builder) and the 2026-12-03 aim
+    swing_min=15.0, swing_max=70.0,   # spoke angle from the radial direction, checked range: about 45 deg (builder) and the 2026-12-03 aim
     eye_r=4.5,                     # outer radius around the M4 hole, ears, tongue, lug and clamp [est]
     m4_hole=4.3, m4_d=4.0,         # clearance hole [est], shank
     m4_head_d=7.0, m4_head_h=2.8, m4_l=16.0, m4_l_cap=12.0,   # head [est], length under the head: ring, cap
@@ -111,6 +112,7 @@ P = dict(
     cap_top=7.0,                   # 2.0 pilot above the skirt for a threaded spoke stub as the tip, depth; TBD: stub length on the stand
     win_w=4.0, win_h=5.0,          # windows
     roof_wall=1.2,                 # over the tip pilot = floor of the clevis slot [est]
+    gable=True,                    # slot floor as a 45 deg gable along the hinge: spoke and clamp go lower at acute angles (builder 2026-12-07)
     cap_bed=5.4,                   # prints LYING on a flat this far from the valve axis, 45 deg up to the round (builder 2026-12-07) [est]
     bore_top=0.3,                  # bore lying: 45 deg teardrop, cut flat this far above the round [est]
     hinge_up=7.0,                  # hinge above the slot floor: clamp swings clear, free length of the cheeks [est]
@@ -225,9 +227,9 @@ def rect(x0, x1, y0, y1, z):
 
 
 # 45 deg gussets (builder 2026-12-07): from the ears' outer faces and backs down to the ring wall, the ring top and the bed,
-# between the ears up to the ring's outer radius (tongue eye clear). Ends there: head and nut stay free.
+# between the ears up to the ring's outer radius (tongue eye clear), all within the ring's outline. Head and nut stay free.
 gs = Part.makeLoft([rect(-xo - p.gusset, xn + p.gusset, ya - p.gusset, ro, z0), rect(-xo, xn, ya, ro, z0 + p.gusset)], True)
-ring = ring.fuse(gs.cut(cyl(2 * p.gusset_r, 40, 0, 0, z0 - 1))).removeSplitter()
+ring = ring.fuse(gs.common(cyl(2 * ro, 40, 0, 0, z0 - 1)).cut(cyl(2 * p.gusset_r, 40, 0, 0, z0 - 1))).removeSplitter()   # seen from above it ends on the ring's outer circle
 assert z0 + p.gusset <= hz + min(p.eye_r, p.ear_nut_r) and ro <= hy - max(p.m4_head_d / 2, nut_rc) - p.hinge_gap
 ring = ring.cut(cyl(p.brg_od - p.ring_fit, 40, 0, 0, zb)).cut(cyl(p.lip_d, 20, 0, 0, zb - p.lip_t))   # seat open towards the wheel
 ring = ring.common(Part.makeBox(200, 200, 60, V(-100, -100, zb - p.lip_t)))   # nothing below the lip
@@ -235,14 +237,17 @@ ring = ring.cut(cyl(p.m4_hole, 40, -20, hy, hz, X)).cut(hexp(p.nut_af, p.nut_d +
 assert p.ear_nut_r - nut_rc >= p.nut_floor - 1e-9 and hz - z0 - p.nut_af / 2 >= p.nut_floor - 1e-9 and ear_nt - p.nut_d >= p.nut_floor - 1e-9
 
 # --- swivel, local: hinge = x axis, spoke along +y. Placed: turned by the swing angle from radial towards the wheel
-s1 = p.boss_s0 + (p.spoke_boss_d - p.tongue_t) / 2           # end of the 45 deg cone (prints standing on the boss end)
+s1 = p.boss_s0 + (p.spoke_boss_d - p.tongue_t) / 2           # end of the 45 deg cone
+# Lying on a tongue face, the boss is cut flat there: its round flank starts at asin(tongue_t / spoke_boss_d) from vertical
+# (39 deg), under 45 deg, so nothing needs support; the layers run along the spoke. The pilot is a small horizontal hole.
+assert math.degrees(math.asin(p.tongue_t / p.spoke_boss_d)) <= 45 and p.tongue_t / 2 - p.spoke_pilot / 2 >= p.wall
 sb = p.spoke_boss_l + 1.0                                     # boss with 1 mm floor under the pilot
 swivel = cyl(2 * p.eye_r, p.tongue_t, -p.tongue_t / 2, 0, 0, X)
 swivel = swivel.fuse(Part.makeBox(p.tongue_t, s1, p.spoke_boss_d, V(-p.tongue_t / 2, 0, -p.spoke_boss_d / 2)))
 swivel = swivel.fuse(Part.makeCone(p.tongue_t / 2, p.spoke_boss_d / 2, s1 - p.boss_s0, V(0, p.boss_s0, 0), Y))
 swivel = swivel.fuse(Part.makeCylinder(p.spoke_boss_d / 2, sb, V(0, s1, 0), Y))
 swivel = swivel.cut(cyl(p.m4_hole, 20, -10, 0, 0, X)).cut(Part.makeCylinder(p.spoke_pilot / 2, p.spoke_boss_l + 1, V(0, s1 + sb - p.spoke_boss_l, 0), Y))
-swivel = swivel.removeSplitter()
+swivel = swivel.common(Part.makeBox(20, 60, 20, V(-p.tongue_t / 2, -20, -10))).removeSplitter()   # prints LYING on a tongue face (builder 2026-12-07)
 sw_spoke = Part.makeCylinder(p.spoke_d / 2, 60, V(0, s1 + 1.0, 0), Y)     # from the bottom of the pilot
 
 
@@ -355,6 +360,11 @@ cap = body.fuse(prism([q + V(xa0, 0, 0) for q in chk_pts], xa1 - xa0, X)).fuse(p
 tip_pilot = cyl(p.spoke_pilot, p.cap_top, 0, 0, p.skirt_l)                 # for the tip stub
 cap = cap.cut(bore).cut(tip_pilot).cut(Part.makeCone(ri_c + 1.0, ri_c, 1.5))   # lead-in
 cap = cap.cut(Part.makeBox(p.win_w, 40, p.win_h, V(-p.win_w / 2, -20, p.skirt_l - 0.5 - p.win_h)))   # windows
+if p.gable:   # ridge over the tip pilot (pilot + roof wall), 45 deg down to the round, only in the slot between the cheeks
+    yr = p.spoke_pilot / 2 + p.roof_wall; yo = ro_c + 2
+    for sg in (-1, 1):
+        g = prism([V(0, sg * yr, zf + 1), V(0, sg * yr, zf), V(0, sg * yo, zf - (yo - yr)), V(0, sg * yo, zf + 1)], xb1 - xa1, X)
+        g.translate(V(xa1, 0, 0)); cap = cap.cut(g)
 cap = cap.cut(cyl(p.m4_hole, 40, -20, 0, cz, X)).cut(hexp(p.nut_af, p.nut_d + 1, xa0 - 1, 0, cz, 0)).removeSplitter()   # pocket: vertex up when lying
 chk_face = Part.Face(Part.makePolygon(chk_pts + [chk_pts[0]]))
 hex_face = hexp(p.nut_af, 1, 0, 0, cz, 0).Faces[0]
