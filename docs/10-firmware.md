@@ -391,7 +391,30 @@ of a completed run the per-key means go into a window of the last three runs (NV
 
 **Automatic pressure series** (2026-12-03): step 16 `S_BLEED`, decisions in `calc/bleed.h` (host tests
 `test_bleed_*`), servo in `bleeder.cpp`, console `V<us>` / `V0`; entries `Rmf` end pressure, `Rmg`
-step, `Rmj` window. Procedure [05-test-procedure](05-test-procedure.md) §B9b, events `bleed` and `bleed_giveup`.
+step, `Rmj` window. Procedure [05-test-procedure](05-test-procedure.md) §B9b, events `bleed`, `bleed_model` and `bleed_giveup`.
+
+*Dose model* (2026-12-07, `calc/bleed.h`, host tests `test_bleed_etrto_volume`, `_model_dose`,
+`_learns_c`, `_fallback`, `_model_run`). The end pressure is at least `BLEED_MIN_END_BAR` gauge, so
+the flow through the pushed valve is always choked and the air let out per push is proportional to
+the absolute pressure p = p_gauge + `ATM_BAR`. With the air volume V and a valve constant c
+[m³ per wheel turn] that belongs to valve and bleeder, not to the tire, one turn gives
+Δp = −c p / V, so p(n) = p₀ exp(−n c / V).
+
+- V from the run's ETRTO size `w-bsd` as a torus, V = 2π² R r², r = w/2, R = BSD/2 + w/2
+  (40-622: 2.61 l); NAN for anything that does not parse or lies outside `BLEED_VOL_MIN_M3` …
+  `BLEED_VOL_MAX_M3`. The torus is too large (the rim takes the inner part); only V/c enters a dose,
+  so the error cancels within one tire and only carries over between tire sizes.
+- Dose: aim at `BLEED_GAIN` of the missing drop, n = ⌊(V / c) ln(p_now / p_aim)⌋ with
+  p_aim = p_now − gain (bar − target), at least 1, at most `BLEED_TURNS_MAX`, and for doses after the
+  first in a stage at most `BLEED_GROW` × the last one.
+- Learning: after every dose with a drop ≥ `BLEED_MIN_DROP_BAR`, c_dose = (V / turns) ln(p_before /
+  p_after); within `BLEED_C_MIN_M3` … `BLEED_C_MAX_M3` the next dose of the stage uses it, and the
+  stand's stored c (settings `bleedCM3`, NVS key `bl_c` with its time stamp, cleared by a settings
+  reset) moves towards it with weight `BLEED_C_LEARN_W`. A stage starts with the stored c.
+- Fallback without V or without any c: first dose one turn, then the drop per turn of the last dose,
+  scaled to today's pressure by p_now / p_before (the earlier code took it unscaled).
+- Event `bleed_model vol= c= cdose= stored=` after every decision (raw log and event log); the
+  protocol's series line gives the stage's air volume (l) and valve constant (cm³ per turn).
 
 **Events** in the console (`# event ...`) and as notes in the raw log: `plateau`, `settled` /
 `settle_giveup` (with the plateau change time), `point_begin`, `point_end` (M, duration), `wheel_model` (with `m_cmp_nm` at `WHEEL_CMP_KMH`),

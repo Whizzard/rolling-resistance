@@ -45,6 +45,7 @@ constexpr char K_AIRSPY[] = "airspy";       // chosen AirSpy name (2026-11-29); 
 constexpr char K_NET[] = "net_mode";        // network mode (net.h, 2026-11-30); survives a reset
 constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)
 constexpr char K_TIMING[] = "run_timing";  // calc::Timing as bytes (2026-11-29)
+constexpr char K_BL_C[] = "bl_c";          // learned valve constant of the bleeder (calc/bleed.h, 2026-12-07)
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
 constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a different layout is ignored
 
@@ -56,7 +57,7 @@ constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a differen
 // the direct calibration; old NVS entries under these keys are simply no longer read.
 const char* const STAMPED[] = {K_DRUM, K_ARM, K_NPC, K_DIR, K_PLAT, K_TARE, K_LOAD,
                                K_A0, K_A1, K_MWHEEL, K_UWHEEL, K_JWHEEL, K_ARMCAL,
-                               K_LD_EMPTY, K_LD_WEIGHT, K_LD_ARM, K_REV, K_LD0};
+                               K_LD_EMPTY, K_LD_WEIGHT, K_LD_ARM, K_REV, K_LD0, K_BL_C};
 constexpr size_t STAMP_N = sizeof(STAMPED) / sizeof(STAMPED[0]);
 uint32_t g_stamp[STAMP_N];
 
@@ -84,13 +85,13 @@ void writeStamp(const char* k) {
 // Until then wheel.cpp stored the wheel circumference every WHEEL_CIRC_STORE_MS while driving.
 enum Item : uint8_t { I_DRUM, I_ARM, I_NPC, I_DIR, I_PLAT, I_TARE, I_LOAD, I_BASE, I_WMODEL,
                       I_MWHEEL, I_UWHEEL, I_JWHEEL, I_LD_EMPTY, I_LD_WEIGHT, I_LD_ARM, I_LD0,
-                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_N };
+                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_BL_C, I_N };
 static_assert(I_N <= 32, "one bit per item in g_dirty");
 const char* const ITEM_NAME[I_N] = {"drum circumference", "cell arm", "calibration factor", "direction",
   "measuring speeds", "tare", "load", "no-load model", "wheel model", "wheel mass", "wheel circumference",
   "J_wheel", "lever scale empty", "lever scale weight", "lever scale arm", "load without wheel",
   "stand revision", "AirSpy choice", "network mode", "calibration record", "run timing",
-  "wheel model origin", "run inputs"};
+  "wheel model origin", "run inputs", "valve constant"};
 std::atomic<uint32_t> g_dirty{0};
 std::atomic<bool>     g_clearReq{false};   // reset(): clear the namespace before the next writes
 void mark(Item i) { g_dirty.fetch_or(1UL << i); }
@@ -119,6 +120,7 @@ RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
 WheelOrigin g_wo = {};
 float   g_ldEmpty = LOAD_EMPTY_KG, g_ldWeight = LOAD_WEIGHT_KG, g_ldArm = LOAD_ARM_A_M;
 float   g_ld0 = LOAD_NO_WHEEL_KG;   // load without wheel, measured (loadNoWheelKg)
+float   g_blC = NAN;                // valve constant of the bleeder [m³ per turn], NAN = not learned
 float   g_plat[PLATEAU_MAX];
 uint8_t g_platN = 0;
 
@@ -204,6 +206,7 @@ void begin() {
         if (g_calRec.ver != 1 && g_calRec.ver != 2) g_calRec = CalRecord();
       }
     }
+    if (g_nvs.isKey(K_BL_C))      g_blC = g_nvs.getFloat(K_BL_C, NAN);
     if (g_nvs.isKey(K_LD_EMPTY))  g_ldEmpty  = g_nvs.getFloat(K_LD_EMPTY,  LOAD_EMPTY_KG);
     if (g_nvs.isKey(K_LD0))       g_ld0      = g_nvs.getFloat(K_LD0, LOAD_NO_WHEEL_KG);
     if (g_nvs.isKey(K_LD_WEIGHT)) g_ldWeight = g_nvs.getFloat(K_LD_WEIGHT, LOAD_WEIGHT_KG);
@@ -245,6 +248,7 @@ void begin() {
   if (!okArm(g_arm))   g_arm  = TORQUE_ARM_M;
   if (g_npc != 0.0f && !okNpc(g_npc)) g_npc = LOADCELL_N_PER_COUNT;
   if (g_dir != 1 && g_dir != -1) g_dir = static_cast<int8_t>(VESC_DIRECTION_SIGN);
+  if (!(g_blC >= BLEED_C_MIN_M3 && g_blC <= BLEED_C_MAX_M3)) g_blC = NAN;
 
   Serial.print("# Settings: drum "); Serial.print(g_drum, 4);
   Serial.print(" m, cell arm ");        Serial.print(g_arm, 4);
@@ -307,6 +311,7 @@ bool writeItem(Item i) {
     case I_LD_WEIGHT: return putStamped(K_LD_WEIGHT, g_ldWeight);
     case I_LD_ARM:    return putStamped(K_LD_ARM, g_ldArm);
     case I_LD0:       return putStamped(K_LD0, g_ld0);
+    case I_BL_C:      return putStamped(K_BL_C, g_blC);
     case I_REV:       // an empty text is stored as such (putString returns 0 for it)
       if (!g_nvs.putString(K_REV, g_rev) && g_rev[0]) return false;
       writeStamp(K_REV); return true;
@@ -448,6 +453,14 @@ bool setLoadNoWheelKg(float kg) {
   g_ld0 = kg; touch(K_LD0); mark(I_LD0);
   return true;
 }
+float bleedCM3() { return g_blC; }
+uint32_t bleedCEpoch() { const int i = stampIndex(K_BL_C); return i < 0 ? UINT32_MAX : g_stamp[i]; }
+bool setBleedCM3(float c) {
+  if (c == 0.0f) { g_blC = NAN; unset(K_BL_C); mark(I_BL_C); return true; }   // forgotten
+  if (!(c >= BLEED_C_MIN_M3 && c <= BLEED_C_MAX_M3)) return false;
+  g_blC = c; touch(K_BL_C); mark(I_BL_C);
+  return true;
+}
 float loadEmptyKg()  { return g_ldEmpty; }
 float loadWeightKg() { return g_ldWeight; }
 float loadArmM()     { return g_ldArm; }
@@ -575,6 +588,7 @@ void reset() {
   g_rm = RunMeta{"", "", "", "", "", "", NAN, NAN, NAN, 0};
   g_wo = WheelOrigin{};
   g_ldEmpty = LOAD_EMPTY_KG; g_ldWeight = LOAD_WEIGHT_KG; g_ldArm = LOAD_ARM_A_M; g_ld0 = LOAD_NO_WHEEL_KG;
+  g_blC = NAN;
   defaultPlateaus();
   for (size_t i = 0; i < STAMP_N; i++) g_stamp[i] = UINT32_MAX;
   if (g_rev[0]) { touch(K_REV); mark(I_REV); }

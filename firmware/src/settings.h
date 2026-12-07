@@ -99,6 +99,11 @@ void airspyPickCopy(char* out, size_t n);   // consistent copy for another task 
 // Network mode (net.h, 2026-11-30): 0 autark (own access point), 1 home WLAN with fallback.
 // Hardware choice like the AirSpy: survives reset().
 uint8_t netMode(); bool setNetMode(uint8_t m);
+// Valve constant c of the bleeder [m³ per wheel turn] (calc/bleed.h, 2026-12-07): learned from every
+// dose of the automatic series with a measurable drop, blended with BLEED_C_LEARN_W. NAN = not
+// learned; setBleedCM3(0) forgets it, reset() too. Epoch: local time of the last change
+// (UINT32_MAX = never). Written to NVS once the drum stands (service()).
+float bleedCM3(); bool setBleedCM3(float c); uint32_t bleedCEpoch();
 // Wheel mass with tire [kg]; gives J_wheel = WHEEL_J_FACTOR m r_wheel^2. NAN = unknown.
 float wheelMassKg(); bool setWheelMassKg(float kg);
 // MEASURED J_wheel [kg m^2] from the bifilar pendulum (docs/09-measurement-theory.md §9.2).
@@ -178,7 +183,7 @@ bool setTareOffset(long counts);
 // If a key is missing, the default from config.h applies; 0 = set, time unknown
 // (set without a browser clock, or before 2026-11-26). Keys: drum_u, arm, calib_arm,
 // n_per_count, dir_sign, plateaus, tare, load_n, a0 (no-load model), a1 (wheel model),
-// m_wheel, u_wheel, j_wheel, arm_at_cal, ctrl_kg, ld_empty, ld_weight, ld_arm.
+// m_wheel, u_wheel, j_wheel, arm_at_cal, ctrl_kg, ld_empty, ld_weight, ld_arm, bl_c.
 size_t stampsJson(char* out, size_t n);
 
 // Back to the defaults from config.h; NVS is cleared by the next service().

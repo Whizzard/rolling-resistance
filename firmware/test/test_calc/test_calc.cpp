@@ -1297,6 +1297,123 @@ static void test_ota_line() {
   TEST_ASSERT_TRUE(calc::otaSame(x, x, 2)); TEST_ASSERT_FALSE(calc::otaSame(x, y, 2));
 }
 
+// ---- Pressure model of the dose (calc/bleed.h, 2026-12-07)
+void test_bleed_etrto_volume() {
+  float w, d;
+  TEST_ASSERT_TRUE(calc::etrtoParse("40-622", w, d));
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.040f, w); TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.622f, d);
+  TEST_ASSERT_TRUE(calc::etrtoParse(" 32-406 ", w, d));
+  const char* bad[] = {"", "abc", "40", "40-", "-622", "40-622x", "40 - 622", "0-622", "622-40", "40-622-1", "4o-622", "40.5-622"};
+  for (const char* b : bad) { TEST_ASSERT_FALSE_MESSAGE(calc::etrtoParse(b, w, d), b); TEST_ASSERT_TRUE(std::isnan(calc::bleedVolumeM3(b))); }
+  TEST_ASSERT_FALSE(calc::etrtoParse(nullptr, w, d));
+  TEST_ASSERT_TRUE(std::isnan(calc::bleedVolumeM3(nullptr)));
+  // 40-622: r = 0.020 m, R = 0.331 m, 2 pi^2 R r^2 = 2.6133e-3 m³ (by hand)
+  TEST_ASSERT_FLOAT_WITHIN(2e-6f, 2.6133e-3f, calc::bleedVolumeM3("40-622"));
+  // 32-406: r = 0.016, R = 0.219 -> 1.1066e-3 m³
+  TEST_ASSERT_FLOAT_WITHIN(2e-6f, 1.1066e-3f, calc::bleedVolumeM3("32-406"));
+  TEST_ASSERT_TRUE(std::isnan(calc::bleedVolumeM3("2-30")));       // far below the plausible volume
+  TEST_ASSERT_TRUE(std::isnan(calc::bleedVolumeM3("900-990")));    // far above
+  TEST_ASSERT_FLOAT_WITHIN(1e-12f, 2e-6f, calc::bleedLearn(NAN, 2e-6f, 0.3f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-12f, 2.3e-6f, calc::bleedLearn(2e-6f, 3e-6f, 0.3f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-12f, 2e-6f, calc::bleedLearn(2e-6f, NAN, 0.3f));
+}
+// Feed a steady reading until the decision; t advances.
+static calc::BleedOut bleedSettle(calc::Bleed& b, uint32_t& t, float bar) {
+  for (int i = 0; i < 1000; i++) {
+    t += 500;
+    const calc::BleedOut o = calc::bleedStep(b, BCFG, t, bar);
+    if (o != calc::BLEED_WAIT) return o;
+  }
+  return calc::BLEED_WAIT;
+}
+void test_bleed_model_dose() {
+  const double V = 2.6e-3, c = 6e-6, atm = ATM_BAR;
+  calc::Bleed b; uint32_t t = 1000;
+  calc::bleedArm(b, 5.0f, 0.1f, t, static_cast<float>(V), static_cast<float>(c));
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 6.0f));
+  // first dose straight from the model: aim 6 - 0.7 = 5.3 bar, n = V/c ln(7.013/6.313) = 45.6 -> capped at turnsMax
+  const double n = std::floor(V / c * std::log((6.0 + atm) / (6.0 + atm - BLEED_GAIN * 1.0)));
+  TEST_ASSERT_EQUAL(std::min<double>(n, BLEED_TURNS_MAX), b.turns);
+  calc::bleedArm(b, 5.0f, 0.1f, t, static_cast<float>(V), static_cast<float>(4 * c));   // a leakier valve: no cap
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 6.0f));
+  TEST_ASSERT_EQUAL(static_cast<int>(std::floor(V / (4 * c) * std::log((6.0 + atm) / (6.0 + atm - BLEED_GAIN * 1.0)))), b.turns);
+  TEST_ASSERT_TRUE(b.turns > 1);
+  calc::bleedArm(b, 5.0f, 0.1f, t, static_cast<float>(V), 1e-3f);    // huge c: at least one turn
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 6.0f));
+  TEST_ASSERT_EQUAL(1, b.turns);
+}
+void test_bleed_learns_c() {
+  const double V = 2.6e-3, atm = ATM_BAR;
+  calc::Bleed b; uint32_t t = 1000;
+  calc::bleedArm(b, 4.0f, 0.1f, t, static_cast<float>(V), NAN);     // nothing learned yet: one turn
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 6.0f));
+  TEST_ASSERT_EQUAL(1, b.turns);
+  calc::bleedReleased(b, t);
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.9f));
+  const double cd = V / 1 * std::log((6.0 + atm) / (5.9 + atm));     // 3.73e-5 m³ per turn
+  TEST_ASSERT_FLOAT_WITHIN(cd * 1e-3, cd, b.cDose);
+  TEST_ASSERT_FLOAT_WITHIN(cd * 1e-3, cd, b.c);
+  // next dose from it, capped at grow x the last one (4); without the cap n = 17
+  TEST_ASSERT_EQUAL(static_cast<int>(std::min(4.0, std::floor(V / cd * std::log((5.9 + atm) / (5.9 + atm - BLEED_GAIN * 1.9))))), b.turns);
+  calc::bleedReleased(b, t);
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.89f));     // below the smallest drop: none, no c
+  TEST_ASSERT_TRUE(std::isnan(b.cDose));
+  TEST_ASSERT_FLOAT_WITHIN(cd * 1e-3, cd, b.c);                      // the last one stays
+  TEST_ASSERT_EQUAL(16, b.turns);                                     // dry: grow x
+  calc::bleedReleased(b, t);
+  TEST_ASSERT_EQUAL(calc::BLEED_TOO_MUCH, bleedSettle(b, t, 1.0f));   // implausible c is not taken
+  TEST_ASSERT_TRUE(std::isnan(b.cDose));
+}
+// Without a volume: first dose one turn, then the drop per turn of the last dose, scaled with
+// p_abs_now / p_abs_before.
+void test_bleed_fallback() {
+  calc::Bleed b; uint32_t t = 1000;
+  calc::bleedArm(b, 5.0f, 0.1f, t);
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 6.0f));
+  TEST_ASSERT_EQUAL(1, b.turns);
+  calc::bleedReleased(b, t);
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.95f));
+  TEST_ASSERT_EQUAL(4, b.turns);                                      // gain 0.7 x 0.95 / 0.05 = 13: grow cap 4
+  TEST_ASSERT_TRUE(std::isnan(b.cDose));
+  calc::bleedReleased(b, t);
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.75f));
+  const double per = 0.2 / 4 * (5.75 + ATM_BAR) / (5.95 + ATM_BAR);   // 0.04857 bar per turn now
+  TEST_ASSERT_EQUAL(static_cast<int>(std::floor(BLEED_GAIN * 0.75 / per)), b.turns);   // 10 (unscaled: 10.5 -> 10 too)
+  calc::Bleed s; t = 1000;                                            // a learned c alone is no model without V
+  calc::bleedArm(s, 5.0f, 0.1f, t, NAN, 6e-6f);
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(s, t, 6.0f));
+  TEST_ASSERT_EQUAL(1, s.turns);
+}
+// A tire following the exponential law, AirSpy with 8 s time constant: with a learned c the
+// window is reached in fewer doses than without; a c three times too large still gets there, one
+// 1.4 times too small too (gain 0.7). One three times too small overshoots on the first dose: the
+// stored c is a blend over several doses for that reason (BLEED_C_LEARN_W).
+static calc::BleedOut bleedRunExp(calc::Bleed& b, float vol, float cLearned, float cTrue, float target) {
+  uint32_t t = 1000; double real = 6.0; float seen = 6.0f;
+  calc::bleedArm(b, target, 0.1f, t, vol, cLearned);
+  for (int i = 0; i < 100000; i++) {
+    t += 500; seen += (static_cast<float>(real) - seen) * 0.5f / 8.0f;
+    const calc::BleedOut o = calc::bleedStep(b, BCFG, t, seen);
+    if (o == calc::BLEED_WAIT) continue;
+    if (o != calc::BLEED_PRESS) return o;
+    real = (real + ATM_BAR) * std::exp(-b.turns * static_cast<double>(cTrue) / vol) - ATM_BAR;
+    t += b.turns * 500;
+    calc::bleedReleased(b, t);
+  }
+  return calc::BLEED_WAIT;
+}
+void test_bleed_model_run() {
+  const float V = 2.6e-3f, c = 2e-5f;   // about 0.05 bar per turn at 6 bar
+  calc::Bleed cold, warm, off, small;
+  TEST_ASSERT_EQUAL(calc::BLEED_DONE, bleedRunExp(cold, V, NAN, c, 5.0f));
+  TEST_ASSERT_EQUAL(calc::BLEED_DONE, bleedRunExp(warm, V, c, c, 5.0f));
+  TEST_ASSERT_TRUE(warm.tries < cold.tries);
+  TEST_ASSERT_FLOAT_WITHIN(c * 0.1f, c, cold.c);                      // learned on the way
+  TEST_ASSERT_EQUAL(calc::BLEED_DONE, bleedRunExp(off, V, 3.0f * c, c, 5.0f));
+  TEST_ASSERT_EQUAL(calc::BLEED_DONE, bleedRunExp(small, V, c / 1.4f, c, 5.0f));
+  TEST_ASSERT_EQUAL(calc::BLEED_TOO_MUCH, bleedRunExp(small, V, c / 3.0f, c, 5.0f));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc32_catalog_value);
@@ -1372,6 +1489,11 @@ int main(int, char**) {
   RUN_TEST(test_bleed_plan);
   RUN_TEST(test_bleed_reaches_window);
   RUN_TEST(test_bleed_gives_up);
+  RUN_TEST(test_bleed_etrto_volume);
+  RUN_TEST(test_bleed_model_dose);
+  RUN_TEST(test_bleed_learns_c);
+  RUN_TEST(test_bleed_fallback);
+  RUN_TEST(test_bleed_model_run);
   RUN_TEST(test_refruns);
   RUN_TEST(test_ota_pull);
   return UNITY_END();

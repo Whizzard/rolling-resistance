@@ -11,6 +11,7 @@ both parts (e.g. a measured value with an estimated margin). The same tags stand
 | Symbol | Constant | Value | Unit | Origin | Determination |
 |---|---|---|---|---|---|
 | g | `GRAVITY_MS2` | 9.80665 | m/s² | spec | Standard gravity (CGPM 1901). The only place it is written (2026-11-30); before, 14 copies in code and UI. |
+| p_atm | `ATM_BAR` | 1.01325 | bar | spec | Standard atmosphere (ISO 2533). Absolute pressure = gauge + this, for the dose model of the automatic pressure series (`calc/bleed.h`, 2026-12-07). Tire pressures stay gauge bar like the AirSpy's; only the ratio of two absolute pressures enters, so the day's air pressure (±3 %) shifts a dose by well under 1 %. |
 | π | `PI_F` | 3.14159265358979 | – | spec | π as float, because `config.h` is Arduino-free since 2026-11-30 (host tests, `tools/report_pdf` and `calc/` include it) and Arduino's `PI` is not available there. |
 
 ## 1 Geometry
@@ -353,6 +354,11 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_STABLE_MS` | 10000 | ms | est | Automatic pressure series (2026-12-03): the value stands still this long ... |
 | `BLEED_STABLE_BAR` | 0.02 | bar | est | Automatic pressure series (2026-12-03): ... within this |
 | `BLEED_EST_S` | 240.0 | s | est | Automatic pressure series (2026-12-03): one pressure change, for the remaining time only |
+| `BLEED_C_LEARN_W` | 0.3 | – | est | Dose model (2026-12-07): weight of the valve constant measured from one dose in the stored one, `c ← c + w (c_dose − c)`. Small enough that one noisy dose does not move it much; an underestimated c overshoots the first dose of a stage (host test `test_bleed_model_run`: 1.4× too small still fine, 3× too small too much). |
+| `BLEED_C_MIN_M3` | 1e-8 | m³/turn | est | Dose model: smallest plausible valve constant; a dose giving less is not learned. The smallest measurable one is about 2e-7 (`BLEED_MIN_DROP_BAR` over `BLEED_TURNS_MAX` turns at 6 bar, 2.6 l). |
+| `BLEED_C_MAX_M3` | 2e-4 | m³/turn | est | Dose model: largest plausible valve constant, choked flow through 3 mm² open for 0.3 s at about 200 m/s. A dose giving more (sensor jump, tire off the rim) is not learned. |
+| `BLEED_VOL_MIN_M3` | 2e-4 | m³ | est | Dose model: smallest plausible air volume from the ETRTO size (torus `2π² R r²`; 18-622 gives 5.1e-4). Outside: no volume, the dose falls back to the drop per turn. |
+| `BLEED_VOL_MAX_M3` | 3e-2 | m³ | est | Dose model: largest plausible air volume (100-559 gives 1.6e-2). |
 | `BLEED_ZERO_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): bearing concentric, valve not touched. Console `V<us>` on the mounted slider, [04-hardware](04-hardware.md) §16.1 |
 | `BLEED_PRESS_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): valve pushed once per turn. Console `V<us>` on the mounted slider, [04-hardware](04-hardware.md) §16.1 |
 | `BLEED_US_MIN` | 800 | µs | est | Automatic pressure series (2026-12-03): range of the console test |

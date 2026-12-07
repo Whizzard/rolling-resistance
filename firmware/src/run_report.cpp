@@ -93,7 +93,12 @@ void writeMd(Print& o, const Record& r) {
     if (!isnan(r.endBar)) {
       o.print("Automatic series to "); o.print(r.endBar, 2); o.print(" bar, step "); o.print(r.stepBar, 2); o.print(" bar, window ±"); o.print(r.winBar, 2);
       o.print(" bar. This pressure: "); o.print(r.byServo ? "let out by the valve servo at " : "set by hand");
-      if (r.byServo) { o.print(BLEED_KMH, 1); o.print(" km/h, nominal "); pf(o, r.nomBar, 2); o.print(" bar, wheel not lifted"); }
+      if (r.byServo) {
+        o.print(BLEED_KMH, 1); o.print(" km/h, nominal "); pf(o, r.nomBar, 2); o.print(" bar, wheel not lifted");
+        // dose model (calc/bleed.h): litres and cm³ only here, at the output
+        o.print(", air volume "); if (isnan(r.blVolM3)) o.print("unknown"); else { pf(o, r.blVolM3 * 1e3f, 2); o.print(" l"); }
+        o.print(", valve "); if (isnan(r.blCM3)) o.print("not learned"); else { pf(o, r.blCM3 * 1e6f, 3); o.print(" cm³ per turn"); }
+      }
       o.println(". Where the wheel was not lifted before the next pressure, the zero check is the one after the series.  "); } }
   o.print("Raw data: "); o.println(r.rawFile[0] ? r.rawFile : "none (no SD card ready)");
   o.print("Online: " REPORT_URL_BASE); o.print(r.id); o.println("  ");

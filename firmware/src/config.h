@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------- Physics and units
 constexpr float PI_F        = 3.14159265358979f;   // [spec] π as float (Arduino's PI is not available here)
 constexpr float GRAVITY_MS2 = 9.80665f;            // [spec] standard gravity (CGPM 1901), m/s²
+constexpr float ATM_BAR     = 1.01325f;            // [spec] standard atmosphere (ISO 2533); absolute = gauge + this. Tire pressures are gauge bar like the AirSpy's
 constexpr float KMH_TO_MS = 1.0f / 3.6f;
 constexpr float MS_TO_KMH = 3.6f;
 constexpr uint32_t MS_PER_MIN = 60000;             // unit conversion, ms per minute
@@ -399,6 +400,12 @@ constexpr uint32_t BLEED_WAIT_MAX_MS  = 120000;  // [est] no steady value by the
 constexpr uint32_t BLEED_STABLE_MS    = 10000;   // [est] the value stands still this long ...
 constexpr float    BLEED_STABLE_BAR   = 0.02f;   // [est] ... within this
 constexpr float    BLEED_EST_S        = 240.0f;  // [est] one pressure change, for the remaining time only
+// Pressure model of the dose (calc/bleed.h, 2026-12-07): p_abs falls by exp(-c/V) per turn.
+constexpr float    BLEED_C_LEARN_W    = 0.3f;    // [est] weight of a new dose's valve constant c in the stored one (exponential blend)
+constexpr float    BLEED_C_MIN_M3     = 1e-8f;   // [est] plausible valve constant, m³ per wheel turn; outside: not learned
+constexpr float    BLEED_C_MAX_M3     = 2e-4f;   // [est] (choked flow, 3 mm² open for 0.3 s at about 200 m/s)
+constexpr float    BLEED_VOL_MIN_M3   = 2e-4f;   // [est] plausible air volume from the ETRTO size (18-622 about 5e-4 m³)
+constexpr float    BLEED_VOL_MAX_M3   = 3e-2f;   // [est] (100-559 fat bike about 1.6e-2 m³)
 // Servo. [TBD] pulse widths of the two positions: find them with the console command V<us> on the
 // mounted slider (docs/04-hardware.md §16.1). While one is 0 the automatic series refuses.
 constexpr uint16_t BLEED_ZERO_US      = 0;       // [TBD] bearing concentric, valve not touched

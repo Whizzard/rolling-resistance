@@ -5,16 +5,61 @@
 //
 // Dose = whole wheel turns with the slider pressed (one push of the valve per turn), starting and
 // ending on a wheel pulse: the servo's travel time is the same at both ends and cancels out.
-// First one turn, then wait for the AirSpy (at least waitMinMs, until the value stands still), then
-// from the measured drop per turn the next dose: only `gain` of what is missing, at most `grow`
-// times the last dose. A dose without effect is followed by a `grow` times longer one, until
-// noDropMax of them in a row.
+// After every dose wait for the AirSpy (at least waitMinMs, until the value stands still), then plan
+// the next dose so that it removes only `gain` of what is missing. A dose without effect is followed
+// by a `grow` times longer one, until noDropMax of them in a row.
+//
+// PRESSURE MODEL (2026-12-07, docs/10-firmware.md §16). The end pressure is at least
+// BLEED_MIN_END_BAR gauge, so the flow through the pushed valve is always choked: the mass let out
+// per push is proportional to the absolute pressure. With the air volume V of the tire and a valve
+// constant c [m³ per turn] (valve + bleeder, not the tire) one turn gives dp = -c p_abs / V, so over
+// n turns  p_abs(n) = p_abs0 exp(-n c / V)  and the dose for an aimed absolute pressure is
+//   n = (V / c) ln(p_abs_now / p_abs_aim),  p_abs_aim = p_abs_now - gain (bar - target).
+// c is measured from every dose with a drop:  c = (V / turns) ln(p_abs_before / p_abs_after);
+// within the stage the next dose uses it, across stages the stand keeps a blend (bleedLearn, NVS).
+// V comes from the ETRTO size as a torus (bleedVolumeM3). Without V or c the dose falls back to the
+// measured drop per turn of the last dose, scaled with p_abs_now / p_abs_before; the first dose of
+// a stage without a learned c is one turn. Doses after the first in a stage are capped at `grow`
+// times the last one, every dose at turnsMax.
+#include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 
 #include "../config.h"
 
 namespace calc {
+
+// ------------------------------------------------------------- air volume from the ETRTO size
+// "w-bsd" in mm (e.g. "40-622"): width and bead seat diameter in m, false on anything else.
+inline bool etrtoParse(const char* s, float& wM, float& bsdM) {
+  wM = bsdM = NAN;
+  if (!s) return false;
+  while (*s == ' ') s++;
+  if (!std::isdigit(static_cast<unsigned char>(*s))) return false;
+  char* e = nullptr;
+  const long w = std::strtol(s, &e, 10);
+  if (*e != '-' || !std::isdigit(static_cast<unsigned char>(e[1]))) return false;
+  const long d = std::strtol(e + 1, &e, 10);
+  while (*e == ' ') e++;
+  if (*e || w <= 0 || d <= w) return false;
+  wM = w * 1e-3f; bsdM = d * 1e-3f;
+  return true;
+}
+// Torus over the rim: V = 2 pi^2 R r^2, r = w/2, R = BSD/2 + w/2 [m³]. NAN on garbage or outside
+// vMin..vMax. A tire is no full torus (the rim takes the inner part); only V/c matters within a
+// tire, the torus just carries c from one tire size to another.
+inline float bleedVolumeM3(const char* etrto, float vMin = BLEED_VOL_MIN_M3, float vMax = BLEED_VOL_MAX_M3) {
+  float w, bsd;
+  if (!etrtoParse(etrto, w, bsd)) return NAN;
+  const float r = w / 2.0f, R = bsd / 2.0f + r, v = 2.0f * PI_F * PI_F * R * r * r;
+  return v >= vMin && v <= vMax ? v : NAN;
+}
+// Stored valve constant after a measured dose: exponential blend with weight w; NAN = none yet.
+inline float bleedLearn(float stored, float cDose, float w) {
+  if (std::isnan(cDose)) return stored;
+  return std::isnan(stored) ? cDose : stored + w * (cDose - stored);
+}
 
 // ------------------------------------------------------------- plan of the series
 // Nominal pressure after `bar`: one step lower, the last one is the end pressure. A remainder
@@ -51,6 +96,8 @@ struct BleedCfg {
   uint8_t  triesMax, noDropMax;
   uint32_t waitMinMs, waitMaxMs, stableMs;
   float    stableBar;   // the value stands still: within this for stableMs
+  float    atmBar;      // absolute = gauge + this
+  float    cMin, cMax;  // plausible valve constant [m³ per turn]; outside: not learned
 };
 enum BleedOut : uint8_t { BLEED_WAIT, BLEED_PRESS, BLEED_DONE,   // the rest: give up
                           BLEED_TOO_MUCH, BLEED_NO_AIR, BLEED_TRIES, BLEED_UNSTEADY, BLEED_NO_SENSOR };
@@ -61,9 +108,13 @@ struct Bleed {
   uint32_t refMs = 0, waitMs = 0;
   uint16_t turns = 0;                 // last dose, after BLEED_PRESS the one to give
   uint8_t  tries = 0, dry = 0;        // doses given; without effect in a row
+  float    vol = NAN;                 // air volume [m³], NAN = unknown (no model)
+  float    c = NAN;                   // valve constant the next dose is planned with [m³ per turn]
+  float    cDose = NAN;               // measured from the last dose, NAN = not measurable
 };
-inline void bleedArm(Bleed& b, float target, float win, uint32_t now) {
-  b = Bleed(); b.target = target; b.win = win; b.waitMs = b.refMs = now;
+// vol, c: air volume and the stand's learned valve constant, NAN = unknown.
+inline void bleedArm(Bleed& b, float target, float win, uint32_t now, float vol = NAN, float c = NAN) {
+  b = Bleed(); b.target = target; b.win = win; b.waitMs = b.refMs = now; b.vol = vol; b.c = c;
 }
 // The dose has been given, the slider is back at zero: the wait for the AirSpy begins.
 inline void bleedReleased(Bleed& b, uint32_t now) { b.tries++; b.ref = NAN; b.waitMs = b.refMs = now; }
@@ -84,15 +135,24 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
   const float drop = b.tries ? b.before - bar : 0.0f;
   const bool dry = b.tries && drop < c.minDropBar;
   b.dry = dry ? b.dry + 1 : 0;
+  const float pa = bar + c.atmBar, paBefore = b.before + c.atmBar;
+  b.cDose = NAN;
+  if (b.tries && !dry && !std::isnan(b.vol)) {
+    const float cd = b.vol / b.turns * std::log(paBefore / pa);
+    if (cd >= c.cMin && cd <= c.cMax) b.cDose = b.c = cd;
+  }
   if (bar < b.target - b.win)  return BLEED_TOO_MUCH;
   if (bar <= b.target + b.win) return BLEED_DONE;
   if (b.dry >= c.noDropMax)    return BLEED_NO_AIR;
   if (b.tries >= c.triesMax)   return BLEED_TRIES;
+  const float most = b.tries ? b.turns * c.grow : static_cast<float>(c.turnsMax);
   float n = 1.0f;
-  if (b.tries) {
-    const float most = b.turns * c.grow;
-    n = dry ? most : std::fmin(most, std::floor(c.gain * (bar - b.target) / (drop / b.turns)));
-  }
+  if (dry) n = most;
+  else if (!std::isnan(b.vol) && !std::isnan(b.c)) {         // model
+    const float aim = pa - c.gain * (bar - b.target);
+    n = std::fmin(most, aim > 0.0f ? std::floor(b.vol / b.c * std::log(pa / aim)) : most);
+  } else if (b.tries)                                         // drop per turn, at today's pressure
+    n = std::fmin(most, std::floor(c.gain * (bar - b.target) / (drop / b.turns * pa / paBefore)));
   b.turns = static_cast<uint16_t>(std::fmax(1.0f, std::fmin(n, c.turnsMax)));
   b.before = bar;
   return BLEED_PRESS;
@@ -100,7 +160,8 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
 
 // The firmware's settings (config.h BLEED_*), for run.cpp and the host tests alike.
 constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
-                                BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR};
+                                BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR,
+                                ATM_BAR, BLEED_C_MIN_M3, BLEED_C_MAX_M3};
 // Window at most half the floor: "too much" must be told from the floor.
 constexpr BleedLim BLEED_LIM = {BLEED_MIN_END_BAR, BLEED_MIN_DROP_BAR, TIRE_DROP_BAR / 2.0f, RUN_SERIES_MAX};
 
