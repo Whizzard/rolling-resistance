@@ -8,6 +8,13 @@
 // Constants and the packet format are the stand's (firmware/src/config.h PEND_*, calc/pendulum.h),
 // included through the build script's include path.
 //
+// Power (2026-12-07): not connected, the IMU idles (accelerometer 12.5 Hz low power, gyro off) and
+// the CPU sleeps between PEND_IDLE_TICK_MS ticks while it advertises every PEND_ADV_SLOW_MS. Connected,
+// both run at PEND_ODR_HZ and stream. Not connected and not moved for PEND_SLEEP_MS: System OFF, the IMU
+// keeps watching and its wake-up interrupt on INT1 restarts the XIAO. No button.
+// LEDs: green flash = on, advertising; red flash instead = battery low; blue steady = connected (red
+// flash on top when low); red steady = IMU failed. Charging: the XIAO's own charge LED.
+//
 // Board: Seeed nRF52 Boards (non-mbed, Bluefruit), "Seeed XIAO nRF52840 Sense".
 // Battery: one Li-ion/LiPo cell on the BAT+/BAT- pads; the BQ25101 charges it from USB-C
 // (about 50 mA with P0.13 left floating, as here). P0.14 (VBAT_ENABLE) stays LOW for good: HIGH
@@ -22,11 +29,20 @@ namespace {
 
 // LSM6DS3TR-C registers [DS]
 constexpr uint8_t REG_WHO_AM_I = 0x0F, REG_CTRL1_XL = 0x10, REG_CTRL2_G = 0x11, REG_CTRL3_C = 0x12,
-                  REG_STATUS = 0x1E, REG_OUTX_L_G = 0x22;
+                  REG_STATUS = 0x1E, REG_OUTX_L_G = 0x22, REG_CTRL6_C = 0x15, REG_WAKE_UP_SRC = 0x1B,
+                  REG_TAP_CFG = 0x58, REG_WAKE_UP_THS = 0x5B, REG_WAKE_UP_DUR = 0x5C, REG_MD1_CFG = 0x5E;
 constexpr uint8_t WHO_AM_I_LSM6DS3TRC = 0x6A;
 constexpr uint8_t ODR_104 = 0x40;          // ODR 104 Hz (0100) in bits 7:4, full scale +-2 g / +-250 dps (00)
 constexpr uint8_t CTRL3_BDU_INC = 0x44;    // block data update, register auto-increment
 constexpr uint8_t STATUS_XLDA_GDA = 0x03;
+constexpr uint8_t ODR_12_5 = 0x10;         // ODR 12.5 Hz, +-2 g
+constexpr uint8_t CTRL6_XL_LP = 0x10;      // XL_HM_MODE: high-performance off = low power below 104 Hz
+constexpr uint8_t TAP_CFG_WU = 0x81;       // INTERRUPTS_ENABLE, slope filter, LIR (latched until WAKE_UP_SRC is read)
+constexpr uint8_t MD1_INT1_WU = 0x20;      // wake-up on INT1
+constexpr uint8_t WU_IA = 0x08;            // WAKE_UP_SRC: wake-up event
+constexpr float   WU_LSB_MG = 2000.0f / 64.0f;   // threshold step at +-2 g
+constexpr uint8_t WU_THS = static_cast<uint8_t>(PEND_WAKE_MG / WU_LSB_MG + 0.5f);
+static_assert(PEND_WAKE_MG / WU_LSB_MG >= 0.5f && PEND_WAKE_MG / WU_LSB_MG < 63.5f, "PEND_WAKE_MG out of the 6-bit range");
 static_assert(PEND_ODR_HZ == 104, "ODR_104 must match PEND_ODR_HZ");
 
 // Pins of the XIAO nRF52840 Sense (variant.h / variant.cpp of the Seeed core)
@@ -63,7 +79,18 @@ bool imuBegin() {
   Wire1.begin(); Wire1.setClock(400000);
   uint8_t who = 0;
   if (!imuRead(REG_WHO_AM_I, &who, 1) || who != WHO_AM_I_LSM6DS3TRC) return false;
-  return imuWrite(REG_CTRL3_C, CTRL3_BDU_INC) && imuWrite(REG_CTRL1_XL, ODR_104) && imuWrite(REG_CTRL2_G, ODR_104);
+  return imuWrite(REG_CTRL3_C, CTRL3_BDU_INC) && imuWrite(REG_WAKE_UP_DUR, 0) && imuWrite(REG_WAKE_UP_THS, WU_THS) &&
+         imuWrite(REG_TAP_CFG, TAP_CFG_WU) && imuWrite(REG_MD1_CFG, MD1_INT1_WU);
+}
+// Streaming: both at PEND_ODR_HZ, high performance. Idle: accelerometer 12.5 Hz low power, gyro off.
+bool imuRun(bool on) {
+  return on ? imuWrite(REG_CTRL6_C, 0) && imuWrite(REG_CTRL1_XL, ODR_104) && imuWrite(REG_CTRL2_G, ODR_104)
+            : imuWrite(REG_CTRL2_G, 0) && imuWrite(REG_CTRL6_C, CTRL6_XL_LP) && imuWrite(REG_CTRL1_XL, ODR_12_5);
+}
+// Reads (and so clears) the latched wake-up event.
+bool imuMoved() {
+  uint8_t src = 0;
+  return imuRead(REG_WAKE_UP_SRC, &src, 1) && (src & WU_IA);
 }
 
 float batteryV() {
@@ -100,11 +127,33 @@ void flush() {
 }
 
 void sleepNow() {
-  Serial.println("# at rest, not connected: off (reset button wakes)");
+  Serial.println(g_imuOk ? "# not moved, not connected: off (motion wakes)" : "# not connected: off (reset button wakes, IMU failed)");
   digitalWrite(LED_RED, HIGH); digitalWrite(LED_GREEN, HIGH); digitalWrite(LED_BLUE, HIGH);
-  digitalWrite(PIN_LSM6DS3TR_C_POWER, LOW);
-  delay(100);   // the line out, once before switching off
+  if (g_imuOk) {
+    imuRun(false); imuMoved();   // idle rate, latch cleared: INT1 low until the next motion
+    nrf_gpio_cfg_sense_input(g_ADigitalPinMap[PIN_LSM6DS3TR_C_INT1], NRF_GPIO_PIN_NOPULL, NRF_GPIO_PIN_SENSE_HIGH);
+  } else digitalWrite(PIN_LSM6DS3TR_C_POWER, LOW);
+  delay(100);   // the line out, once before switching off; the IMU stays powered (GPIO state holds in System OFF)
   sd_power_system_off();
+}
+
+bool batteryLow() { return digitalRead(PIN_CHG_N) != LOW && batteryV() < PEND_BAT_LOW_V; }
+
+// LEDs, LOW = on. A flash every PEND_LED_PERIOD_MS: green, red when the battery is low; connected blue
+// steady and only the red flash. Not connected the loop sleeps PEND_IDLE_TICK_MS, so the flash is timed
+// here (blocking, short); connected the loop runs fast and switches it off itself.
+void leds(uint32_t now, bool conn, bool low) {
+  static uint32_t flashMs = 0;
+  digitalWrite(LED_BLUE, conn ? LOW : HIGH);
+  if (!g_imuOk) { digitalWrite(LED_RED, LOW); return; }
+  if (now - flashMs >= PEND_LED_PERIOD_MS) flashMs = now;
+  const bool fl = now - flashMs < PEND_LED_FLASH_MS;
+  if (!conn) {
+    if (fl) { const uint8_t pin = low ? LED_RED : LED_GREEN; digitalWrite(pin, LOW); delay(PEND_LED_FLASH_MS); digitalWrite(pin, HIGH); }
+    return;
+  }
+  digitalWrite(LED_GREEN, HIGH);
+  digitalWrite(LED_RED, fl && low ? LOW : HIGH);
 }
 
 }  // namespace
@@ -117,7 +166,7 @@ void setup() {
   digitalWrite(LED_RED, HIGH); digitalWrite(LED_GREEN, HIGH); digitalWrite(LED_BLUE, HIGH);   // LOW = on
   Serial.begin(115200);
 
-  g_imuOk = imuBegin();
+  g_imuOk = imuBegin() && imuRun(false);
   if (!g_imuOk) digitalWrite(LED_RED, LOW);
 
   Bluefruit.configPrphBandwidth(BANDWIDTH_MAX);   // MTU 247 for a whole packet per notification
@@ -137,14 +186,23 @@ void setup() {
   Bluefruit.Advertising.addService(g_svc);
   Bluefruit.ScanResponse.addName();   // the name does not fit next to the 128-bit UUID
   Bluefruit.Advertising.restartOnDisconnect(true);
+  Bluefruit.Advertising.setInterval(32, static_cast<uint16_t>(PEND_ADV_SLOW_MS / 0.625f));   // 20 ms fast, then slow; units of 0.625 ms
+  Bluefruit.Advertising.setFastTimeout(PEND_ADV_FAST_S);
   Bluefruit.Advertising.start(0);
   g_lastMoveMs = millis();
 }
 
 void loop() {
   static uint32_t statusMs = 0, firstMs = 0;
+  static bool wasConn = false, low = false;
   const uint32_t now = millis();
-  if (g_imuOk) {
+  const bool conn = Bluefruit.connected();
+  if (conn != wasConn) {   // streaming only while connected
+    wasConn = conn;
+    if (g_imuOk) g_imuOk = imuRun(conn);
+    g_n = 0; g_still = calc::pend::StillTracker(); g_lastMoveMs = now;
+  }
+  if (g_imuOk && conn) {
     uint8_t st = 0;
     if (imuRead(REG_STATUS, &st, 1) && (st & STATUS_XLDA_GDA) == STATUS_XLDA_GDA) {
       uint8_t b[12];
@@ -158,16 +216,19 @@ void loop() {
         for (int k = 0; k < 3; k++) { r.g[k] = static_cast<int16_t>(b[2 * k] | (b[2 * k + 1] << 8)); r.a[k] = static_cast<int16_t>(b[6 + 2 * k] | (b[7 + 2 * k] << 8)); }
         float g[3], a[3]; calc::pend::toSI(r, g, a);
         g_still.feed((static_cast<double>(wraps) * 4294967296.0 + us) * 1e-6, calc::pend::verticalRate(g, a));
-        if (!g_still.still()) g_lastMoveMs = now;
-        if (Bluefruit.connected()) {
-          if (!g_n) firstMs = now;
-          if (++g_n == PEND_PKT_SAMPLES) flush();
-        }
+        if (!g_n) firstMs = now;
+        if (++g_n == PEND_PKT_SAMPLES) flush();
       }
     }
   }
   if (g_n && now - firstMs >= PEND_PKT_MAX_AGE_MS) flush();
-  digitalWrite(LED_BLUE, Bluefruit.connected() ? LOW : HIGH);
-  if (now - statusMs >= PEND_STATUS_MS) { statusMs = now; sendStatus(); }
-  if (!Bluefruit.connected() && now - g_lastMoveMs >= PEND_SLEEP_MS) sleepNow();
+  if (now - statusMs >= PEND_STATUS_MS) {
+    statusMs = now; sendStatus(); low = batteryLow();
+    if (!conn && g_imuOk && imuMoved()) g_lastMoveMs = now;
+  }
+  leds(now, conn, low);
+  if (!conn) {
+    if (now - g_lastMoveMs >= PEND_SLEEP_MS) sleepNow();
+    delay(PEND_IDLE_TICK_MS);   // FreeRTOS idle: the CPU sleeps, the SoftDevice keeps advertising
+  }
 }
