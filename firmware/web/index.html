@@ -106,7 +106,7 @@ body {
 .tile.big .val { font-size: 50px; }
 .tile.big .val.second { font-size: 29px; }
 .tile.big .val.second small { font-size: 19px; }
-#barSub { white-space: normal; }
+#barSub, #vBarSub { white-space: normal; }
 .sub { font-size: 15px; color: #7d8a95; margin-top: 2px; white-space: nowrap; }
 
 /* ---- Section heading (not clickable) ---- */
@@ -889,7 +889,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     <div class="tile half big"><div><div class="lab">Target</div><div class="val"><span id="vTgt">—</span><small>km/h</small></div></div></div>
     <div class="tile half big"><div><div class="lab">Actual</div><div class="val"><span id="vKmh">—</span><small>km/h</small><span class="trend" id="vTrend"></span></div></div></div>
     <div class="tile half"><div><div class="lab">Wheel</div><div class="vals mid"><div class="val"><span id="vWk">—</span><small>km/h</small></div><div class="val"><span id="vWu">—</span><small>mm</small></div></div></div></div>
-    <div class="tile half"><div><div class="lab">AirSpy</div><div class="vals mid"><div class="val"><span id="vBar">—</span><small>bar</small></div><div class="val"><span id="vTt">—</span><small>°C</small></div></div></div></div>
+    <div class="tile half" id="vTileBar"><div><div class="lab">AirSpy</div><div class="vals mid"><div class="val"><span id="vBar">—</span><small>bar</small></div><div class="val"><span id="vTt">—</span><small>°C</small></div></div><div class="sub" id="vBarSub"></div></div></div>
   </div>
   <div class="tiles">
     <div class="tile half big"><div><div class="lab">Load</div><div class="val"><span id="vwkg">—</span><small>kg</small></div><div class="sub" id="vwppSub">—</div></div></div>
@@ -1044,6 +1044,20 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (box) box.scrollTop += d; else window.scrollBy(0, d);
   }
   function de(v, d) { return Number(v).toFixed(d); }   /* Number(): a value arriving as text must not break the page */
+  /* Tire pressure and temperature: AirSpy via BLE, otherwise manual entry. Found without data:
+     dash. Data no longer fresh (AIRSPY_STALE_MS): warning with its age. Operator and viewer alike. */
+  function paintTire(j, idBar, idT, idTile, idSub) {
+    var found = !!j.pName, noData = found && (j.pAge === null || j.pAge === undefined);
+    var stale = found && !noData && !j.pFresh;
+    var ageTxt = function (ms) { return ms < 60000 ? de(ms / 1000, 0) + " s" : de(ms / 60000, 0) + " min"; };
+    show(idBar, noData ? null : j.bar, 2);
+    show(idT, noData ? null : j.tTire, 1);
+    $(idTile).className = "tile half" + (stale ? " warn" : "");
+    $(idSub).innerHTML = stale ? ("<b>Sensor silent for " + ageTxt(j.pAge) + "</b> — spin wheel")
+      : noData ? ((j.pName) + " · waiting for data")
+      : found ? ((j.pName) + (j.pBatt !== null ? " · battery " + de(j.pBatt, 0) + " %" : "") + " · " + ageTxt(j.pAge) + " ago")
+      : (j.pSrc === "manual" ? "manual entry" : "no sensor — spin wheel");
+  }
   function show(id, v, d) {
     $(id).innerHTML = (v === null || v === undefined) ? "—" : de(v, d);
   }
@@ -3366,16 +3380,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
     /* Tire pressure and temperature: AirSpy via BLE, otherwise manual entry.
        Found without data: dash. Data no longer fresh (AIRSPY_STALE_MS): warning. */
-    var found = !!j.pName, noData = found && (j.pAge === null || j.pAge === undefined);
-    var stale = found && !noData && !j.pFresh;
-    var ageTxt = function (ms) { return ms < 60000 ? de(ms / 1000, 0) + " s" : de(ms / 60000, 0) + " min"; };
-    show("bar", noData ? null : j.bar, 2);
-    show("tTire", noData ? null : j.tTire, 1);
-    $("tileBar").className = "tile half" + (stale ? " warn" : "");
-    $("barSub").innerHTML = stale ? ("<b>Sensor silent for " + ageTxt(j.pAge) + "</b> — spin wheel")
-      : noData ? ((j.pName) + " · waiting for data")
-      : found ? ((j.pName) + (j.pBatt !== null ? " · battery " + de(j.pBatt, 0) + " %" : "") + " · " + ageTxt(j.pAge) + " ago")
-      : (j.pSrc === "manual" ? "manual entry" : "no sensor — spin wheel");
+    paintTire(j, "bar", "tTire", "tileBar", "barSub");
     paintAir(j);
     paintCalib(j);
     lastJ = j;
@@ -3438,7 +3443,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     otaPaint(j.ota, j, j.ms);
     vMs = j.pollMs || vMs; vLink = j.linkMs || vLink; vReq = j.reqMs || vReq; CS = j.cs || CS;
     $("vFw").textContent = (j.commit || "?") + " \u00b7 " + (j.build || "?");
-    paintMotion(j, "vTgt", "vTrend"); show("vKmh", j.kmh, 1); show("vBar", j.bar, 2); show("vTt", j.tTire, 1);
+    paintMotion(j, "vTgt", "vTrend"); show("vKmh", j.kmh, 1); paintTire(j, "vBar", "vTt", "vTileBar", "vBarSub");
     show("vWk", wheelKmh(j), 1); show("vWu", j.uWheel, 0);
     vText("vErr", j.err || "");
     if (j.fsN) paintLive(j, "vw");
