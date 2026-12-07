@@ -13,7 +13,6 @@ struct Def { const char* key; float def; float hardMax; const char* unit; };
 const Def DEF[N] = {
   {"ki",    SPEEDCTL_KI,              NAN, "duty/(km/h s)"},
   {"kpp",   SPEEDCTL_KPP,             NAN, "duty/(km/h)"},
-  {"kd",    SPEEDCTL_KD,              NAN, "duty/(km/h/s)"},
   {"jerk",  SPEEDCTL_JERK_KMH_S2,     NAN, "km/h/s2"},
   {"amax",  SPEEDCTL_RAMP_KMH_PER_S,  NAN, "km/h/s"},
   {"ftgt",  SPEEDCTL_FORCE_SOFT_REL,  1.0f, "of hold force"},

@@ -133,13 +133,13 @@ float noLoadRpm() {
 // Constants and tuned values of the loop, read each round (tune.h can change between rounds).
 calc::SpeedCfg loopCfg() {
   calc::SpeedCfg c;
-  c.ki = tune::v(tune::KI); c.kpp = tune::v(tune::KPP); c.kd = tune::v(tune::KD); c.jerk = tune::v(tune::JERK);
+  c.ki = tune::v(tune::KI); c.kpp = tune::v(tune::KPP); c.jerk = tune::v(tune::JERK);
   c.amax = tune::v(tune::AMAX); c.ftgt = tune::v(tune::FTGT); c.loadFf = tune::v(tune::LFF); c.aup = tune::v(tune::AUP);
   c.adown = tune::v(tune::ADOWN); c.lead = tune::v(tune::LEAD); c.lagS = tune::v(tune::LAG);
   c.noLoadRpmPerV = MOTOR_NO_LOAD_RPM_PER_V; c.vinFloorV = NOLOAD_VIN_FLOOR_V;
   c.rpmPerKmh = rpmFromKmh(1.0f);
   c.drumRadiusM = settings::drumCircumferenceM() / (2.0f * PI_F); c.jEffKgm2 = jEffKgm2();
-  c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.ktNmPerA = MOTOR_KT_NM_PER_A; c.armM = settings::torqueArmM();
+  c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.ktNmPerA = MOTOR_KT_NM_PER_A; c.armM = settings::torqueArmM();
   c.clampFactor = SPEEDCTL_CLAMP_FACTOR; c.clampOffset = SPEEDCTL_CLAMP_OFFSET; c.startDuty = SPEEDCTL_START_DUTY;
   c.maxDuty = VESC_MAX_DUTY;
   c.upPerS = SPEEDCTL_DUTY_UP_PER_S; c.downPerS = SPEEDCTL_DUTY_DOWN_PER_S;

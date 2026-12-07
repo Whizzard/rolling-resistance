@@ -1,3 +1,4 @@
+#include <algorithm>
 // The speed loop (calc/speedloop.h) against a plant model of drum, motor and load (2026-12-07).
 // Every case must reach its target within a time and stay close, whatever drum, wheel or history.
 // The case that started it: drum 2.0 with the wheel down, stuck 1.1 km/h below 28.8 in the warm-up
@@ -31,7 +32,7 @@ constexpr float U = 2.934f, R_DRUM = U / (2.0f * 3.14159265f), VIN = 41.9f, R_EF
 constexpr float DT = SPEEDCTL_PERIOD_MS / 1000.0f;
 
 template <class C> void common(C& c, float jAssumed) {
-  c.ki = SPEEDCTL_KI; c.kpp = SPEEDCTL_KPP; c.kd = SPEEDCTL_KD; c.jerk = SPEEDCTL_JERK_KMH_S2;
+  c.ki = SPEEDCTL_KI; c.kpp = SPEEDCTL_KPP; c.jerk = SPEEDCTL_JERK_KMH_S2;
   c.amax = SPEEDCTL_RAMP_KMH_PER_S; c.ftgt = SPEEDCTL_FORCE_SOFT_REL;
   c.aup = SPEEDCTL_ALIM_UP_PER_S; c.adown = SPEEDCTL_ALIM_DOWN_PER_S; c.lead = SPEEDCTL_LEAD_KMH;
   c.noLoadRpmPerV = MOTOR_NO_LOAD_RPM_PER_V; c.vinFloorV = NOLOAD_VIN_FLOOR_V;
@@ -45,13 +46,14 @@ template <class C> void common(C& c, float jAssumed) {
 
 calc::SpeedCfg cfg2(float jAssumed = CELL_INERTIA_KGM2) {
   calc::SpeedCfg c; common(c, jAssumed);
-  c.loadFf = SPEEDCTL_LOAD_FF; c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.lagS = SPEEDCTL_MEAS_LAG_S;
+  c.loadFf = SPEEDCTL_LOAD_FF; c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.lagS = SPEEDCTL_MEAS_LAG_S;
   c.upPerS = SPEEDCTL_DUTY_UP_PER_S; c.downPerS = SPEEDCTL_DUTY_DOWN_PER_S;
   return c;
 }
 v1::SpeedCfg cfg1(float jAssumed = CELL_INERTIA_KGM2) {
   v1::SpeedCfg c; common(c, jAssumed);
   c.ff = 1.0f; c.settle = 7.0f; c.rOhm = MOTOR_R_OHM;
+  c.kd = 0.015f;   // the old law as it ran on the stand (SPEEDCTL_KD until 2026-12-07)
   c.satEps = 1e-4f; c.upPerS = SPEEDCTL_DUTY_UP_PER_S; c.downPerS = SPEEDCTL_DUTY_DOWN_PER_S; c.rampAtTargetKmh = RAMP_AT_TARGET_KMH;
   c.holdLearnKmh = 0.2f; c.holdLearnDvdt = 0.05f; c.holdTauS = 10.0f; c.holdMatchKmh = 0.05f;
   return c;
@@ -61,10 +63,23 @@ struct Plant {
   float j = 1.82f;          // true inertia, kg m^2
   float wheelNm = 1.0f;     // wheel down: about 1 Nm at 28 km/h; 0 = lifted
   float breakawayNm = 1.6f;
+  float stribeckNm = 0.0f;   // extra friction that fades out above a few km/h (stick-slip, run 2026-12-07-2015)
   float v = 0.0f, i = 0.0f, vMeas = 0.0f;
-  std::deque<float> hist;   // true speed over the last second, for dv/dt
+  // dv/dt as the stand takes it: drum marks (8 per revolution) -> speed over the last 8 marks, capped
+  // by an overdue mark, sampled 8 times a second, regression line over the last second (revsrc.cpp).
+  // At a few km/h a mark comes every half second: the slope jumps (run 2026-12-07-2015).
+  double pos = 0.0, t = 0.0, lastSample = -1.0;
+  std::deque<double> marks;
+  std::deque<std::pair<double, float>> hist;
+  float markKmh() const {
+    if (marks.size() < 9) return 0.0f;
+    const double age = t - marks.back();
+    if (age > 2.0) return 0.0f;
+    const double rev = std::fmax(marks.back() - marks[marks.size() - 9], age * 8.0 / 1.05);
+    return static_cast<float>(U / rev * 3.6);
+  }
 
-  float loadNm(float kmh) const { return 0.078f + wheelNm * (0.9f + 0.004f * kmh); }
+  float loadNm(float kmh) const { return 0.078f + wheelNm * (0.9f + 0.004f * kmh) + stribeckNm * std::exp(-kmh / 2.0f); }
   void step(float duty) {
     const float rpm = v * 60.0f / 3.6f / U;
     float iWant = (duty * VIN - rpm / MOTOR_NO_LOAD_RPM_PER_V) / R_EFF;
@@ -78,20 +93,30 @@ struct Plant {
       v = std::fmax(0.0f, (w + dw) * R_DRUM * 3.6f);
     }
     vMeas += (v - vMeas) * DT / 0.1f;
-    hist.push_back(v);
-    if (hist.size() > static_cast<size_t>(1.0f / DT)) hist.pop_front();
+    t += DT;
+    const double step = U / 8.0, before = pos;
+    pos += v / 3.6 * DT;
+    if (std::floor(pos / step) > std::floor(before / step)) {   // time of the mark within the step (the stand stamps in us)
+      const double past = pos - std::floor(pos / step) * step;
+      marks.push_back(t - past / (pos - before) * DT);
+      if (marks.size() > 16) marks.pop_front();
+    }
+    if (t - lastSample >= 0.125) {
+      lastSample = t; hist.emplace_back(t, markKmh());
+      if (hist.size() > 8) hist.pop_front();
+    }
   }
-  float dvdt() const {   // least-squares slope over the last second, km/h/s
+  float dvdt() const {   // least-squares slope over the samples, km/h/s
     const size_t n = hist.size();
-    if (n < 10) return NAN;
+    if (n < 3) return NAN;
     double st = 0, sv = 0, stt = 0, stv = 0;
-    for (size_t k = 0; k < n; k++) { const double t = k * DT; st += t; sv += hist[k]; stt += t * t; stv += t * hist[k]; }
+    for (const auto& h : hist) { const double x = h.first - hist.front().first; st += x; sv += h.second; stt += x * x; stv += x * h.second; }
     return static_cast<float>((n * stv - st * sv) / (n * stt - st * st));
   }
   float cellN() const { return MOTOR_KT_NM_PER_A * i / ARM + CELL_PRELOAD_N; }
 };
 
-struct Result { float vEnd, maxOver, tReach, worst, minI; };
+struct Result { float vEnd, maxOver, tReach, worst, minI, maxF, maxDrop; };
 
 void pick(calc::SpeedLoop& l, const calc::SpeedCfg& c, const Plant& p) { l.pickUp(c, p.vMeas, VIN, p.i); }
 void pick(v1::SpeedLoop& l, const v1::SpeedCfg& c, const Plant& p) { l.pickUp(c, p.vMeas, VIN); }
@@ -101,7 +126,8 @@ void pick(v1::SpeedLoop& l, const v1::SpeedCfg& c, const Plant& p) { l.pickUp(c,
 template <class L, class C, class I>
 Result drive(L& loop, Plant& p, const C& c, float target, float seconds, bool fresh) {
   if (fresh) pick(loop, c, p);
-  Result r{0, -1e9f, NAN, 0, 0};
+  Result r{0, -1e9f, NAN, 0, 0, 0, 0};
+  std::deque<float> outs;   // output over the last 0.5 s, for the largest fall during the run-up
   const char* tr = getenv("SIM_TRACE");
   const int n = static_cast<int>(seconds / DT);
   const float dir = target >= p.v ? 1.0f : -1.0f;   // overshoot is past the target in the direction of travel
@@ -110,10 +136,14 @@ Result drive(L& loop, Plant& p, const C& c, float target, float seconds, bool fr
     const float o = loop.step(c, in);
     p.step(o);
     const float t = k * DT;
-    if (tr && std::fabs(std::atof(tr) - target) < 0.01f && k % 100 == 0)
+    if (tr && std::fabs(std::atof(tr) - target) < 0.01f && k % (getenv("SIM_FINE") ? 5 : 100) == 0)
       printf("t %5.1f v %6.2f ramp %6.2f aRef %5.2f out %.3f i %5.1f\n", t, p.v, loop.ramp, loop.aRef, o, p.i);
     r.maxOver = std::fmax(r.maxOver, dir * (p.v - target));
     r.minI = std::fmin(r.minI, p.i);
+    r.maxF = std::fmax(r.maxF, p.cellN());
+    outs.push_back(o);
+    if (outs.size() > static_cast<size_t>(0.5f / DT)) outs.pop_front();
+    if (loop.ramp < target - 1.0f) r.maxDrop = std::fmax(r.maxDrop, *std::max_element(outs.begin(), outs.end()) - o);
     if (std::isnan(r.tReach) && std::fabs(p.v - target) < 0.2f) r.tReach = t;
     if (t > seconds - 20.0f) r.worst = std::fmax(r.worst, std::fabs(p.v - target));
   }
@@ -122,7 +152,7 @@ Result drive(L& loop, Plant& p, const C& c, float target, float seconds, bool fr
 }
 
 void report(const char* law, const char* name, const Result& r) {
-  printf("%s %-36s end %6.2f  over %+5.2f  reach %5.1f s  last-20s %4.2f  min I %+5.1f A\n", law, name, r.vEnd, r.maxOver, r.tReach, r.worst, r.minI);
+  printf("%s %-36s end %6.2f  over %+5.2f  reach %5.1f s  last-20s %4.2f  min I %+5.1f A  F %4.1f N  drop %.3f\n", law, name, r.vEnd, r.maxOver, r.tReach, r.worst, r.minI, r.maxF, r.maxDrop);
 }
 
 void check(const char* name, const Result& r, float target, float maxReachS) {
@@ -134,6 +164,8 @@ void check(const char* name, const Result& r, float target, float maxReachS) {
   TEST_ASSERT_TRUE_MESSAGE(r.maxOver < 0.5f, name);
   TEST_ASSERT_TRUE_MESSAGE(!std::isnan(r.tReach) && r.tReach < maxReachS, name);
   TEST_ASSERT_TRUE_MESSAGE(r.minI > -0.5f, name);   // never regenerates (the supply takes nothing back)
+  TEST_ASSERT_TRUE_MESSAGE(r.maxF < MAX_FORCE_N, name);   // the arm stays off the force limit
+  TEST_ASSERT_TRUE_MESSAGE(r.maxDrop < 0.03f, name);      // no jerking on the way up (run 2026-12-07-2015: 0.08)
 }
 
 // One scenario for both laws: setup(plant, pass) per law, the targets driven one after the other.
@@ -165,6 +197,13 @@ void test_warmup_wheel_down() {
   scenario("warm-up, J 2.6", [](Plant& p, int) { p.j = 2.6f; }, {{28.8f, 120.0f, 60.0f}});
 }
 
+// Stick-slip start as in run 2026-12-07-2015: breakaway 2.3 Nm with the wheel down, friction that
+// fades out over the first km/h. The loop let the duty drop at 3 km/h (load estimate on/off, I part
+// reset) and the arm hit the force limit.
+void test_stick_slip_start() {
+  scenario("stick-slip start", [](Plant& p, int) { p.breakawayNm = 2.3f; p.stribeckNm = 0.8f; }, {{28.8f, 120.0f, 60.0f}});
+}
+
 void test_wheel_lifted() {
   scenario("lifted", [](Plant& p, int) { p.wheelNm = 0.0f; }, {{28.8f, 90.0f, 45.0f}});
 }
@@ -189,6 +228,7 @@ void test_light_then_heavy() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_warmup_wheel_down);
+  RUN_TEST(test_stick_slip_start);
   RUN_TEST(test_wheel_lifted);
   RUN_TEST(test_plateaus);
   RUN_TEST(test_light_then_heavy);

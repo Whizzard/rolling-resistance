@@ -1378,6 +1378,9 @@ constexpr float SPEEDCTL_R_EFF_OHM = 0.73f;
 constexpr float SPEEDCTL_LOAD_FF = 0.8f;
 // [est] Low-pass of the load estimate; at breakaway it starts at the current as it is (no jolt).
 constexpr float SPEEDCTL_LOAD_TAU_S = 1.0f;
+// [est 2026-12-07] Below this the mark dv/dt (D term, load estimate) is not used: a mark every 0.5 s
+// at 3 km/h, the slope jumped by 3 km/h/s on the first marks and the D term stalled the start.
+constexpr float SPEEDCTL_DVDT_MIN_KMH = 8.0f;
 // [est] The drum lags the plan by about this in the measurement: the I part integrates against the
 // plan this much earlier, so a ramp does not wind it up (+1 to +2 km/h before 2026-12-03, when the I
 // part was frozen over every ramp instead). Tunable (lag).
@@ -1412,15 +1415,14 @@ constexpr float TUNE_RANGE = 4.0f;
 // Trim as PI-D (since 2026-11-23). Before that a pure integrator with 0.02 per
 // (km/h · s): with 494 N wheel load the drum oscillated by +-0.8 km/h with a period of about 10 s,
 // because the integrator kept winding up until the zero crossing of the
-// deviation. Now: smaller I part, plus a P part on the deviation and a
-// D part on the measured acceleration (revsrc::dvdtKmhS), which takes off early
-// during run-up. [est] values, tuned on 2026-11-23.
+// deviation. Now: smaller I part, plus a P part on the deviation. [est] values, tuned on 2026-11-23.
+// The D part on the mark acceleration (SPEEDCTL_KD 0.015, 2026-11-23 to 2026-12-07) is gone: at
+// breakaway the mark dv/dt jumped, the D part cut the duty and the drum stuck again (run -2015).
 constexpr float SPEEDCTL_KI  = 0.008f;   // duty cycle per (km/h · s)
 // KPP 0.016 since 2026-12-06 (was 0.008): wheel up, 15 -> 40 km/h within ±0.1 in 20 instead of
 // 30 s, 0 -> 10 peak 10.2 instead of 10.3; holding at 10/15/40 unchanged (sd <= 0.04 km/h).
 // KI 0.012 and KD 0.03 tried the same day: no gain.
 constexpr float SPEEDCTL_KPP = 0.016f;   // duty cycle per km/h deviation
-constexpr float SPEEDCTL_KD  = 0.015f;   // duty cycle per (km/h/s) acceleration beyond the ramp
 
 // [spec] Maximum change of the duty cycle per second.
 //

@@ -1,5 +1,5 @@
 #pragma once
-// The speed loop proper (2026-12-07): planned reference, duty clamp, feed-forward and PI-D. Out of
+// The speed loop proper (2026-12-07): planned reference, duty clamp, feed-forward and PI. Out of
 // speedctl.cpp so that it runs on the host against a plant model (test/test_speedloop); speedctl.cpp
 // keeps the hardware around it: controller data, coasting and relay descent, emergency-stop and stall
 // detection, crawl, breakaway.
@@ -25,7 +25,7 @@ namespace calc {
 
 struct SpeedCfg {
   // tuned on the stand (tune.h)
-  float ki, kpp, kd, jerk, amax, ftgt, aup, adown, lead;
+  float ki, kpp, jerk, amax, ftgt, aup, adown, lead;
   float loadFf;                        // share of the measured load in the feed-forward, < 1 (stability)
   // drive and drum
   float noLoadRpmPerV, vinFloorV;      // MOTOR_NO_LOAD_RPM_PER_V, NOLOAD_VIN_FLOOR_V
@@ -33,6 +33,7 @@ struct SpeedCfg {
   float drumRadiusM, jEffKgm2;         // U / 2 pi; inertia the drive accelerates
   float rEffOhm, ktNmPerA, armM;       // duty-to-current resistance, torque constant, torque arm
   float loadTauS, lagS;                // load estimate low-pass; measurement lag taken off the I error
+  float dvdtMinKmh;                    // below this the mark dv/dt is no measurement (a mark every 0.5 s)
   // limits
   float clampFactor, clampOffset, startDuty, maxDuty;
   float upPerS, downPerS;              // output change per second: up; down near the no-load duty (rule 2)
@@ -80,31 +81,27 @@ class SpeedLoop {
     loadA = ramp >= c.standstillKmh && imotA > 0.0f ? imotA : 0.0f;
     iPart = 0.0f;
     out = duty(c, ramp, c.loadFf * loadA, vin);
-    moving_ = ramp >= c.standstillKmh;
   }
 
   // One control round; returns the duty to send (>= 0).
   float step(const SpeedCfg& c, const SpeedIn& in) {
     aRef = planReference(c, in);
-    const bool moving = in.actualKmh >= c.standstillKmh;
+    // The mark dv/dt only where marks come often enough (2026-12-07-2015: 0 to 3.3 km/h on the first
+    // marks). No D term on it since that run: it took 0.04 off the duty at breakaway, the drum stuck
+    // again, and the arm hit the force limit; the planned reference and the feed-forward do its job.
+    const float dvdt = in.actualKmh >= c.dvdtMinKmh ? in.dvdt : NAN;
 
-    // Load estimate: what the current does beyond accelerating the drum. Standing, the current only
-    // fights stiction -- that is no load to carry on; at breakaway it takes the current over as it is
-    // (no jolt) and settles to the rolling load within loadTauS.
-    const float aMeas = std::isnan(in.dvdt) ? aRef : in.dvdt;
-    if (moving) {
-      const float l = std::fmax(0.0f, in.imotA - accelA(c, aMeas));
-      loadA = moving_ ? loadA + (l - loadA) * std::fmin(1.0f, in.dt / c.loadTauS) : l;
-      if (!moving_) iPart = 0.0f;   // the breakaway effort is in loadA now
-    } else {
-      loadA = 0.0f;
+    // Load estimate: what the current does beyond accelerating the drum, low-passed. Only while it
+    // rolls: standing, the current fights stiction, which is gone once it turns. Held, not dropped,
+    // when the drum sticks again, and never taken over in one step: nothing jumps at the threshold.
+    if (in.actualKmh >= c.standstillKmh) {
+      const float l = std::fmax(0.0f, in.imotA - accelA(c, std::isnan(dvdt) ? aRef : dvdt));
+      loadA += (l - loadA) * std::fmin(1.0f, in.dt / c.loadTauS);
     }
-    moving_ = moving;
 
     ff = duty(c, ramp, accelA(c, aRef) + c.loadFf * loadA, in.vin);
     const float err = ramp - in.actualKmh;
     const float errI = ramp - aRef * c.lagS - in.actualKmh;   // the drum lags the plan by the measurement
-    const float dTerm = std::isnan(in.dvdt) ? 0.0f : -c.kd * (in.dvdt - aRef);
     // The clamp guards against the I part running away (rule 3); the measured load is no runaway,
     // so it sits above the feed-forward too (else a heavy wheel had no reserve left to accelerate).
     const float clamp = std::fmin(c.maxDuty, std::fmax(dutyClamp(c, in), ff + c.clampOffset));
@@ -112,12 +109,12 @@ class SpeedLoop {
     // supply takes nothing back (docs/07-safety.md §3.2d).
     const float floor = in.actualKmh > 0.0f ? std::fmin(clamp, noLoadDuty(c, in.actualKmh, in.vin)) : 0.0f;
 
-    const float want = ff + iPart + c.kpp * err + dTerm;
+    const float want = ff + iPart + c.kpp * err;
     // Anti-windup only: no integration into a limit it already presses against.
     const bool atTop = want >= clamp && errI > 0.0f, atBottom = want <= floor && errI < 0.0f;
     if (!atTop && !atBottom) iPart += c.ki * errI * in.dt;
 
-    float o = ff + iPart + c.kpp * err + dTerm;
+    float o = ff + iPart + c.kpp * err;
     // Rule 2: down only slowly once near the no-load duty of the actual speed -- below it the motor
     // regenerates; above it, it only drives less, and may fall as fast as it rises.
     const float up = c.upPerS * in.dt;
@@ -132,7 +129,6 @@ class SpeedLoop {
   }
 
  private:
-  bool    moving_ = false;
   LimCtl  aLim_;
   Planner plan_;
 

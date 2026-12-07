@@ -216,7 +216,7 @@ The loop proper is `calc/speedloop.h` (Arduino-free, host-tested against a plant
 stays below a limit that starts from the model (force target over J) and is trimmed along the force
 and current headroom, and fades to zero on the target. Feed-forward: duty = (back-EMF + R_eff·I)/Vin
 with I = (J·α_plan + M_load)/kt, the load from the motor current minus what accelerates the drum
-(`SPEEDCTL_R_EFF_OHM`, `SPEEDCTL_LOAD_FF`). The PI-D trim only corrects the model; its I part
+(`SPEEDCTL_R_EFF_OHM`, `SPEEDCTL_LOAD_FF`). The PI trim only corrects the model (no D part since 2026-12-07, run -2015); its I part
 integrates against the plan `SPEEDCTL_MEAS_LAG_S` earlier and stops only at a limit it presses
 against. Never below the no-load duty of the actual speed (no regeneration). J is
 `CELL_INERTIA_KGM2` plus the wheel seen from the drum. Until 2026-12-07 the load came from hold
@@ -225,7 +225,7 @@ duties learned per mode, and four conditions froze the I part: a drum heavier th
 
 The control values can be changed on the stand without flashing (`tune.h`, NVS namespace `tune`):
 console or `/api/cmd` `K<key>=<value>`, `K<key>=` resets to the config.h default; the state JSON
-lists them as `tune` ([key, value, default, unit]). Keys: `ki`, `kpp`, `kd`, `jerk`, `amax`,
+lists them as `tune` ([key, value, default, unit]). Keys: `ki`, `kpp`, `jerk`, `amax`,
 `ftgt`, `lff`, `aup`, `adown`, `lead`, `lag`; range per [03-parameters](03-parameters.md) `TUNE_RANGE`.
 
 ## 5 Diagnostic Pages
