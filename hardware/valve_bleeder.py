@@ -84,8 +84,10 @@ P = dict(
     guide_r=8.85,
     rod_hole=3.2, rod_web=3.0, rod_r=5.0,   # M3 hole for the servo rod past the guide slot, web between them
     # ring
-    ring_wall=4.0, ring_fit=0.1, lip_t=1.0, lip_d=26.0,         # lip on the outer ring only [est]
-    m2_pilot=1.6, m2_off=1.4, m2_head=4.0, m2_depth=5.0,   # 3 M2 screws, their heads hold the outer ring (builder 2026-12-03): pilot, distance from the bearing edge [est], pan head ISO 7045, depth
+    ring_wall=5.0, ring_fit=0.1, lip_t=1.0, lip_d=26.0,         # lip on the outer ring only; wall 5 for the M3 (was 4) [est]
+    m2_pilot=1.6,                  # M2 pilot (clip)
+    m3_drill=2.5, m3_off=1.8, m3_head=5.6,   # 3 M3 screws, their heads hold the outer ring: tap drill, printed through and drilled (builder 2026-12-07; M2 blind before), distance from the bearing edge [est], pan head ISO 7045
+    ring_ch=1.5,                   # 45 deg chamfer of the ring's bottom outer edge, the ears excepted (builder 2026-12-07) [est]
 
     spoke_pilot=2.0,               # TBD: pilot for the rolled spoke thread, try on a test piece
     spoke_d=2.0,                   # the spoke itself, for the clearance checks
@@ -275,10 +277,14 @@ for deg in swings:
     sw = swing(swivel, deg, V(0, hy, hz)); sk = swing(sw_spoke, deg, V(0, hy, hz))
     assert sw.common(ring).Volume < 1e-6 and sk.common(ring).Volume < 1e-6 and sw.common(m4_top).Volume < 1e-6, deg
 
-# three M2 holes in the open face, first one opposite the spoke boss: heads overlap the bearing's outer ring
-m2r = p.brg_od / 2 + p.m2_off
-m2 = [cyl(p.m2_pilot, p.m2_depth, m2r * math.cos(math.radians(a)), m2r * math.sin(math.radians(a)), zb + p.brg_w - p.m2_depth) for a in (270, 30, 150)]
+# three M3 holes, through for the drill, first one opposite the spoke boss: heads overlap the bearing's outer ring
+m3r = p.brg_od / 2 + p.m3_off
+m2 = [cyl(p.m3_drill, 40, m3r * math.cos(math.radians(a)), m3r * math.sin(math.radians(a)), z0 - 10) for a in (270, 30, 150)]
 ring = ring.cut(m2[0].fuse(m2[1:])).removeSplitter()
+# 45 deg chamfer of the bottom outer edge (builder 2026-12-07), not under the ears and their gussets
+chc = Part.Face(Part.makePolygon([V(ro - p.ring_ch, 0, z0), V(ro + 1, 0, z0), V(ro + 1, 0, z0 + p.ring_ch + 1), V(ro - p.ring_ch, 0, z0)])).revolve(V(0, 0, 0), Z, 360)
+ring = ring.cut(chc.cut(Part.makeBox(xo + xn + 2 * p.gusset, 40, 40, V(-xo - p.gusset, ya - p.gusset, z0 - 1)))).removeSplitter()
+assert m3r + p.m3_drill / 2 <= ro - p.ring_ch
 
 # --- V variant: ring with a side-open nipple clip
 nz = zr + p.nip_dz
@@ -457,7 +463,7 @@ for deg in swings:
 tgap = min(swing(swivel, d, V(0, hy, hz)).distToShape(ring)[0] for d in swings)
 print("slider clear of shaft, screw and turning ring over the whole travel, M6 hole off by +-%.1f mm" % p.guide_tol)
 print("screw head top %.1f mm, ring starts at %.1f mm above the plate, stack height %.1f mm" % (p.sleeve_l + p.head_h, zb - p.lip_t, ring.BoundBox.ZMax))
-print("M2: wall to the bearing seat %.2f mm, head over the outer ring %.2f mm" % (m2r - p.m2_pilot / 2 - (p.brg_od - p.ring_fit) / 2, p.brg_od / 2 - m2r + p.m2_head / 2))
+print("M3: wall to the bearing seat %.2f mm, to the outside %.2f mm, head over the outer ring %.2f mm" % (m3r - p.m3_drill / 2 - (p.brg_od - p.ring_fit) / 2, ro - m3r - p.m3_drill / 2, p.brg_od / 2 - m3r + p.m3_head / 2))
 print("clip: wall at the screws %.2f mm, M2 bites %.2f mm, tip %.2f mm from the shaft, overlap with the bearing (oversize seat) %.1f mm3" % ((p.clip_d - sd) / 2, p.clip_d / 2 - p.clip_m2_tip, p.clip_m2_tip - p.shaft_d / 2, clip.common(bearing).Volume))
 print("shaft to bearing bore at full stroke: %.2f mm" % (p.boss_d / 2 - p.stroke - p.shaft_d / 2))
 print("head overlaps the guide slot by %.2f mm per side" % ((p.head_d - gd) / 2))
