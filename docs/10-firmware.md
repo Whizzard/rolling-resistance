@@ -218,8 +218,15 @@ and current headroom, and fades to zero on the target. Feed-forward: duty = (bac
 with I = (J·α_plan + M_load)/kt, the load from the motor current minus what accelerates the drum
 (`SPEEDCTL_R_EFF_OHM`, `SPEEDCTL_LOAD_FF`). The PI trim only corrects the model (no D part since 2026-12-07, run -2015); its I part
 integrates against the plan `SPEEDCTL_MEAS_LAG_S` earlier and stops only at a limit it presses
-against. Never below the no-load duty of the actual speed (no regeneration). J is
-`CELL_INERTIA_KGM2` plus the wheel seen from the drum. Until 2026-12-07 the load came from hold
+against; while the plan accelerates it holds in proportion (full from `SPEEDCTL_I_HOLD_KMH_S`), since
+an error then is a wrong inertia and would be a wrong I part the moment the drum arrives. Never below
+the no-load duty of the actual speed (no regeneration). J starts as `CELL_INERTIA_KGM2` plus the
+wheel seen from the drum and is measured in every run-up from the momentum it took (JFit, from
+`SPEEDCTL_DVDT_MIN_KMH` to `SPEEDCTL_J_FIT_HOLD_S` after arrival; the load comes off with the
+current of the hold); the next run-up uses it. In RAM only: the first run-up after a restart (the
+warm-up) measures it again. State JSON `jDrive`, raw-log note `event jfit J=...`. Live 2026-12-07,
+drum 2.0 lifted: J 1.6 against 1.82 assumed; on 1.82 the drum hung 0.5 km/h below the target, then
+went 0.6 over. Until 2026-12-07 the load came from hold
 duties learned per mode, and four conditions froze the I part: a drum heavier than learned stuck
 1.1 km/h below the target (logbook 2026-12-07).
 
@@ -439,7 +446,7 @@ the absolute pressure p = p_gauge + `ATM_BAR`. With the air volume V and a valve
 
 **Events** in the console (`# event ...`) and as notes in the raw log: `plateau`, `settled` /
 `settle_giveup` (with the plateau change time), `point_begin`, `point_end` (M, duration), `wheel_model` (with `m_cmp_nm` at `WHEEL_CMP_KMH`),
-`step_stopped`, `step_repeat`, `step_back`. Not through `logger::note`, which is the
+`step_stopped`, `step_repeat`, `step_back`, `jfit` (inertia the run-up measured, J in kg m²). Not through `logger::note`, which is the
 UI's message line.
 
 ## 8 Inputs Before the Run

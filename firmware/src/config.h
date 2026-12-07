@@ -1385,6 +1385,19 @@ constexpr float SPEEDCTL_DVDT_MIN_KMH = 8.0f;
 // plan this much earlier, so a ramp does not wind it up (+1 to +2 km/h before 2026-12-03, when the I
 // part was frozen over every ramp instead). Tunable (lag).
 constexpr float SPEEDCTL_MEAS_LAG_S = 0.3f;
+// [est] The I part holds while the plan accelerates, in full from this planned acceleration on
+// (calc/speedloop.h, 2026-12-07): an error then is a wrong inertia, measured instead (below).
+constexpr float SPEEDCTL_I_HOLD_KMH_S = 1.0f;
+// Inertia measured in every run-up (calc/speedloop.h JFit, 2026-12-07): the current summed from
+// SPEEDCTL_DVDT_MIN_KMH on, the holding current taken as the mean over the last [est] SPEEDCTL_J_FIT_AVG_S
+// of the [est] SPEEDCTL_J_FIT_HOLD_S after the plan arrived; only a run-up of [est] at least
+// SPEEDCTL_J_FIT_MIN_KMH counts. [est] Bounds of the measured inertia over the assumed one
+// (CELL_INERTIA_KGM2 plus wheel): drum 2.0 lifted measured 1.6 against 1.82 assumed (0.88).
+constexpr float SPEEDCTL_J_FIT_HOLD_S   = 6.0f;
+constexpr float SPEEDCTL_J_FIT_AVG_S    = 2.0f;
+constexpr float SPEEDCTL_J_FIT_MIN_KMH  = 5.0f;
+constexpr float SPEEDCTL_J_SCALE_MIN   = 0.5f;
+constexpr float SPEEDCTL_J_SCALE_MAX   = 2.0f;
 // [est] The acceleration limit starts from the model (force target over J) and is trimmed along the
 // headroom to the force and current targets: per second by this fraction of SPEEDCTL_RAMP_KMH_PER_S
 // per unit of relative headroom; it grows only while it limits, and shrinks faster.

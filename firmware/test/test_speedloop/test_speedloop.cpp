@@ -46,7 +46,7 @@ template <class C> void common(C& c, float jAssumed) {
 
 calc::SpeedCfg cfg2(float jAssumed = CELL_INERTIA_KGM2) {
   calc::SpeedCfg c; common(c, jAssumed);
-  c.loadFf = SPEEDCTL_LOAD_FF; c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.lagS = SPEEDCTL_MEAS_LAG_S;
+  c.loadFf = SPEEDCTL_LOAD_FF; c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.iHoldKmhS = SPEEDCTL_I_HOLD_KMH_S; c.jFitHoldS = SPEEDCTL_J_FIT_HOLD_S; c.jFitAvgS = SPEEDCTL_J_FIT_AVG_S; c.jFitMinKmh = SPEEDCTL_J_FIT_MIN_KMH; c.jScaleMin = SPEEDCTL_J_SCALE_MIN; c.jScaleMax = SPEEDCTL_J_SCALE_MAX; c.lagS = SPEEDCTL_MEAS_LAG_S;
   c.upPerS = SPEEDCTL_DUTY_UP_PER_S; c.downPerS = SPEEDCTL_DUTY_DOWN_PER_S;
   return c;
 }
@@ -63,6 +63,7 @@ struct Plant {
   float j = 1.82f;          // true inertia, kg m^2
   float wheelNm = 1.0f;     // wheel down: about 1 Nm at 28 km/h; 0 = lifted
   float breakawayNm = 1.6f;
+  float idleNm = 0.078f, idlePerKmh = 0.0f;   // drum and motor bearings, air
   float stribeckNm = 0.0f;   // extra friction that fades out above a few km/h (stick-slip, run 2026-12-07-2015)
   float v = 0.0f, i = 0.0f, vMeas = 0.0f;
   // dv/dt as the stand takes it: drum marks (8 per revolution) -> speed over the last 8 marks, capped
@@ -79,7 +80,7 @@ struct Plant {
     return static_cast<float>(U / rev * 3.6);
   }
 
-  float loadNm(float kmh) const { return 0.078f + wheelNm * (0.9f + 0.004f * kmh) + stribeckNm * std::exp(-kmh / 2.0f); }
+  float loadNm(float kmh) const { return idleNm + idlePerKmh * kmh + wheelNm * (0.9f + 0.004f * kmh) + stribeckNm * std::exp(-kmh / 2.0f); }
   void step(float duty) {
     const float rpm = v * 60.0f / 3.6f / U;
     float iWant = (duty * VIN - rpm / MOTOR_NO_LOAD_RPM_PER_V) / R_EFF;
@@ -116,6 +117,11 @@ struct Plant {
   float cellN() const { return MOTOR_KT_NM_PER_A * i / ARM + CELL_PRELOAD_N; }
 };
 
+float iPartOf(const calc::SpeedLoop& l) { return l.iPart; }
+float iPartOf(const v1::SpeedLoop&) { return NAN; }
+float jOf(const calc::SpeedLoop& l) { return l.jScale; }
+float jOf(const v1::SpeedLoop&) { return NAN; }
+
 struct Result { float vEnd, maxOver, tReach, worst, minI, maxF, maxDrop; };
 
 void pick(calc::SpeedLoop& l, const calc::SpeedCfg& c, const Plant& p) { l.pickUp(c, p.vMeas, VIN, p.i); }
@@ -137,7 +143,7 @@ Result drive(L& loop, Plant& p, const C& c, float target, float seconds, bool fr
     p.step(o);
     const float t = k * DT;
     if (tr && std::fabs(std::atof(tr) - target) < 0.01f && k % (getenv("SIM_FINE") ? 5 : 100) == 0)
-      printf("t %5.1f v %6.2f ramp %6.2f aRef %5.2f out %.3f i %5.1f\n", t, p.v, loop.ramp, loop.aRef, o, p.i);
+      printf("t %5.1f v %6.2f ramp %6.2f aRef %5.2f out %.3f i %5.1f iPart %+.3f jScale %.3f\n", t, p.v, loop.ramp, loop.aRef, o, p.i, iPartOf(loop), jOf(loop));
     r.maxOver = std::fmax(r.maxOver, dir * (p.v - target));
     r.minI = std::fmin(r.minI, p.i);
     r.maxF = std::fmax(r.maxF, p.cellN());
@@ -206,6 +212,11 @@ void test_stick_slip_start() {
 
 void test_wheel_lifted() {
   scenario("lifted", [](Plant& p, int) { p.wheelNm = 0.0f; }, {{28.8f, 90.0f, 45.0f}});
+  // Drum 2.0, wheel lifted, measured live 2026-12-07 23:28 (raw_2026-12-07-232834): J 1.6 from the
+  // run-up (kt I over alpha plus the coast-down deceleration), coast-down 0.11 km/h/s at 3 km/h and
+  // 0.23 at 28.8, breakaway 2.4 Nm (6.2 A before the first mark). On the stand: 0.6 km/h over, 20 s.
+  scenario("drum 2.0 lifted (live)", [](Plant& p, int) { p.wheelNm = 0.0f; p.j = 1.6f; p.idleNm = 0.09f; p.idlePerKmh = 0.0046f; p.breakawayNm = 2.4f; },
+           {{28.8f, 90.0f, 45.0f}});
 }
 
 // The plateaus of a run, twice (v1 learns in between).
@@ -225,6 +236,27 @@ void test_light_then_heavy() {
            {{28.8f, 120.0f, 60.0f}}, 2);
 }
 
+// The inertia measured in the run-up (JFit): a drum lighter or heavier than assumed, wheel lifted or
+// down; then the next run-up with what was measured.
+void test_inertia_fit() {
+  struct Case { const char* name; float j, wheelNm; };
+  for (const Case& k : {Case{"J 1.6 lifted", 1.6f, 0.0f}, Case{"J 1.82 wheel down", 1.82f, 1.0f}, Case{"J 2.6 wheel down", 2.6f, 1.0f}, Case{"J 1.2 lifted", 1.2f, 0.0f}}) {
+    calc::SpeedLoop l; const calc::SpeedCfg c = cfg2();
+    for (int pass = 0; pass < 2; pass++) {
+      Plant p; p.j = k.j; p.wheelNm = k.wheelNm;
+      char n[80]; snprintf(n, sizeof n, "fit %s #%d", k.name, pass + 1);
+      const Result r = drive<calc::SpeedLoop, calc::SpeedCfg, calc::SpeedIn>(l, p, c, 28.8f, 60.0f, true);
+      // The first run-up goes on the assumed inertia: a drum a third lighter overshoots there (0.7
+      // km/h at J 1.2). From the second on it runs on the measured one.
+      if (pass) check(n, r, 28.8f, 45.0f);
+      else { report("v2", n, r); TEST_ASSERT_TRUE_MESSAGE(r.maxOver < 1.0f && r.maxF < MAX_FORCE_N, n); }
+      printf("   measured J %.2f (true %.2f), %d fits\n", l.jKgm2(c), k.j, l.jFits);
+      TEST_ASSERT_EQUAL_INT_MESSAGE(pass + 1, l.jFits, n);
+      TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.1f * k.j, k.j, l.jKgm2(c), n);
+    }
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_warmup_wheel_down);
@@ -233,5 +265,6 @@ int main() {
   RUN_TEST(test_plateaus);
   RUN_TEST(test_light_then_heavy);
   RUN_TEST(test_small_steps_down);
+  RUN_TEST(test_inertia_fit);
   return UNITY_END();
 }

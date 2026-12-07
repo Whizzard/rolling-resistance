@@ -1,4 +1,5 @@
 #include "speedctl.h"
+#include "rawlog.h"
 #include "calc/start.h"
 #include "calc/speedloop.h"
 #include "config.h"
@@ -139,7 +140,7 @@ calc::SpeedCfg loopCfg() {
   c.noLoadRpmPerV = MOTOR_NO_LOAD_RPM_PER_V; c.vinFloorV = NOLOAD_VIN_FLOOR_V;
   c.rpmPerKmh = rpmFromKmh(1.0f);
   c.drumRadiusM = settings::drumCircumferenceM() / (2.0f * PI_F); c.jEffKgm2 = jEffKgm2();
-  c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.ktNmPerA = MOTOR_KT_NM_PER_A; c.armM = settings::torqueArmM();
+  c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.iHoldKmhS = SPEEDCTL_I_HOLD_KMH_S; c.jFitHoldS = SPEEDCTL_J_FIT_HOLD_S; c.jFitAvgS = SPEEDCTL_J_FIT_AVG_S; c.jFitMinKmh = SPEEDCTL_J_FIT_MIN_KMH; c.jScaleMin = SPEEDCTL_J_SCALE_MIN; c.jScaleMax = SPEEDCTL_J_SCALE_MAX; c.ktNmPerA = MOTOR_KT_NM_PER_A; c.armM = settings::torqueArmM();
   c.clampFactor = SPEEDCTL_CLAMP_FACTOR; c.clampOffset = SPEEDCTL_CLAMP_OFFSET; c.startDuty = SPEEDCTL_START_DUTY;
   c.maxDuty = VESC_MAX_DUTY;
   c.upPerS = SPEEDCTL_DUTY_UP_PER_S; c.downPerS = SPEEDCTL_DUTY_DOWN_PER_S;
@@ -480,7 +481,12 @@ void serviceDrive(uint32_t now, float dt) {
   in.dt = dt; in.target = g_target; in.actualKmh = actualKmh; in.dvdt = revsrc::dvdtKmhS();
   in.vin = vesc::values().vIn; in.imotA = vesc::values().currentMotor;
   in.cellN = torque::newtons() + CELL_PRELOAD_N;
+  const int fits = g_loop.jFits;
   const float out = g_loop.step(loopCfg(), in);
+  if (g_loop.jFits != fits) {   // a run-up measured the inertia: into the raw log, for the evaluation
+    char t[48]; snprintf(t, sizeof(t), "event jfit J=%.3f", g_loop.jKgm2(loopCfg()));
+    rawlog::text(t); Serial.printf("# %s\n", t);
+  }
 
   if (detectEstop(out)) return;
 
@@ -528,6 +534,7 @@ void service() {
 bool motorOpen()  { return g_motorOpen; }
 
 float targetKmh() { return g_target; }
+float driveJKgm2() { return g_loop.jFits ? g_loop.jKgm2(loopCfg()) : NAN; }
 float rampKmh()   { return g_run ? g_loop.ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }
 // An output is also applied during the breakaway measurement -- without g_brk here
