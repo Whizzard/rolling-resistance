@@ -36,7 +36,7 @@ struct SpeedCfg {
   float loadTauS, lagS;                // load estimate low-pass; measurement lag taken off the I error
   float dvdtMinKmh;                    // below this the mark dv/dt is no measurement (a mark every 0.5 s)
   float iHoldKmhS;                     // planned acceleration at which the I part holds in full
-  float jFitHoldS, jFitAvgS, jFitMinKmh, jScaleMin, jScaleMax;   // inertia from the run-up (JFit)
+  float jFitFromKmh, jFitBlockS, jFitSpreadKmhS, jFitMinBlocks, jFitHoldS, jFitTauS, jScaleMin, jScaleMax;   // inertia learned in the run-up (JFit)
   // limits
   float clampFactor, clampOffset, startDuty, maxDuty;
   float upPerS, downPerS;              // output change per second: up; down near the no-load duty (rule 2)
@@ -62,8 +62,9 @@ class SpeedLoop {
   float ff = 0.0f;         // feed-forward of the last round, duty
   float out = 0.0f;        // last output
   float aRef = 0.0f;       // planned acceleration, km/h/s
-  float jScale = 1.0f;     // measured inertia over the assumed one; kept from one run-up to the next
-  int   jFits = 0;         // run-ups the inertia was measured in
+  float jScale = 1.0f;     // learned inertia over the assumed one; kept from one run-up to the next
+  int   jFits = 0;         // run-ups the inertia was learned in (counted when the run-up ends)
+  bool  jLearned = false;  // jScale comes from a measurement (this run-up or before), not the assumption
 
   float noLoadDuty(const SpeedCfg& c, float kmh, float vin) const {
     return kmh * c.rpmPerKmh / (c.noLoadRpmPerV * vinOf(c, vin));
@@ -146,46 +147,52 @@ class SpeedLoop {
   LimCtl  aLim_;
   Planner plan_;
 
-  // JFit: the inertia measured in every run-up, from the momentum it took. From the mark dv/dt floor
-  // on, the motor current is summed up, and once more over the last seconds of a hold after the plan
-  // arrived. With a load L that stays the same, both are momentum plus load:
-  //     kt * int I = J * dw + L * T,   kt * int_hold I = J * dw_hold + L * T_hold,
-  // so  J = kt * (int I - T / T_hold * int_hold I) / (dw - T / T_hold * dw_hold).
-  // The hold need not be settled: what it still gains comes off (it took 6 % off J in the sim).
-  // No derivative: the mark dv/dt read 7 % high in the run-up of the sim and gave J 8 % low as a line
-  // of current against it. 2026-12-07 live, drum 2.0 lifted: 5.5 A at 2.0 km/h/s, 0.4 A at rest,
-  // J 1.6. The load at lower speeds is taken as the one at the target (lifted 0.09 to 0.22 Nm, about
-  // 3 % of J; with the wheel a little more, and J a little high).
-  float fitIntA_ = 0.0f, fitT0_ = 0.0f, fitV0_ = 0.0f, arrivedS_ = 0.0f, holdInt_ = 0.0f, holdT_ = 0.0f, holdV0_ = 0.0f;
-  bool fitOpen_ = false, fitStarted_ = false;
+  // JFit (2026-12-07): the inertia learned while the drum speeds up, nothing about the drum known
+  // before. The run-up in blocks of jFitBlockS; in each block the momentum balance holds:
+  //     kt * int I dt = J * dw + L * T_block
+  // with L the load (bearings, air, tire), whatever it is. A straight line through the blocks,
+  // kt * int I against dw, has the inertia as its slope and the load in its intercept. It needs
+  // blocks of different acceleration: the plan rising to its acceleration at the start, trimmed
+  // by the force limit, fading out at the target -- as soon as they spread by jFitSpreadKmhS, the
+  // feed-forward runs on the inertia measured so far, and it keeps learning to the end of the hold.
+  // No derivative of the speed (the mark dv/dt read 7 % high in the sim). From jFitFromKmh on:
+  // below, the drum breaks loose, and stiction is no inertia. 2026-12-07 live, drum 2.0 lifted:
+  // J 1.6 against 1.82 assumed before; on 1.82 it went 0.6 km/h over.
+  float jTarget_ = 0.0f;   // inertia learned so far in this run-up over the assumed one, 0 = none yet
+  float bInt_ = 0.0f, bT_ = 0.0f, bV0_ = 0.0f, arrivedS_ = 0.0f;
+  double sN_ = 0, sX_ = 0, sY_ = 0, sXX_ = 0, sXY_ = 0;
+  bool fitOpen_ = false;
 
   void fitInertia(const SpeedCfg& c, const SpeedIn& in) {
     if (ramp < in.target - 1e-3f) {                       // a run-up: (re)open the fit
-      if (!fitOpen_) { fitOpen_ = true; fitStarted_ = false; }
+      if (!fitOpen_) { fitOpen_ = true; sN_ = sX_ = sY_ = sXX_ = sXY_ = 0; bT_ = 0.0f; }
       arrivedS_ = 0.0f;
     } else if (fitOpen_) {
       arrivedS_ += in.dt;
     }
     if (!fitOpen_) return;
-    if (!fitStarted_) {
-      if (in.actualKmh < c.dvdtMinKmh || arrivedS_ > 0.0f) return;
-      fitStarted_ = true; fitIntA_ = 0.0f; fitT0_ = 0.0f; fitV0_ = in.actualKmh; holdInt_ = holdT_ = 0.0f;
-    }
-    fitIntA_ += in.imotA * in.dt; fitT0_ += in.dt;
-    if (arrivedS_ >= c.jFitHoldS - c.jFitAvgS) {
-      if (holdT_ == 0.0f) holdV0_ = in.actualKmh;
-      holdInt_ += in.imotA * in.dt; holdT_ += in.dt;
+    // Over to what was learned within jFitTauS, not in one step: the feed-forward would jump with it
+    // (a drum a third lighter took 0.033 off the duty at once, sim).
+    if (jTarget_ > 0.0f) jScale += (jTarget_ - jScale) * std::fmin(1.0f, in.dt / c.jFitTauS);
+    if (in.actualKmh < c.jFitFromKmh) { bT_ = 0.0f; return; }   // the block starts again above it
+    if (bT_ == 0.0f) { bV0_ = in.actualKmh; bInt_ = 0.0f; }
+    bInt_ += in.imotA * in.dt; bT_ += in.dt;
+    if (bT_ >= c.jFitBlockS) {
+      const double x = (in.actualKmh - bV0_) / 3.6 / c.drumRadiusM * c.jFitBlockS / bT_;   // rad/s per block
+      const double y = c.ktNmPerA * bInt_ * c.jFitBlockS / bT_;                            // N m s per block
+      sN_ += 1; sX_ += x; sY_ += y; sXX_ += x * x; sXY_ += x * y;
+      bT_ = 0.0f;
+      const double var = sXX_ / sN_ - (sX_ / sN_) * (sX_ / sN_);
+      const double spread = c.jFitSpreadKmhS * c.jFitBlockS / 3.6 / c.drumRadiusM;   // in dw per block
+      if (sN_ >= c.jFitMinBlocks && var >= spread * spread) {
+        const float j = static_cast<float>((sXY_ / sN_ - (sX_ / sN_) * (sY_ / sN_)) / var);
+        if (j > 0.0f) { jTarget_ = std::fmin(c.jScaleMax, std::fmax(c.jScaleMin, j / c.jEffKgm2)); jLearned = true; }
+      }
     }
     if (arrivedS_ < c.jFitHoldS) return;
     fitOpen_ = false;
-    const float dv = in.actualKmh - fitV0_;
-    if (!(dv >= c.jFitMinKmh) || !(holdT_ > 0.0f)) return;      // too short a run-up
-    const float k = fitT0_ / holdT_;
-    const float dw = (dv - k * (in.actualKmh - holdV0_)) / 3.6f / c.drumRadiusM;
-    if (!(dw > 0.0f)) return;
-    const float j = c.ktNmPerA * (fitIntA_ - k * holdInt_) / dw;
-    jScale = std::fmin(c.jScaleMax, std::fmax(c.jScaleMin, j / c.jEffKgm2));
-    jFits++;
+    if (jTarget_ > 0.0f) { jScale = jTarget_; jFits++; }
+    jTarget_ = 0.0f;
   }
 
   static float vinOf(const SpeedCfg& c, float vin) { return vin > c.vinFloorV ? vin : c.vinFloorV; }

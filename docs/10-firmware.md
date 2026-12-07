@@ -220,13 +220,15 @@ with I = (J·α_plan + M_load)/kt, the load from the motor current minus what ac
 integrates against the plan `SPEEDCTL_MEAS_LAG_S` earlier and stops only at a limit it presses
 against; while the plan accelerates it holds in proportion (full from `SPEEDCTL_I_HOLD_KMH_S`), since
 an error then is a wrong inertia and would be a wrong I part the moment the drum arrives. Never below
-the no-load duty of the actual speed (no regeneration). J starts as `CELL_INERTIA_KGM2` plus the
-wheel seen from the drum and is measured in every run-up from the momentum it took (JFit, from
-`SPEEDCTL_DVDT_MIN_KMH` to `SPEEDCTL_J_FIT_HOLD_S` after arrival; the load comes off with the
-current of the hold); the next run-up uses it. Stored at standstill (NVS `j_drive` with the drum circumference
-it was measured on) and used from the first run-up after a restart until a run-up measures it again. State JSON `jDrive`, raw-log note `event jfit J=...`. Live 2026-12-07,
-drum 2.0 lifted: J 1.6 against 1.82 assumed; on 1.82 the drum hung 0.5 km/h below the target, then
-went 0.6 over. Until 2026-12-07 the load came from hold
+the no-load duty of the actual speed (no regeneration). J is learned while the drum speeds up (JFit): in blocks of
+`SPEEDCTL_J_FIT_BLOCK_S` the momentum balance kt·∫I dt = J·Δω + L·T holds whatever the load L is;
+a line through the blocks gives J as its slope once their accelerations differ (the plan rising to
+its acceleration, the force trim, the arrival), and the feed-forward goes over to it within
+`SPEEDCTL_J_FIT_TAU_S` while the run-up is still going. Stored at standstill (NVS `j_drive` with the
+drum circumference it was learned on) as the start value of the next run-up; `CELL_INERTIA_KGM2`
+plus the wheel is only the start value of the very first run-up on a drum. State JSON `jDrive`,
+raw-log note `event jfit J=...`. Live 2026-12-07, drum 2.0 lifted: J 1.6 against 1.82 assumed; on
+1.82 the drum hung 0.5 km/h below the target, then went 0.6 over. Until 2026-12-07 the load came from hold
 duties learned per mode, and four conditions froze the I part: a drum heavier than learned stuck
 1.1 km/h below the target (logbook 2026-12-07).
 
