@@ -2581,7 +2581,7 @@ a calculation and no longer an estimate, and `VESC_ERPM_MAX` is **derived** inst
 guessed:
 
 ```
-VESC_ERPM_MAX = MAX_DRUM_RPM · MOTOR_POLE_PAIRS = 604 · 15 = 9060   (5295 until 2026-11-25)
+VESC_ERPM_MAX = MAX_DRUM_RPM · MOTOR_POLE_PAIRS = 585 · 15 = 8776   (drum 2.0, U = 2.934 m; 9060 at 2.842 m; 5295 until 2026-11-25)
 ```
 
 Previously it stood at 2400, from the assumption that 7 pole pairs were the smallest plausible value.

@@ -572,7 +572,7 @@ constexpr float OVERSPEED_MARGIN_KMH = 3.0f;
 // drum surface" and must follow the circumference. The old fixed value 333 applied to the
 // planned Ø 955 drum; on the built Ø 933 drum it would already have tripped at 58.4 km/h,
 // i.e. in the middle of the top measurement plateau.
-// At U = 2.842 m and 100 + 3 km/h it is 604 rpm.
+// At U = 2.934 m (drum 2.0) and 100 + 3 km/h it is 585 rpm (604 at the 2.842 m of drum 1.x).
 // Raise V_MAX_KMH only per docs/07-safety.md §5.
 constexpr float MAX_DRUM_RPM = (V_MAX_KMH + OVERSPEED_MARGIN_KMH) * KMH_TO_MS / DRUM_CIRCUMFERENCE_M * 60.0f;
 constexpr uint32_t FAULT_SETTLE_MS = 500;     // [est] debouncing of the fault criteria
@@ -591,7 +591,7 @@ constexpr float SUPPLY_LOST_V = 28.0f;
 // 3 km/h (builder): the drum then holds 3.3 J, little rest energy, and waiting for the last
 // km/h of the coast-down goes.
 constexpr float    STANDSTILL_KMH  = 3.0f;
-constexpr float    STANDSTILL_RPS  = STANDSTILL_KMH * KMH_TO_MS / DRUM_CIRCUMFERENCE_M;  // [calc] 0.293 1/s
+constexpr float    STANDSTILL_RPS  = STANDSTILL_KMH * KMH_TO_MS / DRUM_CIRCUMFERENCE_M;  // [calc] 0.284 1/s at U = 2.934 m
 constexpr float    STANDSTILL_RPM  = STANDSTILL_RPS * 60.0f;                       // [calc] 17.6 rpm, for controller speeds
 // [est] STRICT standstill, the exception to STANDSTILL_KMH: the relay pulse test (relaytest.cpp)
 // and the console file transfer (blocks the main loop) need the drum really still.
@@ -1213,7 +1213,7 @@ constexpr uint32_t VESC_FAULT_NEW_AFTER_MS = 2000;
 // ERPM / pole pairs. With MOTOR_POLE_PAIRS = 15 (measured, see above) the
 // cap follows directly from MAX_DRUM_RPM and thus automatically follows V_MAX_KMH:
 //
-//     604 rpm * 15 = 9060 ERPM   (U = 2.842 m, 100 + 3 km/h)
+//     585 rpm * 15 = 8776 ERPM   (U = 2.934 m, 100 + 3 km/h; 9060 at the 2.842 m of drum 1.x)
 //
 // The drive is NOT the limiting factor. Measured on 2026-11-17 on the free motor:
 // 10 877 ERPM at duty cycle 0.95 and 40 V, linear over ten support points,

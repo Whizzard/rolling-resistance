@@ -346,7 +346,7 @@ is also refused while a run, a sequence or HOLD owns the target and during the r
 | n_motor vs n_drum implausible | `SLIP_TOLERANCE` = 5 %; judged only above `SLIP_MIN_RPS` = 0.2 1/s on both, the motor Hall counts as standing after `MOTOR_HALL_STALE_US` = 0.5 s without an edge | FAULT, drive off |
 | Force at the load cell | `MAX_FORCE_N` = 45 N, absolute: tared force + arm preload `CELL_PRELOAD_N` 9.81 N (since 2026-11-28; before only the tared force, the cell could reach about 110 % FS) | FAULT, drive off |
 | Load cell saturated or HX711 not responding | — | FAULT, drive off |
-| Drum speed above limit | `MAX_DRUM_RPM` = 604 rpm (103 km/h), either direction since 2026-12-06 (370 rpm / 63 km/h until 2026-11-25, §5) | FAULT, drive off |
+| Drum speed above limit | `MAX_DRUM_RPM` = 585 rpm (103 km/h at U = 2.934 m, drum 2.0; 604 rpm at the 2.842 m of drum 1.x), either direction since 2026-12-06 (370 rpm / 63 km/h until 2026-11-25, §5) | FAULT, drive off |
 | Motor temperature | **TBD**, see A5 | FAULT, drive off |
 | **Control link lost** | `LINK_TIMEOUT_MS` = 10 s (2 s until 2026-11-23; iOS holds the single-client web server for up to 5 s with empty preconnections while the page's requests wait) | FAULT, drive **released, the drum coasts** — no brake. Until 2026-11-25 the fault was reported as "Regelung hat abgeschaltet" and braked with 20 A, because the main loop had already released the drive before the criterion ran; the link check now comes first |
 | **No motor on the controller** (emergency stop triggered or motor disconnected): duty cycle > `ESTOP_DUTY_MIN` = 0.05 (until the evening of 2026-11-23 `STALL_DUTY_MIN` = 0.20, hence blind below 30 km/h), motor current < `ESTOP_IMOT_MAX_A` = 0.3 A **and** (speed < `ESTOP_SPEED_RATIO` = 0.6 × no-load speed for the duty cycle **or** drum decelerates faster than `ESTOP_DECEL_KMH_S` = 0.5 km/h/s without the setpoint decreasing, i.e. the ramp not more than `ESTOP_RAMPDOWN_HYST_KMH` = 0.1 km/h above the target). Current alone gave a false alarm at no load (0.2 A at 28 km/h); standstill alone came 25 s too late because the Hall sensors report the coasting drum (both 2026-11-23). A connected motor cannot lag behind its voltage without drawing current | `ESTOP_DETECT_MS` = 1000 ms | Drive released, message in UI and console; FAULT during a run. Since 2026-11-23. **Must be muted while the firmware itself has dropped the relays** ([04-hardware](04-hardware.md) §9.4, proposal) |
@@ -535,8 +535,8 @@ stand cleared and the mechanical emergency stop within reach of whoever may come
 
 ## 5 Clearance for higher speeds
 
-`MAX_DRUM_RPM` = 604 rpm corresponds to 103 km/h (`V_MAX_KMH` + `OVERSPEED_MARGIN_KMH`)
-at U = 2.842 m; 60 km/h is 352 rpm (370 rpm / 63 km/h until the entry of 2026-11-25 below). The value in `config.h` is **derived** from
+`MAX_DRUM_RPM` = 585 rpm corresponds to 103 km/h (`V_MAX_KMH` + `OVERSPEED_MARGIN_KMH`)
+at U = 2.934 m (drum 2.0, since 2026-12-07; 604 rpm at the 2.842 m of drum 1.x); 60 km/h is 341 rpm (370 rpm / 63 km/h until the entry of 2026-11-25 below). The value in `config.h` is **derived** from
 `V_MAX_KMH`, `OVERSPEED_MARGIN_KMH` and `DRUM_CIRCUMFERENCE_M`, not entered as a fixed
 number — a change of the circumference therefore shifts a safety limit and must be
 tracked here.
