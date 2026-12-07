@@ -10,7 +10,7 @@
 //
 // Power (2026-12-07): not connected, the IMU idles (accelerometer 12.5 Hz low power, gyro off) and
 // the CPU sleeps between PEND_IDLE_TICK_MS ticks while it advertises every PEND_ADV_SLOW_MS. Connected,
-// both run at PEND_ODR_HZ and stream. Not connected and not moved for PEND_SLEEP_MS: System OFF, the IMU
+// both run at PEND_ODR_HZ and stream. After a reset or power-up it goes straight to System OFF. Not connected and not moved for PEND_SLEEP_MS: System OFF, the IMU
 // keeps watching and its wake-up interrupt on INT1 restarts the XIAO. No button.
 // LEDs: blue flash every second = awake, advertising (dark = asleep); red flash instead = battery low;
 // green flash = woken up; blue steady = connected (red flash on top when low); red steady = IMU failed. Charging: the XIAO's own charge LED.
@@ -164,6 +164,8 @@ void leds(uint32_t now, bool conn, bool low) {
 
 void setup() {
   pinMode(VBAT_ENABLE, OUTPUT); digitalWrite(VBAT_ENABLE, LOW);   // first of all, and never HIGH
+  const bool woke = NRF_POWER->RESETREAS & POWER_RESETREAS_OFF_Msk;   // woken from System OFF by motion
+  NRF_POWER->RESETREAS = 0xFFFFFFFF;                                    // the bits stick until cleared
   pinMode(PIN_CHARGING_CURRENT, INPUT);                             // floating: about 50 mA
   pinMode(PIN_CHG_N, INPUT);
   pinMode(LED_RED, OUTPUT); pinMode(LED_GREEN, OUTPUT); pinMode(LED_BLUE, OUTPUT);
@@ -195,7 +197,10 @@ void setup() {
   Bluefruit.Advertising.setFastTimeout(PEND_ADV_FAST_S);
   Bluefruit.Advertising.start(0);
   g_lastMoveMs = millis();
-  if (g_imuOk) flash(LED_GREEN);   // awake (after a reset or a motion wake-up)
+  // After a reset or power-up it sleeps at once, only motion wakes it (builder 2026-12-07). Without the
+  // IMU nothing could wake it but the reset button, so it stays on then.
+  if (g_imuOk && !woke) sleepNow();
+  if (g_imuOk) flash(LED_GREEN);   // woken by motion
 }
 
 void loop() {
