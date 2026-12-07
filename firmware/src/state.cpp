@@ -2,12 +2,14 @@
 #include "calc/linfit.h"
 #include "calc/settle.h"
 #include "calc/tirewatch.h"
+#include "calc/markcheck.h"
 #include "calc/runtime.h"
 #include "rawlog.h"
 #include <stdarg.h>
 #include "config.h"
 #include "settings.h"
 #include "speed.h"
+#include "drivespeed.h"
 #include "revsrc.h"
 #include "torque.h"
 #include "speedctl.h"
@@ -185,6 +187,20 @@ const char* tireCheck() {
   }
 }
 
+// Drum magnets (calc/markcheck.h): missing or extra marks at steady speed.
+calc::MarkCheck g_marks;
+const char* markCheck() {
+  const bool steady = revsrc::angleReference() && speedctl::running()
+                      && fabsf(speedctl::rampKmh() - speedctl::targetKmh()) < RAMP_AT_TARGET_KMH
+                      && drivespeed::kmh() >= MARK_PATTERN_MIN_KMH;   // not from the marks: a bad mark must not end the check
+  switch (calc::markStep(g_marks, steady, speed::revCount(), speed::missedPulses(), speed::extraPulses(),
+                         MARK_FAULT_REVS, MARK_FAULT_MAX)) {
+    case calc::MARK_MISSING: return "FAULT: drum mark missing (magnet?)";
+    case calc::MARK_EXTRA:   return "FAULT: drum mark extra pulses";
+    default:                 return nullptr;
+  }
+}
+
 void checkFaults() {
   const char* reason = nullptr;
 
@@ -228,6 +244,7 @@ void checkFaults() {
                                     reason = "FAULT: no speed pulses";
   else if (revsrc::angleReference() && speed::slipDetected())
                                     reason = "FAULT: belt slip";
+  else if (const char* m = markCheck()) reason = m;
   else if (const char* t = tireCheck()) reason = t;   // debounced in calc/tirewatch.h, then FAULT_SETTLE_MS
 
   if (reason == nullptr) {

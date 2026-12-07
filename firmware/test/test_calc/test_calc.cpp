@@ -38,6 +38,7 @@
 #include "calc/refruns.h"
 #include "calc/otapull.h"
 #include "calc/runstats.h"
+#include "calc/markcheck.h"
 #include <string>
 #include <vector>
 
@@ -1439,6 +1440,56 @@ void test_bleed_servo_cmd() {
   TEST_ASSERT_NOT_NULL(calc::bleedServoParse(nullptr, false, o));
 }
 
+
+// ---- Drum magnet check (calc/markcheck.h) ----
+// Drives the check revolution by revolution with missMod/extraEvery: a missing mark every revolution,
+// or two short intervals (one extra edge) every extraEvery revolutions. Returns the revolution it
+// tripped in, 0 if never.
+static uint32_t markRun(uint32_t revs, uint32_t missPerRev, uint32_t extraEvery, calc::MarkTrip* how) {
+  calc::MarkCheck w;
+  uint32_t miss = 0, extra = 0;
+  *how = calc::MARK_OK;
+  calc::markStep(w, true, 0, 0, 0, MARK_FAULT_REVS, MARK_FAULT_MAX);
+  for (uint32_t r = 1; r <= revs; r++) {
+    miss += missPerRev;
+    if (extraEvery && r % extraEvery == 0) extra += 2;
+    const calc::MarkTrip t = calc::markStep(w, true, r, miss, extra, MARK_FAULT_REVS, MARK_FAULT_MAX);
+    if (t != calc::MARK_OK) { *how = t; return r; }
+  }
+  return 0;
+}
+
+void test_markcheck_clean_never_trips() {
+  calc::MarkTrip how;
+  TEST_ASSERT_EQUAL_UINT32(0, markRun(1000, 0, 0, &how));
+}
+
+void test_markcheck_wrong_magnet_trips_fast() {
+  calc::MarkTrip how;
+  TEST_ASSERT_EQUAL_UINT32(MARK_FAULT_MAX + 1, markRun(100, 1, 0, &how));
+  TEST_ASSERT_EQUAL(calc::MARK_MISSING, how);
+}
+
+void test_markcheck_single_spark_does_not_trip() {
+  calc::MarkTrip how;
+  TEST_ASSERT_EQUAL_UINT32(0, markRun(1000, 0, MARK_FAULT_REVS + 1, &how));
+}
+
+void test_markcheck_repeated_extra_trips() {
+  calc::MarkTrip how;   // run 2026-12-07-1937: an extra edge every 9 to 10 revolutions
+  TEST_ASSERT_EQUAL_UINT32(18, markRun(100, 0, 9, &how));
+  TEST_ASSERT_EQUAL(calc::MARK_EXTRA, how);
+}
+
+void test_markcheck_not_steady_resets() {
+  calc::MarkCheck w;
+  calc::markStep(w, true, 0, 0, 0, MARK_FAULT_REVS, MARK_FAULT_MAX);
+  calc::markStep(w, true, 1, 2, 0, MARK_FAULT_REVS, MARK_FAULT_MAX);
+  calc::markStep(w, false, 2, 4, 0, MARK_FAULT_REVS, MARK_FAULT_MAX);   // ramp: counted faults forgotten
+  calc::markStep(w, true, 3, 6, 0, MARK_FAULT_REVS, MARK_FAULT_MAX);    // re-arms at the counters as they are
+  TEST_ASSERT_EQUAL(calc::MARK_OK, calc::markStep(w, true, 4, 6, 0, MARK_FAULT_REVS, MARK_FAULT_MAX));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc32_catalog_value);
@@ -1486,6 +1537,11 @@ int main(int, char**) {
   RUN_TEST(test_runtime_window_keeps_last_three);
   RUN_TEST(test_runtime_commit_splits_transitions);
   RUN_TEST(test_runtime_sequence_remaining);
+  RUN_TEST(test_markcheck_clean_never_trips);
+  RUN_TEST(test_markcheck_wrong_magnet_trips_fast);
+  RUN_TEST(test_markcheck_single_spark_does_not_trip);
+  RUN_TEST(test_markcheck_repeated_extra_trips);
+  RUN_TEST(test_markcheck_not_steady_resets);
   RUN_TEST(test_tire_normal_run_no_trip);
   RUN_TEST(test_tire_pressure_drop_trips);
   RUN_TEST(test_tire_flat_circumference_trips);

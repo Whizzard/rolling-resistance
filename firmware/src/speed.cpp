@@ -33,7 +33,7 @@ uint16_t g_sinceIndex = 0xFFFF;         // pulses since the last intermediate pu
 float    g_refUs = 0.0f;                // running mean of the regular intervals
 bool     g_prevShort = false;
 float    g_refMaxUs = 0.0f;             // reference above this: too slow to classify (begin())
-uint32_t g_resyncs = 0, g_missed = 0, g_glitches = 0;
+uint32_t g_resyncs = 0, g_missed = 0, g_glitches = 0, g_extra = 0;
 uint32_t g_patternSeen = 0, g_patternResets = 0;   // diagnostics: pattern seen, state reset
 
 volatile uint32_t g_motorLastUs = 0;
@@ -215,6 +215,7 @@ void service() {
     const bool shortDt  = classify && dt < MARK_SHORT_RATIO * g_refUs;
     const bool longDt   = classify && dt > MARK_MISSED_RATIO * g_refUs;
     if (longDt) g_missed++;
+    if (shortDt && !MARK_PATTERN_INDEX) g_extra++;   // 8 marks only: a short interval is an extra edge
     if (g_sinceIndex < 0xFFFF) g_sinceIndex++;
 
     // Two short intervals in a row: pulse n-1 was the intermediate pulse, n is mark 0.
@@ -308,6 +309,7 @@ RevSource revSource() {
 uint32_t patternResyncs() { return g_resyncs; }
 uint32_t missedPulses()   { return g_missed; }
 uint32_t glitchPulses()   { return g_glitches; }
+uint32_t extraPulses()    { return g_extra; }
 
 float motorRevPerSec() {
   portENTER_CRITICAL(&g_mux);
@@ -405,7 +407,7 @@ void resetCounters() {
   for (uint8_t i = 0; i < CH_N; i++) { g_chCount[i] = 0; g_chLastUs[i] = 0; }
   portEXIT_CRITICAL(&g_mux);
   for (uint8_t i = 0; i < CH_N; i++) { g_chSeenCount[i] = 0; g_chSeen[i] = false; }
-  g_resyncs = g_missed = g_glitches = 0;
+  g_resyncs = g_missed = g_glitches = g_extra = 0;
   g_markEchoes = 0;
 }
 

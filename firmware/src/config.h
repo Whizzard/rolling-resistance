@@ -135,6 +135,11 @@ constexpr uint8_t MARKS_PER_REV = 8;
 constexpr bool    MARK_PATTERN_INDEX   = false;  // [spec] detection off (true until 2026-11-30)
 constexpr float   MARK_SHORT_RATIO     = 0.7f;   // [est] an interval below this (relative to the mean) counts as a half one
 constexpr float   MARK_MISSED_RATIO    = 1.6f;   // [est] above this an edge counts as missed
+// [est 2026-12-07] Magnet check (calc/markcheck.h): at steady speed more than MARK_FAULT_MAX missing
+// or extra marks within MARK_FAULT_REVS drum revolutions is a FAULT. A magnet the wrong way round
+// misses once per revolution and trips within 3; one spark does not trip.
+constexpr uint8_t MARK_FAULT_REVS = 20;
+constexpr uint8_t MARK_FAULT_MAX  = 2;
 constexpr uint8_t MARK_PATTERN_CONFIRM = 2;      // [est] this many times at a spacing of 9 pulses, then confirmed
 constexpr uint8_t MARK_REF_N           = 9;      // [spec] reference "regular spacing" = median of this many spacings (one revolution with intermediate magnet)
 constexpr float   MARK_PATTERN_MIN_KMH = 6.0f;   // [est] no classification below this: when starting, the speed changes too much within one revolution

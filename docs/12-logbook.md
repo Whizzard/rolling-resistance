@@ -15,7 +15,14 @@ Days with only design or documentation work are left out.
 inertia is not yet measured: `CELL_INERTIA_KGM2` and the idle-loss constants are still those of
 drum 1.x. First two runs (schwalbe-pro-one-sr-28-406-2026-12-07-1929, -1937, on the SD) held
 28.56 and 27.66 instead of 28.8 km/h in the warm-up: two speed-controller faults that a drum
-needing more than the model's duty brought out, fixed in `speedctl.cpp`.
+needing more than the model's duty brought out, fixed in `speedctl.cpp`; then the loop rebuilt
+around a load-carrying feed-forward and released as fw-2026-12-07 (8e72dec).
+
+**One drum magnet the wrong way round** (builder): the Hall skipped that mark, the control jerked,
+found only by the sensor LED. The firmware now checks the marks at steady speed and stops with a
+FAULT on missing or extra marks ([07-safety](07-safety.md) §4, `calc/markcheck.h`). In the
+following warm-up the live values kept dropping out: extra edges splitting a mark interval
+(also three times in 45 s in run -1937) made the drum speed jump by up to 1.6 km/h.
 
 **Drum revisions renamed** (builder). The old aluminium drum is 1.x: 1.0 the first runs (called 0.1
 until now), 1.1 after the refit with more screws on 2026-11-29 (called 0.2), 1.2 after the re-cover

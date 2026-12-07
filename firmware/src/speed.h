@@ -59,6 +59,7 @@ uint8_t   pulsesPerRev();     // 8, or 9 with a detected intermediate magnet
 uint32_t  patternResyncs();   // pattern came at an unexpected position: count reset
 uint32_t  missedPulses();     // too long intervals (swallowed edge) or pattern missing
 uint32_t  glitchPulses();     // double-short in the middle of the revolution: glitch
+uint32_t  extraPulses();      // short intervals with 8 marks only: an extra edge split one (calc/markcheck.h)
 
 // Wiring test (docs/10-firmware.md D4/D5): is every channel alive? Per sensor a
 // separate pulse counter that does not touch the measurement counters and may
