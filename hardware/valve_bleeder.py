@@ -21,14 +21,18 @@ z towards the wheel, y towards the guide slot, slider drawn in its ZERO position
              behind the bearing. Guide slot 8 mm, centred: a sleeve 8 x M6 with a flat-head M6 keeps
              the slider from turning and from coming off; the sleeve is 0.1 mm longer than the slider
              is thick. M3 hole for the servo rod past the guide slot, same side.
-    Ring     pressed on the outer ring, lip on the plate side, bearing in from the wheel side (builder 2026-12-03); boss with the pilot hole for the
-             spoke thread, tilted towards the wheel (aim_d, aim_z).
-    Cap      sits on the spoke, only LOOSELY over the head of the Schwalbe Clik Valve (SCV) and
-             turns with it (builder): the skirt centres the spoke tip on the spring-loaded pin, the
-             tip stays clear of it at zero and presses only when the slider moves. The spoke
-             has a thread at both ends (one rolled on), one in the ring, one in the cap; turning it
-             in the ring sets the distance to the pin. Two spokes side by side in a clamp that
-             slides, so one set fits every wheel size (builder 2026-12-03).
+    Ring     pressed on the outer ring, lip on the plate side, bearing in from the wheel side (builder 2026-12-03).
+             At the top (+y) a clevis, hinge axis tangential (x), eyes down to the print bed (builder 2026-12-07).
+    Swivel   tongue between the ears on an M4 (nut outside, plain holes: the 3 mm ears are thinner than
+             the nut), boss with the pilot for the spoke thread; the spoke line runs through the hinge
+             axis. Swings radial-axial: one ring for every wheel size, the M4 locks the angle.
+    Cap      LOOSELY over the head of the Schwalbe Clik Valve (SCV), turns with it (builder): the skirt
+             centres the tip (a threaded spoke stub in the roof) on the spring-loaded pin, the tip stays
+             clear of it at zero and presses only when the slider moves. Lug on the hub-side end.
+    Clamp    flat arm beside the lug (lap joint, M4 + nut, hinge axis x as at the top, builder 2026-12-07).
+             The spoke runs straight through a channel past the M4 shank, clamped by an M3 set screw;
+             for small wheels it sticks out beyond the hinge, beside the cap. Sliding it in the clamp
+             sets the distance to the pin.
     Clip     two-part variant of the slider (builder 2026-12-03): C clip with shoulder, seat and square
              rim, squeezed through the bearing from the wheel side, then pushed into slider2 and
              held by two M2 from the sides.
@@ -41,7 +45,7 @@ z towards the wheel, y towards the guide slot, slider drawn in its ZERO position
              rod. Two M6 along the rod direction. Servo screws in slots, so any midi servo fits.
 
 Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/valve_bleeder.py
-Produces hardware/valve-bleeder.FCStd and valve-bleeder-{slider,slider2,clip,ring,ringv,joint,cap,bracket}.step
+Produces hardware/valve-bleeder.FCStd and valve-bleeder-{slider,slider2,clip,ring,swivel,ringv,joint,cap,clamp,bracket}.step
 """
 import math
 import os
@@ -77,17 +81,33 @@ P = dict(
     # ring
     ring_wall=4.0, ring_fit=0.1, lip_t=1.0, lip_d=26.0,         # lip on the outer ring only [est]
     m2_pilot=1.6, m2_off=1.4, m2_head=4.0, m2_depth=5.0,   # 3 M2 screws, their heads hold the outer ring (builder 2026-12-03): pilot, distance from the bearing edge [est], pan head ISO 7045, depth
-   
+
     spoke_pilot=2.0,               # TBD: pilot for the rolled spoke thread, try on a test piece
-    spoke_boss_d=8.0, spoke_start=3.0, spoke_boss_l=11.0,   # thread starts this far outside the bearing, length along the spoke
-   
-    aim_d=120.0, aim_z=80.0,       # the spoke points at a circle of this diameter, this far from the ring (builder 2026-12-03)
+    spoke_d=2.0,                   # the spoke itself, for the clearance checks
+    spoke_boss_d=8.0, spoke_boss_l=11.0,   # boss of the swivel, thread length along the spoke
+
+    aim_d=120.0, aim_z=80.0,       # the spoke pointed at a circle of this diameter, this far from the ring (builder 2026-12-03)
+    # hinges, both tangential (x), the spoke swings radial-axial (builder 2026-12-07)
+    swing_min=20.0, swing_max=70.0,   # spoke angle from the radial direction, checked range: about 45 deg (builder) and the 2026-12-03 aim
+    eye_r=4.5,                     # outer radius around the M4 hole, ears, tongue, lug and clamp [est]
+    m4_hole=4.3, m4_d=4.0,         # clearance hole [est], shank
+    m4_head_d=7.0, m4_head_h=2.8, m4_nut_d=8.1, m4_nut_h=3.2,   # head, nut DIN 934 across corners [est], drawn as cylinders
+    washer_d=9.0, washer_h=0.8,    # DIN 125 M4, under the nut [est]
+    ear_t=3.0, ear_gap=0.2, ear_in=2.0,   # clevis on the ring: ear thickness, play per side to the tongue, reach into the ring wall [est]
+    hinge_gap=0.5,                 # tongue eye to the ring wall / clamp eye to the cap top [est]
+    tongue_t=5.0, boss_s0=6.0,     # swivel: tongue thickness, 45 deg cone to the boss starts this far from the hinge [est]
     # cap
     head_od=5.5,                   # valve (builder 2026-12-03)
     cap_fit=0.5, cap_wall=2.0,     # loose on the diameter [est]
     slide_l=14.0, skirt_room=2.0,  # slid over the valve (builder); room above it for stroke and gap [est]
-    cap_top=8.0,                   # thread length
+    cap_top=8.0,                   # roof; 2.0 pilot 1 mm short of the top for a threaded spoke stub as the tip, TBD: length on the stand
     win_w=4.0, win_h=5.0,          # windows
+    lug_t=4.0, lug_b=2.8,          # lug on the hub-side end: thickness, half width at its foot (inside the cap outline) [est]
+    lap_gap=0.1,                   # lug to clamp, the M4 pulls them together [est]
+    cl_t=6.0, cl_l=13.0,           # clamp: thickness, arm length from the hinge along the spoke [est]
+    ch_d=2.1, ch_web=1.2,          # spoke channel; printed web to the M4 hole and to the outside [est]
+    ss_pilot=2.5, ss_w=9.0,        # M3 set screw across the channel: tap pilot, distance from the hinge [est]
+    excess=60.0,                   # spoke beyond the clamp towards the rim, small wheels [est]
     # V variant: nipple clip on the ring, joint at the bottom of the V
     nip_d=4.0, nip_head_d=6.3, nip_head_h=3.5,    # normal nipple (builder 2026-12-03), 2.0 x 12 assumed; shank, head, head length [est], TBD: caliper
     nip_fit=0.1, nip_gap=3.5, nip_grip=7.0,       # channel, snap opening, length on the shank [est]
@@ -160,15 +180,48 @@ clip = clip.removeSplitter(); slider2 = slider2.removeSplitter()
 zb = p.t + p.sh_h
 ro = p.brg_od / 2 + p.ring_wall
 zr = zb + p.brg_w / 2
-ys = p.brg_od / 2 + p.spoke_start
-tilt = math.atan2(p.aim_z, p.aim_d / 2 - ys)    # from the radial direction towards the wheel
-ax = V(0, math.cos(tilt), math.sin(tilt))
-start = V(0, ys, zr)
-boss = Part.makeCylinder(p.spoke_boss_d / 2, p.spoke_boss_l, start, ax).fuse(Part.makeSphere(p.spoke_boss_d / 2, start))
-ring = cyl(2 * ro, p.brg_w + p.lip_t, 0, 0, zb - p.lip_t).fuse(boss)
+X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
+z0 = zb - p.lip_t                               # print bed of the ring
+hy = ro + p.hinge_gap + p.eye_r                 # hinge axis (x): radial, the tongue eye clears the ring wall
+hz = z0 + p.eye_r                               # axial: the eyes end on the print bed
+xe = p.tongue_t / 2 + p.ear_gap                 # inner face of the ears
+ring = cyl(2 * ro, p.brg_w + p.lip_t, 0, 0, z0)
+for x0 in (xe, -xe - p.ear_t):                  # clevis: square outer corner on the bed, round on top
+    ya = ro - p.ear_in
+    ring = ring.fuse(Part.makeBox(p.ear_t, hy + p.eye_r - ya, p.eye_r, V(x0, ya, z0)))
+    ring = ring.fuse(Part.makeBox(p.ear_t, hy - ya, 2 * p.eye_r, V(x0, ya, z0))).fuse(cyl(2 * p.eye_r, p.ear_t, x0, hy, hz, X))
 ring = ring.cut(cyl(p.brg_od - p.ring_fit, 40, 0, 0, zb)).cut(cyl(p.lip_d, 20, 0, 0, zb - p.lip_t))   # seat open towards the wheel
 ring = ring.common(Part.makeBox(200, 200, 60, V(-100, -100, zb - p.lip_t)))   # nothing below the lip
-ring = ring.cut(Part.makeCylinder(p.spoke_pilot / 2, 40, start, ax)).removeSplitter()
+ring = ring.cut(cyl(p.m4_hole, 40, -20, hy, hz, X)).removeSplitter()
+xo = xe + p.ear_t                               # outer face of the ears
+
+# --- swivel, local: hinge = x axis, spoke along +y. Placed: turned by the swing angle from radial towards the wheel
+s1 = p.boss_s0 + (p.spoke_boss_d - p.tongue_t) / 2           # end of the 45 deg cone (prints standing on the boss end)
+sb = p.spoke_boss_l + 1.0                                     # boss with 1 mm floor under the pilot
+swivel = cyl(2 * p.eye_r, p.tongue_t, -p.tongue_t / 2, 0, 0, X)
+swivel = swivel.fuse(Part.makeBox(p.tongue_t, s1, p.spoke_boss_d, V(-p.tongue_t / 2, 0, -p.spoke_boss_d / 2)))
+swivel = swivel.fuse(Part.makeCone(p.tongue_t / 2, p.spoke_boss_d / 2, s1 - p.boss_s0, V(0, p.boss_s0, 0), Y))
+swivel = swivel.fuse(Part.makeCylinder(p.spoke_boss_d / 2, sb, V(0, s1, 0), Y))
+swivel = swivel.cut(cyl(p.m4_hole, 20, -10, 0, 0, X)).cut(Part.makeCylinder(p.spoke_pilot / 2, p.spoke_boss_l + 1, V(0, s1 + sb - p.spoke_boss_l, 0), Y))
+swivel = swivel.removeSplitter()
+sw_spoke = Part.makeCylinder(p.spoke_d / 2, 60, V(0, s1 + 1.0, 0), Y)     # from the bottom of the pilot
+
+
+def swing(q, deg, at):         # local +y -> deg from the radial (+y) towards the wheel (+z), about the x axis through `at`
+    q = q.copy(); q.rotate(V(0, 0, 0), X, deg); q.translate(at); return q
+
+
+def m4(xa, xb, y, z):          # M4 with the head against the face x = xa, washer and nut against x = xb (xb > xa)
+    sh = cyl(p.m4_d, xb - xa + p.washer_h + p.m4_nut_h, xa, y, z, X)
+    sh = sh.fuse(cyl(p.m4_head_d, p.m4_head_h, xa - p.m4_head_h, y, z, X)).fuse(cyl(p.washer_d, p.washer_h, xb, y, z, X))
+    return sh.fuse(cyl(p.m4_nut_d, p.m4_nut_h, xb + p.washer_h, y, z, X))
+
+
+m4_top = m4(-xo, xo, hy, hz)
+swings = (p.swing_min, (p.swing_min + p.swing_max) / 2, p.swing_max)
+for deg in swings:
+    sw = swing(swivel, deg, V(0, hy, hz)); sk = swing(sw_spoke, deg, V(0, hy, hz))
+    assert sw.common(ring).Volume < 1e-6 and sk.common(ring).Volume < 1e-6 and sw.common(m4_top).Volume < 1e-6, deg
 
 # three M2 holes in the open face, first one opposite the spoke boss: heads overlap the bearing's outer ring
 m2r = p.brg_od / 2 + p.m2_off
@@ -207,8 +260,7 @@ ringv = ringv.cut(cyl(p.brg_od - p.ring_fit, 40, 0, 0, zb)).cut(cyl(p.lip_d, 20,
 ringv = ringv.common(Part.makeBox(200, 200, 60, V(-100, -100, zb - p.lip_t))).cut(place(ncut)).cut(m2[0].fuse(m2[1:])).removeSplitter()
 
 # --- V variant: joint, a flat star. x = thickness (channel open at the top), y = radial outwards, z = axle
-X, Y = V(1, 0, 0), V(0, 1, 0)
-lu = lambda sg: V(0, -math.cos(vt), sg * math.sin(vt))      # from the joint to the ring
+lu =lambda sg: V(0, -math.cos(vt), sg * math.sin(vt))      # from the joint to the ring
 cx = p.jt_t / 2                                             # all spoke axes in the middle plane
 
 
@@ -232,15 +284,31 @@ for sg in (-1, 1):
     joint = joint.cut(Part.makeCylinder(p.spoke_pilot / 2, 40, V(cx, 0, 0) + lu(sg) * p.jt_pilot_0, lu(sg)))
 joint = joint.removeSplitter()
 
-# --- cap: spoke axis = z, mouth (valve side) at z = 0, hub side up
+# --- cap: valve axis = z, mouth (valve side) at z = 0, hub side up; x = hinge axis
 ci = p.head_od + p.cap_fit
 p.skirt_l = p.slide_l + p.skirt_room
 co = ci + 2 * p.cap_wall
-cap = cyl(co, p.skirt_l + p.cap_top).cut(cyl(ci, p.skirt_l)).cut(cyl(p.spoke_pilot, 40))
+ztop = p.skirt_l + p.cap_top
+cap = cyl(co, ztop).cut(cyl(ci, p.skirt_l)).cut(cyl(p.spoke_pilot, p.cap_top - 1.0, 0, 0, p.skirt_l))   # pilot for the tip stub
 cap = cap.cut(Part.makeCone(ci / 2 + 1.0, ci / 2, 1.5))                     # lead-in
 # two opposite windows: shows the tip over the pin, lets the air out
 cap = cap.cut(Part.makeBox(co + 2, p.win_w, p.win_h, V(-co / 2 - 1, -p.win_w / 2, p.skirt_l - 0.5 - p.win_h)))
-cap = cap.removeSplitter()
+# lug on the hub-side end, beside the axis: the clamp lies next to it and the spoke passes the cap outside its wall
+cz = ztop + p.hinge_gap + p.eye_r                                           # hinge, the clamp eye clears the top
+q = [V(0, -p.lug_b, ztop - 0.5), V(0, p.lug_b, ztop - 0.5), V(0, p.eye_r, cz), V(0, -p.eye_r, cz)]
+cap = cap.fuse(Part.Face(Part.makePolygon(q + [q[0]])).extrude(V(p.lug_t, 0, 0))).fuse(cyl(2 * p.eye_r, p.lug_t, 0, 0, cz, X))
+cap = cap.cut(cyl(p.m4_hole, 20, -10, 0, cz, X)).removeSplitter()
+
+# --- clamp, local: hinge = x axis, x = 0 the face against the lug, arm along +y towards the ring, spoke channel at +z
+ce = p.m4_hole / 2 + p.ch_web + p.ch_d / 2       # spoke axis from the hinge axis: passes the M4 closely
+clamp = cyl(2 * p.eye_r, p.cl_t, 0, 0, 0, X)
+clamp = clamp.fuse(Part.makeBox(p.cl_t, p.cl_l, p.eye_r + ce + p.ch_d / 2 + p.ch_web, V(0, 0, -p.eye_r)))
+clamp = clamp.cut(cyl(p.m4_hole, 20, -10, 0, 0, X)).cut(cyl(p.ch_d, 100, p.cl_t / 2, -50, ce, Y))   # channel open at both ends
+clamp = clamp.cut(cyl(p.ss_pilot, p.eye_r + ce + 1, p.cl_t / 2, p.ss_w, -p.eye_r - 1, Z))   # M3 set screw from the far side
+clamp = clamp.removeSplitter()
+cl_spoke = cyl(p.spoke_d, p.excess + p.cl_l + 40, p.cl_t / 2, -p.excess, ce, Y)   # free end beyond the hinge, up to the ring
+cx0 = p.lug_t + p.lap_gap
+m4_bot = m4(0, cx0 + p.cl_t, 0, cz)
 
 # --- servo bracket: z = 0 contact face, y = rod direction, wall normal x
 wl = p.srv_hole_max + 8
@@ -263,7 +331,7 @@ for s in (-1, 1):
     br = br.cut(cyl(p.br_m6, p.br_t, p.br_x / 2, s * p.br_m6_y))
 br = br.removeSplitter()
 
-parts = dict(slider=slider, slider2=slider2, clip=clip, ring=ring, ringv=ringv, joint=joint, cap=cap, bracket=br)
+parts = dict(slider=slider, slider2=slider2, clip=clip, ring=ring, swivel=swivel, ringv=ringv, joint=joint, cap=cap, clamp=clamp, bracket=br)
 for n, s in parts.items():
     assert s.isValid() and len(s.Solids) == 1, (n, s.isValid(), len(s.Solids))
 
@@ -272,7 +340,10 @@ assert clip.common(slider2).Volume < 1e-6
 shaft = cyl(p.shaft_d, 40, 0, 0, -10)
 bearing = cyl(p.brg_od, p.brg_w, 0, 0, zb).cut(cyl(p.boss_d, p.brg_w, 0, 0, zb))
 head = cyl(p.head_d, p.head_h, 0, p.guide_y, p.sleeve_l).fuse(cyl(p.sleeve_d, p.sleeve_l, 0, p.guide_y))
-ringspoke = ring.fuse(Part.makeCylinder(1.0, 60, start, ax))       # with the 2 mm spoke
+plate = Part.makeBox(200, 200, 10, V(-100, -100, -10))
+top = {deg: Part.makeCompound([ring, swing(swivel, deg, V(0, hy, hz)), swing(sw_spoke, deg, V(0, hy, hz)), m4_top]) for deg in swings}
+for t in top.values():
+    assert t.common(plate).Volume < 1e-6
 for dy, up in [(dy, u * min(p.stroke + p.guide_tol - dy, p.slot_l + p.shaft_fit / 2 - 1e-3)) for dy in (-p.guide_tol, 0, p.guide_tol) for u in (0, 0.5, 1)]:   # hole off by dy, up to the hard stop
     m = slider.copy(); m.translate(V(0, -up, 0)); hd = head.copy(); hd.translate(V(0, dy, 0))
     b = bearing.copy(); b.translate(V(0, -up, 0))
@@ -282,8 +353,18 @@ for dy, up in [(dy, u * min(p.stroke + p.guide_tol - dy, p.slot_l + p.shaft_fit 
     for deg in range(0, 360, 10):
         rv = ringv.copy(); rv.rotate(V(0, 0, 0), V(0, 0, 1), deg); rv.translate(V(0, -up, 0))
         assert rv.common(hd).Volume < 1e-6 and rv.common(m).Volume < 1e-6 and rv.common(m2s).Volume < 1e-6, (dy, up, deg)
-        r = ringspoke.copy(); r.rotate(V(0, 0, 0), V(0, 0, 1), deg); r.translate(V(0, -up, 0))
-        assert r.common(hd).Volume < 1e-6 and r.common(m).Volume < 1e-6 and r.common(m2s).Volume < 1e-6 and r.common(shaft).Volume < 1e-6, (up, deg)
+        for sg, t in top.items():   # ring with swivel, spoke and M4 at min, mid and max swing
+            r = t.copy(); r.rotate(V(0, 0, 0), V(0, 0, 1), deg); r.translate(V(0, -up, 0))
+            assert r.common(hd).Volume < 1e-6 and r.common(m).Volume < 1e-6 and r.common(m2s).Volume < 1e-6 and r.common(shaft).Volume < 1e-6, (up, deg, sg)
+# bottom: clamp and its spoke (free end included) against cap, lug and M4 at min, mid and max swing
+bot, gaps = {}, []
+for deg in swings:
+    c = swing(clamp, 90 - deg, V(cx0, 0, cz)); k = swing(cl_spoke, 90 - deg, V(cx0, 0, cz))
+    assert c.common(cap).Volume < 1e-6 and c.common(m4_bot).Volume < 1e-6 and cap.common(m4_bot).Volume < 1e-6, deg
+    assert k.common(cap).Volume < 1e-6 and k.common(m4_bot).Volume < 1e-6 and k.common(c).Volume < 1e-6, deg
+    gaps.append((k.distToShape(cap)[0], k.distToShape(m4_bot)[0], c.distToShape(cap.common(Part.makeBox(40, 40, ztop, V(-20, -20, 0))))[0]))
+    bot[deg] = Part.makeCompound([cap, c, k, m4_bot])
+tgap = min(swing(swivel, d, V(0, hy, hz)).distToShape(ring)[0] for d in swings)
 print("slider clear of shaft, screw and turning ring over the whole travel, M6 hole off by +-%.1f mm" % p.guide_tol)
 print("screw head top %.1f mm, ring starts at %.1f mm above the plate, stack height %.1f mm" % (p.sleeve_l + p.head_h, zb - p.lip_t, ring.BoundBox.ZMax))
 print("M2: wall to the bearing seat %.2f mm, head over the outer ring %.2f mm" % (m2r - p.m2_pilot / 2 - (p.brg_od - p.ring_fit) / 2, p.brg_od / 2 - m2r + p.m2_head / 2))
@@ -291,7 +372,13 @@ print("clip: wall at the screws %.2f mm, M2 bites %.2f mm, tip %.2f mm from the 
 print("shaft to bearing bore at full stroke: %.2f mm" % (p.boss_d / 2 - p.stroke - p.shaft_d / 2))
 print("head overlaps the guide slot by %.2f mm per side" % ((p.head_d - gd) / 2))
 print("V legs %.1f deg from radial, thread for a leg in the joint %.1f mm" % (math.degrees(vt), p.jt_leg - p.jt_pilot_0))
-print("spoke %.1f deg from radial, %.1f deg from the axle, at diameter %.0f mm in %.0f mm" % (math.degrees(tilt), 90 - math.degrees(tilt), p.aim_d, p.aim_z))
+aim = math.degrees(math.atan2(p.aim_z - (hz - zr), p.aim_d / 2 - hy))
+print("spoke %.0f to %.0f deg from radial (%.0f to %.0f from the axle); the 2026-12-03 aim (diameter %.0f mm in %.0f mm) is %.1f deg from the top hinge" % (p.swing_min, p.swing_max, 90 - p.swing_max, 90 - p.swing_min, p.aim_d, p.aim_z, aim))
+print("top hinge %.1f mm from the shaft axis, %.1f mm above the plate (ring %.1f to %.1f), ears up to %.1f mm, M4 x %.0f needs %.1f mm; swivel to ring (ear play) %.2f mm" % (hy, hz, z0, zb + p.brg_w, hz + p.eye_r, 16, 2 * xo + p.washer_h + p.m4_nut_h, tgap))
+print("stack height with the swivel at %.0f deg %.1f mm (without the spoke)" % (p.swing_max, max(ring.BoundBox.ZMax, swing(swivel, p.swing_max, V(0, hy, hz)).BoundBox.ZMax)))
+print("clamp: spoke %.2f mm from the hinge axis, %.2f mm past the M4 shank, web to the hole %.2f mm; %.2f mm off the valve axis in x" % (ce, ce - p.m4_d / 2 - p.spoke_d / 2, p.ch_web, cx0 + p.cl_t / 2))
+print("bottom clearances over the swing (min): spoke to cap %.2f mm, spoke to M4/nut/washer %.2f mm, clamp to cap body %.2f mm; M4 x 16 needs %.1f mm" % (min(g[0] for g in gaps), min(g[1] for g in gaps), min(g[2] for g in gaps), cx0 + p.cl_t + p.washer_h + p.m4_nut_h))
+print("set screw thread %.1f mm, channel wall %.2f mm (x) %.2f mm (outside); cap with lug %.1f mm long" % (p.eye_r + ce - p.ch_d / 2, (p.cl_t - p.ch_d) / 2, p.ch_web, cap.BoundBox.ZLength))
 
 out = os.path.dirname(os.path.abspath(__file__))
 doc = App.newDocument('ValveBleeder')
