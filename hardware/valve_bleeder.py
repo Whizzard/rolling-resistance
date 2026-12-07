@@ -22,21 +22,21 @@ z towards the wheel, y towards the guide slot, slider drawn in its ZERO position
              the slider from turning and from coming off; the sleeve is 0.1 mm longer than the slider
              is thick. M3 hole for the servo rod past the guide slot, same side.
     Ring     pressed on the outer ring, lip on the plate side, bearing in from the wheel side (builder 2026-12-03).
-             At the top (+y) a clevis, hinge axis tangential (x), eyes down to the print bed, filleted into the
-             ring wall and top (builder 2026-12-07).
-    Swivel   tongue between the ears on an M4, the nut in a hex pocket in the thicker ear (builder
+             At the top (+y) a clevis, hinge axis tangential (x), eyes down to the print bed, 45 deg gussets
+             from the ears down to ring wall, ring top and bed (builder 2026-12-07).
+    Swivel   tongue between the ears on an M4, the nut 2/3 sunk in a hex pocket of one ear (builder
              2026-12-07: one tool), boss with the pilot for the spoke thread; the spoke line runs through
              the hinge axis. Swings radial-axial: one ring for every wheel size, the M4 locks the angle.
     Cap      LOOSELY over the head of the Schwalbe Clik Valve (SCV), turns with it (builder): the skirt
              centres the tip (a threaded spoke stub in the roof) on the spring-loaded pin, the tip stays
-             clear of it at zero and presses only when the slider moves. Over it a solid block, no neck, built
-             like the top joint (builder 2026-12-07): the block is the inner cheek with the nut pocket, a slot
-             leaves the outer cheek (screw head) standing on a bridge.
-    Clamp    tongue of that clevis, hinge axis x as at the top. The spoke lies in a groove in its face, beside
-             the shank, and stands proud of it: the M4 pulls the outer cheek in, which presses clamp and spoke
-             against the block face, so one screw holds spoke and angle. Loose, the cap seats on the valve,
-             the angle follows the spoke and the spoke slides to set the distance to the pin. For small wheels
-             the spoke sticks out beyond the hinge, beside the cap.
+             clear of it at zero and presses only when the slider moves. Above it a clevis like the top
+             joint, two cheeks with 45 deg corners; prints LYING, so the cheeks bend along the layers
+             (builder 2026-12-07).
+    Clamp    tongue of that clevis, hinge axis x as at the top. The spoke lies in a groove in its face, on
+             the valve axis, beside the shank, and stands proud: the M4 pulls the head cheek in, which
+             presses clamp and spoke against the nut cheek, so one screw holds spoke and angle. Loose, the
+             cap seats on the valve, the angle follows the spoke and the spoke slides to set the distance
+             to the pin. For small wheels the spoke sticks out beyond the hinge, past the cap.
     Clip     two-part variant of the slider (builder 2026-12-03): C clip with shoulder, seat and square
              rim, squeezed through the bearing from the wheel side, then pushed into slider2 and
              held by two M2 from the sides.
@@ -95,28 +95,31 @@ P = dict(
     swing_min=20.0, swing_max=70.0,   # spoke angle from the radial direction, checked range: about 45 deg (builder) and the 2026-12-03 aim
     eye_r=4.5,                     # outer radius around the M4 hole, ears, tongue, lug and clamp [est]
     m4_hole=4.3, m4_d=4.0,         # clearance hole [est], shank
-    m4_head_d=7.0, m4_head_h=2.8, m4_l=16.0, m4_l_cap=20.0,   # head [est], length under the head: ring, cap
+    m4_head_d=7.0, m4_head_h=2.8, m4_l=16.0, m4_l_cap=12.0,   # head [est], length under the head: ring, cap
     m4_nut_af=7.0, m4_nut_h=3.2,   # nut ISO 4032 / DIN 934
-    nut_af=7.2, nut_d=3.4, nut_floor=1.2,   # hex pocket for every nut: across flats, depth (nut 0.2 below flush) [est], least wall around it (builder 2026-12-07)
+    nut_af=7.2, nut_d=2.2, nut_floor=1.2,   # hex pocket for every nut: across flats [est], depth: about 2/3 of the nut, 1.0 stands proud (builder 2026-12-07), least wall around it
+    wall=1.2,                      # least printed wall [est]
     ear_t=3.0, ear_gap=0.2, ear_in=2.0,   # clevis on the ring: ear on the head side, play per side to the tongue, reach into the ring wall [est]
     ear_nut_r=5.4,                 # eye radius of the ear with the nut pocket: hex corner + wall [est]
     hinge_gap=0.5,                 # tongue eye to the ring wall [est]
-    ear_fillet=1.5,                # concave fillets where the ears meet the ring wall and top (builder 2026-12-07) [est]
+    gusset=9.0, gusset_r=14.5,     # 45 deg gussets from the ears down to ring wall, ring top and bed: reach on the bed; kept outside this radius (bearing goes in from the top) [est]
     tongue_t=5.0, boss_s0=6.0,     # swivel: tongue thickness, 45 deg cone to the boss starts this far from the hinge [est]
     # cap
     head_od=5.5,                   # valve (builder 2026-12-03)
     cap_fit=0.5, cap_wall=2.0,     # loose on the diameter [est]
     slide_l=14.0, skirt_room=2.0,  # slid over the valve (builder); room above it for stroke and gap [est]
-    cap_top=8.0,                   # 2.0 pilot this long minus 1 mm above the skirt, for a threaded spoke stub as the tip, TBD: length on the stand
+    cap_top=7.0,                   # 2.0 pilot above the skirt for a threaded spoke stub as the tip, depth; TBD: stub length on the stand
     win_w=4.0, win_h=5.0,          # windows
-    lug_x=5.6,                     # block over the full cap width = inner cheek; its face to the clamp this far from the valve axis (spoke passes the cap outside) [est]
-    blk_w=5.5, blk_up=4.5,         # block half width = eye radius; hinge this far above the roof (pocket clear of the tip pilot) [est]
-    flare_z=9.0,                   # the block flows out of the cylinder at 45 deg from here [est]
-    slot_z=19.5,                   # floor of the clevis slot = top of the bridge that carries the outer cheek [est]
-    cheek_t=2.5, cheek_play=0.1,   # outer cheek (head side): thickness, play to the clamp, closed by the M4 [est]
+    roof_wall=1.2,                 # over the tip pilot = floor of the clevis slot [est]
+    cap_bed=5.4,                   # prints LYING on a flat this far from the valve axis, 45 deg up to the round (builder 2026-12-07) [est]
+    bore_top=0.3,                  # bore lying: 45 deg teardrop, cut flat this far above the round [est]
+    hinge_up=7.0,                  # hinge above the slot floor: clamp swings clear, free length of the cheeks [est]
+    chk_end=5.0, chk_ch=2.5,       # cheeks end this far beyond the hinge, 45 deg corners, no round (builder 2026-12-07) [est]
+    chk_ht=2.0, chk_play=0.1,      # head cheek: thickness, play to the clamp, closed by the M4 [est]
     e_print=3500.0,                # MPa, PLA, for the cheek flex [est, typical datasheet value]
-    face_gap=0.3,                  # spoke stands this far proud of the clamp face, the M4 squeezes it against the block face [est]
-    cl_t=4.0, cl_l=8.0,            # clamp: thickness, arm from the hinge along the spoke [est]
+    face_gap=0.3,                  # spoke stands this far proud of the clamp face, the M4 squeezes it against the nut cheek [est]
+    grip_min=5.0,                  # least length over which the spoke is pressed, at every angle [est]
+    tg_t=3.0, tg_r=3.5, tg_l=4.8,  # clamp = tongue: thickness, below the hinge, along the spoke either side of it [est]
     ch_d=2.1, ch_web=1.2,          # spoke groove; printed web to the M4 hole and to the outside [est]
     excess=60.0,                   # spoke beyond the clamp towards the rim, small wheels [est]
     # V variant: nipple clip on the ring, joint at the bottom of the V
@@ -215,23 +218,17 @@ for x0, t, r in ((xe, ear_nt, p.ear_nut_r), (-xe - p.ear_t, p.ear_t, p.eye_r)): 
 ring = ring.removeSplitter()
 zrt = z0 + p.brg_w + p.lip_t                    # top face of the ring
 xo = xe + p.ear_t                               # outer face of the head-side ear
-near = lambda a, b: abs(a - b) < 1e-6
 
 
-def ear_edge(e):   # concave edges ear / ring: outer faces down the ring wall, all faces on the ring top
-    b = e.BoundBox
-    if b.XLength < 1e-6 and b.YLength < 1e-6:                       # vertical, on the outer wall, outer faces only
-        return (near(b.XMin, -xo) or near(b.XMin, xn)) and near(b.ZMin, z0) and near(b.ZMax, zrt) and b.YMin > 0
-    if b.ZLength < 1e-6 and near(b.ZMin, zrt) and b.YMin > 0:
-        if b.XLength < 1e-6:                                         # along y on the ring top
-            return any(near(b.XMin, x) for x in (-xo, -xe, xe, xn)) and near(b.YMin, ya)
-        return b.YLength < 1e-6 and near(b.YMin, ya)                 # along x, the ear's back on the ring top
-    return False
+def rect(x0, x1, y0, y1, z):
+    return Part.makePolygon([V(x0, y0, z), V(x1, y0, z), V(x1, y1, z), V(x0, y1, z), V(x0, y0, z)])
 
 
-fe = [e for e in ring.Edges if ear_edge(e) and e.Length > 0.5]   # not the 0.45 mm where the nut ear just touches the ring top
-assert len(fe) == 7, len(fe)
-ring = ring.makeFillet(p.ear_fillet, fe)
+# 45 deg gussets (builder 2026-12-07): from the ears' outer faces and backs down to the ring wall, the ring top and the bed,
+# between the ears up to the ring's outer radius (tongue eye clear). Ends there: head and nut stay free.
+gs = Part.makeLoft([rect(-xo - p.gusset, xn + p.gusset, ya - p.gusset, ro, z0), rect(-xo, xn, ya, ro, z0 + p.gusset)], True)
+ring = ring.fuse(gs.cut(cyl(2 * p.gusset_r, 40, 0, 0, z0 - 1))).removeSplitter()
+assert z0 + p.gusset <= hz + min(p.eye_r, p.ear_nut_r) and ro <= hy - max(p.m4_head_d / 2, nut_rc) - p.hinge_gap
 ring = ring.cut(cyl(p.brg_od - p.ring_fit, 40, 0, 0, zb)).cut(cyl(p.lip_d, 20, 0, 0, zb - p.lip_t))   # seat open towards the wheel
 ring = ring.common(Part.makeBox(200, 200, 60, V(-100, -100, zb - p.lip_t)))   # nothing below the lip
 ring = ring.cut(cyl(p.m4_hole, 40, -20, hy, hz, X)).cut(hexp(p.nut_af, p.nut_d + 1, xn - p.nut_d, hy, hz, 0)).removeSplitter()   # flats top and bottom: 4.2 mm bridge
@@ -331,43 +328,54 @@ joint = joint.removeSplitter()
 ci = p.head_od + p.cap_fit
 p.skirt_l = p.slide_l + p.skirt_room
 co = ci + 2 * p.cap_wall
-ztop = p.skirt_l + p.cap_top
-cz = ztop + p.blk_up                                                        # hinge axis (x)
-xb0 = -co / 2                                                               # outer face of the block, nut pocket
-cx0 = p.lug_x + p.face_gap                                                  # clamp face to the block
-xc1 = cx0 + p.cl_t + p.cheek_play                                           # outer cheek, inner face
-xc2 = xc1 + p.cheek_t                                                       # outer cheek, outer face: screw head
-# block over the whole cap, flowing out of the cylinder at 45 deg (prints standing on the mouth), no neck. It is the inner
-# cheek; the slot above slot_z leaves the outer cheek standing on a bridge, so the M4 can pull it against the clamp.
-blk = Part.makeBox(xc2 - xb0, 2 * p.blk_w, cz - p.flare_z, V(xb0, -p.blk_w, p.flare_z))
-blk = blk.common(Part.makeCone(co / 2, co / 2 + 40, 40, V(0, 0, p.flare_z))).fuse(cyl(2 * p.blk_w, xc2 - xb0, xb0, 0, cz, X))
-cap = cyl(co, ztop).fuse(blk).cut(Part.makeBox(xc1 - p.lug_x, 100, 40, V(p.lug_x, -50, p.slot_z)))
-tip_pilot = cyl(p.spoke_pilot, p.cap_top - 1.0, 0, 0, p.skirt_l)            # for the tip stub
-cap = cap.cut(cyl(ci, p.skirt_l)).cut(tip_pilot).cut(Part.makeCone(ci / 2 + 1.0, ci / 2, 1.5))   # bore, lead-in
-# two opposite windows along y: show the tip over the pin, let the air out
-cap = cap.cut(Part.makeBox(p.win_w, 40, p.win_h, V(-p.win_w / 2, -20, p.skirt_l - 0.5 - p.win_h)))
-cpocket = hexp(p.nut_af, p.nut_d + 1, xb0 - 1, 0, cz, 90)                   # vertex up: prints without a bridge
-cap = cap.cut(cyl(p.m4_hole, 40, -20, 0, cz, X)).cut(cpocket).removeSplitter()
-assert p.blk_w - nut_rc >= p.nut_floor - 1e-9 and p.blk_w - p.nut_af / 2 >= p.nut_floor and cpocket.distToShape(tip_pilot)[0] >= p.nut_floor - 1e-9
-# outer cheek as a cantilever from the bridge, closed by cheek_play at the screw: force and root stress
-cl_free = cz - p.slot_z
-cl_i = 2 * p.blk_w * p.cheek_t ** 3 / 12
-cl_f = 3 * p.e_print * cl_i * p.cheek_play / cl_free ** 3
-cl_s = 1.5 * p.e_print * p.cheek_t * p.cheek_play / cl_free ** 2
-bridge = cap.common(Part.makeBox(xc2 - xc1, 40, p.slot_z, V(xc1, -20, 0)))
-assert bridge.Volume > 0 and len(cap.common(Part.makeBox(xc2 - xc1, 40, 40, V(xc1, -20, p.slot_z))).Solids) == 1
+r2 = math.sqrt(2)
+# Prints LYING (builder 2026-12-07) on the flat y = -cap_bed, y up: layers along the cheeks, so their bending runs along the
+# layers. Outline round on top, 45 deg down to the flat; the bore a teardrop cut flat; windows along y = vertical shafts.
+zf = p.skirt_l + p.cap_top + p.roof_wall                                  # top of the round body = floor of the clevis slot
+cz = zf + p.hinge_up                                                       # hinge axis (x)
+ro_c, ri_c = co / 2, ci / 2
+xa1 = -(p.spoke_d / 2 + 0.01)                                              # nut cheek, inner face: the spoke on the valve axis touches it
+xa0 = xa1 - (p.nut_d + p.nut_floor)                                        # its outer face, nut pocket
+xt0 = xa1 + p.face_gap                                                     # clamp (tongue)
+xb1 = xt0 + p.tg_t + p.chk_play                                            # head cheek
+xb2 = xb1 + p.chk_ht
 
-# --- clamp = tongue of the clevis, local: hinge = x axis, x = 0 its face to the block, arm along +y towards the ring, spoke at +z.
-# The spoke lies in a groove in that face and stands proud by face_gap: the M4 pulls the outer cheek in, the cheek presses
-# the clamp, the clamp the spoke against the block face; one screw holds spoke and angle.
+
+def prism(pts, h, ax):        # polygon (V list) extruded by h along ax
+    return Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(ax * h)
+
+
+a_b = ro_c / r2 - (p.cap_bed - ro_c / r2)                                  # half width of the flat
+body = cyl(co, zf).fuse(prism([V(-a_b, -p.cap_bed, 0), V(a_b, -p.cap_bed, 0), V(ro_c / r2, -ro_c / r2, 0), V(-ro_c / r2, -ro_c / r2, 0)], zf, Z))
+a_t = ri_c / r2 - (ri_c + p.bore_top - ri_c / r2)                          # half width of the flat top of the bore
+bore = cyl(ci, p.skirt_l).fuse(prism([V(-ri_c / r2, ri_c / r2, 0), V(ri_c / r2, ri_c / r2, 0), V(a_t, ri_c + p.bore_top, 0), V(-a_t, ri_c + p.bore_top, 0)], p.skirt_l, Z))
+ze, c = cz + p.chk_end, p.chk_ch
+chk_pts = [V(0, -p.cap_bed, p.skirt_l), V(0, -p.cap_bed, ze - c), V(0, -p.cap_bed + c, ze), V(0, p.cap_bed - c, ze), V(0, p.cap_bed, ze - c), V(0, p.cap_bed, p.skirt_l)]
+cap = body.fuse(prism([q + V(xa0, 0, 0) for q in chk_pts], xa1 - xa0, X)).fuse(prism([q + V(xb1, 0, 0) for q in chk_pts], xb2 - xb1, X))
+tip_pilot = cyl(p.spoke_pilot, p.cap_top, 0, 0, p.skirt_l)                 # for the tip stub
+cap = cap.cut(bore).cut(tip_pilot).cut(Part.makeCone(ri_c + 1.0, ri_c, 1.5))   # lead-in
+cap = cap.cut(Part.makeBox(p.win_w, 40, p.win_h, V(-p.win_w / 2, -20, p.skirt_l - 0.5 - p.win_h)))   # windows
+cap = cap.cut(cyl(p.m4_hole, 40, -20, 0, cz, X)).cut(hexp(p.nut_af, p.nut_d + 1, xa0 - 1, 0, cz, 0)).removeSplitter()   # pocket: vertex up when lying
+chk_face = Part.Face(Part.makePolygon(chk_pts + [chk_pts[0]]))
+hex_face = hexp(p.nut_af, 1, 0, 0, cz, 0).Faces[0]
+pk_wall = chk_face.OuterWire.distToShape(hex_face)[0]
+assert a_b > 0 and a_t > 0 and pk_wall >= p.wall - 1e-6 and ro_c - (ri_c + p.bore_top) >= p.wall and len(cap.Solids) == 1
+# head cheek = cantilever from the slot floor, closed by chk_play at the screw (the nut cheek rests on the spoke)
+cl_i = 2 * p.cap_bed * p.chk_ht ** 3 / 12
+cl_f = 3 * p.e_print * cl_i * p.chk_play / p.hinge_up ** 3
+cl_s = 1.5 * p.e_print * p.chk_ht * p.chk_play / p.hinge_up ** 2
+
+# --- clamp = tongue of the clevis, local: hinge = x axis, x = 0 its face to the nut cheek, +y along the spoke towards the ring,
+# spoke at +z in a groove of that face, proud by face_gap: the M4 pulls the head cheek in, it presses the clamp, the clamp the
+# spoke against the nut cheek; one screw holds spoke and angle.
 ce = p.m4_hole / 2 + p.ch_web + p.ch_d / 2       # spoke axis from the hinge axis: passes the M4 closely
-gx = p.spoke_d / 2 + 0.01 - p.face_gap           # spoke axis in x (local): touches the block face
+gx = p.spoke_d / 2 + 0.01 - p.face_gap           # spoke axis in x (local): touches the nut cheek
 zt = ce + p.ch_d / 2 + p.ch_web
-clamp = cyl(2 * p.eye_r, p.cl_t, 0, 0, 0, X).fuse(Part.makeBox(p.cl_t, p.cl_l + p.eye_r, p.eye_r + zt, V(0, -p.eye_r, -p.eye_r)))
+clamp = Part.makeBox(p.tg_t, 2 * p.tg_l, p.tg_r + zt, V(0, -p.tg_l, -p.tg_r))
 clamp = clamp.cut(cyl(p.m4_hole, 20, -10, 0, 0, X)).cut(cyl(p.ch_d, 100, gx, -50, ce, Y)).removeSplitter()   # groove open at both ends
-cl_spoke = cyl(p.spoke_d, p.excess + p.cl_l + 40, gx, -p.excess, ce, Y)   # free end beyond the hinge, up to the ring
-m4_bot = m4(xc2, -1, xb0 + (p.nut_d - p.m4_nut_h), 0, cz, 90, p.m4_l_cap)    # head on the outer cheek, nut in the block, 0.2 below flush
-assert (p.cl_t - (gx + p.ch_d / 2)) >= p.ch_web
+cl_spoke = cyl(p.spoke_d, p.excess + p.tg_l + 40, gx, -p.excess, ce, Y)   # free end beyond the hinge, up to the ring
+m4_bot = m4(xb2, -1, xa0 + p.nut_d - p.m4_nut_h, 0, cz, 0, p.m4_l_cap)    # head on the head cheek, nut in the pocket, 1.0 proud
+assert p.tg_t - (gx + p.ch_d / 2) >= p.ch_web and p.tg_r - p.m4_hole / 2 >= p.wall and p.nut_floor >= p.wall
 
 # --- servo bracket: z = 0 contact face, y = rod direction, wall normal x
 wl = p.srv_hole_max + 8
@@ -417,16 +425,16 @@ for dy, up in [(dy, u * min(p.stroke + p.guide_tol - dy, p.slot_l + p.shaft_fit 
             assert r.common(hd).Volume < 1e-6 and r.common(m).Volume < 1e-6 and r.common(m2s).Volume < 1e-6 and r.common(shaft).Volume < 1e-6, (up, deg, sg)
 # bottom: clamp and its spoke (free end included) against cap, lug and M4 at min, mid and max swing
 bot, gaps = {}, []
-below = cap.common(Part.makeBox(40, 40, p.slot_z, V(-20, -20, 0)))        # bridge and cap body under the slot
+below = cap.common(Part.makeBox(40, 40, zf, V(-20, -20, 0)))              # round body under the slot
 shank = cyl(p.m4_d, 40, -20, 0, cz, X)
 for deg in swings:
-    c = swing(clamp, 90 - deg, V(cx0, 0, cz)); k = swing(cl_spoke, 90 - deg, V(cx0, 0, cz))
+    c = swing(clamp, 90 - deg, V(xt0, 0, cz)); k = swing(cl_spoke, 90 - deg, V(xt0, 0, cz))
     assert c.common(cap).Volume < 1e-6 and c.common(m4_bot).Volume < 1e-6 and cap.common(m4_bot).Volume < 1e-6, deg
     assert k.common(cap).Volume < 1e-6 and k.common(m4_bot).Volume < 1e-6 and k.common(c).Volume < 1e-6, deg
-    a = swing(Part.makeLine(V(gx, -p.excess, ce), V(gx, p.cl_l + 40, ce)), 90 - deg, V(cx0, 0, cz))
-    a.translate(V(-p.spoke_d / 2 - 0.02, 0, 0))                              # the spoke's contact line, just inside the block face
+    a = swing(Part.makeLine(V(gx, -p.tg_l, ce), V(gx, p.tg_l, ce)), 90 - deg, V(xt0, 0, cz))   # where the clamp backs the spoke
+    a.translate(V(-p.spoke_d / 2 - 0.02, 0, 0))                              # the spoke's contact line, just inside the nut cheek
     grip = a.common(cap).Length
-    assert grip >= 6.0, (deg, grip)
+    assert grip >= p.grip_min, (deg, grip)
     gaps.append((k.distToShape(below)[0], k.distToShape(shank)[0], grip))
     bot[deg] = Part.makeCompound([cap, c, k, m4_bot])
 tgap = min(swing(swivel, d, V(0, hy, hz)).distToShape(ring)[0] for d in swings)
@@ -442,11 +450,11 @@ print("spoke %.0f to %.0f deg from radial (%.0f to %.0f from the axle); the 2026
 print("top hinge %.1f mm from the shaft axis, %.1f mm above the plate (ring %.1f to %.1f), ears up to %.1f mm; swivel to ring (ear play) %.2f mm" % (hy, hz, z0, zb + p.brg_w, hz + p.ear_nut_r, tgap))
 print("stack height with the swivel at %.0f deg %.1f mm (without the spoke)" % (p.swing_max, max(ring.BoundBox.ZMax, swing(swivel, p.swing_max, V(0, hy, hz)).BoundBox.ZMax)))
 print("ear with the nut pocket %.1f mm (head side %.1f), eye radius %.1f, pocket wall %.2f mm round, %.2f to the bed, floor %.2f" % (ear_nt, p.ear_t, p.ear_nut_r, p.ear_nut_r - nut_rc, hz - z0 - p.nut_af / 2, ear_nt - p.nut_d))
-print("clamp: spoke %.2f mm from the hinge axis, %.2f mm past the M4 shank, web to the hole %.2f mm; %.2f mm off the valve axis in x, proud of the clamp face %.2f mm" % (ce, ce - p.m4_d / 2 - p.spoke_d / 2, p.ch_web, p.lug_x + 0.01 + p.spoke_d / 2, p.face_gap - 0.01))
-print("bottom over the swing (min): spoke to bridge and cap body %.2f mm, spoke to the M4 shank %.2f mm, spoke pressed on the block face over %.1f mm" % (min(g[0] for g in gaps), min(g[1] for g in gaps), min(g[2] for g in gaps)))
-br_min = p.slot_z - (p.flare_z + math.hypot(xc2, p.blk_w) - co / 2)          # bridge under the outer corner of the cheek
-print("outer cheek %.1f mm, free %.1f mm above the bridge (bridge at least %.1f mm): closing %.1f mm takes %.0f N, root stress %.0f MPa at E %.0f MPa" % (p.cheek_t, cl_free, br_min, p.cheek_play, cl_f, cl_s, p.e_print))
-print("M4 x %.0f at the ring needs %.1f mm, M4 x %.0f at the cap %.1f mm; cap %.1f mm long, nut pocket wall %.2f mm, to the tip pilot %.2f mm" % (p.m4_l, xn - (p.nut_d - p.m4_nut_h) + xo, p.m4_l_cap, xc2 - xb0 - (p.nut_d - p.m4_nut_h), cap.optimalBoundingBox(True, False).ZLength, p.blk_w - nut_rc, cpocket.distToShape(tip_pilot)[0]))
+print("clamp: spoke %.2f mm from the hinge axis, %.2f mm past the M4 shank, web to the hole %.2f mm; %.2f mm off the valve axis, proud of the clamp face %.2f mm" % (ce, ce - p.m4_d / 2 - p.spoke_d / 2, p.ch_web, abs(xt0 + gx), p.face_gap - 0.01))
+print("bottom over the swing (min): spoke to the round body %.2f mm, spoke to the M4 shank %.2f mm, spoke pressed on the nut cheek over %.1f mm" % (min(g[0] for g in gaps), min(g[1] for g in gaps), min(g[2] for g in gaps)))
+print("cap clevis x %.1f to %.1f: nut cheek %.1f, clamp %.1f, head cheek %.1f, %.1f wide; nut pocket wall %.2f mm; bore teardrop wall %.2f mm, flat %.1f mm wide" % (xa0, xb2, xa1 - xa0, p.tg_t, p.chk_ht, 2 * p.cap_bed, pk_wall, ro_c - ri_c - p.bore_top, 2 * a_b))
+print("head cheek %.1f mm, free %.1f mm: closing %.1f mm takes %.0f N, root stress %.0f MPa along the layers at E %.0f MPa" % (p.chk_ht, p.hinge_up, p.chk_play, cl_f, cl_s, p.e_print))
+print("M4 x %.0f at the ring needs %.1f mm, M4 x %.0f at the cap %.1f mm; cap %.1f mm long" % (p.m4_l, xn - p.nut_d + p.m4_nut_h + xo, p.m4_l_cap, xb2 - (xa0 + p.nut_d - p.m4_nut_h), cap.optimalBoundingBox(True, False).ZLength))
 
 out = os.path.dirname(os.path.abspath(__file__))
 doc = App.newDocument('ValveBleeder')
