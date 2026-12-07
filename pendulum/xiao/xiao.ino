@@ -12,8 +12,8 @@
 // the CPU sleeps between PEND_IDLE_TICK_MS ticks while it advertises every PEND_ADV_SLOW_MS. Connected,
 // both run at PEND_ODR_HZ and stream. Not connected and not moved for PEND_SLEEP_MS: System OFF, the IMU
 // keeps watching and its wake-up interrupt on INT1 restarts the XIAO. No button.
-// LEDs: green flash = on, advertising; red flash instead = battery low; blue steady = connected (red
-// flash on top when low); red steady = IMU failed. Charging: the XIAO's own charge LED.
+// LEDs: blue flash = on, advertising; red flash instead = battery low; green flash = motion seen or
+// woken up; blue steady = connected (red flash on top when low); red steady = IMU failed. Charging: the XIAO's own charge LED.
 //
 // Board: Seeed nRF52 Boards (non-mbed, Bluefruit), "Seeed XIAO nRF52840 Sense".
 // Battery: one Li-ion/LiPo cell on the BAT+/BAT- pads; the BQ25101 charges it from USB-C
@@ -144,19 +144,18 @@ void sleepNow() {
 
 bool batteryLow() { return digitalRead(PIN_CHG_N) != LOW && batteryV() < PEND_BAT_LOW_V; }
 
-// LEDs, LOW = on. A flash every PEND_LED_PERIOD_MS: green, red when the battery is low; connected blue
-// steady and only the red flash. Not connected the loop sleeps PEND_IDLE_TICK_MS, so the flash is timed
-// here (blocking, short); connected the loop runs fast and switches it off itself.
+// LEDs, LOW = on. Not connected: a flash every PEND_LED_PERIOD_MS, blue, red when the battery is low;
+// a green flash for motion. Connected: blue steady, only the red flash. Not connected the loop sleeps
+// PEND_IDLE_TICK_MS, so a flash is timed here (blocking, short); connected the loop runs fast.
+void flash(uint8_t pin) { digitalWrite(pin, LOW); delay(PEND_LED_FLASH_MS); digitalWrite(pin, HIGH); }
+
 void leds(uint32_t now, bool conn, bool low) {
   static uint32_t flashMs = 0;
   digitalWrite(LED_BLUE, conn ? LOW : HIGH);
   if (!g_imuOk) { digitalWrite(LED_RED, LOW); return; }
   if (now - flashMs >= PEND_LED_PERIOD_MS) flashMs = now;
   const bool fl = now - flashMs < PEND_LED_FLASH_MS;
-  if (!conn) {
-    if (fl) { const uint8_t pin = low ? LED_RED : LED_GREEN; digitalWrite(pin, LOW); delay(PEND_LED_FLASH_MS); digitalWrite(pin, HIGH); }
-    return;
-  }
+  if (!conn) { if (fl) flash(low ? LED_RED : LED_BLUE); return; }
   digitalWrite(LED_GREEN, HIGH);
   digitalWrite(LED_RED, fl && low ? LOW : HIGH);
 }
@@ -176,6 +175,7 @@ void setup() {
 
   Bluefruit.configPrphBandwidth(BANDWIDTH_MAX);   // MTU 247 for a whole packet per notification
   Bluefruit.begin();
+  Bluefruit.autoConnLed(false);   // the core blinks the blue LED while advertising; the LEDs are ours (leds())
   Bluefruit.setTxPower(4);
   Bluefruit.setName(PEND_NAME);
   g_dis.setManufacturer("vmrr.de"); g_dis.setModel("XIAO nRF52840 Sense, IMU pendulum"); g_dis.begin();
@@ -195,6 +195,7 @@ void setup() {
   Bluefruit.Advertising.setFastTimeout(PEND_ADV_FAST_S);
   Bluefruit.Advertising.start(0);
   g_lastMoveMs = millis();
+  if (g_imuOk) flash(LED_GREEN);   // awake (after a reset or a motion wake-up)
 }
 
 void loop() {
@@ -229,7 +230,7 @@ void loop() {
   if (g_n && now - firstMs >= PEND_PKT_MAX_AGE_MS) flush();
   if (now - statusMs >= PEND_STATUS_MS) {
     statusMs = now; sendStatus(); low = batteryLow();
-    if (!conn && g_imuOk && imuMoved()) g_lastMoveMs = now;
+    if (!conn && g_imuOk && imuMoved()) { g_lastMoveMs = now; flash(LED_GREEN); }
   }
   leds(now, conn, low);
   if (!conn) {

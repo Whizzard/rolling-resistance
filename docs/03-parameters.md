@@ -730,12 +730,12 @@ fits the period over the amplitude and extrapolates to zero amplitude ([09-measu
 | `PEND_BAT_EMPTY_V` | 3.3 | est | Counted as 0 %; the level is linear in between, a rough figure. |
 | `PEND_BAT_LOW_V` | 3.5 | est | Below this the UI asks for charging. |
 | `PEND_STATUS_MS` | 1000 | est | Status notification period. |
-| `PEND_SLEEP_MS` | 600000 | est | Not connected and not moved this long, the XIAO switches off (System OFF, about 0.03 mA with the IMU watching [est]); motion wakes it through the IMU's wake-up interrupt on INT1 (since 2026-12-07; the reset button before). |
+| `PEND_SLEEP_MS` | 120000 | est | (2 min; 10 min until the builder found it too long, 2026-12-07.) Not connected and not moved this long, the XIAO switches off (System OFF, about 0.03 mA with the IMU watching [est]); motion wakes it through the IMU's wake-up interrupt on INT1 (since 2026-12-07; the reset button before). |
 | `PEND_WAKE_MG` | 62.5 | est | Wake-up threshold on the slope of the acceleration, in steps of 31.25 mg (±2 g / 64); picking the wheel up or pushing the pendulum is far above it. |
 | `PEND_ADV_SLOW_MS` | 1000 | est | Advertising interval after the fast phase; the stand connects within about this. |
 | `PEND_ADV_FAST_S` | 30 | est | Fast advertising (20 ms) this long after start and after each disconnect. |
 | `PEND_IDLE_TICK_MS` | 100 | est | Loop period while not connected; the CPU sleeps in between and the IMU idles at 12.5 Hz, accelerometer only. |
-| `PEND_LED_PERIOD_MS` | 3000 | est | Not connected: one flash this often, green, red when the battery is below `PEND_BAT_LOW_V`. Connected: blue steady, plus the red flash when low. IMU failed: red steady. Charging shows on the XIAO's own charge LED. |
+| `PEND_LED_PERIOD_MS` | 5000 | est | Not connected: one flash this often, blue, red when the battery is below `PEND_BAT_LOW_V`. Motion seen (checked every `PEND_STATUS_MS`) and waking up: a green flash. Connected: blue steady, plus the red flash when low. IMU failed: red steady. Charging shows on the XIAO's own charge LED. |
 | `PEND_LED_FLASH_MS` | 30 | est | Length of a flash. |
 | `PEND_SKIP_CYCLES` | 1 | est | First swings after the release are dropped (sideways wobble). |
 | `PEND_FIT_PP_MIN_DEG` | 2 | est | Narrower swings (end to end) are noise. |
