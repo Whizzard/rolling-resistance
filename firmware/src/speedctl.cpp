@@ -451,7 +451,10 @@ float planReference(float actualKmh, float dt) {
     g_plan.step(g_target, dt, g_aLim.val * lim, tune::v(tune::JERK));
     // ... and never more than the lead ahead of the drum (a guard: stalled or heavy drum).
     const float lead = (actualKmh > 0.0f ? actualKmh : 0.0f) + tune::v(tune::LEAD);
-    if (g_plan.v > lead && lead < g_target) g_plan.v = lead;
+    // Capped, the plan does not accelerate: it waits for the drum. Until 2026-12-07 its acceleration
+    // stayed > 0 under the cap, the I part counted that as a ramp and froze, and a drum that needed
+    // more than the model's duty stuck 1.1 km/h below 28.8 for good (drum 2.0, wheel down).
+    if (g_plan.v > lead && lead < g_target) { g_plan.v = lead; g_plan.a = 0.0f; }
     g_ramp = g_plan.v;
   } else if (g_ramp > g_target) {
     g_ramp -= tune::v(tune::AMAX) * dt;
@@ -633,10 +636,14 @@ void serviceDrive(uint32_t now, float dt) {
   // Stepping it down at once dropped the current from 4 to 0.2 A at 4 km/h, a jolt (2026-12-03); it
   // falls at SPEEDCTL_DUTY_DOWN_PER_S instead.
   if (g_wasStill && actualKmh >= STANDSTILL_KMH) g_brokeLoose = true;
+  // It ends in the round it arrives there. Until 2026-12-07 it ended only on a round that started at
+  // or below the steady duty -- but the I step comes after this, so with the drum below target the
+  // duty was pulled back to the model's steady duty every round and never let go: whatever load the
+  // model did not know became a lasting offset (0.24 km/h at 28.8, drum 2.0, wheel down).
   if (g_brokeLoose) {
-    const float excess = g_duty - steadyDuty(g_ramp);
-    if (excess > 0.0f) g_duty -= fminf(excess, SPEEDCTL_DUTY_DOWN_PER_S * dt);
-    else               g_brokeLoose = false;
+    const float excess = g_duty - steadyDuty(g_ramp), down = SPEEDCTL_DUTY_DOWN_PER_S * dt;
+    if (excess > down) g_duty -= down;
+    else { if (excess > 0.0f) g_duty -= excess; g_brokeLoose = false; }
   }
   g_wasStill = actualKmh < STANDSTILL_KMH;
   if (!saturated && !accelerating && !settlingIn) g_duty += step;

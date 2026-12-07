@@ -25,11 +25,12 @@ constexpr uint32_t MS_PER_MIN = 60000;             // unit conversion, ms per mi
 
 // ---------------------------------------------------------------- Geometry
 
-// [meas 2026-11-23] 2842 mm with the tape measure around the finished surface (chequer plate
-// on). History: Ø 900 mm bare (2026-11-01); 2.837 m calculated for the plate until the
-// re-measurement. 1 mm error = 0.035 %; all torques derived from r shift with this value.
+// [meas 2026-12-07] Drum 2.0 (plywood): 2.934 m, Ø 933.9 mm, as the builder set it on the stand
+// (settings, read 2026-12-07). Drum 1.x (aluminium): 2.842 m with the tape measure 2026-11-23.
+// 1 mm error = 0.034 %; all torques derived from r shift with this value. The stand's setting
+// takes precedence; this default sets MAX_DRUM_RPM and STANDSTILL_RPS.
 // Re-measure after every change to the surface (docs/03-parameters.md).
-constexpr float DRUM_CIRCUMFERENCE_M = 2.842f;
+constexpr float DRUM_CIRCUMFERENCE_M = 2.934f;
 
 // [calc] U / 2π
 constexpr float DRUM_RADIUS_M = DRUM_CIRCUMFERENCE_M / (2.0f * PI_F);
