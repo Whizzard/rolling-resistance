@@ -164,8 +164,8 @@ void leds(uint32_t now, bool conn, bool low) {
 
 void setup() {
   pinMode(VBAT_ENABLE, OUTPUT); digitalWrite(VBAT_ENABLE, LOW);   // first of all, and never HIGH
-  const bool woke = NRF_POWER->RESETREAS & POWER_RESETREAS_OFF_Msk;   // woken from System OFF by motion
-  NRF_POWER->RESETREAS = 0xFFFFFFFF;                                    // the bits stick until cleared
+  const bool woke = readResetReason() & POWER_RESETREAS_OFF_Msk;   // woken from System OFF by motion; the core
+                                                                    // saved and cleared RESETREAS before setup()
   pinMode(PIN_CHARGING_CURRENT, INPUT);                             // floating: about 50 mA
   pinMode(PIN_CHG_N, INPUT);
   pinMode(LED_RED, OUTPUT); pinMode(LED_GREEN, OUTPUT); pinMode(LED_BLUE, OUTPUT);
