@@ -552,7 +552,7 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `SPEEDCTL_ALIM_DOWN_PER_S` | 5.0 | 1/s | est | The same for shrinking above a target (2026-12-03). Tunable (`adown`). |
 | `SPEEDCTL_MARK_TAU_S` | 5.0 | s | est | Time constant for learning the difference drum marks minus controller speed at steady speed (\|dv/dt\| below `SPEEDCTL_HOLD_LEARN_DVDT`); the control adds it to the controller speed. 2026-12-03: without it the drum stood +0.1 km/h off the target at 15, 40 and 60. |
 | `SPEEDCTL_MARK_OFS_MAX_KMH` | 0.5 | km/h | est | Limit of that learned difference, so bad marks cannot steer the drum. |
-| `SPEEDCTL_MARK_LEARN_DVDT` | 0.05 | km/h/s | est | That difference is learned only below this \|dv/dt\| (1 s window); was `SPEEDCTL_HOLD_LEARN_DVDT` until 2026-12-07. |
+| `SPEEDCTL_MARK_LEARN_DVDT` | 0.05 | km/h/s | est | That difference is learned only below this \|dv/dt\| (1 s window); was `SPEEDCTL_HOLD_LEARN_DVDT` until 2026-12-07. Since 2026-12-07 also only with both speeds at or above `SPEEDCTL_DVDT_MIN_KMH` and at most 2 × `SPEEDCTL_MARK_OFS_MAX_KMH` apart: starting, the marks still read 0 at 2.75 km/h, the offset ran to −0.5 and every run-up from standstill went 0.5 km/h over the target. |
 | `SPEEDCTL_OFF_TARGET_KMH` | 0.3 | km/h | est | The ramp has arrived but the drum (marks) stays further off than this for `SPEEDCTL_OFF_TARGET_MS`: an error message, once per target (2026-12-07: the warm-up held 1.1 km/h below 28.8 and nothing said so). |
 | `SPEEDCTL_OFF_TARGET_MS` | 30000 | ms | est | See above. |
 | `TUNE_RANGE` | 4.0 | – | est | Tuned control values (tune.h, console `K<key>=<value>`) may lie between the default divided and multiplied by this (2026-12-03). |

@@ -10,6 +10,15 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-07
 
+**Speed control on the empty drum, live** (wheel lifted, builder's go). Drum 2.0 with the motor:
+J about 1.6 kg m² from the run-up current and the coast-down (raw_2026-12-07-232834 and the
+following logs on the SD; the loop measures it in every run-up since def8443, 1.5 to 1.7). Coast-down
+0.11 km/h/s at 3 km/h, 0.23 at 28.8; breakaway 2.4 Nm. Every run-up from standstill went 0.5 to
+0.6 km/h over 28.8 and took 15 s to settle: the learned offset between drum marks and controller
+speed ran to its limit while the marks still read 0 at the start. Fixed, and the I part holds while
+the plan accelerates: 0.1 km/h over, settled in about 3 s. The speed below 10 km/h is taken over the
+last second of marks instead of a whole revolution: braking, the display jumped 3.8/2.9/3.4/2.2 (builder).
+
 **Drum 2.0 in.** Circumference 2.934 m (Ø 933.9 mm) as set on the stand, now also the default in
 `config.h`. Drum 14.4 kg without its axle; axle 15 × 330 mm chromoly (builder). Its moment of
 inertia is not yet measured: `CELL_INERTIA_KGM2` and the idle-loss constants are still those of

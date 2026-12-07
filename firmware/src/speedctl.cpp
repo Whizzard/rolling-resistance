@@ -337,9 +337,14 @@ void serviceStop() {
 }
 
 // Controller speed corrected by the learned difference to the drum marks (config.h SPEEDCTL_MARK_*).
+// Both above the mark dv/dt floor, and not apart by more than the offset may be: starting, the marks
+// still read 0 at 2.75 km/h with a mark dv/dt of 0, the offset ran to -0.5 in the first seconds, and
+// the drum went 0.5 km/h over the target until it was unlearned (2026-12-07 live, every run-up from
+// standstill; taken for a wrong inertia at first).
 void learnMarkOffset(bool afterRelay, float dt) {
   const float vc = kmhSigned(), vm = revsrc::angleReference() ? revsrc::kmh() : NAN, d = revsrc::dvdtKmhS();
-  if (!afterRelay && !isnan(vm) && !isnan(vc) && vc > STANDSTILL_KMH && !isnan(d) && fabsf(d) < SPEEDCTL_MARK_LEARN_DVDT) {
+  if (!afterRelay && !isnan(vm) && !isnan(vc) && vc >= SPEEDCTL_DVDT_MIN_KMH && vm >= SPEEDCTL_DVDT_MIN_KMH
+      && fabsf(vm - vc) <= 2.0f * SPEEDCTL_MARK_OFS_MAX_KMH && !isnan(d) && fabsf(d) < SPEEDCTL_MARK_LEARN_DVDT) {
     g_markOfs += (vm - vc - g_markOfs) * fminf(1.0f, dt / SPEEDCTL_MARK_TAU_S);
     g_markOfs = fmaxf(-SPEEDCTL_MARK_OFS_MAX_KMH, fminf(SPEEDCTL_MARK_OFS_MAX_KMH, g_markOfs));
   }
@@ -545,7 +550,7 @@ void service() {
 bool motorOpen()  { return g_motorOpen; }
 
 float targetKmh() { return g_target; }
-void loopInner(float o[5]) { o[0] = g_loop.iPart; o[1] = g_loop.loadA; o[2] = g_loop.ff; o[3] = g_loop.aRef; o[4] = g_loop.jScale; }
+void loopInner(float o[7]) { o[0] = g_loop.iPart; o[1] = g_loop.loadA; o[2] = g_loop.ff; o[3] = g_loop.aRef; o[4] = g_loop.jScale; o[5] = kmhSigned() + g_markOfs; o[6] = g_markOfs; }
 float driveJKgm2() { return g_jKnown ? g_loop.jKgm2(loopCfg()) : NAN; }
 float rampKmh()   { return g_run ? g_loop.ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }

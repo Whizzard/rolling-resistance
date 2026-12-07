@@ -139,7 +139,7 @@ void build(char* buf, size_t len) {
   else snprintf(sPAge, sizeof(sPAge), "%lu", static_cast<unsigned long>(tirepressure::ageMs()));
   char sJMeas[16];
   num(sJMeas, sizeof(sJMeas), settings::wheelJKgm2(), 4);
-  float li[5]; speedctl::loopInner(li);
+  float li[7]; speedctl::loopInner(li);
   char sJDrive[16];
   num(sJDrive, sizeof(sJDrive), speedctl::driveJKgm2(), 3);
   char sLd[128], sLd0[16];
@@ -188,7 +188,7 @@ void build(char* buf, size_t len) {
     "\"tfet\":%.1f,\"tmot\":%s,\"tmotOpen\":%s,"
     "\"counts\":%ld,\"raw\":%ld,\"rawNow\":%ld,\"tare\":%ld,\"ripple\":%ld,\"n\":%s,\"pct\":%s,\"kg\":%s,"
     "\"nm\":%s,\"roll\":%s,\"pw\":%s,\"crr\":%s,\"corr\":%s,\"steady\":%s,"
-    "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"jDrive\":%s,\"loop\":[%.4f,%.2f,%.4f,%.2f,%.3f],\"spindown\":%s,\"spindownN\":%lu,"
+    "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"jDrive\":%s,\"loop\":[%.4f,%.2f,%.4f,%.2f,%.3f,%.2f,%.2f],\"spindown\":%s,\"spindownN\":%lu,"
     "\"bar\":%s,\"tTire\":%s,\"pSrc\":\"%s\",\"pName\":%s,\"pBatt\":%s,\"pAge\":%s,\"pFresh\":%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"revSrc\":\"%s\","
     "\"relayBrake\":\"%s\",\"mot\":\"%s\",\"trend\":\"%s\",\"wiz\":%u,\"wizKmh\":%.0f,\"taring\":%s,\"descending\":%s,\"uWheelMem\":%s,"
     "\"err\":%s,"
@@ -214,7 +214,7 @@ void build(char* buf, size_t len) {
     ok ? v.tempFet : 0.0f, sTmot, tmotOpen ? "true" : "false",
     counts, mean, torque::lastRaw(), torque::tareOffset(), ripple, sN, sPct, sKg, sM, sRoll, sPW, sCrr,
     lv.corrected ? "true" : "false", live::steady() ? "true" : "false",
-    sA0, sB0, sA1, sB1, sMWheel, sJ, sJMeas, sJDrive, li[0], li[1], li[2], li[3], li[4], wheel::spindownActive() ? "true" : "false",
+    sA0, sB0, sA1, sB1, sMWheel, sJ, sJMeas, sJDrive, li[0], li[1], li[2], li[3], li[4], li[5], li[6], wheel::spindownActive() ? "true" : "false",
     static_cast<unsigned long>(wheel::spindownRevs()),
     sBar, sTTire, tirepressure::sourceName(), sPName, sPBatt, sPAge,
     tirepressure::fresh() ? "true" : "false", tirepressure::connected() ? "true" : "false", sPList, sPPick, tirepressure::ambiguous() ? "true" : "false", revsrc::sourceName(),
