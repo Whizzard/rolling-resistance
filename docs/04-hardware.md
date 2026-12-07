@@ -7,14 +7,14 @@
                  │        ESP32-S3-DevKitC-1 N16R8          │
                  │                                          │
    Hall marks  ──┤ GPIO4  (ISR)        I²C ──┬── LCD 4×20   │
-   Hall index  ──┤ GPIO5  (ISR)              │   (PCF8574)  │
-   Hall wheel  ──┤ GPIO6  (ISR)              │   SDA8/SCL9  │
+   Hall wheel  ──┤ GPIO6  (ISR)              │   (PCF8574)  │
+                 │                           │   SDA8/SCL9  │
    Motor Hall  ──┤ GPIO7  (ISR)              └── (free)     │
    HX711 DOUT  ──┤ GPIO15                                   │
    HX711 SCK   ──┤ GPIO16          UART1 ───── controller   │
                  │                 (TX18/RX21)              │
-   E-stop       ─┤ GPIO2  (in)     GPIO40 (out) ── brake     │
-   feedback      │                   release (§9)           │
+                 │                 GPIO40 (out) ── brake     │
+                 │                   release (§9)           │
                  │                 BLE ──── pressure sensor │
                  └──────────────────────────────────────────┘
 
@@ -94,13 +94,13 @@ need 1393 rpm, three times its rated speed.
 | 5 V supply for the logic | **XL7015 buck module on the bus**, 5–80 V in, 0.8 A, set to 5 V, into the 5V pin (§5.1) | in use since 2026-11-25 |
 | Five-way tactile switch | navigation button, 5 contacts + common ground (e.g. ALPS SKQU); **no** analog joystick breakouts | open |
 | HX711 module | **separate VCC/VDD** (five-pin, SparkFun form factor) — four-pin modules are ruled out, see §5.2 | open |
-| Hall sensors | 3 × TLE4905L (marks, index, wheel), unipolar | on hand |
+| Hall sensors | 3 × TLE4905L (marks, wheel, one spare; the index Hall was dropped on 2026-12-07), unipolar | on hand |
 | Magnets | 8 + 1, Ø10 × 3 mm with Ø3 countersunk hole | on hand |
 | Power supply | 36 V, ≥ 10 A (better 15 A) — reserve for the current limit when starting | open |
 | Brake resistor + chopper | **dropped** — braking is done by short circuit, §9 | – |
 | Pillow-block bearings for the stator axle | 2 pieces, on the cradle frame | open |
 | Timing belt | **dropped with direct drive** — only needed if A6 turns out negative | – |
-| Emergency stop | positively opening, NC contact **in the relay coil chain** (§9.1); a second NC contact would give a direct feedback | open |
+| Emergency stop | positively opening, NC contact **in the relay coil chain** (§9.1); no feedback contact to the ESP32 (builder, 2026-12-07) | built 2026-11-23 |
 | Second HX711 | same form factor, for the later wheel-load measurement | later |
 | BLE pressure sensor | **SKS AirSpy** at the valve, protocol from `~/git/airspy` | on hand |
 | microSD card + passive microSD-to-SD adapter | adapter used as the card socket, wires soldered to its contacts, §15 | open |
@@ -116,9 +116,9 @@ that the firmware does not yet touch.
 
 | GPIO | Constant | Function | Direction | Note |
 |---|---|---|---|---|
-| 2 | `PIN_ESTOP_FB` | emergency-stop feedback | in, pull-up | **display** only; the disconnection happens in hardware. **Not yet wired** (`ESTOP_FB_WIRED` = false); until then the firmware detects the emergency stop from the missing motor current ([07-safety](07-safety.md) §4). Option in §9.1: divider from the drain node of the brake MOSFET, meaningful only while GPIO40 is low |
+| ~~2~~ | ~~`PIN_ESTOP_FB`~~ | ~~emergency-stop feedback~~ | — | **free since 2026-12-07**: never wired, removed (builder). The emergency stop is pure hardware (§9.1); the firmware detects it from the missing motor current ([07-safety](07-safety.md) §4) |
 | 4 | `PIN_MARK` | speed marks drum | in, interrupt | **8** marks/revolution |
-| 5 | `PIN_INDEX` | index mark drum | in, interrupt | no sensor fitted, not read since 2026-11-30 (`INDEX_HALL_FITTED`); the 8 marks count the revolutions |
+| ~~5~~ | ~~`PIN_INDEX`~~ | ~~index mark drum~~ | — | **free since 2026-12-07**: no sensor was ever fitted, removed (builder); the 8 marks count the revolutions (§8.6) |
 | 6 | `PIN_WHEEL` | speed of the test wheel | in, interrupt | **1** magnet/revolution (`WHEEL_MARKS_PER_REV`); provides the effective wheel circumference (§14.1), later the wheel spin-down test |
 | 7 | `PIN_MOTOR_HALL` | motor Hall (one phase) | in, interrupt | also the high-resolution speed source |
 | 8 | `PIN_I2C_SDA` | I²C SDA | bidir | S3 default assignment; free for the IR sensor |
@@ -134,7 +134,7 @@ that the firmware does not yet touch.
 | 18 | `PIN_DRIVE_TX` | UART1 TX → controller | out | |
 | 21 | `PIN_DRIVE_RX` | UART1 RX ← controller | in | |
 | ~~39~~ | ~~`PIN_BTN_OK`~~ | ~~D-pad center~~ | — | **free since 2026-11-22** |
-| 40 | `PIN_BRAKE_RELEASE` | low-side transistor (2N5551) in the coil ground of the brake relays, in series with the emergency stop (§9.1) | out | **high = relays on = brake released.** 10 kΩ base–emitter: braked on reset. Not yet driven by the firmware; sequence in §9.4 |
+| 40 | `PIN_BRAKE_RELEASE` | low-side transistor (2N5551) in the coil ground of the brake relays, in series with the emergency stop (§9.1) | out | **high = relays on = brake released.** 10 kΩ base–emitter: braked on reset. Wired and driven by `brake.cpp` since 2026-11-25 (`RELAY_BRAKE_WIRED`); sequence in §9.4 |
 | 48 | `PIN_STATUS_LED` | status LED | out | on DevKitC-1 **v1.0** this is the RGB LED, on v1.1 it is on GPIO 38 |
 
 ### Which GPIOs are blocked on this board
@@ -152,7 +152,7 @@ the S3 fell almost entirely on pins that either do not exist or are occupied:
 | 43, 44 | UART0, serial console |
 | 38 | RGB LED of the DevKit |
 
-That leaves **GPIO 1, 39, 41, 42 and 47** free (as of 2026-12-03). The microSD took
+That leaves **GPIO 1, 2, 5, 39, 41, 42 and 47** free (as of 2026-12-07). The microSD took
 GPIO 11…13 when the D-pad was dropped, not three of the last free pins: 10…13 are the
 IO-MUX pins of SPI2 (FSPICS0/FSPID/FSPICLK/FSPIQ), §15. If anything else is added later,
 the I²C bus is already there.
@@ -1391,7 +1391,6 @@ The 8 magnets are mounted; initially **one** Hall is wired at the marks
 |---|---|---|---|
 | **only 8 marks** | every 8th edge | first mark seen, arbitrary | none: a swallowed edge shifts all subsequent boundaries by 45° until the drum stops |
 | **Intermediate magnet** (optional, prepared 2026-11-24) | pulse after two short intervals | fixed: the gap with the intermediate magnet | every revolution re-locks the count; swallowed and extra pulses are counted |
-| Index Hall at `PIN_INDEX` | index edge | fixed | like intermediate magnet, costs a second sensor |
 
 **Intermediate magnet:** a ninth magnet, same type, same polarity, **exactly in the
 middle of one** 45° gap (22.5° from two neighbors). The Hall then sees seven
@@ -1423,7 +1422,7 @@ against each other; the energy stays in the copper.
 **3.25 Nm** mean braking torque and 68 W mean power loss — thermally
 irrelevant. Compared to 3 to 6 minutes of free spin-down, a factor of 8 to 14.
 
-### 9.1 Circuit — as proposed on 2026-11-24, not yet built
+### 9.1 Circuit — proposed on 2026-11-24, built on 2026-11-25
 
 Drawings: `hardware/brake-plan.pdf` (circuit detail) and `hardware/brake-wiring.pdf`
 (wire by wire). Both are generated from the `.py` file of the same name.
@@ -1463,7 +1462,7 @@ drops and the motor is shorted.
 | Coils | **in series** on the bus | decision | 3 × 12 V = 36 V, no DC-DC converter (§9.2); 140 mA once |
 | F1 | 500 mA fuse at the +bus tap | decision | a short in the chain or on wire 1 must not sit on the 15 A main fuse |
 | D1 | 1N4007 across the chain, cathode to +bus, anode to node A | assortment | free-wheeling. **Across the coils only:** if it also spanned S1, the coil current would have no path when the button opens |
-| S1 | emergency stop, positively opening **NC** contact, in the chain between node A and wire 1 | to be procured | switches 42 V DC / 0.14 A — any 22 mm mushroom switch is good for that; a block with a **second** NC contact would allow a direct feedback (§4) |
+| S1 | emergency stop, positively opening **NC** contact, in the chain between node A and wire 1 | built 2026-11-23 | switches 42 V DC / 0.14 A — any 22 mm mushroom switch is good for that. One NC contact, no feedback to the ESP32 (builder, 2026-12-07) |
 | Q1 | **2N5551**, NPN, TO-92 — **decided 2026-11-25**, on hand from the assortment | datasheet: V_CEO 160 V, I_C 600 mA, h_FE 80…250, V_CE(sat) 0.2 V at I_C = 50 mA / I_B = 5 mA, P_tot 625 mW ([onsemi](https://www.onsemi.cn/download/data-sheet/pdf/2n5550-d.pdf), [Diotec](https://diotec.com/request/datasheet/2n5551.pdf)) | 160 V leaves ample room above the 42 V bus. 140 mA × ≈ 0.3 V = 40 mW, no heat sink. Proof after assembly: U_CE < 0.3 V with the chain energized (§9.5) |
 | R1 | **220 Ω** base series | calculated | (3.3 V − 0.75 V) / 220 Ω ≈ 11 mA base current, forced β ≈ 12 at 140 mA — saturated. The ESP32-S3 GPIO delivers that at its default drive strength (20 mA). The 1 kΩ named here until 2026-11-24 would not saturate: h_FE is specified only up to 50 mA |
 | R2 | **10 kΩ** base–emitter | calculated | holds the base at ground on reset even against an internal 45 kΩ pull-up of the ESP32 — therefore 10 kΩ, not 100 kΩ |
@@ -1485,14 +1484,10 @@ ground lies on the same node via COMM −: the 5 V regulator on the FSESC is a
 non-isolated step-down, battery −, phase ground, COMM −, SENSE − and the USB shield are
 one node. There are no separate ground levels on the stand.
 
-**Option: feedback without an extra wire.** A divider from the collector node, R3 120 kΩ to
-`PIN_ESTOP_FB` (GPIO2), R4 10 kΩ and a 3.3 V Zener from there to ground (42 V → 3.23 V;
-48 V = `l_max_vin` → 3.69 V, hence the Zener as at the Hall inputs). The level says
-something only while GPIO40 is low: HIGH = bus present **and** emergency stop not
-pressed, LOW = pressed or bus gone. With GPIO40 high it is always LOW. Intended as a
-check before releasing — "do not start with the emergency stop pressed" — not as an
-emergency-stop detection during a run. That remains the current criterion from the
-motor current ([07-safety](07-safety.md) §4).
+**No feedback to the ESP32.** The emergency stop is purely hardware: it opens the coil
+chain. The firmware detects it only from the missing motor current
+([07-safety](07-safety.md) §4). The optional feedback divider to GPIO2 that this section
+offered until 2026-12-07 was never built and was dropped (builder).
 
 **Failure modes of the one wire.** Broken → chain open → braked. Shorted to ground →
 Q1 bypassed, but S1 still in the chain → the hand still works. Shorted to +bus → F1
@@ -2486,7 +2481,7 @@ is missing, the browser is exactly what one does not have at that moment. If som
 names the GPIOs and the suspects along with them.
 
 **Wiring test of the Hall sensors.** Under *Setup → Hall sensors* (and in the
-`Geber` line of `i`) there is per channel — drum marks, index, wheel, motor Hall —
+`Geber` line of `i`) there is per channel — drum marks, wheel, motor Hall —
 the pulse counter since the last zeroing, the time since the last pulse and the
 level at the pin. Turn drum and wheel by hand: every counter must run along.
 The level alone proves nothing, because the pull-up pulls an unwired sensor

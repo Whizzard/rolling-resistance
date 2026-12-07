@@ -69,7 +69,8 @@ void coast();
 // Reason of the last refusal, for the UI. "" if all went well.
 const char* lastRefusal();
 
-// EMERGENCY STOP. Two ways, both detection only -- the hardware does the disconnecting:
+// EMERGENCY STOP. Detection only -- the hardware does the disconnecting (relay chain,
+// docs/04-hardware.md §9.1). There is no feedback input (removed 2026-12-07):
 //   motorOpen()  finding: output above STALL_DUTY_MIN, motor current below
 //                ESTOP_IMOT_MAX_A AND speed below ESTOP_SPEED_RATIO times the
 //                no-load speed for the output, longer than ESTOP_DETECT_MS. A
@@ -80,9 +81,7 @@ const char* lastRefusal();
 //                setpoint comes. Without a motor on the controller an applied
 //                output is pointless -- and when the emergency stop is turned back,
 //                the motor should not start with full output.
-//   estopInput() the auxiliary contact on PIN_ESTOP_FB, only if ESTOP_FB_WIRED.
 bool motorOpen();              // latching until standstill or new setpoint
-bool estopInput();
 
 // Learn the direction of rotation by hand.
 //

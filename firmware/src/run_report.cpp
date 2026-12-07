@@ -32,7 +32,7 @@ void writeBuild(Print& o, const Record& r) {
   o.print("| Firmware | commit " FW_COMMIT ", built " FW_BUILD " |\n");
   o.print("| Drum | circumference "); o.print(u, 4); o.print(" m, Ø "); o.print(u / PI * 1000.0f, 1); o.print(" mm, J "); o.print(CELL_INERTIA_KGM2, 3); o.print(" kg·m² (measured from the ramps; calculated "); o.print(DRUM_INERTIA_KGM2, 3); o.println(") |");
   o.print("| Drum marks | "); o.print(MARKS_PER_REV); o.print(" per revolution, "); o.print(speed::pulsesPerRev()); o.print(" seen, revolution from ");
-  o.print(speed::revSource() == speed::REV_INDEX_HALL ? "index Hall" : speed::revSource() == speed::REV_PATTERN ? "intermediate magnet" : "counting only (no index)");
+  o.print(speed::revSource() == speed::REV_PATTERN ? "intermediate magnet" : "every 8th edge");
   o.print(", echo filter "); o.print(MARK_ECHO_PCT); o.println(" % |");
   o.print("| Test-wheel pulses | "); o.print(WHEEL_MARKS_PER_REV); o.print(" per revolution, echo filter "); o.print(WHEEL_ECHO_PCT); o.println(" % |");
   o.print("| Load cell | "); o.print(LOADCELL_TYPE); o.print(", capacity "); o.print(LOADCELL_CAPACITY_N, 2); o.print(" N; "); o.print(LOADCELL_AMP); o.print(", nominal ");

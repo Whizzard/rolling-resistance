@@ -463,7 +463,7 @@ told apart.
 | Sensor | Location | Signal | Pin |
 |---|---|---|---|
 | **Drum marks** | **8 magnets** on the end disc (the existing lines), r as large as possible, **holder of aluminum or plastic** | Hall, interrupt | GPIO4 |
-| **Index mark** | 1 magnet, different track or different radius — **must be unipolar (TLE4905L)**, a latch would stay stuck | Hall, interrupt | GPIO5 |
+| **Index mark** | 1 magnet, different track or different radius — **must be unipolar (TLE4905L)**, a latch would stay stuck | Hall, interrupt | GPIO5 — never fitted, removed 2026-12-07; the 8 marks count the revolutions |
 | **Motor Hall** | present in the motor, bring out one phase | interrupt | GPIO7 |
 | **Load cell** | lever arm → **shift cable 1.2 mm, 80 mm** → cell, preloaded to 12 N | HX711, 80 SPS | 15 / 16 |
 | **Wheel speed** | **1 magnet on the spokes** (installed this way since 2026-11-22; more would only give a faster update, no accuracy), Hall at the dropout | interrupt | GPIO6 |

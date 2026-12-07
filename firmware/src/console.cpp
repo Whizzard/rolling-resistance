@@ -71,7 +71,6 @@ const char* currentError() {
     snprintf(buf, sizeof(buf), "Controller: %s", vesc::faultText(vesc::lastFault()));
     return buf;
   }
-  if (speedctl::estopInput())        return "E-stop";
   if (speedctl::motorOpen())         return "Motor disconnected";
   if (state::phase() == state::FAULT) {
     const char* r = state::faultReason();
@@ -272,8 +271,6 @@ void printStatus() {
     Serial.print(", last "); Serial.print(vesc::faultText(vesc::lastFault()));
     Serial.print(" "); Serial.print(vesc::lastFaultAgeMs() / 1000); Serial.println(" s ago");
   }
-  if (speedctl::estopInput())
-    Serial.println("#          EMERGENCY STOP triggered (auxiliary contact).");
   if (speedctl::motorOpen())
     Serial.println("#          NO MOTOR ON THE CONTROLLER: duty was applied, but no motor current."
                    " Emergency stop triggered or motor disconnected. Drive released.");
@@ -333,7 +330,7 @@ void printStatus() {
   Serial.println();
   // Evaluation of the drum marks (speed.h RevSource): pattern of the intermediate
   // magnet and the counters that show whether it is detected cleanly or interferes.
-  static const char* const SRC[] = {"8 marks counted", "intermediate magnet detected", "index Hall"};
+  static const char* const SRC[] = {"8 marks counted", "intermediate magnet detected"};
   Serial.printf("# Marks    %s, %u pulses/rev | re-locked %lu | missed %lu | glitches %lu | echoes %lu | revolutions %lu\n",
                 SRC[speed::revSource()], static_cast<unsigned>(speed::pulsesPerRev()),
                 static_cast<unsigned long>(speed::patternResyncs()), static_cast<unsigned long>(speed::missedPulses()),

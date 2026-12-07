@@ -111,16 +111,16 @@ constexpr float BELT_RATIO = 1.00f;
 
 // [spec] 8 screwed-on magnets on the pitch circle of the 8 spacer blocks
 // (docs/04-hardware.md §9). More marks bring no accuracy — everything that goes into
-// the result is measured index-triggered over whole revolutions, where the mark
+// the result is measured over whole revolutions, where the mark
 // pitch cancels out exactly. They only bring latency on the
 // drum-side path; the actual resolution comes from the motor Hall.
 // WHAT FOR WHAT (docs/11-review.md K4): for the measurement, real revolutions
 // count -- they turn "10 revolutions calculated from the controller speed" into
 // ten real ones. ANY sensor on the drum provides them: the mark Hall (every 8th edge
-// is one revolution, speed.cpp) or a separate index Hall. With only ONE Hall the
-// 8 marks are the better choice: they add a speed independent of the controller,
-// standstill and slip checks and the angle bins. The index Hall only adds
-// the fixed angular zero. Without any sensor: revsrc calculates (source "regler").
+// is one revolution, speed.cpp). Besides the revolutions they add a speed independent
+// of the controller, standstill and slip checks and the angle bins. A separate index
+// Hall (GPIO 5) was never fitted and was removed on 2026-12-07 (builder).
+// Without any sensor: revsrc calculates (source "controller").
 constexpr uint8_t MARKS_PER_REV = 8;
 // INTERMEDIATE MAGNET, optional (2026-11-24, docs/04-hardware.md §8.6): a ninth magnet
 // exactly in the middle of ONE 45° gap. The single mark Hall then sees per revolution
@@ -188,8 +188,6 @@ constexpr uint32_t WHEEL_ECHO_PCT = 50;
 // pulse spacing at 10 km/h is only 128 ms, but at 1 km/h it is 1.28 s. 2000 ms means
 // "slower than 0.64 km/h counts as standstill" — the ramp is above that after 1.3 s.
 constexpr uint32_t STALL_TIMEOUT_MS = 2000;
-constexpr uint8_t  SPEED_INDEX_LOST_REVS = 3;      // [est] this many revolutions of marks without an index pulse: index not there, the marks count (speed.cpp)
-constexpr uint32_t REVSRC_INDEX_LOST_STALLS = 3;   // [est] no index pulse for this many STALL_TIMEOUT_MS: index lost (revsrc.cpp)
 // [est] n_motor/i versus n_drum. With direct drive there is no slip —
 // this is a PLAUSIBILITY CHECK of the two sensors, not a slip criterion.
 constexpr float SLIP_TOLERANCE = 0.05f;
@@ -874,10 +872,9 @@ constexpr float   DESCENT_BRAKE_DECEL_KMH_S  = 2.8f;  // [meas] relay brake from
 constexpr float   SPEEDCTL_COAST_ABOVE_KMH = 2.0f;   // [est] from this much above setpoint it coasts
 constexpr float   SPEEDCTL_COAST_UNTIL_KMH = 0.5f;   // [est] down to this much above setpoint
 constexpr uint32_t ESTOP_DETECT_MS  = 1000;   // [est] the finding must persist this long
-// [TBD] Auxiliary contact of the emergency stop at PIN_ESTOP_FB — not yet wired. As soon as it
-// is: set to true. The contact is to pull to ground when triggered (internal
-// pull-up; unwired, the pin reads "not triggered").
-constexpr bool     ESTOP_FB_WIRED   = false;
+// No emergency-stop feedback input: the switch has no second NC contact, and the
+// feedback pin (GPIO 2) was removed on 2026-12-07 (builder). The firmware detects the
+// emergency stop only from the missing motor current (ESTOP_* above, speedctl::motorOpen()).
 
 // ---------------------------------------------------------------- Pin assignment
 // Board: ESP32-S3-DevKitC-1, module WROOM-1 N16R8. Rationale docs/04-hardware.md §4.
@@ -896,8 +893,6 @@ constexpr bool     ESTOP_FB_WIRED   = false;
 // including the parts the firmware does not touch yet.
 
 constexpr uint8_t PIN_MARK       = 4;   // drum speed marks (interrupt), 8/rev
-constexpr uint8_t PIN_INDEX      = 5;   // drum index mark (interrupt), 1/rev -- no sensor fitted
-constexpr bool    INDEX_HALL_FITTED = false;   // [spec] 2026-11-30: not read; a spike on the open pin hung a run
 constexpr uint8_t PIN_WHEEL      = 6;   // speed of the test wheel (interrupt)
 constexpr uint8_t PIN_MOTOR_HALL = 7;   // motor Hall, one phase (interrupt)
 constexpr uint8_t PIN_HX711_DOUT = 15;  // cell 1, torque
@@ -908,7 +903,6 @@ constexpr uint8_t PIN_I2C_SCL    = 9;
 constexpr uint8_t PIN_SD_CS      = 10;  // microSD, chip select (SD contact 1), 10 kOhm pull-up
 constexpr uint8_t PIN_DRIVE_TX   = 18;  // UART1 → motor controller
 constexpr uint8_t PIN_DRIVE_RX   = 21;  // UART1 ← motor controller
-constexpr uint8_t PIN_ESTOP_FB   = 2;   // display only; disconnection happens in hardware
 constexpr uint8_t PIN_STATUS_LED = 48;  // [meas] addressable RGB LED of the DevKit, see below
 
 // The D-pad (GPIO 11…14, 39) was removed on 2026-11-22; since 2026-11-25

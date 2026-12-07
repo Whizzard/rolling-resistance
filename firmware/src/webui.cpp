@@ -838,7 +838,7 @@ void sendRawInfo(storage::Media m, const String& path) {
     o += b; first = false;
   }
   o += "],\"edges\":[";
-  for (uint8_t c = 0; c < 4; c++) {
+  for (uint8_t c = 0; c < calc::rawcsv::EDGE_N; c++) {
     snprintf(b, sizeof(b), "%s[%lu,%lu]", c ? "," : "", static_cast<unsigned long>(sm.edges[c]), static_cast<unsigned long>(sm.rejected[c]));
     o += b;
   }

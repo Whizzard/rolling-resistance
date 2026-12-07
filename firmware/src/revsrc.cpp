@@ -10,15 +10,12 @@ namespace {
 Source   g_src = SRC_NONE;
 uint32_t g_lastMarkCount = 0;
 uint32_t g_lastMarkMs = 0;
-uint32_t g_lastIdxCount = 0;
-uint32_t g_lastIdxMs = 0;
-bool     g_indexLive = false;   // real index pulses arriving
 
 // Computed revolutions from the controller speed. g_frac carries the fraction
 // between two passes, otherwise the remainders would be lost on every call.
 float    g_frac = 0.0f;
 uint32_t g_revs = 0;
-bool     g_indexFlag = false;
+bool     g_revFlag = false;
 uint32_t g_lastIntegMs = 0;
 
 // Speed history for dv/dt. Eight samples over DVDT_WINDOW_MS, slope from the
@@ -47,12 +44,9 @@ void begin() {
   g_src = SRC_NONE;
   g_lastMarkCount = speed::markCount();
   g_lastMarkMs = 0;
-  g_lastIdxCount = speed::revCount();
-  g_lastIdxMs = 0;
-  g_indexLive = false;
   g_frac = 0.0f;
   g_revs = 0;
-  g_indexFlag = false;
+  g_revFlag = false;
   g_lastIntegMs = millis();
   g_dvdtCount = 0;
   g_dvdtHead = 0;
@@ -79,13 +73,6 @@ void service() {
     g_src = SRC_VESC;
   }
 
-  // Real index pulses? Then the revolutions are real, even without the eight marks.
-  const uint32_t ic = speed::revCount();
-  if (ic != g_lastIdxCount) { g_lastIdxCount = ic; g_lastIdxMs = now; g_indexLive = true; }
-  else if (g_indexLive && (now - g_lastIdxMs) > STALL_TIMEOUT_MS * REVSRC_INDEX_LOST_STALLS) g_indexLive = false;
-  if (g_src == SRC_VESC && g_indexLive) g_src = SRC_VESC_INDEX;
-  if (g_src == SRC_VESC_INDEX && !g_indexLive) g_src = SRC_VESC;
-
   if (g_src == SRC_VESC) {
     // Integrate revolutions from the controller speed.
     const uint32_t dt = now - g_lastIntegMs;
@@ -98,7 +85,7 @@ void service() {
       while (g_frac >= 1.0f) {
         g_frac -= 1.0f;
         g_revs++;
-        g_indexFlag = true;
+        g_revFlag = true;
       }
     }
   } else {
@@ -114,14 +101,13 @@ Source source() { return g_src; }
 const char* sourceName() {
   switch (g_src) {
     case SRC_MARKS: return "marks";
-    case SRC_VESC_INDEX: return "controller+index";
     case SRC_VESC:  return "controller";
     default:        return "none";
   }
 }
 
 bool angleReference() { return g_src == SRC_MARKS; }
-bool realRevolutions() { return g_src == SRC_MARKS || g_src == SRC_VESC_INDEX; }
+bool realRevolutions() { return angleReference(); }   // only the marks count real revolutions
 
 // Without marks and without the controller: NAN, no invented zero. Signed from the
 // controller (negative = turning backwards), unsigned from the marks.
@@ -145,10 +131,10 @@ uint32_t revCount() {
   return realRevolutions() ? speed::revCount() : g_revs;
 }
 
-bool consumeIndexFlag() {
-  if (realRevolutions()) return speed::consumeIndexFlag();
-  const bool f = g_indexFlag;
-  g_indexFlag = false;
+bool consumeRevFlag() {
+  if (realRevolutions()) return speed::consumeRevFlag();
+  const bool f = g_revFlag;
+  g_revFlag = false;
   return f;
 }
 

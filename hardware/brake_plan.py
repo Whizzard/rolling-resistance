@@ -3,7 +3,7 @@
 
 The circuit diagram (hardware/schematic.py) shows the brake as one box. This
 plan shows what is inside and how the ESP32 triggers it. Proposal of
-2026-11-24, docs/04-hardware.md §9 — not built yet.
+2026-11-24, built 2026-11-25, docs/04-hardware.md §9.
 
 The source is this text; the PDF is generated from it:
 
@@ -52,7 +52,7 @@ with schemdraw.Drawing(show=False) as d:
     note(d, (-6.0, 4.2), 'Short-circuit brake — coil chain, E-stop and switching module',
          INK, 14)
     note(d, (-6.0, 3.55),
-         'Proposal 2026-11-24, transistor fixed 2026-11-25, not built yet  ·  Source: hardware/brake_plan.py  ·  '
+         'Proposal 2026-11-24, transistor fixed and built 2026-11-25  ·  Source: hardware/brake_plan.py  ·  '
          'Description docs/04-hardware.md §9', MUT, 7.5)
 
     # --------------------------------------------------- coil chain on the left
@@ -129,28 +129,6 @@ with schemdraw.Drawing(show=False) as d:
     note(d, (G[0] - 0.4, SRC[1] - 0.95),
          'R2 (base–emitter) holds the base at ground during reset,\neven against an internal pull-up (45 kΩ): 10 kΩ, not 100 kΩ.\n'
          'R1 220 Ω: ≈ 11 mA base current, forced β ≈ 12 at 140 mA.', MUT, 6.5, 'right', 'top')
-
-    # option feedback: divider at the drain node
-    d += elm.Line().at(WIRE_END).right(6.0).color(AUX).linestyle('--')
-    d += elm.Resistor().down().label('R3  120 kΩ', loc='left', fontsize=7).color(AUX).linestyle('--')
-    FB = d.here
-    d += elm.Dot(radius=0.06).color(AUX)
-    d += elm.Resistor().down().label('R4  10 kΩ', loc='left', fontsize=7).color(AUX).linestyle('--')
-    d += elm.Ground().color(AUX)
-    d += elm.Line().at(FB).right(1.4).color(AUX).linestyle('--')
-    ZT = d.here
-    d += elm.Dot(radius=0.06).color(AUX)
-    d += elm.Line().right(0.8).color(AUX).linestyle('--')
-    d += elm.Dot(open=True).color(AUX)
-    note(d, (d.here[0] + 0.15, d.here[1] + 0.05), 'GPIO2  PIN_ESTOP_FB\n(option)', AUX, 7, 'left', 'center')
-    d += elm.Zener().down().reverse().at(ZT).label('Z1  3.3 V', loc='right', fontsize=6.5).color(AUX).linestyle('--')
-    d += elm.Ground().color(AUX)
-    note(d, (WIRE_END[0] + 5.4, FB[1] - 2.6),
-         'OPTION, no extra wire: the level at the collector is meaningful as long as GPIO40 is low.\n'
-         'HIGH = bus present AND E-stop not pressed.  LOW = E-stop pressed or bus gone.\n'
-         'Always LOW with GPIO40 high. Meant as a start check, not as E-stop detection during a run.\n'
-         'Divider: 42 V → 3.23 V; 48 V (l_max_vin) → 3.69 V, hence Z1 as on the Hall inputs.',
-         MUT, 6.5)
 
     # ------------------------------------------- contact side of one relay
     CX, CY = -6.0, NB[1] - 4.5

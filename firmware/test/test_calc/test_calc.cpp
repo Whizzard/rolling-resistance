@@ -241,7 +241,7 @@ static void test_rawcsv_records() {
   len[k] = e.vesc(b + n, sizeof(b) - n, t0 + 1000, -12345, 678, -250, 1234, -56, 361, 254, -15, 0, 2); n += len[k++];
   len[k] = e.edge(b + n, sizeof(b) - n, t0 + 400, 0x80 | 0);   // older than the line before
   n += len[k++];
-  len[k] = e.edge(b + n, sizeof(b) - n, t0 + 1500, 3); n += len[k++];   // motor Hall
+  len[k] = e.edge(b + n, sizeof(b) - n, t0 + 1500, 2); n += len[k++];   // motor Hall
   len[k] = e.hx711(b + n, sizeof(b) - n, t0 + 2000, -8388608); n += len[k++];   // smallest 24-bit value
   len[k] = e.ctrl(b + n, sizeof(b) - n, t0 + 2000, 1550, -123, 1, 4); n += len[k++];
   len[k] = e.tire(b + n, sizeof(b) - n, t0 + 70000000u, 4250, -35, 87); n += len[k++];   // 70 s later
@@ -290,7 +290,7 @@ static void test_rawcsv_records() {
     TEST_ASSERT_TRUE(parseLine(b + o8, len[8], r)); TEST_ASSERT_EQUAL_UINT8(K_NOTE, r.kind);
     char t[40]; unquote(t, sizeof(t), r.body, r.bodyLen); TEST_ASSERT_EQUAL_STRING("a\"b\\c, d e", t); }
   TEST_ASSERT_EQUAL_UINT32(1, sm.n[K_DRUM]); TEST_ASSERT_EQUAL_UINT32(1, sm.n[K_MOTOR]); TEST_ASSERT_EQUAL_UINT32(2, sm.n[K_TIRE]);
-  TEST_ASSERT_EQUAL_UINT32(1, sm.edges[3]); TEST_ASSERT_EQUAL_UINT32(0, sm.rejected[3]);
+  TEST_ASSERT_EQUAL_UINT32(1, sm.edges[2]); TEST_ASSERT_EQUAL_UINT32(0, sm.rejected[2]);
   TEST_ASSERT_EQUAL_INT64(0, sm.t0); TEST_ASSERT_EQUAL_INT64(70000002, sm.t1);
   TEST_ASSERT_EQUAL_UINT32(1, sm.edges[0]); TEST_ASSERT_EQUAL_UINT32(1, sm.rejected[0]);
   TEST_ASSERT_EQUAL_UINT64(99, sm.gapBytes);

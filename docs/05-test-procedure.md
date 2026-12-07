@@ -324,7 +324,7 @@ by hand on the page *Next pressure* (B9a).
   real revolution, plus speed, standstill check and angle bins. For a fixed angular zero
   and a self-correcting count, optionally an **intermediate magnet** centered in one 45°
   gap plus counterweight ([04-hardware](04-hardware.md) §8.6); the firmware detects it on
-  its own. The second Hall sensor as index (`PIN_INDEX`) would be the alternative.
+  its own. There is no separate index Hall (removed 2026-12-07).
 - **Bifilar pendulum** (A5.4) → `Y<kgm2>`; until then ±3.5 % on the wheel model.
 - **Calibrate directly** (A2, since 2026-11-28); a lever calibration from before counts as unknown.
 - **Weigh the wheel load** (B1) instead of calculating it; the default 494 N is

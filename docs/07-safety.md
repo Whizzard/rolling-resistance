@@ -52,13 +52,14 @@ not count.
 
 - positively opening mushroom switch in the supply line to the controller
 - reachable without tools, also while backing away
-- feedback to the ESP32 for display only
+- no feedback contact to the ESP32 (builder, 2026-12-07): the firmware detects the
+  emergency stop only from the missing motor current (§4)
 - afterwards the drum coasts freely
 
 > **As of 2026-11-23, this is how it is built:** a **manual** emergency stop via three
 > relays that disconnects the motor from the controller and short-circuits it at the
-> same time. Controller, ESP32 and controls stay powered. There is no feedback yet; the
-> firmware detects the case from the **motor current** (§4): duty cycle present, current
+> same time. Controller, ESP32 and controls stay powered. There is no feedback contact
+> (decided 2026-12-07: the switch has one NC contact, GPIO 2 is free); the firmware detects the case from the **motor current** (§4): duty cycle present, current
 > gone, rotation gone.
 
 > **Firmware since 2026-11-25, hardware rebuilt the same day (`RELAY_BRAKE_WIRED` = true
@@ -349,7 +350,6 @@ is also refused while a run, a sequence or HOLD owns the target and during the r
 | Motor temperature | **TBD**, see A5 | FAULT, drive off |
 | **Control link lost** | `LINK_TIMEOUT_MS` = 10 s (2 s until 2026-11-23; iOS holds the single-client web server for up to 5 s with empty preconnections while the page's requests wait) | FAULT, drive **released, the drum coasts** — no brake. Until 2026-11-25 the fault was reported as "Regelung hat abgeschaltet" and braked with 20 A, because the main loop had already released the drive before the criterion ran; the link check now comes first |
 | **No motor on the controller** (emergency stop triggered or motor disconnected): duty cycle > `ESTOP_DUTY_MIN` = 0.05 (until the evening of 2026-11-23 `STALL_DUTY_MIN` = 0.20, hence blind below 30 km/h), motor current < `ESTOP_IMOT_MAX_A` = 0.3 A **and** (speed < `ESTOP_SPEED_RATIO` = 0.6 × no-load speed for the duty cycle **or** drum decelerates faster than `ESTOP_DECEL_KMH_S` = 0.5 km/h/s without the setpoint decreasing, i.e. the ramp not more than `ESTOP_RAMPDOWN_HYST_KMH` = 0.1 km/h above the target). Current alone gave a false alarm at no load (0.2 A at 28 km/h); standstill alone came 25 s too late because the Hall sensors report the coasting drum (both 2026-11-23). A connected motor cannot lag behind its voltage without drawing current | `ESTOP_DETECT_MS` = 1000 ms | Drive released, message in UI and console; FAULT during a run. Since 2026-11-23. **Must be muted while the firmware itself has dropped the relays** ([04-hardware](04-hardware.md) §9.4, proposal) |
-| **Emergency stop auxiliary contact** on `PIN_ESTOP_FB` | only if `ESTOP_FB_WIRED` | FAULT; **not yet wired (TBD)**. Option without an extra wire in [04-hardware](04-hardware.md) §9.1, meaningful only while the relays are dropped |
 | **Control loop switched itself off** while the state machine is still in a driving phase (dropout: no controller values for `VESC_DATA_TIMEOUT_MS` = 1 s, breakaway failed) | immediate, debounced by `FAULT_SETTLE_MS` | FAULT, sequence ends, the guided run stops the current step (§4.y; until 2026-11-29 it aborted). Since 2026-11-24: before that the state machine stayed in POINT with the drum at rest and the run waited forever |
 
 Limits that hold the drive back without a FAULT (named in `config.h` 2026-11-30, values unchanged):
@@ -660,7 +660,7 @@ been incorporated into firmware and parameter list. Ordered by frequency of trou
 | "Speed limit" on the topmost plateau | The plateau sits at `V_MAX_KMH`; 1 km/h of overshoot was enough. | `OVERSPEED_MARGIN_KMH` = 3 km/h of headroom; an aborted no-load run still saves its model if it has three points. |
 | "Drum not turning" when starting under load | Breakaway under 494 N only at duty cycle 0.139 / 8.3 A; standstill threshold 0.05 came from runs without load. | Starting window 0.16 while the drum stands, clamp with load allowance 0.08, standstill threshold 0.20. |
 | Motor energized, does not turn, no fault | Hall table no longer matched after re-plugging. | After every re-plugging, re-detect the Hall table **and** check the direction of rotation ([04-hardware](04-hardware.md) §11.2). |
-| Emergency stop not detected, setpoint stays | Current alone: false alarm at no load (0.2 A). Standstill alone: sensors report the coasting drum for 25 s. | No current **and** speed far below the no-load speed for the duty cycle, **or** drum slows down without current at constant setpoint. Detection in 1.2 s. Auxiliary contact on `PIN_ESTOP_FB` would be immediate and unambiguous — not yet wired. |
+| Emergency stop not detected, setpoint stays | Current alone: false alarm at no load (0.2 A). Standstill alone: sensors report the coasting drum for 25 s. | No current **and** speed far below the no-load speed for the duty cycle, **or** drum slows down without current at constant setpoint. Detection in 1.2 s. No auxiliary contact: the feedback input `PIN_ESTOP_FB` was never wired and was removed on 2026-12-07 (builder). |
 | Controller faults never visible | The controller clears the code after 500 ms. | Last fault stays in the control panel for 30 s, every new one on the console with voltage, current, speed; `:faults` delivers the history. |
 | Page freezes, message only after refresh | A JS error in `paint()` was swallowed by the error handler. | Errors are shown in red; the page reloads when the firmware reports a different build id. |
 | Overshoot when ramping up | Pure integrator, ramp ran into the target at full slope, drum lagged 3 km/h. | PI-D, anti-windup, D only beyond the ramp slope, ramp at most 1.5 km/h ahead of the drum, flattening before the target. 0.8–1.0 km/h, then ±0.2. |

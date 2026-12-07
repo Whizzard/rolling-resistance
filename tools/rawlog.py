@@ -26,7 +26,7 @@ import sys
 # cells) is reserved and not written yet
 FIELDS = {
     "S": ["unix_s", "micros"],
-    "D": ["echo"], "I": ["echo"], "W": ["echo"], "H": ["echo"],
+    "D": ["echo"], "W": ["echo"], "H": ["echo"],
     "T": ["raw_counts"],
     "M": ["erpm", "tacho", "duty", "i_motor_A", "i_in_A", "v_in_V", "t_fet_C", "t_motor_C", "fault", "status"],
     "C": ["target_kmh", "duty_cmd", "brake", "phase"],
@@ -34,7 +34,7 @@ FIELDS = {
     "G": ["dropped_bytes"],
     "N": ["text"],
 }
-EDGES = {"D": "drum", "I": "index", "W": "wheel", "H": "motor"}   # edges.csv: t_us,channel,echo
+EDGES = {"D": "drum", "W": "wheel", "H": "motor"}   # edges.csv: t_us,channel,echo
 EVENTS = {"S": "sync", "G": "gap", "N": "note"}                    # events.csv: t_us,event,value
 FILES = [("T", "loadcell.csv"), ("D", "edges.csv"), ("M", "vesc.csv"),
          ("C", "control.csv"), ("P", "tire.csv"), ("N", "events.csv")]

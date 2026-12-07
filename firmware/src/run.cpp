@@ -456,8 +456,8 @@ void runChecks() {
   if (!vesc::connected()) addCheck("Controller", -1, "no controller");
   else if (v.fault) addCheck("Controller", -1, "Fault: %s", vesc::faultText(v.fault));
   else addCheck("Controller", 1, "%.1f V · no fault", v.vIn);
-  addCheck("Motor at controller", (speedctl::motorOpen() || speedctl::estopInput()) ? -1 : 1,
-           speedctl::motorOpen() ? "Disconnect detected" : speedctl::estopInput() ? "Emergency stop" : "Connected");
+  addCheck("Motor at controller", speedctl::motorOpen() ? -1 : 1,
+           speedctl::motorOpen() ? "Disconnect detected" : "Connected");
   if (!torque::isResponding()) addCheck("Load cell", -1, "HX711 not responding");
   else if (torque::isSaturated()) addCheck("Load cell", -1, "saturated");
   else {
@@ -1003,7 +1003,7 @@ void repeatStep() {
   }
   // The FAULT clears by itself at standstill; the cause need not be gone (review 2026-11-29).
   // Before driving again: what the system check would refuse.
-  if (speedctl::estopInput() || speedctl::motorOpen()) { logger::fail("Emergency stop or motor disconnected"); return; }
+  if (speedctl::motorOpen()) { logger::fail("Emergency stop or motor disconnected"); return; }
   if (!vesc::connected() || vesc::values().fault) { logger::fail("Controller not ready"); return; }
   if (!torque::isResponding() || torque::isSaturated()) { logger::fail("Load cell not ready"); return; }
   g_r.stopped = false; g_r.stopWhy[0] = '\0';

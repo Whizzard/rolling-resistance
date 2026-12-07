@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Soldering and connection template for the three Hall sensors.
+"""Soldering and connection template for the Hall sensors (drum marks, wheel).
 
 The circuit diagram (hardware/schematic.py) shows WHAT is connected to what, the
 connection plan (hardware/wiring_plan.py) HOW the wires run. This plan
@@ -116,7 +116,7 @@ def zener(x, y, color=INK, size=3.0, label=""):
 
 # ------------------------------------------------------------------- header
 txt(0, 312, "Hall sensors — soldering and connection template", 18, INK, weight="bold")
-txt(0, 305, "3 × TLE4905L  ·  drum marks, index mark, wheel  ·  "
+txt(0, 305, "2 × TLE4905L  ·  drum marks, wheel  ·  "
             "Source: hardware/hall_plan.py", 9, MUT)
 txt(0, 300, "All sensor data from the Infineon datasheet TLE4905L/4935L/4945L, "
             "V1.5 (2007-11) — references in the footnotes.", 9, MUT)
@@ -311,8 +311,7 @@ for i, (n, b, k) in enumerate(rows):
     txt(X, yy - 2.6, k, 7, MUT)
 
 txt(X, 34, "Channels", 10, INK, weight="bold")
-for i, (nm, gp) in enumerate((("Drum marks", "GPIO 4"), ("Index mark", "GPIO 5"),
-                              ("Wheel", "GPIO 6"))):
+for i, (nm, gp) in enumerate((("Drum marks", "GPIO 4"), ("Wheel", "GPIO 6"))):
     yy = 27 - i * 6.0
     txt(X, yy, nm, 8, INK)
     txt(X + 32, yy, gp, 8, SIG, mono=True)

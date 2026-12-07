@@ -216,7 +216,6 @@ void checkFaults() {
   else if (!speedctl::running() && (g_phase == SPINUP || g_phase == SETTLE || g_phase == POINT ||
                                     g_phase == HOLD || g_phase == WIZ_SPINUP))
                                     reason = "FAULT: control loop switched off";
-  else if (speedctl::estopInput())  reason = "FAULT: emergency stop";
   else if (speedctl::motorOpen())   reason = "FAULT: disconnect detected";
   else if (standstill)              reason = "FAULT: drum not turning";
   // Check belt slip and missing speed pulses only when the drum marks really count.
@@ -362,7 +361,7 @@ void finishPoint() {
     ps.sdNm = isnan(sdRaw) ? NAN : sdRaw * nmPerCount;
     ps.rippleNm = torque::rippleRaw() * nmPerCount;
     ps.realRevs = revsrc::realRevolutions();
-    // Without a real index the window is off by up to one revolution; of a first-order
+    // Without the marks the window is off by up to one revolution; of a first-order
     // disturbance with amplitude a, up to a/N then remains.
     ps.uSyncNm = (ps.realRevs || isnan(ps.rippleNm) || g_revs == 0) ? 0.0f : ps.rippleNm / 2.0f / g_revs;
     ps.dvdtMax = g_rs.dvdtMax;
@@ -417,8 +416,8 @@ void service() {
   // The main loop reads and accumulates the force values — it calls
   // torque::update() and is thus the only one that knows when a new raw value is there.
   //
-  // The index mark counts the revolutions of the current measurement point.
-  const bool indexSeen = revsrc::consumeIndexFlag();
+  // One flag per drum revolution counts the revolutions of the current measurement point.
+  const bool revDone = revsrc::consumeRevFlag();
   deliverPending();   // sequence end from the last pass
 
   // Shutdown criteria in every driving phase (also WIZ_*) AND whenever the motor is driven, in any
@@ -500,7 +499,7 @@ void service() {
 
     case POINT: {
       g_rs.tick();
-      if (indexSeen) {
+      if (revDone) {
         g_rs.rev();
         g_revs++;
         if (g_revs >= AVG_REVS_PER_POINT) { finishPoint(); break; }
@@ -642,11 +641,8 @@ bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
   logger::note(mode == RUN_BASELINE ? "Idle loss — wheel lifted"
                                     : "Measurement run");
   // Where the speed comes from is logged ONCE per run — not per point.
-  if (!revsrc::angleReference()) {
-    logger::note(revsrc::realRevolutions()
-                 ? "Speed source: controller, revolutions from the index mark. No angle bins."
-                 : "Speed source: controller (ERPM/pole pairs). Revolutions CALCULATED, no angle reference.");
-  }
+  if (!revsrc::angleReference())
+    logger::note("Speed source: controller (ERPM/pole pairs). Revolutions CALCULATED, no angle reference.");
   gotoPlateau(0);
   return g_phase == SPINUP;
 }

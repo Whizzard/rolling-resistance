@@ -3,7 +3,7 @@
 
 The circuit detail (hardware/brake_plan.py) shows WHAT is connected to what. This
 plan shows HOW: every part with its terminals and every wire individually with
-signal names. Proposal of 2026-11-24, docs/04-hardware.md §9 — not built yet.
+signal names. Proposal of 2026-11-24, built 2026-11-25, docs/04-hardware.md §9.
 
 The source is this text; the PDF is generated from it:
 
@@ -107,7 +107,7 @@ def footnote(y, text, colour=PWR):
 y = 0.0
 ax.text(0.2, y, "Short-circuit brake — wiring", fontsize=17, color=INK, va="top")
 y -= 0.70
-ax.text(0.2, y, "Proposal 2026-11-24, transistor 2N5551 fixed 2026-11-25, not built yet  ·  Source: hardware/brake_wiring.py  ·  "
+ax.text(0.2, y, "Proposal 2026-11-24, transistor 2N5551 fixed and built 2026-11-25  ·  Source: hardware/brake_wiring.py  ·  "
                 "Circuit hardware/brake-plan.pdf  ·  Text docs/04-hardware.md §9",
         fontsize=8, color=MUT, va="top")
 y -= 0.45
@@ -173,20 +173,17 @@ estop2, h1 = module(0.4, y, 2.4, "S1 E-stop", "",
 mod, h2 = module(5.6, y, 4.6, "Switching module", "perfboard next to the DevKit",
                 left=[(None, "Q1 collector", PWR),
                        (None, "Q1 emitter", AUX)],
-                right=[(None, "base input (R1)", SIG),
-                        (None, "divider node (opt.)", AUX)])
+                right=[(None, "base input (R1)", SIG)])
 
 esp, h3 = module(12.4, y, 3.4, "ESP32-S3 DevKitC-1", "3.3 V logic",
                 left=[(40, "PIN_BRAKE_RELEASE", SIG),
-                       (2, "PIN_ESTOP_FB (opt.)", AUX),
                        (None, "GND (stays on COMM −)", MUT)])
 
 l1a, l1b = estop2["NC out"], mod["Q1 collector"]
 ax.plot([l1a[0], l1b[0]], [l1a[1], l1b[1]], color=PWR, linewidth=1.5, zorder=1)
 ax.text((l1a[0] + l1b[0]) / 2, l1a[1] + 0.18, "LEAD 1\n0.5 mm², up to 42 V", fontsize=7.0, color=PWR,
         va="bottom", ha="center", zorder=4, **MONO)
-bundle([(mod["base input (R1)"], esp["PIN_BRAKE_RELEASE"], "base, short", SIG),
-        (mod["divider node (opt.)"], esp["PIN_ESTOP_FB (opt.)"], "option", AUX)])
+bundle([(mod["base input (R1)"], esp["PIN_BRAKE_RELEASE"], "base, short", SIG)])
 # source: own wire to the star point (out of the module)
 sp = mod["Q1 emitter"]
 yb = y - h2 - 0.35
@@ -200,8 +197,8 @@ y = footnote(y, "The coil current (140 mA) flows via the emitter to bus −. It 
                 "2026-11-25, the minus of the XL7015 buck). Hence the emitter gets its own wire to the star point.\n"
                 "The base reference is still given because ESP GND is on the same node — it is all one ground.")
 y = footnote(y, "On the module: Q1 2N5551 (E-B-C, label facing the viewer: emitter left) · R1 220 Ω between base input\n"
-                "and base · R2 10 kΩ base–emitter · option: R3 120 kΩ collector → GPIO2 node, R4 10 kΩ and Z1 3.3 V from the\n"
-                "node to ground. No heat sink: 140 mA × 0.3 V ≈ 40 mW. Alternative IRL540N: 100 Ω into the gate, 10 kΩ gate–source.", MUT)
+                "and base · R2 10 kΩ base–emitter. No feedback to the ESP32 (removed 2026-12-07).\n"
+                "No heat sink: 140 mA × 0.3 V ≈ 40 mW. Alternative IRL540N: 100 Ω into the gate, 10 kΩ gate–source.", MUT)
 
 # ============================================================ 3 contact side
 y = heading(y, "3", "Contact side (already built, for completeness)",
@@ -246,10 +243,9 @@ ax.text(0.2, y,
         "3  S1 E-stop NC → switching module Q1 collector (LEAD 1)   0.5 mm², carries up to 42 V — the only wire from the chain to the module\n"
         "4  Switching module Q1 emitter → controller BATT − (star)  0.5 mm², own wire, not via the DevKit\n"
         "5  ESP32 GPIO40 → switching module base input (R1)         signal wire, short, twisted with a GND wire from the DevKit\n"
-        "6  ESP32 GPIO2  → switching module divider node (R3/R4/Z1) option, signal wire\n"
         "D1 on the relay block between K1·86 and K3·85 · F1 directly at the tap BATT +",
         fontsize=8.2, color=INK, va="top", linespacing=1.6, **MONO)
-y -= LINE_H * 8 + 0.6
+y -= LINE_H * 7 + 0.6
 
 y = footnote(y, "Before the first release (docs/04-hardware.md §9.5): 1. Measure the chain without module (≈ 257 Ω from BATT + to lead 1,\n"
                 "E-stop closed; ∞ pressed). 2. Module without chain: GPIO40 high → collector to emitter conducts (diode test). 3. Together,\n"

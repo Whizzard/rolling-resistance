@@ -2,7 +2,6 @@
 #include "config.h"
 #include "calc/markspeed.h"
 #include "settings.h"
-#include "evlog.h"
 
 namespace speed {
 namespace {
@@ -20,10 +19,7 @@ volatile uint32_t g_markDtUs = 0;     // last accepted mark interval (echo filte
 volatile uint32_t g_markEchoes = 0;   // rejected double pulses since start
 
 volatile uint32_t g_revCount = 0;
-volatile bool     g_indexFlag = false;
-volatile bool     g_indexSeen = false;  // dedicated index Hall wired
-volatile uint16_t g_marksSinceIdx = 0;  // marks since the last index pulse (SPEED_INDEX_LOST_REVS)
-volatile bool     g_idxResync = false;  // index came, next mark is mark 0
+volatile bool     g_revFlag = false;    // set with every counted revolution
 
 // Evaluation (service() only):
 uint32_t g_seen = 0;                    // pulses processed so far
@@ -61,15 +57,14 @@ bool     g_chSeen[CH_N] = {false};
 volatile uint32_t g_wheelLastUs = 0;
 volatile uint32_t g_wheelDtUs = 0;      // last accepted wheel interval (echo filter)
 volatile uint32_t g_wheelEchoes = 0;
-constexpr uint8_t CH_PIN[CH_N] = {PIN_MARK, PIN_INDEX, PIN_WHEEL, PIN_MOTOR_HALL};
-const char* const CH_NAME[CH_N] = {"Marks", "Index", "Wheel", "Motor"};
+constexpr uint8_t CH_PIN[CH_N] = {PIN_MARK, PIN_WHEEL, PIN_MOTOR_HALL};
+const char* const CH_NAME[CH_N] = {"Marks", "Wheel", "Motor"};
 
 // One spinlock for all pairs (counter + timestamp). Until 2026-11-25 noInterrupts()
 // only locked its own core -- the web task reads on core 0, the ISRs run on core 1,
 // it protected nothing there. portENTER_CRITICAL locks across cores;
 // the ISRs take the same lock (…_ISR), a few dozen cycles each.
 portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;
-volatile uint32_t g_lastIndexUs = 0;
 
 // Raw data (rawlog.h): EVERY accepted edge with timestamp and channel, plus those
 // rejected as echo (bit 7). Only store; collected in the main loop.
@@ -112,22 +107,6 @@ void IRAM_ATTR onMark() {
   g_markUs[g_markCount % BUF] = now;
   g_markCount++;
   tick(CH_MARK, now);
-  portEXIT_CRITICAL_ISR(&g_mux);
-}
-
-void IRAM_ATTR onIndex() {
-  const uint32_t now = micros();
-  // Debounced like the marks: without a filter a bouncing index sensor doubled the
-  // revolutions and silently halved the averaging window (finding 2026-11-25).
-  if (now - g_lastIndexUs < MIN_PULSE_US) return;
-  portENTER_CRITICAL_ISR(&g_mux);
-  g_lastIndexUs = now;
-  g_indexSeen = true;
-  g_marksSinceIdx = 0;
-  g_idxResync = true;   // index defines the angle zero: next mark is mark 0
-  g_revCount++;
-  g_indexFlag = true;
-  tick(CH_INDEX, now);
   portEXIT_CRITICAL_ISR(&g_mux);
 }
 
@@ -180,7 +159,7 @@ float medianIntervalUs(uint32_t last) {
   return static_cast<float>(v[MARK_REF_N / 2]);
 }
 
-inline void newRev() { g_revCount++; g_indexFlag = true; g_pulseInRev = 0; }
+inline void newRev() { g_revCount++; g_revFlag = true; g_pulseInRev = 0; }
 
 }  // namespace
 
@@ -188,17 +167,14 @@ void begin() {
   // Regular mark interval at MARK_PATTERN_MIN_KMH: 1/MARKS_PER_REV revolution.
   g_refMaxUs = DRUM_CIRCUMFERENCE_M / (MARK_PATTERN_MIN_KMH * KMH_TO_MS) / MARKS_PER_REV * 1e6f;
   pinMode(PIN_MARK, INPUT_PULLUP);
-  pinMode(PIN_INDEX, INPUT_PULLUP);
   pinMode(PIN_WHEEL, INPUT_PULLUP);
   pinMode(PIN_MOTOR_HALL, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(PIN_MARK), onMark, FALLING);
-  if (INDEX_HALL_FITTED) attachInterrupt(digitalPinToInterrupt(PIN_INDEX), onIndex, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_WHEEL), onWheel, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_MOTOR_HALL), onMotorHall, FALLING);
 }
 
-// Revolutions and mark number from the timestamps. Three cases:
-//   index Hall wired:       the index counts the revolution, the next mark is mark 0.
+// Revolutions and mark number from the timestamps. Two cases:
 //   intermediate magnet     two short intervals (~22.5° each) -- the pulse in between
 //   detected:               is the intermediate pulse, the one after it mark 0. 9 pulses
 //                           per revolution, 8 regular marks; the pattern re-locks the
@@ -225,8 +201,6 @@ void service() {
     const uint32_t dt = havePrev ? t - g_markUs[(n - 1) % BUF] : 0;
     g_seen++;
 
-    if (g_idxResync) { g_idxResync = false; g_markInRev = 0; g_pulseInRev = 0; g_prevShort = false; continue; }
-
     // Reference: median of the preceding MARK_REF_N intervals. It is always a regular
     // interval (at most 2 of 9 are halves) and follows the speed. Until 2026-11-25 it was
     // a moving average of the regular intervals only: if it started with a slow interval
@@ -242,16 +216,9 @@ void service() {
     const bool longDt   = classify && dt > MARK_MISSED_RATIO * g_refUs;
     if (longDt) g_missed++;
     if (g_sinceIndex < 0xFFFF) g_sinceIndex++;
-    // Index gone (2026-11-30: ONE spike on the unwired index pin made the index "seen" for
-    // good, the marks stopped counting revolutions and a run hung in its first point):
-    // after SPEED_INDEX_LOST_REVS revolutions of marks without an index pulse the marks count again.
-    if (g_indexSeen && ++g_marksSinceIdx > MARKS_PER_REV * SPEED_INDEX_LOST_REVS) {
-      g_indexSeen = false; g_marksSinceIdx = 0;
-      evlog::add("index hall silent for %u revolutions: marks count the revolutions", static_cast<unsigned>(SPEED_INDEX_LOST_REVS));
-    }
 
     // Two short intervals in a row: pulse n-1 was the intermediate pulse, n is mark 0.
-    if (MARK_PATTERN_INDEX && !g_indexSeen && shortDt && g_prevShort) {
+    if (MARK_PATTERN_INDEX && shortDt && g_prevShort) {
       g_prevShort = false;
       g_patternSeen++;
       if (!g_pattern) {
@@ -284,7 +251,7 @@ void service() {
       if (g_markInRev == 0) { g_missed++; newRev(); }   // pattern missing: go by count
     } else {
       g_markInRev = (g_markInRev + 1) % MARKS_PER_REV;
-      if (g_markInRev == 0 && !g_indexSeen) newRev();
+      if (g_markInRev == 0) newRev();
     }
   }
 }
@@ -323,11 +290,11 @@ float omega() { return omegaFromRevPerSec(revPerSec()); }
 uint32_t markCount() { return g_markCount; }
 uint32_t revCount() { return g_revCount; }
 
-bool consumeIndexFlag() {
-  // Read and clear in one: an index pulse between the two would otherwise be lost.
+bool consumeRevFlag() {
+  // Read and clear in one under the lock, as the counters.
   portENTER_CRITICAL(&g_mux);
-  const bool was = g_indexFlag;
-  g_indexFlag = false;
+  const bool was = g_revFlag;
+  g_revFlag = false;
   portEXIT_CRITICAL(&g_mux);
   return was;
 }
@@ -335,7 +302,6 @@ bool consumeIndexFlag() {
 uint8_t  markIndexInRev() { return g_markInRev; }
 uint8_t  pulsesPerRev()   { return g_pulsesPerRev; }
 RevSource revSource() {
-  if (g_indexSeen) return REV_INDEX_HALL;
   if (g_pattern)   return REV_PATTERN;
   return REV_COUNT;
 }

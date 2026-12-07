@@ -179,7 +179,6 @@ void begin() {
   g_refusal = "";
   g_motorOpen = false;
   g_openSince = 0;
-  if (ESTOP_FB_WIRED) pinMode(PIN_ESTOP_FB, INPUT_PULLUP);
 }
 
 // Coast-down time from vFrom to vTo [km/h] from the loss model: no-load (stored, otherwise
@@ -676,7 +675,6 @@ void service() {
 }
 
 bool motorOpen()  { return g_motorOpen; }
-bool estopInput() { return ESTOP_FB_WIRED && digitalRead(PIN_ESTOP_FB) == LOW; }
 
 float targetKmh() { return g_target; }
 float rampKmh()   { return g_run ? g_ramp : 0.0f; }

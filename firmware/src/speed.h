@@ -21,10 +21,10 @@ float revPerSec();        // 0 as long as no complete window is available
 float kmh();
 float omega();            // rad/s
 uint32_t markCount();     // since begin()
-uint32_t revCount();      // index marks since begin()
+uint32_t revCount();      // revolutions counted from the marks since begin()
 
-// Consumed by the state machine: true exactly once per index mark.
-bool consumeIndexFlag();
+// Consumed by the state machine (via revsrc): true exactly once per counted revolution.
+bool consumeRevFlag();
 
 // Motor (for belt slip monitoring)
 float motorRevPerSec();
@@ -51,10 +51,9 @@ uint8_t markIndexInRev();
 //   REV_COUNT       the 8 marks only: every 8th edge, mark 0 is the first one seen
 //   REV_PATTERN     intermediate magnet in a 45° gap detected (two short intervals):
 //                   fixed zero, the count re-locks every revolution
-//   REV_INDEX_HALL  dedicated index Hall on PIN_INDEX
 // The pattern is detected automatically (MARK_PATTERN_INDEX); without the intermediate
 // magnet it stays at REV_COUNT.
-enum RevSource : uint8_t { REV_COUNT = 0, REV_PATTERN, REV_INDEX_HALL };
+enum RevSource : uint8_t { REV_COUNT = 0, REV_PATTERN };
 RevSource revSource();
 uint8_t   pulsesPerRev();     // 8, or 9 with a detected intermediate magnet
 uint32_t  patternResyncs();   // pattern came at an unexpected position: count reset
@@ -65,13 +64,13 @@ uint32_t  glitchPulses();     // double-short in the middle of the revolution: g
 // separate pulse counter that does not touch the measurement counters and may
 // therefore be reset at any time, plus the time since the last pulse and the pin level.
 // Turn the drum or wheel by hand, the counters must follow.
-enum Channel : uint8_t { CH_MARK = 0, CH_INDEX, CH_WHEEL, CH_MOTOR, CH_N };
+enum Channel : uint8_t { CH_MARK = 0, CH_WHEEL, CH_MOTOR, CH_N };
 struct ChannelState {
   uint32_t count;     // pulses since begin() or resetCounters()
   uint32_t sinceMs;   // since the last pulse; 0xFFFFFFFF if none came yet
   bool     low;       // pin level: low = magnet in front of the sensor
 };
-const char*  channelName(Channel ch);   // "Marks" | "Index" | "Wheel" | "Motor"
+const char*  channelName(Channel ch);   // "Marks" | "Wheel" | "Motor"
 ChannelState channel(Channel ch);
 uint32_t wheelEchoes();  // rejected phantom pulses at the test wheel (config.h WHEEL_ECHO_PCT)
 uint32_t markEchoes();   // rejected double pulses at the drum marks (config.h MARK_ECHO_PCT)

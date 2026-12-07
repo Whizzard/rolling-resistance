@@ -45,7 +45,7 @@ struct Motion { const char* mot; const char* trend; };
 Motion motion() {
   const bool  brk = vesc::braking() || brake::active();
   const bool  drv = speedctl::running();
-  const bool  stopped = brk || speedctl::motorOpen() || speedctl::estopInput() || state::phase() == state::FAULT;
+  const bool  stopped = brk || speedctl::motorOpen() || state::phase() == state::FAULT;
   const float v = revsrc::kmh(), t = speedctl::targetKmh();
   Motion m{drv ? "drive" : stopped ? "stop" : "coast", ""};
   if (vesc::connected() && !isnan(v) && v >= STANDSTILL_KMH)
@@ -87,7 +87,7 @@ void build(char* buf, size_t len) {
 
   // Wiring test of the sensors: per channel [pulses, ms since the last one, low].
   // ms is null as long as no pulse has come yet.
-  char sSensors[128];   // 4 x at most 30 characters
+  char sSensors[128];   // 3 x at most 30 characters
   size_t gp = 0;
   for (uint8_t i = 0; i < speed::CH_N; i++) {
     const speed::ChannelState c = speed::channel(static_cast<speed::Channel>(i));
@@ -194,7 +194,7 @@ void build(char* buf, size_t len) {
     "\"up\":%lu,\"sensors\":[%s],%s,%s,"
     "\"nDrum\":%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelN\":%lu,\"uWheelMin\":%lu,"
     "\"plateaus\":[%s],\"phase\":\"%s\",\"run\":%u,\"plateau\":%u,"
-    "\"sfault\":%s,\"load\":%s,\"motorOpen\":%s,\"estop\":%s,"
+    "\"sfault\":%s,\"load\":%s,\"motorOpen\":%s,"
     "\"drumU\":%.4f,\"arm\":%.4f,\"npc\":%.8f,"
     "\"vmax\":%.0f,\"vmin\":%.0f,\"still\":%.1f,\"step\":%.0f,\"fsN\":%.1f,\"maxN\":%.1f,\"mMin\":%.2f,\"mMax\":%.2f,\"stopMin\":%.0f,\"stopMax\":%.0f,\"stopBar\":%.0f,\"rs\":%u,\"spin\":[%u,%s,%s]}",
     ok ? "true" : "false",
@@ -233,7 +233,7 @@ void build(char* buf, size_t len) {
     static_cast<unsigned long>(WHEEL_CIRC_WINDOW_REVS),
     sPlat, state::name(), static_cast<unsigned>(state::runMode()),
     static_cast<unsigned>(state::plateauIndex()), sFault, sLoad,
-    speedctl::motorOpen() ? "true" : "false", speedctl::estopInput() ? "true" : "false",
+    speedctl::motorOpen() ? "true" : "false",
     settings::drumCircumferenceM(), settings::torqueArmM(),
     settings::loadcellNPerCount(),
     V_MAX_KMH, V_MIN_KMH, STANDSTILL_KMH, SPEED_STEP_KMH, LOADCELL_CAPACITY_N, MAX_FORCE_N, MEAS_TORQUE_MIN_NM, MEAS_TORQUE_MAX_NM, RUN_STOP_MIN_PCT, RUN_STOP_MAX_PCT, RUN_STOP_BAR_PCT,

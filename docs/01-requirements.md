@@ -25,7 +25,7 @@ Legend: **M** = must, **S** = should, **K** = can (later).
 | # | Prio | Requirement |
 |---|---|---|
 | M1 | M | Resolution such that ΔCrr = 0.0005 between two tires is reliably distinguishable (0.21 N tangential force at 42.5 kg). Stricter still: the speed dependence is only 11.6 % between 14 and 36 km/h, which demands 1–2 % accuracy per measurement point. |
-| M2 | M | Averaging always over a **whole number of drum revolutions**, triggered on the index mark. Without a wired index these are computed revolutions; the firmware reports the residual error. |
+| M2 | M | Averaging always over a **whole number of drum revolutions**, triggered on the revolution count (every 8th drum mark since 2026-11-24; the index Hall was dropped on 2026-12-07). Without the mark sensor these are computed revolutions; the firmware reports the residual error. |
 | M2a | M | The apparent torque of the net acceleration over the averaging window, `J_eff·dω/dt`, is subtracted per point ([09-measurement-theory](09-measurement-theory.md) §1.7). |
 | M3a | M | The static tare is taken with the **wheel lifted off and the rotor free** and cross-checked by turning the rotor on; after the run the zero point is read again ([09-measurement-theory](09-measurement-theory.md) §5.3). |
 | M3 | M | Two separate zero points: static cell zero at standstill **and** speed-dependent idle-loss curve. |

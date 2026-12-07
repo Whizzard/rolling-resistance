@@ -1807,7 +1807,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* ---------- Sensors: wiring test ----------
      Per channel [pulses, ms since the last one, level low]. "detected" only
      means: at least one pulse since the last reset. */
-  var SENSORS = ["Drum marks", "Index mark", "Wheel", "Motor Hall"];
+  var SENSORS = ["Drum marks", "Wheel", "Motor Hall"];
   function paintSensors(g, activeMs) {
     if (!g || g.length !== SENSORS.length) return;
     var html = "", i, c, ms, low, st, cls;
@@ -2268,9 +2268,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         + "<td class=\"r\">" + fbSize(t.b) + "</td><td class=\"r\">" + de(100 * t.b / bt, 1) + " %</td></tr>";
     }
     h += "</table><p class=\"sub\">One stream, one line per record: type,t_us,fields. Legend in the .md next to it.</p>";
-    var CH = ["drum marks", "index magnet", "test wheel", "motor Hall"];
+    var CH = ["drum marks", "test wheel", "motor Hall"];
     h += "<h2>Edges per channel</h2><table class=\"raw\"><tr><th>Channel</th><th class=\"r\">Edges</th><th class=\"r\">per s</th><th class=\"r\">Echo</th></tr>";
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < CH.length; i++) {
       var e = j.edges[i] || [0, 0];
       h += "<tr><td>" + CH[i] + "</td><td class=\"r\">" + e[0] + "</td><td class=\"r\">" + (secs > 0 ? de(e[0] / secs, 1) : "—") + "</td><td class=\"r\">" + e[1] + "</td></tr>";
     }
@@ -3331,9 +3331,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     paintSensors(j.sensors, j.ui.sensMs);
     paintSto(j.sto, j.ui);
     paintChg(j.chg);
-    /* Where the revolution comes from: 0 every 8th edge, 1 intermediate magnet, 2 index Hall. */
-    $("markHint").innerHTML = (j.mSrc === 2) ? "Revolution from <b>index Hall</b>"
-      : (j.mSrc === 1) ? ("<b>Intermediate magnet detected</b>: " + j.mPpr + " pulses per rev, fixed zero · "
+    /* Where the revolution comes from: 0 every 8th edge, 1 intermediate magnet. */
+    $("markHint").innerHTML = (j.mSrc === 1) ? ("<b>Intermediate magnet detected</b>: " + j.mPpr + " pulses per rev, fixed zero · "
                           + j.mRes + " re-locked · " + j.mMiss + " missed · " + j.mGl + " glitches")
       : ("Revolution = " + j.mPpr + " edges, zero = first mark; no intermediate magnet · " + j.mMiss + " missed");
 

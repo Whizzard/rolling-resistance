@@ -37,7 +37,7 @@ with schemdraw.Drawing(show=False) as d:
     d += elm.Label().at((-2.0, 3.4)).label(
         'Rolling-resistance test stand — wiring', fontsize=15, color=INK)
     d += elm.Label().at((-2.0, 2.7)).label(
-        'ESP32-S3-DevKitC-1 N16R8  ·  As of 2026-11-24  ·  Source: hardware/schematic.py',
+        'ESP32-S3-DevKitC-1 N16R8  ·  As of 2026-12-07  ·  Source: hardware/schematic.py',
         fontsize=7.5, color='#4a5560')
 
     # ---------------------------------------------------- power path at the top
@@ -79,15 +79,13 @@ with schemdraw.Drawing(show=False) as d:
     cell2= box(d, -12.0, -6.1, 2.8, 1.1, 'Load cell 2\nwheel load (later)', SIG)
     hx2   = box(d,  -8.4, -6.1, 2.4, 1.1, 'HX711 #2  load\nVCC 5V · VDD 3.3V', SIG)
     hall1 = box(d, -12.0, -7.6, 2.8, 1.0, 'TLE4905L  × 8\ndrum marks', SIG)
-    hall2 = box(d, -12.0, -8.9, 2.8, 1.0, 'TLE4905L\nindex mark', SIG)
-    hall3 = box(d, -12.0,-10.2, 2.8, 1.0, 'TLE4905L\nwheel speed', SIG)
+    hall3 = box(d, -12.0, -8.9, 2.8, 1.0, 'TLE4905L\nwheel speed', SIG)
 
     wire(d, cell.E,  hx1.W, None, SIG)
     d += elm.Line().at(cell2.E).to(hx2.W).color(SIG).linestyle('--').linewidth(1.1)
     wire(d, hx1.E, (ESPX, hx1.E[1]), 'DOUT 15 · SCK 16', SIG)
     wire(d, hx2.E, (ESPX, hx2.E[1]), 'DOUT 17 · SCK 16', SIG)
     wire(d, hall1.E, (ESPX, hall1.E[1]), 'GPIO4  MARK', SIG)
-    wire(d, hall2.E, (ESPX, hall2.E[1]), 'GPIO5  INDEX', SIG)
     wire(d, hall3.E, (ESPX, hall3.E[1]), 'GPIO6  WHEEL', SIG)
 
     # ------------------------------------------------------ peripherals on the right
@@ -114,7 +112,6 @@ with schemdraw.Drawing(show=False) as d:
 
     up(ESPX+1.4, ESPY+3.2, ctrl.S[0], ctrl.S[1], 'UART1   TX 18 · RX 21', SIG, dy=0.0)
     up(ESPX+3.6, ESPY+3.2, mot.S[0], mot.S[1], 'Motor Hall GPIO7 · TMP', SIG, dy=-0.75, lx=0.6)
-    up(ESPX+4.2, ESPY+3.2, brk.S[0]-0.6, brk.S[1], 'Feedback GPIO2 (option, coil-chain level)', PWR, ls=':', dy=-1.5, lx=6.2)
     up(ESPX+4.8, ESPY+3.2, brk.S[0]+1.0, brk.S[1], 'Brake release GPIO40', SIG, dy=-2.25, lx=2.85)
 
     # --------------------------------------------------------- footnotes

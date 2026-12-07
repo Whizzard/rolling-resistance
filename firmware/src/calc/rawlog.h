@@ -11,7 +11,7 @@
 //   raw_<session>.csv    one record per line, no header line:  type,t_us,fields...
 //       S,0,1764000000,4294967040             sync, wall clock; first line, then every RAWLOG_SYNC_MS
 //       T,1250,-81234                          torque load cell, raw counts
-//       D,1310,0                               drum mark edge, echo flag (I index, W wheel, H motor Hall)
+//       D,1310,0                               drum mark edge, echo flag (W wheel, H motor Hall)
 //       M,1400,-12345,678,-0.250,...           motor controller packet as received
 //       C,1500,15.50,-0.0123,1,4               control: setpoint/duty/brake/phase on change
 //       P,1600,4.250,-3.5,87                   tire pressure sensor; unknown = empty field
@@ -46,16 +46,16 @@ constexpr size_t      HEADER_MAX = 5120;  // the metadata JSON (about 3.4 kB in 
 constexpr size_t      LEGEND_MAX = 3072;  // the legend Markdown
 constexpr size_t      COLS_MAX = 12;      // type + t_us + 10 fields of vesc
 
-enum Kind : uint8_t { K_NONE = 0, K_SYNC, K_DRUM, K_INDEX, K_WHEEL, K_MOTOR, K_HX, K_VESC, K_CTRL,
+enum Kind : uint8_t { K_NONE = 0, K_SYNC, K_DRUM, K_WHEEL, K_MOTOR, K_HX, K_VESC, K_CTRL,
                      K_TIRE, K_GAP, K_NOTE, K_IMU, K_N };
 // Letter in the file.
 inline const char* kindKey(Kind k) {
-  static const char* const K[K_N] = {"", "S", "D", "I", "W", "H", "T", "M", "C", "P", "G", "N", "B"};
+  static const char* const K[K_N] = {"", "S", "D", "W", "H", "T", "M", "C", "P", "G", "N", "B"};
   return k < K_N ? K[k] : "";
 }
 // Short name (JSON "types", events.csv).
 inline const char* kindName(Kind k) {
-  static const char* const K[K_N] = {"", "sync", "drum", "index", "wheel", "motor_hall", "torque", "vesc",
+  static const char* const K[K_N] = {"", "sync", "drum", "wheel", "motor_hall", "torque", "vesc",
                                      "control", "tire", "gap", "note", "imu"};
   return k < K_N ? K[k] : "";
 }
@@ -70,9 +70,11 @@ inline Kind kindOf(const char* k, size_t n) {
 constexpr const char* RESERVED_KEY = "L";
 constexpr const char* RESERVED_TEXT = "axle load cells (planned): reserved, not yet written";
 
-// Edge channels (speed.h order) = the four edge types. Bit 7 of the raw channel byte =
-// rejected as echo. The names are the channel column of the split edges.csv.
-constexpr const char* EDGE_NAMES[4] = {"drum", "index", "wheel", "motor"};
+// Edge channels (speed.h order) = the three edge types. Bit 7 of the raw channel byte =
+// rejected as echo. The names are the channel column of the split edges.csv. The drum
+// index edge (I) was never written (no sensor fitted) and was dropped on 2026-12-07.
+constexpr size_t EDGE_N = 3;
+constexpr const char* EDGE_NAMES[EDGE_N] = {"drum", "wheel", "motor"};
 inline bool isEdge(Kind k) { return k >= K_DRUM && k <= K_MOTOR; }
 
 // ------------------------------------------------------------------ Columns
@@ -106,7 +108,6 @@ inline const char* kindText(Kind k) {
   switch (k) {
     case K_SYNC:  return "sync: time anchor, first line, then every sync_ms";
     case K_DRUM:  return "drum mark edge (marks_per_rev per drum revolution)";
-    case K_INDEX: return "drum index edge (one per revolution)";
     case K_WHEEL: return "test wheel edge (wheel_marks_per_rev per revolution)";
     case K_MOTOR: return "motor Hall edge (motor_pole_pairs per motor revolution)";
     case K_HX:    return "torque load cell, HX711 raw";
@@ -186,10 +187,10 @@ struct Encoder {
   size_t sync(char* o, size_t n, uint32_t us, uint32_t unixS) {
     Line l = head(o, n, us, K_SYNC); l.s(","); l.u(unixS); l.s(","); l.u(us); return l.end();
   }
-  // ch = speed.h channel 0..3, bit 7 = echo. Another channel is not written (returns 0).
+  // ch = speed.h channel 0..EDGE_N-1, bit 7 = echo. Another channel is not written (returns 0).
   size_t edge(char* o, size_t n, uint32_t us, uint8_t ch) {
     const uint8_t c = ch & 0x7F;
-    if (c >= 4) return 0;
+    if (c >= EDGE_N) return 0;
     Line l = head(o, n, us, static_cast<Kind>(K_DRUM + c));
     l.s(","); l.u((ch >> 7) & 1);
     return l.end();
@@ -314,7 +315,7 @@ inline size_t unquote(char* o, size_t cap, const char* v, size_t vn) {
 // (t_us,event,value; sync only with unix_s).
 inline const char* csvName(Kind k) {
   switch (k) {
-    case K_DRUM: case K_INDEX: case K_WHEEL: case K_MOTOR: return "edges.csv";
+    case K_DRUM: case K_WHEEL: case K_MOTOR: return "edges.csv";
     case K_HX: return "loadcell.csv"; case K_VESC: return "vesc.csv";
     case K_CTRL: return "control.csv"; case K_TIRE: return "tire.csv"; case K_IMU: return "imu.csv";
     case K_GAP: case K_NOTE: case K_SYNC: return "events.csv";
@@ -367,7 +368,7 @@ struct Summary {
   uint64_t bytes[K_N] = {};
   int64_t  t0 = 0, t1 = 0;
   bool     any = false;
-  uint32_t edges[4] = {}, rejected[4] = {};
+  uint32_t edges[EDGE_N] = {}, rejected[EDGE_N] = {};
   uint64_t gapBytes = 0;
   uint32_t unixStart = 0;
   uint32_t bad = 0;               // lines that are not records (cut off, foreign); counted by the caller
@@ -452,7 +453,7 @@ inline size_t header(char* o, size_t cap, const HeaderInfo& h) {
   }
   l.key(RESERVED_KEY); l.s("{"); l.key("name"); l.str("axle_load"); l.key("description"); l.str(RESERVED_TEXT); l.s("}");
   l.s("}");
-  l.keyTop("echo"); l.str("edges D/I/W/H: echo 1 = rejected as echo/double pulse by the firmware, kept in the file");
+  l.keyTop("echo"); l.str("edges D/W/H: echo 1 = rejected as echo/double pulse by the firmware, kept in the file");
   l.keyTop("ctrl_phases"); l.s("[");
   for (unsigned i = 0; i < h.phaseN; i++) { if (i) l.s(","); l.str(h.phases[i]); }
   l.s("]");
