@@ -17,11 +17,11 @@ const Def DEF[N] = {
   {"jerk",  SPEEDCTL_JERK_KMH_S2,     NAN, "km/h/s2"},
   {"amax",  SPEEDCTL_RAMP_KMH_PER_S,  NAN, "km/h/s"},
   {"ftgt",  SPEEDCTL_FORCE_SOFT_REL,  1.0f, "of hold force"},
-  {"ff",    SPEEDCTL_FF_SCALE,        NAN, "-"},
+  {"lff",   SPEEDCTL_LOAD_FF,         0.95f, "of load current"},
   {"aup",   SPEEDCTL_ALIM_UP_PER_S,   NAN, "1/s"},
   {"adown", SPEEDCTL_ALIM_DOWN_PER_S, NAN, "1/s"},
   {"lead",  SPEEDCTL_LEAD_KMH,        SPEEDCTL_LEAD_KMH, "km/h"},   // more: the ramp passes STANDSTILL_KMH at standstill, stall FAULT
-  {"settle", SPEEDCTL_SETTLE_S,       NAN, "s"},
+  {"lag",   SPEEDCTL_MEAS_LAG_S,      NAN, "s"},
 };
 float g_v[N];
 constexpr char NS[] = "tune";

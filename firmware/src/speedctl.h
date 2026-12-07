@@ -8,8 +8,9 @@
 // docs/06-open-questions.md A15.
 //
 // INSTEAD: feed-forward from the no-load characteristic measured on 2026-11-17
-// (MOTOR_NO_LOAD_RPM_PER_V per bus volt, strictly linear over ten points), with a
-// slow trim on top. The stand has been driven up to 99.2 km/h this way.
+// (MOTOR_NO_LOAD_RPM_PER_V per bus volt, strictly linear over ten points) plus the current for
+// acceleration and load (since 2026-12-07, calc/speedloop.h), with a trim on top. The stand has
+// been driven up to 99.2 km/h this way.
 //
 // THREE RULES, EACH LEARNED THE HARD WAY ON 2026-11-17:
 //
@@ -37,9 +38,6 @@ void service();
 // Returns false if the request was refused: above V_MAX_KMH, a FAULT stands (kmh > 0), or
 // the drum is still noticeably turning in the opposite direction (then wait for standstill first).
 bool setTargetKmh(float kmh);
-// Context of the hold preset (config.h SPEEDCTL_HOLD_*): 0 manual, 1 baseline (wheel lifted),
-// 2 measurement run. Set by state.cpp when a run starts or ends.
-void setHoldContext(uint8_t ctx);
 
 float targetKmh();     // what is requested
 float rampKmh();       // what the controller is aiming at right now, ramped

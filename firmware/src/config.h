@@ -1357,13 +1357,26 @@ constexpr float SPEEDCTL_FORCE_SOFT_REL = 0.9f;   // [est] the same for SPEEDCTL
 // the inertia"). Replaces the linear flattening over the last 12 km/h and the force-trimmed lead of
 // the same day (+0.7 to +1.0 km/h overshoot at 30). The reference rises with an acceleration that
 // changes by at most SPEEDCTL_JERK_KMH_S2 per second and reaches zero just at the target; the
-// accelerating duty comes from the model (SPEEDCTL_FF_SCALE), the trim corrects the rest.
+// accelerating duty comes from the model (calc/speedloop.h), the trim corrects the rest.
 // All of these can be tuned on the stand without flashing (tune.h).
 // [est] 2 km/h/s fade out over about 3.3 km/h and 3.3 s before the target.
 constexpr float SPEEDCTL_JERK_KMH_S2 = 0.6f;
-// [est] Weight of the model's accelerating duty R·J·α/(kt·Vin), J = CELL_INERTIA_KGM2 plus the wheel
-// seen from the drum. 1 = the model as it is.
-constexpr float SPEEDCTL_FF_SCALE = 1.0f;
+// FEED-FORWARD (calc/speedloop.h, 2026-12-07): duty = (back-EMF + R_eff * I) / Vin with
+// I = (J * alpha_plan + M_load) / kt, M_load from the motor current minus what accelerates the drum.
+// [meas 2026-12-07] Duty-to-current resistance of the drive as the controller reports the current,
+// from run schwalbe-pro-one-sr-28-406-2026-12-07-1937: hold 0.049 above the no-load duty at 2.8 A
+// (0.73 ohm), run-up 0.098 at 5.4 A (0.76). Three times MOTOR_R_OHM (the phase resistance the
+// controller measured); the accelerating feed-forward used that until 2026-12-07 and got a third.
+constexpr float SPEEDCTL_R_EFF_OHM = 0.73f;
+// [est] Share of the measured load current in the feed-forward. Below 1, because the estimate feeds
+// back on itself (more duty, more current); the I part does the rest. Tunable (lff).
+constexpr float SPEEDCTL_LOAD_FF = 0.8f;
+// [est] Low-pass of the load estimate; at breakaway it starts at the current as it is (no jolt).
+constexpr float SPEEDCTL_LOAD_TAU_S = 1.0f;
+// [est] The drum lags the plan by about this in the measurement: the I part integrates against the
+// plan this much earlier, so a ramp does not wind it up (+1 to +2 km/h before 2026-12-03, when the I
+// part was frozen over every ramp instead). Tunable (lag).
+constexpr float SPEEDCTL_MEAS_LAG_S = 0.3f;
 // [est] The acceleration limit starts from the model (force target over J) and is trimmed along the
 // headroom to the force and current targets: per second by this fraction of SPEEDCTL_RAMP_KMH_PER_S
 // per unit of relative headroom; it grows only while it limits, and shrinks faster.
@@ -1377,16 +1390,17 @@ constexpr float SPEEDCTL_ALIM_DOWN_PER_S = 5.0f;
 // Since 2026-12-03 only a guard: the planned curve and the model keep the drum close to the reference;
 // 1.0 tuned at the stand 2026-12-03 (2.3 let the I part wind up against the measurement lag, +1 km/h).
 constexpr float SPEEDCTL_LEAD_KMH = 1.0f;
-// [est 2026-12-03] Settling in: after the planned curve has arrived, the I part holds off while the
-// drum, still below, would reach the target within this time at its present rate (P stays on).
-// 7 tuned at the stand 2026-12-03 (3: +0.2-0.3 km/h, 4.5: +0.2, 7: +0.1, then the mark offset).
-constexpr float SPEEDCTL_SETTLE_S = 7.0f;
 // [est 2026-12-03] The control runs on the controller speed (fast), the display on the drum marks
 // (exact); at steady speed they differed by 0.05-0.1 km/h and the drum stood +0.1 off the target at
 // 15, 40 and 60. The difference is learned at steady speed with this time constant and added to the
 // controller speed, at most SPEEDCTL_MARK_OFS_MAX_KMH (bad marks must not steer the drum).
 constexpr float SPEEDCTL_MARK_TAU_S = 5.0f;
 constexpr float SPEEDCTL_MARK_OFS_MAX_KMH = 0.5f;
+constexpr float SPEEDCTL_MARK_LEARN_DVDT = 0.05f;   // [est] learned only below this |dv/dt| (1 s window, km/h/s)
+// [est 2026-12-07] Off target: the ramp has arrived, yet the drum stays further off than this for
+// SPEEDCTL_OFF_TARGET_MS -- a message, once per target (the stuck 28.8 of 2026-12-07 went unnoticed).
+constexpr float    SPEEDCTL_OFF_TARGET_KMH = 0.3f;
+constexpr uint32_t SPEEDCTL_OFF_TARGET_MS  = 30000;
 // [est] Tuned values (tune.h) may lie between the default divided and multiplied by this.
 constexpr float TUNE_RANGE = 4.0f;
 
@@ -1403,19 +1417,6 @@ constexpr float SPEEDCTL_KI  = 0.008f;   // duty cycle per (km/h · s)
 constexpr float SPEEDCTL_KPP = 0.016f;   // duty cycle per km/h deviation
 constexpr float SPEEDCTL_KD  = 0.015f;   // duty cycle per (km/h/s) acceleration beyond the ramp
 
-// HOLD PRESET (2026-11-29, external review): the I part reaches the steady duty only slowly and
-// the drum creeps towards the target (run 2026-11-28-2011: 0.03 km/h/s inside the settle band).
-// While the drum holds a target, the steady duty is learned per target and per context (manual,
-// baseline, measurement run: the load differs); when the ramp next arrives at that target, the I
-// part starts there. Only upwards of the no-load duty of the actual speed (never a brake command).
-// RAM only: learned again after a restart; a tire change shifts it a little, the trim does the rest.
-constexpr uint8_t SPEEDCTL_HOLD_N          = 8;       // [spec] targets remembered per context
-constexpr float   SPEEDCTL_HOLD_LEARN_KMH  = 0.2f;    // [est] learn only this close to the target
-constexpr float   SPEEDCTL_HOLD_LEARN_DVDT = 0.05f;   // [est] ... and below this |dv/dt| (1 s window, km/h/s)
-constexpr float   SPEEDCTL_HOLD_TAU_S      = 10.0f;   // [est] averaging time of the learned duty
-constexpr uint8_t SPEEDCTL_HOLD_CTX_N      = 3;       // [spec] contexts: 0 manual, 1 baseline, 2 measurement run
-constexpr float   SPEEDCTL_HOLD_MATCH_KMH  = 0.05f;   // [est] a remembered target this close counts as the same
-
 // [spec] Maximum change of the duty cycle per second.
 //
 // CAUTION, the asymmetry is the core: turning DOWN is a BRAKE COMMAND. A
@@ -1429,14 +1430,14 @@ constexpr float SPEEDCTL_DUTY_DOWN_PER_S = 0.06f;
 // determines the acceleration, the control deviation stays large and the trim would integrate up to
 // the stop — the drum then overshoots the setpoint
 // as soon as the current is freed. Happened exactly like that on 2026-11-17.
-// The upper limit is the no-load curve of the SETPOINT plus a friction allowance.
+// The upper limit is the no-load curve of the SETPOINT plus a friction allowance -- or, if higher,
+// the feed-forward plus that allowance (2026-12-07): the measured load is no runaway.
 constexpr float SPEEDCTL_CLAMP_FACTOR = 1.08f;
 // [meas 2026-11-23] 0.02 was only enough without load: with 494 N wheel load the clamp
 // was at 0.139 for setpoint 15, and the drum got stuck at 11.9 km/h -- the
 // voltage drop under load was missing. 0.08 allowance; whether that leads to
 // overshoot at 60 km/h has not been measured yet [est].
 constexpr float SPEEDCTL_CLAMP_OFFSET = 0.08f;
-constexpr float SPEEDCTL_SAT_EPS_DUTY = 1e-4f;   // [est] the duty counts as at the clamp within this (anti-windup)
 // [meas 2026-11-23] Start window: as long as the drum is stationary, the duty cycle may go
 // up to here, independent of the ramp. Breakaway under load at 0.139 / 8.3 A;
 // without the window the drum stood under current for 10 s until the ramp got that far.

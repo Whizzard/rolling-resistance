@@ -82,7 +82,9 @@ not count.
 > regeneration on a stale controller speed). A target of 0 or STOP keeps braking; in FAULT a
 > new target is refused (since 2026-12-06; before, it turned the FAULT's stop into a descent and
 > drove again). The model's
-> feed-forward never takes the duty below the no-load duty of the actual speed.
+> feed-forward never takes the duty below the no-load duty of the actual speed: since 2026-12-07 a hard
+> floor on the output (calc/speedloop.h), and the simulation in `test/test_speedloop` checks that no
+> case regenerates; the output falls slowly (`SPEEDCTL_DUTY_DOWN_PER_S`) once near that floor.
 
 **Braking is done by shorting the three phases** — circuit in
 [04-hardware](04-hardware.md) §9. Measured: **25 s** from above 400 rpm. Two paths,

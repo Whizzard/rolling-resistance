@@ -209,18 +209,24 @@ mass have to be entered again once — accepted during development.
 session directory (protocol, points, raw log) as a stored (uncompressed) ZIP built on the
 fly (`calc/zip.h`, `calc/crc32.h`); the report step links to it (§11.7).
 
-### Drive model and tunable control values (as of 2026-12-03)
-`speedctl` plans the reference speed (calc/accel.h `Planner`): the acceleration changes by at most
-`SPEEDCTL_JERK_KMH_S2` per second, stays below a limit that starts from the model (force target
-over J) and is trimmed along the force and current headroom, and fades to zero on the target. The
-no-load duty of the reference goes straight into the I part, the accelerating duty
-R·J·α/(kt·Vin) is added on top; the PI-D trim only corrects. J is `CELL_INERTIA_KGM2` plus the
-wheel seen from the drum.
+### Drive model and tunable control values (as of 2026-12-07)
+The loop proper is `calc/speedloop.h` (Arduino-free, host-tested against a plant model in
+`test/test_speedloop`); `speedctl.cpp` keeps the hardware around it. It plans the reference speed
+(calc/accel.h `Planner`): the acceleration changes by at most `SPEEDCTL_JERK_KMH_S2` per second,
+stays below a limit that starts from the model (force target over J) and is trimmed along the force
+and current headroom, and fades to zero on the target. Feed-forward: duty = (back-EMF + R_eff·I)/Vin
+with I = (J·α_plan + M_load)/kt, the load from the motor current minus what accelerates the drum
+(`SPEEDCTL_R_EFF_OHM`, `SPEEDCTL_LOAD_FF`). The PI-D trim only corrects the model; its I part
+integrates against the plan `SPEEDCTL_MEAS_LAG_S` earlier and stops only at a limit it presses
+against. Never below the no-load duty of the actual speed (no regeneration). J is
+`CELL_INERTIA_KGM2` plus the wheel seen from the drum. Until 2026-12-07 the load came from hold
+duties learned per mode, and four conditions froze the I part: a drum heavier than learned stuck
+1.1 km/h below the target (logbook 2026-12-07).
 
 The control values can be changed on the stand without flashing (`tune.h`, NVS namespace `tune`):
 console or `/api/cmd` `K<key>=<value>`, `K<key>=` resets to the config.h default; the state JSON
 lists them as `tune` ([key, value, default, unit]). Keys: `ki`, `kpp`, `kd`, `jerk`, `amax`,
-`ftgt`, `ff`, `aup`, `adown`, `lead`, `settle`; range per [03-parameters](03-parameters.md) `TUNE_RANGE`.
+`ftgt`, `lff`, `aup`, `adown`, `lead`, `lag`; range per [03-parameters](03-parameters.md) `TUNE_RANGE`.
 
 ## 5 Diagnostic Pages
 

@@ -161,7 +161,7 @@ void enterFault(const char* reason, bool coast = false) {
   if (g_run == RUN_BASELINE && g_fit.n >= calc::LINFIT_SOLVE_MIN_N) storeBaselineFit("abort");
   g_faultReason = reason;
   g_phase = FAULT;
-  g_run = RUN_NONE; speedctl::setHoldContext(0);
+  g_run = RUN_NONE;
   endSequence(false);
   if (g_wizard) g_wizardAborted = true;
   if (coast) speedctl::coast(); else speedctl::stop();
@@ -392,7 +392,7 @@ void finishPoint() {
     // failure, run.cpp takes its mean as idle loss there (W12). 2026-11-30: was a red fail line.
     if (g_run == RUN_BASELINE && g_seqN >= 2) storeBaselineFit("complete");
     if (g_wizard) g_wizardDone = true;
-    g_run = RUN_NONE; speedctl::setHoldContext(0);
+    g_run = RUN_NONE;
     if (g_coastAtEnd) {
       logger::note("Run finished — drum coasting down");
       speedctl::coast();   // coast down freely, do not brake (docs/05-test-procedure.md §B8)
@@ -408,7 +408,7 @@ void finishPoint() {
 
 void begin() {
   g_phase = IDLE;
-  g_run = RUN_NONE; speedctl::setHoldContext(0);
+  g_run = RUN_NONE;
   g_loadN = settings::loadN();   // default LOAD_DEFAULT_N or the stored value
 }
 
@@ -636,7 +636,6 @@ bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
   g_onPoint = onPoint;
   g_onDone = onDone;
   g_run = mode;
-  speedctl::setHoldContext(mode == RUN_BASELINE ? 1 : 2);   // hold preset per load (config.h SPEEDCTL_HOLD_*)
   g_fit = Fit();
   logger::note(mode == RUN_BASELINE ? "Idle loss — wheel lifted"
                                     : "Measurement run");
@@ -716,7 +715,7 @@ const char* stopWhy() { const char* w = g_stopWhy; g_stopWhy = nullptr; return w
 void stopRun() {
   speedctl::stop();
   g_coastBraked = true;
-  g_run = RUN_NONE; speedctl::setHoldContext(0);
+  g_run = RUN_NONE;
   if (g_wizard && !g_wizardDone) g_wizardAborted = true;
   if (g_phase != FAULT) g_phase = COAST;
   endSequence(false);
@@ -725,7 +724,7 @@ void stopRun() {
 void coastRun() {
   speedctl::coast();
   g_coastBraked = false;
-  g_run = RUN_NONE; speedctl::setHoldContext(0);
+  g_run = RUN_NONE;
   if (g_wizard && !g_wizardDone) g_wizardAborted = true;
   if (g_phase != FAULT) g_phase = COAST;
   endSequence(false);
