@@ -15,12 +15,14 @@
 // constant c [m³ per turn] (valve + bleeder, not the tire) one turn gives dp = -c p_abs / V, so over
 // n turns  p_abs(n) = p_abs0 exp(-n c / V)  and the dose for an aimed absolute pressure is
 //   n = (V / c) ln(p_abs_now / p_abs_aim),  p_abs_aim = p_abs_now - gain (bar - target).
-// c is measured from every dose with a drop:  c = (V / turns) ln(p_abs_before / p_abs_after);
-// within the stage the next dose uses it, across stages the stand keeps a blend (bleedLearn, NVS).
-// V comes from the ETRTO size as a torus (bleedVolumeM3). Without V or c the dose falls back to the
-// measured drop per turn of the last dose, scaled with p_abs_now / p_abs_before; the first dose of
-// a stage without a learned c is one turn. Doses after the first in a stage are capped at `grow`
-// times the last one, every dose at turnsMax.
+// c is measured from every dose with a drop:  c = (V / turns) ln(p_abs_before / p_abs_after), and
+// blended into the series' c with weight learnW (bleedLearn). c is learned PER SERIES only (builder
+// 2026-12-07): valves and set-ups differ, and the slider is re-adjusted at every attempt, so a c
+// from an earlier series says nothing. The series starts with a probe dose of one turn; stage 2, 3,
+// ... start from the series' c (run.cpp keeps it in the run record). V comes from the ETRTO size as
+// a torus (bleedVolumeM3). Without V or c the dose falls back to the measured drop per turn of the
+// last dose, scaled with p_abs_now / p_abs_before. Doses after the first in a stage are capped at
+// `grow` times the last one, every dose at turnsMax; the floor check stays whatever c says.
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -55,7 +57,7 @@ inline float bleedVolumeM3(const char* etrto, float vMin = BLEED_VOL_MIN_M3, flo
   const float r = w / 2.0f, R = bsd / 2.0f + r, v = 2.0f * PI_F * PI_F * R * r * r;
   return v >= vMin && v <= vMax ? v : NAN;
 }
-// Stored valve constant after a measured dose: exponential blend with weight w; NAN = none yet.
+// The series' valve constant after a measured dose: exponential blend with weight w; NAN = none yet.
 inline float bleedLearn(float stored, float cDose, float w) {
   if (std::isnan(cDose)) return stored;
   return std::isnan(stored) ? cDose : stored + w * (cDose - stored);
@@ -98,6 +100,7 @@ struct BleedCfg {
   float    stableBar;   // the value stands still: within this for stableMs
   float    atmBar;      // absolute = gauge + this
   float    cMin, cMax;  // plausible valve constant [m³ per turn]; outside: not learned
+  float    learnW;      // weight of a dose's c in the series' c
 };
 enum BleedOut : uint8_t { BLEED_WAIT, BLEED_PRESS, BLEED_DONE,   // the rest: give up
                           BLEED_TOO_MUCH, BLEED_NO_AIR, BLEED_TRIES, BLEED_UNSTEADY, BLEED_NO_SENSOR };
@@ -109,10 +112,10 @@ struct Bleed {
   uint16_t turns = 0;                 // last dose, after BLEED_PRESS the one to give
   uint8_t  tries = 0, dry = 0;        // doses given; without effect in a row
   float    vol = NAN;                 // air volume [m³], NAN = unknown (no model)
-  float    c = NAN;                   // valve constant the next dose is planned with [m³ per turn]
+  float    c = NAN;                   // the series' valve constant the next dose is planned with [m³ per turn]
   float    cDose = NAN;               // measured from the last dose, NAN = not measurable
 };
-// vol, c: air volume and the stand's learned valve constant, NAN = unknown.
+// vol, c: air volume and the series' valve constant so far, NAN = unknown.
 inline void bleedArm(Bleed& b, float target, float win, uint32_t now, float vol = NAN, float c = NAN) {
   b = Bleed(); b.target = target; b.win = win; b.waitMs = b.refMs = now; b.vol = vol; b.c = c;
 }
@@ -139,7 +142,7 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
   b.cDose = NAN;
   if (b.tries && !dry && !std::isnan(b.vol)) {
     const float cd = b.vol / b.turns * std::log(paBefore / pa);
-    if (cd >= c.cMin && cd <= c.cMax) b.cDose = b.c = cd;
+    if (cd >= c.cMin && cd <= c.cMax) { b.cDose = cd; b.c = bleedLearn(b.c, cd, c.learnW); }
   }
   if (bar < b.target - b.win)  return BLEED_TOO_MUCH;
   if (bar <= b.target + b.win) return BLEED_DONE;
@@ -161,7 +164,7 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
 // The firmware's settings (config.h BLEED_*), for run.cpp and the host tests alike.
 constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
                                 BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR,
-                                ATM_BAR, BLEED_C_MIN_M3, BLEED_C_MAX_M3};
+                                ATM_BAR, BLEED_C_MIN_M3, BLEED_C_MAX_M3, BLEED_C_LEARN_W};
 // Window at most half the floor: "too much" must be told from the floor.
 constexpr BleedLim BLEED_LIM = {BLEED_MIN_END_BAR, BLEED_MIN_DROP_BAR, TIRE_DROP_BAR / 2.0f, RUN_SERIES_MAX};
 

@@ -401,7 +401,7 @@ constexpr uint32_t BLEED_STABLE_MS    = 10000;   // [est] the value stands still
 constexpr float    BLEED_STABLE_BAR   = 0.02f;   // [est] ... within this
 constexpr float    BLEED_EST_S        = 240.0f;  // [est] one pressure change, for the remaining time only
 // Pressure model of the dose (calc/bleed.h, 2026-12-07): p_abs falls by exp(-c/V) per turn.
-constexpr float    BLEED_C_LEARN_W    = 0.3f;    // [est] weight of a new dose's valve constant c in the stored one (exponential blend)
+constexpr float    BLEED_C_LEARN_W    = 0.5f;    // [est] weight of a dose's valve constant c in the series' c (exponential blend; c is learned per series only)
 constexpr float    BLEED_C_MIN_M3     = 1e-8f;   // [est] plausible valve constant, m³ per wheel turn; outside: not learned
 constexpr float    BLEED_C_MAX_M3     = 2e-4f;   // [est] (choked flow, 3 mm² open for 0.3 s at about 200 m/s)
 constexpr float    BLEED_VOL_MIN_M3   = 2e-4f;   // [est] plausible air volume from the ETRTO size (18-622 about 5e-4 m³)

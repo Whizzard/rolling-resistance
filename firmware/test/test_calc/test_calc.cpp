@@ -1361,8 +1361,15 @@ void test_bleed_learns_c() {
   TEST_ASSERT_FLOAT_WITHIN(cd * 1e-3, cd, b.c);                      // the last one stays
   TEST_ASSERT_EQUAL(16, b.turns);                                     // dry: grow x
   calc::bleedReleased(b, t);
-  TEST_ASSERT_EQUAL(calc::BLEED_TOO_MUCH, bleedSettle(b, t, 1.0f));   // implausible c is not taken
-  TEST_ASSERT_TRUE(std::isnan(b.cDose));
+  const double cd2 = V / 16 * std::log((5.89 + atm) / (5.0 + atm));   // a second measured dose: blended in
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.0f));
+  TEST_ASSERT_FLOAT_WITHIN(cd2 * 1e-3, cd2, b.cDose);
+  TEST_ASSERT_FLOAT_WITHIN(cd * 1e-3, cd + BLEED_C_LEARN_W * (cd2 - cd), b.c);
+  calc::bleedArm(b, 4.0f, 0.1f, t, static_cast<float>(V), NAN);     // one turn 6 -> 1 bar: c 3.2e-3, implausible
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 6.0f));
+  calc::bleedReleased(b, t);
+  TEST_ASSERT_EQUAL(calc::BLEED_TOO_MUCH, bleedSettle(b, t, 1.0f));
+  TEST_ASSERT_TRUE(std::isnan(b.cDose)); TEST_ASSERT_TRUE(std::isnan(b.c));
 }
 // Without a volume: first dose one turn, then the drop per turn of the last dose, scaled with
 // p_abs_now / p_abs_before.
@@ -1384,10 +1391,11 @@ void test_bleed_fallback() {
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(s, t, 6.0f));
   TEST_ASSERT_EQUAL(1, s.turns);
 }
-// A tire following the exponential law, AirSpy with 8 s time constant: with a learned c the
-// window is reached in fewer doses than without; a c three times too large still gets there, one
-// 1.4 times too small too (gain 0.7). One three times too small overshoots on the first dose: the
-// stored c is a blend over several doses for that reason (BLEED_C_LEARN_W).
+// A tire following the exponential law, AirSpy with 8 s time constant: with the series' c (a later
+// stage) the window is reached in fewer doses than with the probe dose; a c three times too large
+// still gets there, one 1.4 times too small too (gain 0.7). One three times too small overshoots on
+// the first dose: the series' c is a blend over its doses for that reason (BLEED_C_LEARN_W), and
+// a c from another series is never used (the slider is re-adjusted at every attempt).
 static calc::BleedOut bleedRunExp(calc::Bleed& b, float vol, float cLearned, float cTrue, float target) {
   uint32_t t = 1000; double real = 6.0; float seen = 6.0f;
   calc::bleedArm(b, target, 0.1f, t, vol, cLearned);

@@ -348,9 +348,10 @@ void serviceBleed() {
   switch (g_sub) {
     case 0:
       if (fabsf(revsrc::kmh() - BLEED_KMH) < SPEED_TOLERANCE_KMH) {
-        // Dose model (calc/bleed.h): air volume from the ETRTO size, the stand's learned valve constant.
+        // Dose model (calc/bleed.h): air volume from the ETRTO size, the valve constant of this series
+        // (none at the first stage: probe dose of one turn).
         calc::bleedArm(g_bl, calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar), g_r.winBar, now,
-                       calc::bleedVolumeM3(g_r.meta.etrto), settings::bleedCM3());
+                       calc::bleedVolumeM3(g_r.meta.etrto), g_r.seriesCM3);
         sub(1);
       } else if (inSubMs() >= SETTLE_GIVEUP_MS) bleedGiveUp("speed not reached");
       break;
@@ -359,10 +360,9 @@ void serviceBleed() {
       if (o == calc::BLEED_WAIT) break;
       rawNote("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", g_bl.tries, g_bl.turns, bar, g_bl.target, static_cast<unsigned>(o));
       evlog::add("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", g_bl.tries, g_bl.turns, bar, g_bl.target, static_cast<unsigned>(o));
-      // The valve constant measured from the last dose goes into the stored one (NVS at standstill).
-      if (!isnan(g_bl.cDose)) settings::setBleedCM3(calc::bleedLearn(settings::bleedCM3(), g_bl.cDose, BLEED_C_LEARN_W));
-      rawNote("event bleed_model vol=%.4g c=%.4g cdose=%.4g stored=%.4g", g_bl.vol, g_bl.c, g_bl.cDose, settings::bleedCM3());
-      evlog::add("event bleed_model vol=%.4g c=%.4g cdose=%.4g stored=%.4g", g_bl.vol, g_bl.c, g_bl.cDose, settings::bleedCM3());
+      g_r.seriesCM3 = g_bl.c;   // the series' c (blended in bleedStep) goes on to the next stage
+      rawNote("event bleed_model vol=%.4g c=%.4g cdose=%.4g", g_bl.vol, g_bl.c, g_bl.cDose);
+      evlog::add("event bleed_model vol=%.4g c=%.4g cdose=%.4g", g_bl.vol, g_bl.c, g_bl.cDose);
       if (o == calc::BLEED_PRESS) { g_blRev = rev; sub(2); }
       else if (o == calc::BLEED_DONE) { const float t = g_bl.target; nextPressure(); g_r.nomBar = t; }
       else bleedGiveUp(calc::bleedWhy(o));

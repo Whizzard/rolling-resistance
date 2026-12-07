@@ -416,13 +416,20 @@ the absolute pressure p = p_gauge + `ATM_BAR`. With the air volume V and a valve
   p_aim = p_now − gain (bar − target), at least 1, at most `BLEED_TURNS_MAX`, and for doses after the
   first in a stage at most `BLEED_GROW` × the last one.
 - Learning: after every dose with a drop ≥ `BLEED_MIN_DROP_BAR`, c_dose = (V / turns) ln(p_before /
-  p_after); within `BLEED_C_MIN_M3` … `BLEED_C_MAX_M3` the next dose of the stage uses it, and the
-  stand's stored c (settings `bleedCM3`, NVS key `bl_c` with its time stamp, cleared by a settings
-  reset) moves towards it with weight `BLEED_C_LEARN_W`. A stage starts with the stored c.
+  p_after); within `BLEED_C_MIN_M3` … `BLEED_C_MAX_M3` it is blended into the series' c with weight
+  `BLEED_C_LEARN_W` (the first one is taken as it is), and the next dose uses that.
+- **c is learned per series, never stored** (builder 2026-12-07): valves and set-ups differ, and even
+  the same tire differs between attempts because the slider is re-adjusted each time. A c from an
+  earlier series would plan a wrong first dose, so every series starts with a probe dose of one turn
+  and learns from its own doses. Within the series (set-up untouched) c goes on from stage to stage
+  in the run record (`seriesCM3`): the first dose of stage 2, 3, … comes from the model with
+  `BLEED_GAIN`, capped only by `BLEED_TURNS_MAX`. A drop much smaller than planned is followed by a
+  dose capped at `BLEED_GROW` × the last one, one much larger ends at the floor check as before.
 - Fallback without V or without any c: first dose one turn, then the drop per turn of the last dose,
   scaled to today's pressure by p_now / p_before (the earlier code took it unscaled).
-- Event `bleed_model vol= c= cdose= stored=` after every decision (raw log and event log); the
-  protocol's series line gives the stage's air volume (l) and valve constant (cm³ per turn).
+- Event `bleed_model vol= c= cdose=` after every decision (raw log and event log); the protocol's
+  series line gives the stage's air volume (l) and the series' valve constant (cm³ per turn), for
+  comparing set-ups later.
 
 **Events** in the console (`# event ...`) and as notes in the raw log: `plateau`, `settled` /
 `settle_giveup` (with the plateau change time), `point_begin`, `point_end` (M, duration), `wheel_model` (with `m_cmp_nm` at `WHEEL_CMP_KMH`),
