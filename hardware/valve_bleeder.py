@@ -116,13 +116,13 @@ P = dict(
     gable=True,                    # slot floor as a 45 deg gable along the hinge: spoke and clamp go lower at acute angles (builder 2026-12-07)
     cap_bed=5.4,                   # prints LYING on a flat this far from the valve axis, 45 deg up to the round (builder 2026-12-07) [est]
     bore_top=0.3,                  # bore lying: 45 deg teardrop, cut flat this far above the round [est]
-    hinge_up=7.0,                  # hinge above the slot floor: clamp swings clear, free length of the cheeks [est]
-    chk_end=5.0, chk_ch=2.5,       # cheeks end this far beyond the hinge, 45 deg corners, no round (builder 2026-12-07) [est]
+    hinge_up=9.0,                  # hinge above the slot floor: clamp swings clear, free length of the cheeks [est]
+    chk_end=9.0, chk_ch=2.5,       # cheeks end this far beyond the hinge, 45 deg corners, no round (builder 2026-12-07) [est]
     chk_ht=2.0, chk_play=0.1,      # head cheek: thickness, play to the clamp, closed by the M4 [est]
     e_print=3500.0,                # MPa, PLA, for the cheek flex [est, typical datasheet value]
     face_gap=0.3,                  # spoke stands this far proud of the clamp face, the M4 squeezes it against the nut cheek [est]
-    grip_min=5.0,                  # least length over which the spoke is pressed, at every angle [est]
-    tg_t=3.0, tg_r=3.5, tg_l=4.8,  # clamp = tongue: thickness, below the hinge, along the spoke either side of it [est]
+    grip_min=10.0,                 # least length over which the spoke is pressed, at every angle (builder 2026-12-07: more than 6 mm) [est]
+    tg_t=3.0, tg_r=3.5, tg_l=8.0,  # clamp = tongue: thickness, below the hinge, along the spoke either side of it [est]
     ch_d=2.1, ch_web=1.2,          # spoke groove; printed web to the M4 hole and to the outside [est]
     excess=60.0,                   # spoke beyond the clamp towards the rim, small wheels [est]
     # V variant: nipple clip on the ring, joint at the bottom of the V
