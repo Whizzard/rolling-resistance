@@ -339,6 +339,7 @@ is also refused while a run, a sequence or HOLD owns the target and during the r
 
 | Criterion | Limit | Reaction |
 |---|---|---|
+| **Supply lost** (2026-12-07): bus voltage below `SUPPLY_LOST_V` = 28 V, or no controller values, while the drum turns (drum marks above `STANDSTILL_KMH`) | debounced by `FAULT_SETTLE_MS`; checked in **every** phase, also coasting in IDLE and during a FAULT | FAULT "supply lost" and STOP with the relay brake; in a FAULT that only coasted, the relay brake now. Found by the builder on 2026-12-07: supply unplugged with the drum turning, the motor generated 8–28 V through the controller's FET diodes, enough for the 5 V buck, the ESP32 and the held relays, and nothing braked until the emergency stop. Once the relays short the motor the bus collapses and the ESP32 goes off; the relays stay dropped |
 | No speed pulses despite setpoint > 0 | `STALL_TIMEOUT_MS` = 2000 ms | FAULT, drive off |
 | Driven, drum not turning (2026-12-02) | below `STANDSTILL_KMH` for `START_TIMEOUT_MS` = 10 s with output and a target, at any duty | FAULT "drum not turning", drive off, since 2026-12-06 in manual driving too (before, without a sequence the drive only let go by itself 1 s later); that release, `STALL_DROPOUT_MS` = 11 s, stays as a backstop |
 | n_motor vs n_drum implausible | `SLIP_TOLERANCE` = 5 %; judged only above `SLIP_MIN_RPS` = 0.2 1/s on both, the motor Hall counts as standing after `MOTOR_HALL_STALE_US` = 0.5 s without an edge | FAULT, drive off |

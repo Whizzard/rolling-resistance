@@ -577,6 +577,13 @@ constexpr float OVERSPEED_MARGIN_KMH = 3.0f;
 // Raise V_MAX_KMH only per docs/07-safety.md §5.
 constexpr float MAX_DRUM_RPM = (V_MAX_KMH + OVERSPEED_MARGIN_KMH) * KMH_TO_MS / DRUM_CIRCUMFERENCE_M * 60.0f;
 constexpr uint32_t FAULT_SETTLE_MS = 500;     // [est] debouncing of the fault criteria
+// SAFETY LIMIT [est 2026-12-07]. Supply lost: the bus below this while the drum turns. Builder unplugged
+// the supply with the drum turning and nothing braked: the motor, generating through the controller's
+// FET diodes, kept the bus at about 8 V (30 km/h) to 28 V (100 km/h, flux linkage), enough for the 5 V
+// buck, the ESP32 and the held relays. Below the drive's hold voltage (SPEEDCTL_ACCEL_VIN_HOLD_V
+// 33 V) and the controller's cut (32 V), above the generated voltage up to V_MAX_KMH.
+// Controller silent while the drum turns counts the same (it shuts down on a low bus).
+constexpr float SUPPLY_LOST_V = 28.0f;
 // STANDSTILL. [spec, builder 2026-11-25] Below STANDSTILL_KMH the drum is stationary.
 // ONE number for everything that needs standstill: FAULT clears, tare and acknowledgement
 // allowed, relay brake pulls in again, STOP ends, start window, "driving but not

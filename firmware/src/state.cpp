@@ -241,6 +241,19 @@ void checkFaults() {
   if (now - g_faultSinceMs >= FAULT_SETTLE_MS) enterFault(reason, !webui::linkAlive());
 }
 
+// Supply lost (config.h SUPPLY_LOST_V, docs/07-safety.md §4): the bus is gone and the turning motor
+// feeds it, so ESP32 and relays stay alive and nothing else would brake. Checked in every phase,
+// independent of checkFaults; the drum marks tell "turning" without the controller.
+bool supplyLost() {
+  static uint32_t since = 0;
+  const bool turning = speed::revPerSec() > STANDSTILL_RPS;
+  const bool low = turning && (!vesc::connected() || vesc::values().vIn < SUPPLY_LOST_V);
+  if (!low) { since = 0; return false; }
+  const uint32_t now = millis();
+  if (since == 0) { since = now; return false; }
+  return now - since >= FAULT_SETTLE_MS;
+}
+
 void gotoPlateau(uint8_t idx) {
   g_plateau = idx;
   g_k = 0;
@@ -411,6 +424,10 @@ void service() {
   // Shutdown criteria in every driving phase (also WIZ_*) AND whenever the motor is driven, in any
   // phase: manual 'v', breakaway, direction detection and crawl run in IDLE (until 2026-12-06 they
   // were not covered). Not checked: the pending debounce is dropped, no stale start.
+  if (supplyLost()) {
+    if (g_phase != FAULT) enterFault("FAULT: supply lost");
+    else if (!g_coastBraked) { speedctl::stop(); g_coastBraked = true; logger::fail("FAULT: supply lost"); }
+  }
   if (g_phase != FAULT) {
     if ((g_phase != IDLE && g_phase != TARE) || speedctl::driving()) checkFaults();
     else g_faultSinceMs = 0;
