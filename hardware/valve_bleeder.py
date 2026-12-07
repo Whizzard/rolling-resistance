@@ -123,7 +123,8 @@ P = dict(
     face_gap=0.3,                  # spoke stands this far proud of the clamp face, the M4 squeezes it against the nut cheek [est]
     grip_min=10.0,                 # least length over which the spoke is pressed, at every angle (builder 2026-12-07: more than 6 mm) [est]
     tg_t=3.0, tg_r=3.5, tg_l=8.0,  # clamp = tongue: thickness, below the hinge, along the spoke either side of it [est]
-    ch_d=2.1, ch_web=1.2,          # spoke groove; printed web to the M4 hole and to the outside [est]
+    ch_d=2.1, ch_web=1.2,          # spoke groove; printed web to the outside [est]
+    ch_web_in=0.8,                 # web between groove and M4 hole: as close to the screw as printable, two 0.4 mm perimeters (builder 2026-12-07) [est]
     excess=60.0,                   # spoke beyond the clamp towards the rim, small wheels [est]
     # V variant: nipple clip on the ring, joint at the bottom of the V
     nip_d=4.0, nip_head_d=6.3, nip_head_h=3.5,    # normal nipple (builder 2026-12-03), 2.0 x 12 assumed; shank, head, head length [est], TBD: caliper
@@ -384,7 +385,7 @@ cl_s = 1.5 * p.e_print * p.chk_ht * p.chk_play / p.hinge_up ** 2
 # --- clamp = tongue of the clevis, local: hinge = x axis, x = 0 its face to the nut cheek, +y along the spoke towards the ring,
 # spoke at +z in a groove of that face, proud by face_gap: the M4 pulls the head cheek in, it presses the clamp, the clamp the
 # spoke against the nut cheek; one screw holds spoke and angle.
-ce = p.m4_hole / 2 + p.ch_web + p.ch_d / 2       # spoke axis from the hinge axis: passes the M4 closely
+ce = p.m4_hole / 2 + p.ch_web_in + p.ch_d / 2       # spoke axis from the hinge axis: passes the M4 closely
 gx = p.spoke_d / 2 + 0.01 - p.face_gap           # spoke axis in x (local): touches the nut cheek
 zt = ce + p.ch_d / 2 + p.ch_web
 clamp = Part.makeBox(p.tg_t, 2 * p.tg_l, p.tg_r + zt, V(0, -p.tg_l, -p.tg_r))
@@ -466,7 +467,7 @@ print("spoke %.0f to %.0f deg from radial (%.0f to %.0f from the axle); the 2026
 print("top hinge %.1f mm from the shaft axis, %.1f mm above the plate (ring %.1f to %.1f), ears up to %.1f mm; swivel to ring (ear play) %.2f mm" % (hy, hz, z0, zb + p.brg_w, hz + p.ear_nut_r, tgap))
 print("stack height with the swivel at %.0f deg %.1f mm (without the spoke)" % (p.swing_max, max(ring.BoundBox.ZMax, swing(swivel, p.swing_max, V(0, hy, hz)).BoundBox.ZMax)))
 print("ear with the nut pocket %.1f mm (head side %.1f), eye radius %.1f, pocket wall %.2f mm round, %.2f to the bed, floor %.2f" % (ear_nt, p.ear_t, p.ear_nut_r, p.ear_nut_r - nut_rc, hz - z0 - p.nut_af / 2, ear_nt - p.nut_d))
-print("clamp: spoke %.2f mm from the hinge axis, %.2f mm past the M4 shank, web to the hole %.2f mm; %.2f mm off the valve axis, proud of the clamp face %.2f mm" % (ce, ce - p.m4_d / 2 - p.spoke_d / 2, p.ch_web, abs(xt0 + gx), p.face_gap - 0.01))
+print("clamp: spoke %.2f mm from the hinge axis, %.2f mm past the M4 shank, web to the hole %.2f mm; %.2f mm off the valve axis, proud of the clamp face %.2f mm" % (ce, ce - p.m4_d / 2 - p.spoke_d / 2, p.ch_web_in, abs(xt0 + gx), p.face_gap - 0.01))
 print("bottom over the swing (min): spoke to the round body %.2f mm, spoke to the M4 shank %.2f mm, spoke pressed on the nut cheek over %.1f mm" % (min(g[0] for g in gaps), min(g[1] for g in gaps), min(g[2] for g in gaps)))
 print("cap clevis x %.1f to %.1f: nut cheek %.1f, clamp %.1f, head cheek %.1f, %.1f wide; nut pocket wall %.2f mm; bore teardrop wall %.2f mm, flat %.1f mm wide" % (xa0, xb2, xa1 - xa0, p.tg_t, p.chk_ht, 2 * p.cap_bed, pk_wall, ro_c - ri_c - p.bore_top, 2 * a_b))
 print("head cheek %.1f mm, free %.1f mm: closing %.1f mm takes %.0f N, root stress %.0f MPa along the layers at E %.0f MPa" % (p.chk_ht, p.hinge_up, p.chk_play, cl_f, cl_s, p.e_print))
