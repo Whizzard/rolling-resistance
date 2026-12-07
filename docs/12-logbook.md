@@ -8,7 +8,17 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-07
+
+**Drum revisions renamed** (builder). The old aluminium drum is 1.x: 1.0 the first runs (called 0.1
+until now), 1.1 after the refit with more screws on 2026-11-29 (called 0.2), 1.2 after the re-cover
+of 2026-12-06. The new plywood drum is 2.0. Protocols under `data/` keep what the stand wrote;
+vmrr.de maps the old names (hosts repo, sites/vmrr.de/runs.js `DRUM_ALIAS`).
+
 ## 2026-12-06
+
+**Old drum re-covered (drum 1.2).** Aluminium plate off, lateral runout straightened, separating
+strips glued in, the holes in the plate drilled out for less tension, plate fitted again (builder).
 
 **New drum: halves milled and glued together.** The cured halves milled true on the inside and
 roughly pre-milled on the outside, then glued together with epoxy and the lateral runout pressed
