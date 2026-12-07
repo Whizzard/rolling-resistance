@@ -12,8 +12,8 @@
 // the CPU sleeps between PEND_IDLE_TICK_MS ticks while it advertises every PEND_ADV_SLOW_MS. Connected,
 // both run at PEND_ODR_HZ and stream. Not connected and not moved for PEND_SLEEP_MS: System OFF, the IMU
 // keeps watching and its wake-up interrupt on INT1 restarts the XIAO. No button.
-// LEDs: blue flash = on, advertising; red flash instead = battery low; green flash = motion seen or
-// woken up; blue steady = connected (red flash on top when low); red steady = IMU failed. Charging: the XIAO's own charge LED.
+// LEDs: blue flash every second = awake, advertising (dark = asleep); red flash instead = battery low;
+// green flash = woken up; blue steady = connected (red flash on top when low); red steady = IMU failed. Charging: the XIAO's own charge LED.
 //
 // Board: Seeed nRF52 Boards (non-mbed, Bluefruit), "Seeed XIAO nRF52840 Sense".
 // Battery: one Li-ion/LiPo cell on the BAT+/BAT- pads; the BQ25101 charges it from USB-C
@@ -145,7 +145,7 @@ void sleepNow() {
 bool batteryLow() { return digitalRead(PIN_CHG_N) != LOW && batteryV() < PEND_BAT_LOW_V; }
 
 // LEDs, LOW = on. Not connected: a flash every PEND_LED_PERIOD_MS, blue, red when the battery is low;
-// a green flash for motion. Connected: blue steady, only the red flash. Not connected the loop sleeps
+// dark once asleep. Connected: blue steady, only the red flash. Not connected the loop sleeps
 // PEND_IDLE_TICK_MS, so a flash is timed here (blocking, short); connected the loop runs fast.
 void flash(uint8_t pin) { digitalWrite(pin, LOW); delay(PEND_LED_FLASH_MS); digitalWrite(pin, HIGH); }
 
@@ -230,7 +230,7 @@ void loop() {
   if (g_n && now - firstMs >= PEND_PKT_MAX_AGE_MS) flush();
   if (now - statusMs >= PEND_STATUS_MS) {
     statusMs = now; sendStatus(); low = batteryLow();
-    if (!conn && g_imuOk && imuMoved()) { g_lastMoveMs = now; flash(LED_GREEN); }
+    if (!conn && g_imuOk && imuMoved()) g_lastMoveMs = now;
   }
   leds(now, conn, low);
   if (!conn) {

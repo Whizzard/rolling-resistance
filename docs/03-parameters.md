@@ -735,7 +735,7 @@ fits the period over the amplitude and extrapolates to zero amplitude ([09-measu
 | `PEND_ADV_SLOW_MS` | 1000 | est | Advertising interval after the fast phase; the stand connects within about this. |
 | `PEND_ADV_FAST_S` | 30 | est | Fast advertising (20 ms) this long after start and after each disconnect. |
 | `PEND_IDLE_TICK_MS` | 100 | est | Loop period while not connected; the CPU sleeps in between and the IMU idles at 12.5 Hz, accelerometer only. |
-| `PEND_LED_PERIOD_MS` | 5000 | est | Not connected: one flash this often, blue, red when the battery is below `PEND_BAT_LOW_V`. Motion seen (checked every `PEND_STATUS_MS`) and waking up: a green flash. Connected: blue steady, plus the red flash when low. IMU failed: red steady. Charging shows on the XIAO's own charge LED. |
+| `PEND_LED_PERIOD_MS` | 1000 | est | Not connected: one flash this often, blue, red when the battery is below `PEND_BAT_LOW_V`, until it switches off; dark = asleep (builder 2026-12-07). Waking up: one green flash. Connected: blue steady, plus the red flash when low. IMU failed: red steady. Charging shows on the XIAO's own charge LED. |
 | `PEND_LED_FLASH_MS` | 30 | est | Length of a flash. |
 | `PEND_SKIP_CYCLES` | 1 | est | First swings after the release are dropped (sideways wobble). |
 | `PEND_FIT_PP_MIN_DEG` | 2 | est | Narrower swings (end to end) are noise. |
