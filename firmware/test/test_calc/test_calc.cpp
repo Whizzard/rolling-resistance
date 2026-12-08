@@ -1104,6 +1104,21 @@ void test_drum_learn() {
   j.running = false; m.step(c, j);
   TEST_ASSERT_EQUAL_INT(calc::DrumLearn::ABORTED, m.phase);
   TEST_ASSERT_EQUAL_STRING("stopped", m.why);
+  // One run-up (DRUMLEARN_RUNS 1): drive, then coast, no relay stop.
+  const calc::DrumLearnCfg c1{28.8f, 16.0f, 0.1f, 400.0f, 1};
+  calc::DrumLearn o; calc::DrumLearnIn i1{0.1f, 0.0f, true, false, 0.0f, 0, false};
+  o.start(i1);
+  drives = stops = coasts = 0;
+  for (int k = 0; k < 20000 && o.active(); k++) {
+    const calc::DrumLearn::Cmd cmd = o.step(c1, i1);
+    if (cmd == calc::DrumLearn::DRIVE) { drives++; i1.running = true; i1.target = 28.8f; i1.still = false; i1.kmh = 28.8f; }
+    if (cmd == calc::DrumLearn::STOP)  stops++;
+    if (cmd == calc::DrumLearn::COAST) { coasts++; i1.running = false; i1.target = 0.0f; }
+    if (i1.running && k % 100 == 50) i1.jFits++;
+    if (!i1.running && !i1.still) { i1.kmh -= 0.5f; if (i1.kmh < 1.0f) { i1.kmh = 0.0f; i1.still = true; } }
+  }
+  TEST_ASSERT_EQUAL_INT(calc::DrumLearn::DONE, o.phase);
+  TEST_ASSERT_EQUAL_INT(1, drives); TEST_ASSERT_EQUAL_INT(0, stops); TEST_ASSERT_EQUAL_INT(1, coasts);
 }
 
 void test_marks_from_motor() {

@@ -240,7 +240,7 @@ set (J with its run-ups, marks, coast-down; JSON `jDrum`, `jRuns`, `dMarks`, `dL
 learned" forgets it (console `dx`, not while driving), and "Learn drum" (console `b`,
 calc/drumlearn.h, JSON `dLearn`) does it in one go with the wheel lifted: `DRUMLEARN_RUNS` run-ups
 to `DRUMLEARN_KMH`, each held until JFit measured and `DRUMLEARN_HOLD_S` at speed, relay stop
-between, the last coasts down freely. A STOP, a new target or a fault ends it. Until 2026-12-07 the load came from hold
+between, the last coasts down freely (one run-up since 2026-12-08: about 2 min; it is optional, a new drum can be measured at once, the measuring runs refine J, marks and idle loss). A STOP, a new target or a fault ends it. Until 2026-12-07 the load came from hold
 duties learned per mode, and four conditions froze the I part: a drum heavier than learned stuck
 1.1 km/h below the target (logbook 2026-12-07).
 

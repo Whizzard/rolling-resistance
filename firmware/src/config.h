@@ -189,7 +189,7 @@ constexpr float    WHEEL_ON_DRUM_TOL_REL  = 0.1f;
 // speed (the marks are counted in that time: MARKS_LEARN_REVS motor revolutions twice, 15 s at
 // 28.8 km/h on drum 2.0), relay stop between, the last coasts down freely (idle loss).
 constexpr float DRUMLEARN_KMH       = 28.8f;   // [spec] the measuring speed
-constexpr int   DRUMLEARN_RUNS      = 3;       // [est] three run-ups for the running mean of J
+constexpr int   DRUMLEARN_RUNS      = 1;       // [est] one run-up; every measuring run-up refines J after (builder 2026-12-08: several are a nuisance)
 constexpr float DRUMLEARN_HOLD_S    = 16.0f;   // [est] at speed per run-up
 constexpr float DRUMLEARN_TIMEOUT_S = 400.0f;  // [est] per step: the free coast-down from 28.8 took about 200 s on drum 2.0
 constexpr uint32_t MIN_PULSE_US = 800;   // [calc] shortest real spacing is 12.8 ms (8 marks, 103 km/h)
