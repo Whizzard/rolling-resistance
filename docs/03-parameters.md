@@ -553,8 +553,8 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `SPEEDCTL_J_FIT_HOLD_S` | 6.0 | s | est | The inertia fit of a run-up (calc/speedloop.h JFit) closes this long after the plan arrived. |
 | `SPEEDCTL_J_FIT_AVG_S` | 2.0 | s | est | Last part of that hold whose current is the load in the fit (what the drum still gains there comes off). |
 | `SPEEDCTL_J_FIT_MIN_KMH` | 5.0 | km/h | est | A run-up shorter than this measures no inertia. |
-| `SPEEDCTL_J_SCALE_MIN` | 0.5 | – | est | Plausible range of a measured drum inertia over the start value `CELL_INERTIA_KGM2`; a run-up outside it is not learned (`settings.cpp`, since 2026-12-08; until then it bounded the loop's scale). Drum 2.0 lifted: 1.6 against 1.82 (0.88). Sim: J 1.2 to 2.6 measured within 3 %. |
-| `SPEEDCTL_J_SCALE_MAX` | 2.0 | – | est | See `SPEEDCTL_J_SCALE_MIN`. |
+| `SPEEDCTL_J_SCALE_MIN` | 0.2 | – | est | Plausible range of a measured drum inertia over the start value `CELL_INERTIA_KGM2`; a run-up outside it is not learned (`settings.cpp`, since 2026-12-08; until then it bounded the loop's scale). 0.2 to 5 (0.36 to 9.1 kg·m²) since 2026-12-08: the sim runs drums of J 0.5 to 6.0 and U 2.0 to 4.0 m (test_other_drums). Drum 2.0 lifted: 1.6 against 1.82 (0.88). Sim: J 1.2 to 2.6 measured within 3 %. |
+| `SPEEDCTL_J_SCALE_MAX` | 5.0 | – | est | See `SPEEDCTL_J_SCALE_MIN`. |
 | `SPEEDCTL_ALIM_UP_PER_S` | 1.0 | 1/s | est | Acceleration limit, starting from the model (force target over J): grows per second by this fraction of `SPEEDCTL_RAMP_KMH_PER_S` per unit of relative headroom to the force/current target, only while it limits (2026-12-03). Tunable (`aup`). |
 | `SPEEDCTL_ALIM_DOWN_PER_S` | 5.0 | 1/s | est | The same for shrinking above a target (2026-12-03). Tunable (`adown`). |
 | `SPEEDCTL_MARK_TAU_S` | 5.0 | s | est | Time constant for learning the difference drum marks minus controller speed at steady speed (\|dv/dt\| below `SPEEDCTL_HOLD_LEARN_DVDT`); the control adds it to the controller speed. 2026-12-03: without it the drum stood +0.1 km/h off the target at 15, 40 and 60. |

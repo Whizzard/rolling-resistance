@@ -36,7 +36,6 @@ uint8_t  g_patternHits = 0;
 uint16_t g_sinceIndex = 0xFFFF;         // pulses since the last intermediate pulse
 float    g_refUs = 0.0f;                // running mean of the regular intervals
 bool     g_prevShort = false;
-float    g_refMaxUs = 0.0f;             // reference above this: too slow to classify (begin())
 uint32_t g_resyncs = 0, g_missed = 0, g_glitches = 0, g_extra = 0;
 uint32_t g_patternSeen = 0, g_patternResets = 0;   // diagnostics: pattern seen, state reset
 
@@ -163,13 +162,15 @@ float medianIntervalUs(uint32_t last) {
   return static_cast<float>(v[MARK_REF_N / 2]);
 }
 
+// Regular mark interval at MARK_PATTERN_MIN_KMH on the drum as set: a reference above it is too
+// slow to classify.
+float refMaxUs() { return settings::drumCircumferenceM() / (MARK_PATTERN_MIN_KMH * KMH_TO_MS) / g_marks * 1e6f; }
+
 inline void newRev() { g_revCount++; g_revFlag = true; g_pulseInRev = 0; }
 
 }  // namespace
 
 void begin() {
-  // Regular mark interval at MARK_PATTERN_MIN_KMH: 1/g_marks revolution.
-  g_refMaxUs = DRUM_CIRCUMFERENCE_M / (MARK_PATTERN_MIN_KMH * KMH_TO_MS) / g_marks * 1e6f;
   pinMode(PIN_MARK, INPUT_PULLUP);
   pinMode(PIN_WHEEL, INPUT_PULLUP);
   pinMode(PIN_MOTOR_HALL, INPUT_PULLUP);
@@ -214,7 +215,7 @@ void service() {
     // within one revolution that a regular interval looks "short".
     const bool haveRef  = havePrev && n >= MARK_REF_N + 1 && (n - 1 - MARK_REF_N) + BUF > cnt;
     g_refUs = haveRef ? medianIntervalUs(n - 1) : 0.0f;
-    const bool fast     = g_refUs > 0.0f && g_refUs < g_refMaxUs;
+    const bool fast     = g_refUs > 0.0f && g_refUs < refMaxUs();
     const bool classify = havePrev && fast && dt < MARK_CLASSIFY_MAX_US;
     const bool shortDt  = classify && dt < MARK_SHORT_RATIO * g_refUs;
     const bool longDt   = classify && dt > MARK_MISSED_RATIO * g_refUs;
@@ -319,7 +320,6 @@ uint8_t  marksPerRev()    { return g_marks; }
 void setMarksPerRev(uint8_t n) {
   if (n < MARKS_PER_REV_MIN || n > MARKS_PER_REV_MAX || n == g_marks) return;
   g_marks = n;
-  g_refMaxUs = DRUM_CIRCUMFERENCE_M / (MARK_PATTERN_MIN_KMH * KMH_TO_MS) / g_marks * 1e6f;
   g_markInRev = 0;
   resetPattern();
 }

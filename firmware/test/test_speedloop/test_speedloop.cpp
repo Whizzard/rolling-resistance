@@ -28,7 +28,9 @@
 
 namespace {
 
-constexpr float U = 2.934f, R_DRUM = U / (2.0f * 3.14159265f), VIN = 41.9f, R_EFF = 0.73f, ARM = 0.085f;
+float U = 2.934f, R_DRUM = U / (2.0f * 3.14159265f);   // drum 2.0; test_other_drums changes it
+void setDrum(float u) { U = u; R_DRUM = u / (2.0f * 3.14159265f); }
+constexpr float VIN = 41.9f, R_EFF = 0.73f, ARM = 0.085f;
 constexpr float DT = SPEEDCTL_PERIOD_MS / 1000.0f;
 
 template <class C> void common(C& c, float jAssumed) {
@@ -258,6 +260,27 @@ void test_inertia_fit() {
   }
 }
 
+// Another drum, only its circumference set (builder 2026-12-08: "only set the circumference and it
+// runs"): smaller and larger, lighter and heavier, wheel lifted. The first run-up goes on the start
+// value CELL_INERTIA_KGM2 and must stay safe; it learns J, and from the second it must run as usual.
+void test_other_drums() {
+  struct Case { float u, j; };
+  for (const Case& k : {Case{2.0f, 0.6f}, Case{2.0f, 1.2f}, Case{4.0f, 3.0f}, Case{4.0f, 6.0f}, Case{2.934f, 0.5f}, Case{2.934f, 5.0f}}) {
+    setDrum(k.u);
+    calc::SpeedLoop l; calc::SpeedCfg c = cfg2();
+    for (int pass = 0; pass < 2; pass++) {
+      Plant p; p.j = k.j; p.wheelNm = 0.0f;
+      char n[80]; snprintf(n, sizeof n, "drum U %.2f J %.1f #%d", k.u, k.j, pass + 1);
+      const Result r = drive<calc::SpeedLoop, calc::SpeedCfg, calc::SpeedIn>(l, p, c, 28.8f, 90.0f, true);
+      if (pass) check(n, r, 28.8f, 75.0f);
+      else { report("v2", n, r); TEST_ASSERT_TRUE_MESSAGE(r.maxOver < 1.0f && r.maxF < MAX_FORCE_N && r.minI > -0.5f, n); }
+      TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.1f * k.j, k.j, l.jMeasured, n);
+      c.jEffKgm2 = l.jMeasured;
+    }
+  }
+  setDrum(2.934f);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_warmup_wheel_down);
@@ -267,5 +290,6 @@ int main() {
   RUN_TEST(test_light_then_heavy);
   RUN_TEST(test_small_steps_down);
   RUN_TEST(test_inertia_fit);
+  RUN_TEST(test_other_drums);
   return UNITY_END();
 }

@@ -251,7 +251,10 @@ void checkFaults() {
                                     reason = "FAULT: force limit";
   // Either direction (2026-12-06), from the marks AND the controller (2026-12-08): a mark count not
   // learned yet on this drum reads the marks too slow when the drum has fewer of them.
-  else if (fmaxf(fabsf(revsrc::revPerSec()), isnan(drivespeed::revPerSec()) ? 0.0f : fabsf(drivespeed::revPerSec())) * 60.0f > MAX_DRUM_RPM)
+  // Since 2026-12-08 at the drum surface with the circumference SET (another drum: only that is
+  // entered), not the drum 2.0 rpm MAX_DRUM_RPM, which stays the controller's cap (VESC_ERPM_MAX).
+  else if (fmaxf(fabsf(revsrc::revPerSec()), isnan(drivespeed::revPerSec()) ? 0.0f : fabsf(drivespeed::revPerSec()))
+           * settings::drumCircumferenceM() * MS_TO_KMH > V_MAX_KMH + OVERSPEED_MARGIN_KMH)
                                     reason = "FAULT: speed limit";
   // Operator gone FIRST: loop() has then already released the drive, and the
   // dropout criterion below would otherwise name the wrong cause.

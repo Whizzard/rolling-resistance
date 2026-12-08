@@ -8,6 +8,17 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-08
+
+**Drum-independent drive, empty drum 2.0, live.** Nothing fixed about the drum but its
+circumference: inertia, idle loss and marks per revolution are learned and stored per drum
+(commits 7b2f936 to the day's last). The inertia comes from the load cell in every run-up: 1.80
+to 1.85 kg·m² on drum 2.0 with the motor, where the calculated kt·I gave 1.56 to 1.64 (the cell
+reads 7.5 % more torque than kt·I over the same ramps; ramp method 1.77). Speed loop simplified
+(no I hold, one error): at most 0.1 km/h over at 10, 15, 28.8 and 40 km/h. STOPs that did not
+get through: the SD file list held the web task 3 to 7 s (fixed, 6f787f9). Speed limit now at the
+surface with the set circumference. Raw logs `data/sd/vmrr/2026-12-08-*` once pulled.
+
 ## 2026-12-07
 
 **Speed control on the empty drum, live** (wheel lifted, builder's go). Drum 2.0 with the motor:

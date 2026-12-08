@@ -606,6 +606,9 @@ constexpr float OVERSPEED_MARGIN_KMH = 3.0f;
 // i.e. in the middle of the top measurement plateau.
 // At U = 2.934 m (drum 2.0) and 100 + 3 km/h it is 585 rpm (604 at the 2.842 m of drum 1.x).
 // Raise V_MAX_KMH only per docs/07-safety.md §5.
+// Since 2026-12-08 the firmware checks V_MAX_KMH + OVERSPEED_MARGIN_KMH at the surface with the SET
+// circumference (state.cpp); this rpm is only the controller's cap VESC_ERPM_MAX, written into the
+// controller by hand: a smaller drum is capped below V_MAX by it, a larger one by the firmware.
 constexpr float MAX_DRUM_RPM = (V_MAX_KMH + OVERSPEED_MARGIN_KMH) * KMH_TO_MS / DRUM_CIRCUMFERENCE_M * 60.0f;
 constexpr uint32_t FAULT_SETTLE_MS = 500;     // [est] debouncing of the fault criteria
 // SAFETY LIMIT [est 2026-12-07]. Supply lost: the bus below this while the drum turns. Builder unplugged
@@ -1417,8 +1420,8 @@ constexpr float SPEEDCTL_DVDT_MIN_KMH = 8.0f;
 constexpr float SPEEDCTL_J_FIT_HOLD_S   = 6.0f;
 constexpr float SPEEDCTL_J_FIT_AVG_S    = 2.0f;
 constexpr float SPEEDCTL_J_FIT_MIN_KMH  = 5.0f;
-constexpr float SPEEDCTL_J_SCALE_MIN   = 0.5f;
-constexpr float SPEEDCTL_J_SCALE_MAX   = 2.0f;
+constexpr float SPEEDCTL_J_SCALE_MIN   = 0.2f;
+constexpr float SPEEDCTL_J_SCALE_MAX   = 5.0f;
 // [est] The acceleration limit starts from the model (force target over J) and is trimmed along the
 // headroom to the force and current targets: per second by this fraction of SPEEDCTL_RAMP_KMH_PER_S
 // per unit of relative headroom; it grows only while it limits, and shrinks faster.
