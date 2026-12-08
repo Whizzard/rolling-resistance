@@ -1007,9 +1007,11 @@ constexpr uint8_t PIN_BLEED_SERVO = 14;   // [spec]
 // then the other.
 constexpr uint8_t PIN_LIFT_UP   = 41;   // [spec] relay "raise"
 constexpr uint8_t PIN_LIFT_DOWN = 42;   // [spec] relay "lower"
-// [TBD] level that pulls a relay in: most 5 V relay boards with an optocoupler switch on LOW
-// (then high during reset is safe as well); check on the board that is fitted.
-constexpr bool    LIFT_RELAY_ACTIVE_LOW = true;
+// Relay board: RUNCCI-YUN 2-channel 5 V, optocoupler, SRD-05VDC-SL-C (10 A 30 V DC), trigger level
+// by jumper (builder 2026-12-08). Jumper on HIGH: a 3.3 V output cannot switch a low-trigger input
+// fed from 5 V off for sure (3.3 V leaves 1.7 V across its LED), and low = released also holds
+// through reset with 10 kOhm GPIO to GND.
+constexpr bool    LIFT_RELAY_ACTIVE_LOW = false;   // [spec] jumper H
 //
 // GPIO 1, 39 and 47 remain free.
 

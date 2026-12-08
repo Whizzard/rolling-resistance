@@ -791,7 +791,7 @@ driven via `neopixelWrite()`, which internally uses RMT.
 |---|---|---|---|---|
 | `PIN_BLEED_SERVO` | 14 | – | spec | Servo of the valve bleeder, reserved 2026-12-03, not wired yet |
 | `PIN_LIFT_UP`, `PIN_LIFT_DOWN` | 41, 42 | – | spec | Relays of the wheel lift ([04-hardware](04-hardware.md) §17), 2026-12-08, not wired yet |
-| `LIFT_RELAY_ACTIVE_LOW` | true | – | **TBD** | Level that pulls a relay in. Most 5 V relay boards with optocoupler switch on LOW; check on the fitted board. |
+| `LIFT_RELAY_ACTIVE_LOW` | false | – | spec | Relay board RUNCCI-YUN 2-channel 5 V with optocoupler, trigger by jumper: **jumper on H** (a 3.3 V output cannot switch a low-trigger input fed from 5 V off for sure; low = released through reset). [04-hardware](04-hardware.md) §17. |
 | `PIN_STATUS_LED` | 48 | – | **meas** | Confirmed on the installed board (2026-11-15). On DevKitC-1 v1.1 the LED would sit at GPIO 38 — this board has it at 48, as the Arduino core for the S3 also assumes (`RGB_BUILTIN`). |
 | `STATUS_LED_DIV` | 6 | – | spec | Brightness divider. At full drive the LED is blinding on the desk. |
 | `STATUS_BLINK_MS` | 600 | ms | spec | Half period of the blue blink while the stand looks for the home WLAN. Since 2026-11-30 the LED shows the network only: green browser connected, red network fault (home WLAN without internet, fallback access point, AP failed), blue blinking looking, blue steady WLAN up. Until 2026-11-30 1200 ms, waiting blink by network and red for raw data. |
