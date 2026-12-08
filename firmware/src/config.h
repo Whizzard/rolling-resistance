@@ -184,6 +184,14 @@ constexpr float    WHEEL_CIRC_SLIP_REL    = 0.03f; // [est] 3 %; check on the st
 // (speedctl.cpp wheelOnDrum, 2026-12-08: a lifted wheel spinning down must not take its J off the
 // learned drum inertia). Wider than WHEEL_CIRC_SLIP_REL: the wheel window lags at the end of a run-up.
 constexpr float    WHEEL_ON_DRUM_TOL_REL  = 0.1f;
+// Learning a drum by itself (calc/drumlearn.h, console "b", Setup "Learn drum"; builder 2026-12-08):
+// DRUMLEARN_RUNS run-ups to DRUMLEARN_KMH, each held until JFit measured and DRUMLEARN_HOLD_S at
+// speed (the marks are counted in that time: MARKS_LEARN_REVS motor revolutions twice, 15 s at
+// 28.8 km/h on drum 2.0), relay stop between, the last coasts down freely (idle loss).
+constexpr float DRUMLEARN_KMH       = 28.8f;   // [spec] the measuring speed
+constexpr int   DRUMLEARN_RUNS      = 3;       // [est] three run-ups for the running mean of J
+constexpr float DRUMLEARN_HOLD_S    = 16.0f;   // [est] at speed per run-up
+constexpr float DRUMLEARN_TIMEOUT_S = 400.0f;  // [est] per step: the free coast-down from 28.8 took about 200 s on drum 2.0
 constexpr uint32_t MIN_PULSE_US = 800;   // [calc] shortest real spacing is 12.8 ms (8 marks, 103 km/h)
 // [est] DOUBLE PULSE: if a mark edge arrives after less than MARK_ECHO_PCT % of the
 // last mark spacing, it is an echo of the same mark and is discarded. Found
@@ -607,8 +615,9 @@ constexpr float OVERSPEED_MARGIN_KMH = 3.0f;
 // At U = 2.934 m (drum 2.0) and 100 + 3 km/h it is 585 rpm (604 at the 2.842 m of drum 1.x).
 // Raise V_MAX_KMH only per docs/07-safety.md §5.
 // Since 2026-12-08 the firmware checks V_MAX_KMH + OVERSPEED_MARGIN_KMH at the surface with the SET
-// circumference (state.cpp); this rpm is only the controller's cap VESC_ERPM_MAX, written into the
-// controller by hand: a smaller drum is capped below V_MAX by it, a larger one by the firmware.
+// circumference (state.cpp); this rpm (drum 2.0) only gives VESC_ERPM_MAX, the setpoint limit of the
+// hand tool tools/vesc_console.py. The controller itself has no speed cap (l_max_erpm 100000,
+// hardware/vesc-config-fw7.01/mcconf.xml); the motor reaches about 763 rpm at full duty and 40 V.
 constexpr float MAX_DRUM_RPM = (V_MAX_KMH + OVERSPEED_MARGIN_KMH) * KMH_TO_MS / DRUM_CIRCUMFERENCE_M * 60.0f;
 constexpr uint32_t FAULT_SETTLE_MS = 500;     // [est] debouncing of the fault criteria
 // SAFETY LIMIT [est 2026-12-07]. Supply lost: the bus below this while the drum turns. Builder unplugged

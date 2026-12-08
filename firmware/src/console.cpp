@@ -20,6 +20,7 @@ extern "C" {
 #include "calc/json.h"
 #include "tune.h"
 #include "settings.h"
+#include "drumlearn.h"
 #include "webui.h"
 #include "live.h"
 #include "brake.h"
@@ -678,6 +679,9 @@ void handleCommand(const String& cmd) {
       state::stopRun();            // brakes (relay) and ends a running run
       note("STOP");
       break;
+    case 'b':   // learn the drum by itself (drumlearn.h)
+      if (const char* why = drumlearn::start()) fail(why); else note("Learning drum");
+      break;
     case 'c':
       state::coastRun();           // releases and ends a running run
       note("Coasting");
@@ -725,7 +729,10 @@ void handleCommand(const String& cmd) {
       state::clearFault();
       break;
     case 'd':
-      if (settings::setDrumCircumferenceM(arg)) note("Drum circumference set");
+      if (cmd == "dx") {   // forget the drum's learned values (2026-12-08)
+        if (speedctl::running() || state::phase() != state::IDLE) fail("Not while driving");
+        else { settings::forgetDrum(); note("Drum values reset"); }
+      } else if (settings::setDrumCircumferenceM(arg)) note("Drum circumference set");
       else                                       fail("Drum circumference implausible");
       break;
     case 'a':

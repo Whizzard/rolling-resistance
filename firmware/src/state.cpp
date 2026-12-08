@@ -252,7 +252,7 @@ void checkFaults() {
   // Either direction (2026-12-06), from the marks AND the controller (2026-12-08): a mark count not
   // learned yet on this drum reads the marks too slow when the drum has fewer of them.
   // Since 2026-12-08 at the drum surface with the circumference SET (another drum: only that is
-  // entered), not the drum 2.0 rpm MAX_DRUM_RPM, which stays the controller's cap (VESC_ERPM_MAX).
+  // entered), not the drum 2.0 rpm MAX_DRUM_RPM (now only the limit of tools/vesc_console.py).
   else if (fmaxf(fabsf(revsrc::revPerSec()), isnan(drivespeed::revPerSec()) ? 0.0f : fabsf(drivespeed::revPerSec()))
            * settings::drumCircumferenceM() * MS_TO_KMH > V_MAX_KMH + OVERSPEED_MARGIN_KMH)
                                     reason = "FAULT: speed limit";

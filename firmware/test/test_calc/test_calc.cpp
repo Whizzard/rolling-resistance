@@ -31,6 +31,7 @@
 #include "calc/markspeed.h"
 #include "calc/coastfit.h"
 #include "calc/markslearn.h"
+#include "calc/drumlearn.h"
 #include "calc/pendulum.h"
 #include "calc/otaline.h"
 #include "calc/lease.h"
@@ -1079,6 +1080,32 @@ void test_arm_ratio_low_current_not_judged() {
 // Idle loss from a coast-down (calc/coastfit.h): drum 2.0 lifted as measured live 2026-12-07
 // (raw_2026-12-07-232834: -dw/dt = 0.0577 + 0.0039 w + 0.00005 w^2 rad/s^2, J 1.6), 28.8 down to
 // 8 km/h, marks every 0.02 s. The fitted a0 + b0 w^2 gives the loss within 5 % over that range.
+// Learning a drum by itself (calc/drumlearn.h): three run-ups, relay stops between, the last coasts.
+void test_drum_learn() {
+  const calc::DrumLearnCfg c{28.8f, 16.0f, 0.1f, 400.0f, 3};
+  calc::DrumLearn l;
+  calc::DrumLearnIn in{0.1f, 0.0f, true, false, 0.0f, 0, false};
+  l.start(in);
+  int drives = 0, stops = 0, coasts = 0;
+  for (int k = 0; k < 20000 && l.active(); k++) {
+    const calc::DrumLearn::Cmd cmd = l.step(c, in);
+    if (cmd == calc::DrumLearn::DRIVE) { drives++; in.running = true; in.target = 28.8f; in.still = false; in.kmh = 28.8f; }
+    if (cmd == calc::DrumLearn::STOP)  { stops++;  in.running = false; in.target = 0.0f; }
+    if (cmd == calc::DrumLearn::COAST) { coasts++; in.running = false; in.target = 0.0f; }
+    if (in.running && l.phase == calc::DrumLearn::UP && k % 100 == 50) in.jFits++;   // a JFit now and then
+    if (!in.running && !in.still) { in.kmh -= 0.5f; if (in.kmh < 1.0f) { in.kmh = 0.0f; in.still = true; } }
+  }
+  TEST_ASSERT_EQUAL_INT(calc::DrumLearn::DONE, l.phase);
+  TEST_ASSERT_EQUAL_INT(3, drives); TEST_ASSERT_EQUAL_INT(2, stops); TEST_ASSERT_EQUAL_INT(1, coasts);
+  // A STOP by hand while it runs up ends it.
+  calc::DrumLearn m; calc::DrumLearnIn j{0.1f, 0.0f, true, false, 0.0f, 0, false};
+  m.start(j);
+  m.step(c, j); j.running = true; j.target = 28.8f; m.step(c, j);
+  j.running = false; m.step(c, j);
+  TEST_ASSERT_EQUAL_INT(calc::DrumLearn::ABORTED, m.phase);
+  TEST_ASSERT_EQUAL_STRING("stopped", m.why);
+}
+
 void test_marks_from_motor() {
   TEST_ASSERT_EQUAL_UINT8(8, calc::marksPerRevFromMotor(160, 20.0, 0.02f, 2, 32));
   TEST_ASSERT_EQUAL_UINT8(6, calc::marksPerRevFromMotor(121, 20.1, 0.02f, 2, 32));
@@ -1617,6 +1644,7 @@ int main(int, char**) {
   RUN_TEST(test_mark_span_count);
   RUN_TEST(test_coast_fit);
   RUN_TEST(test_marks_from_motor);
+  RUN_TEST(test_drum_learn);
   RUN_TEST(test_mark_speed_braking);
   RUN_TEST(test_mark_rev_missed_pulses);
   RUN_TEST(test_mark_echo_ref_capped);

@@ -462,6 +462,13 @@ float drumJKgm2() { return drumJLearned() ? g_jDrum : CELL_INERTIA_KGM2; }
 uint16_t drumJRuns() { return drumJLearned() ? g_jDrumN : 0; }
 uint8_t drumMarks() { return fabsf(g_marksU - g_drum) < 1e-3f ? g_marksN : 0; }
 void setDrumMarks(uint8_t n) { if (n == drumMarks()) return; g_marksN = n; g_marksU = g_drum; mark(I_MARKS); }
+// Forget what was learned on the drum now set (console "dx"): inertia, marks, idle loss.
+void forgetDrum() {
+  g_jDrumU = NAN; g_marksU = NAN; g_lossU = NAN;
+  mark(I_JDRUM); mark(I_MARKS); mark(I_LOSS);
+  speed::setMarksPerRev(MARKS_PER_REV);
+}
+
 bool idleLossLearned() { return fabsf(g_lossU - g_drum) < 1e-3f && !isnan(g_lossA0) && !isnan(g_lossB0); }
 void idleLossFallback(float& a0, float& b0) {
   if (idleLossLearned()) { a0 = g_lossA0; b0 = g_lossB0; }

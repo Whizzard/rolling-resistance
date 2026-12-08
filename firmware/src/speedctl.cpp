@@ -585,6 +585,7 @@ bool motorOpen()  { return g_motorOpen; }
 float targetKmh() { return g_target; }
 void loopInner(float o[7]) { o[0] = g_loop.iPart; o[1] = g_loop.loadA; o[2] = g_loop.ff; o[3] = g_loop.aRef; o[4] = jEffKgm2(); o[5] = kmhSigned() + g_markOfs; o[6] = g_markOfs; }
 float driveJKgm2() { return jEffKgm2(); }
+int   jFits() { return g_loop.jFits; }
 float rampKmh()   { return g_run ? g_loop.ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }
 // An output is also applied during the breakaway measurement -- without g_brk here

@@ -788,6 +788,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <button type="button" class="plain" id="xDrum">Cancel</button>
       </div>
       <div class="hint">Ø <b id="dia">—</b> mm</div>
+      <div class="hint" id="drumL">—</div>
+      <button type="button" id="bDrumL">Learn drum</button>
+      <button type="button" class="plain" id="bDrumX">Reset learned</button>
     </div>
 
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13.5h10l-1.5-7h-7zM6 6.5a2 2 0 1 1 4 0"/></svg>Load cell</h2>
@@ -985,7 +988,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   </div>
 </div>
 
-<div class="stopbar" id="stopbar">
+<div class="stopbar" id="stopbar" hidden>
   <button type="button" id="stop">STOP</button>
 </div>
 
@@ -1952,6 +1955,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           + (s.recMan ? "" : " · recorded by the open measurement run; ends with it (Cancel run)")
         : (s.sd !== 1 ? "no SD card" : "");
   }
+  $("bDrumL").onclick = function () { send("b"); };
+  $("bDrumX").onclick = function () {
+    if (confirm("Forget the inertia, marks and coast-down learned on this drum?")) sendFresh("dx");
+  };
   $("sto").onclick = function (ev) {
     var k = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-fmt");
     if (!k) return;
@@ -3261,9 +3268,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      the NEWEST state (under 1.5 s old) says the drum stands; a stale or failed poll shows it again
      (review 2026-11-29: fail towards shown). */
   var stillAt = 0;
+  /* Also hidden while the stand restarts after an update (it updates only with the drive off, and a
+     STOP could not reach it then) and before the page has heard from the stand at all (builder
+     2026-12-08: STOP lit up at every restart). */
   function stopVis() {
     var still = stillAt && Date.now() - stillAt < U.stopStaleMs;
-    $("stopbar").hidden = !!still;
+    $("stopbar").hidden = !!still || otaOn || !lastJ;
     $("run").className = "wiz" + (runOpen && !still ? " turning" : "");
   }
   function runClose() { runClosedAt = Date.now(); runOpen = false; runShown = null; runFitKey = ""; $("run").hidden = true; }
@@ -3378,6 +3388,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     view("Drum", j.drumU * 1000, 1);
     view("Arm",  j.arm * 1000,   1);
     $("dia").innerHTML = de(j.drumU / Math.PI * 1000, 1);
+    /* Learned on this drum (settings.h): inertia over its run-ups, marks, idle loss. */
+    $("drumL").innerHTML = "J " + (j.jDrum != null ? "<b>" + de(j.jDrum, 2) + "</b> kg·m² · " + j.jRuns + " run-up" + (j.jRuns === 1 ? "" : "s") : "not learned")
+      + " · marks " + (j.dMarks ? "<b>" + j.dMarks + "</b>" : "not learned") + " · coast-down " + (j.dLoss ? "learned" : "not learned")
+      + (j.dLearn && j.dLearn[0] === 1 ? "<br><b>Learning</b> · run-up " + Math.min(j.dLearn[1], j.dLearn[2]) + " of " + j.dLearn[2]
+         : j.dLearn && j.dLearn[0] === 3 ? '<br><span style="color:#c0392b">Learning ended: ' + j.dLearn[3] + "</span>" : "");
+    /* Learning a drum (drumlearn.h): not while it turns or learns; STOP ends it. */
+    $("bDrumL").disabled = !!(j.dLearn && j.dLearn[0] === 1) || j.driving || !(j.kmh < j.still);
+    $("bDrumX").disabled = !!(j.dLearn && j.dLearn[0] === 1) || j.driving;
     $("bTare").className = "ico" + (j.taring ? " busy" : "") + (j.taring || !j.driving && !(j.link && j.kmh >= j.still) ? "" : " away");
 
     /* Tire pressure and temperature: AirSpy via BLE, otherwise manual entry.

@@ -122,6 +122,7 @@ void     learnDrumJKgm2(float j);
 // Drum marks per revolution learned from the motor on this drum (state.cpp learnMarks), 0 = not yet.
 uint8_t  drumMarks();
 void     setDrumMarks(uint8_t n);
+void     forgetDrum();             // forget inertia, marks and idle loss learned on the drum now set
 bool     idleLossLearned();
 void     idleLossFallback(float& a0, float& b0);
 void     learnIdleLoss(float a0, float b0);

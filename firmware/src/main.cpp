@@ -37,6 +37,7 @@
 #include "statejson.h"
 #include "statusled.h"
 #include "torque.h"
+#include "drumlearn.h"
 #include "speedctl.h"
 #include "revsrc.h"
 #include "speed.h"
@@ -147,6 +148,7 @@ void loop() {
   TIMED("revsrc", revsrc::service());
   TIMED("wheel", wheel::service());
   TIMED("speedctl", speedctl::service());
+  drumlearn::service();
   TIMED("brake", brake::service());
   bleeder::service();
   relaytest::service();

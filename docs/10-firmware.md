@@ -235,7 +235,12 @@ sensor pulses; point correction, auto zero, coast time, protocol), the idle loss
 coast-down with the wheel lifted (fallback where no baseline was measured, calc/coastfit.h, raw note
 `event coastloss`), the marks per revolution from the motor (direct drive, calc/markslearn.h, raw
 note `event marks_learned`; only from evenly spaced marks). `CELL_INERTIA_KGM2`, `DRUM_LOSS_*` and
-`MARKS_PER_REV` are start values for a drum not seen yet. State JSON `jDrum` (learned, null before). Until 2026-12-07 the load came from hold
+`MARKS_PER_REV` are start values for a drum not seen yet. State JSON `jDrum` (learned, null before). Setup shows what is learned on the drum
+set (J with its run-ups, marks, coast-down; JSON `jDrum`, `jRuns`, `dMarks`, `dLoss`), "Reset
+learned" forgets it (console `dx`, not while driving), and "Learn drum" (console `b`,
+calc/drumlearn.h, JSON `dLearn`) does it in one go with the wheel lifted: `DRUMLEARN_RUNS` run-ups
+to `DRUMLEARN_KMH`, each held until JFit measured and `DRUMLEARN_HOLD_S` at speed, relay stop
+between, the last coasts down freely. A STOP, a new target or a fault ends it. Until 2026-12-07 the load came from hold
 duties learned per mode, and four conditions froze the I part: a drum heavier than learned stuck
 1.1 km/h below the target (logbook 2026-12-07).
 
