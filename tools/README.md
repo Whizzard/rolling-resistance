@@ -60,14 +60,51 @@ For a video of a whole run (builder 2026-12-08): a camera films the stand, this 
 answer the web UI fetches (state, run, status, profiles), with the computer's time, read only and
 without the control token. Press *Setup → Video → Sync mark* (console `k`) while the camera sees a
 screen: every open page flashes white and then shows the mark's number and stand time; the raw log
-gets `event video_sync n=<n>`. Later the page is rendered from the recording and mixed with the
-camera (still to come: render and mix).
+gets `event video_sync n=<n>`. Then `render_ui.py` and `mix_video.py` below.
 
 ```
 python3 tools/record_ui.py [--host 10.0.1.33] [--out data/video/ui_<date-time>.jsonl.gz]
 ```
 
 `data/video/` stays local (git-ignored, builder 2026-12-08).
+
+## `render_ui.py` — the web UI from a recording, as video
+
+Runs the real `firmware/web/index.html` in headless Chrome under a fake clock and answers every
+request with the recorded answer of that moment: the page paints what the operator's page painted,
+sync flash included. About real time (92 s of run in 98 s, 10 fps, iPad size at 2x). Needs
+Playwright in the repo's `.venv` (`.venv/bin/pip install playwright`) and Chrome.
+
+```
+.venv/bin/python tools/render_ui.py data/video/ui_<date-time>.jsonl.gz [--fps 10] [--size 1180x820] [--tab setup]
+```
+
+Writes `<recording>.mp4` and `<recording>.mp4.json` (time of frame 0).
+
+## `mix_video.py` — camera and web UI by stage directions
+
+Takes the camera files in order (GoPro chapters), finds the sync flashes in them (the white → black
+jump of every mark, matched against the recorded marks; or `--cam-sync <s>` by hand), and cuts
+by a script; sound is the camera's throughout. Times are relative to the first sync mark:
+
+```
+# time  layout    [where]       [size]
+-0:05   cam
+0:10    cam+web   right         40%
+1:00    split
+2:30    web+cam   bottom-left   30%
+5:00    web
+end 6:00
+```
+
+Layouts `cam`, `web`, `split` (camera left), `cam+web` / `web+cam` (big + inset); where `top`,
+`bottom`, `left`, `right` and the four corners; size = width share of the inset. Tested on a
+fake run (fake stand + generated camera chapters, 2026-12-08): camera and page within one poll
+period (about 0.1 s).
+
+```
+python3 tools/mix_video.py script.txt --cam GX010123.MP4 GX020123.MP4 --ui data/video/ui_<date-time>.mp4 --out run.mp4
+```
 
 ## `vesc_console.py` — drive the controller by hand
 
