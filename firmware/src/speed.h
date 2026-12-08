@@ -77,6 +77,7 @@ const char*  channelName(Channel ch);   // "Marks" | "Wheel" | "Motor"
 ChannelState channel(Channel ch);
 uint32_t wheelEchoes();  // rejected phantom pulses at the test wheel (config.h WHEEL_ECHO_PCT)
 uint32_t markEchoes();   // rejected double pulses at the drum marks (config.h MARK_ECHO_PCT)
+uint32_t markCoupled();  // drum edges withdrawn as crosstalk from the wheel Hall (config.h MARK_WHEEL_COUPLE_US)
 void patternDiag(float& refUs, uint8_t& hits, uint16_t& since, uint32_t& seen, uint32_t& resets);
 // Last n mark intervals in degrees, the last perRev of them = 360 (diagnostics). Number of values.
 uint8_t recentIntervalsDeg(float* out, uint8_t n, uint8_t perRev);
@@ -85,7 +86,8 @@ void resetCounters();
 // Raw data (rawlog.h): fetch edges from sequence number `from`, at most max. Returns the
 // sequence number after the last one delivered; lost = overwritten in between (ring
 // RAWLOG_EDGE_RING too small or main loop away too long). Channel as Channel,
-// bit 7 = rejected as echo (MARK_ECHO_PCT). Time: micros().
+// bit 7 = rejected as echo (MARK_ECHO_PCT), bit 6 = withdrawn as crosstalk from the wheel Hall
+// (MARK_WHEEL_COUPLE_US). Time: micros().
 uint32_t rawEdges(uint32_t from, uint32_t* us, uint8_t* ch, uint32_t max, uint32_t* lost);
 
 }  // namespace speed

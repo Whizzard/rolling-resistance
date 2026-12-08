@@ -766,7 +766,7 @@ type; the number of fields depends on the type (that is intended):
 | Type | Fields after t_us | Content |
 |---|---|---|
 | `S` | unix_s (s, local wall clock), micros (µs, `micros()` of the ESP32) | sync: time anchor, first line, then every `RAWLOG_SYNC_MS` |
-| `D` | echo (1 = rejected as echo) | drum mark edge (`marks_per_rev` per drum revolution) |
+| `D` | echo (1 = rejected as echo, 2 = withdrawn as crosstalk from a wheel edge, `MARK_WHEEL_COUPLE_US`, since 2026-12-08; a late withdrawal repeats the `t_us` of the accepted line) | drum mark edge (`marks_per_rev` per drum revolution) |
 | `W` | echo | test wheel edge (`wheel_marks_per_rev` per revolution) |
 | `H` | echo | motor Hall edge (`motor_pole_pairs` per motor revolution) |
 | `T` | raw_counts (HX711 counts) | torque load cell, HX711 raw |

@@ -83,7 +83,7 @@ inline bool isEdge(Kind k) { return k >= K_DRUM && k <= K_MOTOR; }
 struct Col { const char* name; const char* unit; };
 inline const Col* columns(Kind k, size_t* n) {
   static const Col sync[] = {{"unix_s", "s, local wall clock"}, {"micros", "us, micros() of the ESP32"}};
-  static const Col edge[] = {{"echo", "1 = rejected as echo"}};
+  static const Col edge[] = {{"echo", "1 = rejected as echo, 2 = withdrawn as crosstalk from a wheel edge"}};
   static const Col hx[]   = {{"raw_counts", "HX711 counts"}};
   static const Col vesc[] = {{"erpm", "1/min electrical"}, {"tacho", "steps"}, {"duty", "0..1"},
                              {"i_motor_A", "A"}, {"i_in_A", "A"}, {"v_in_V", "V"}, {"t_fet_C", "degC"},
@@ -187,12 +187,13 @@ struct Encoder {
   size_t sync(char* o, size_t n, uint32_t us, uint32_t unixS) {
     Line l = head(o, n, us, K_SYNC); l.s(","); l.u(unixS); l.s(","); l.u(us); return l.end();
   }
-  // ch = speed.h channel 0..EDGE_N-1, bit 7 = echo. Another channel is not written (returns 0).
+  // ch = speed.h channel 0..EDGE_N-1, bit 7 = echo (1), bit 6 = crosstalk withdrawn (2, since
+  // 2026-12-08; a late withdrawal repeats the t_us of the accepted line). Another channel is not written.
   size_t edge(char* o, size_t n, uint32_t us, uint8_t ch) {
-    const uint8_t c = ch & 0x7F;
+    const uint8_t c = ch & 0x3F;
     if (c >= EDGE_N) return 0;
     Line l = head(o, n, us, static_cast<Kind>(K_DRUM + c));
-    l.s(","); l.u((ch >> 7) & 1);
+    l.s(","); l.u(ch & 0x80 ? 1u : ch & 0x40 ? 2u : 0u);
     return l.end();
   }
   size_t hx711(char* o, size_t n, uint32_t us, int32_t raw) {
@@ -453,7 +454,7 @@ inline size_t header(char* o, size_t cap, const HeaderInfo& h) {
   }
   l.key(RESERVED_KEY); l.s("{"); l.key("name"); l.str("axle_load"); l.key("description"); l.str(RESERVED_TEXT); l.s("}");
   l.s("}");
-  l.keyTop("echo"); l.str("edges D/W/H: echo 1 = rejected as echo/double pulse by the firmware, kept in the file");
+  l.keyTop("echo"); l.str("edges D/W/H: echo 1 = rejected as echo/double pulse, 2 = drum edge withdrawn as crosstalk from a wheel edge (since 2026-12-08); kept in the file");
   l.keyTop("ctrl_phases"); l.s("[");
   for (unsigned i = 0; i < h.phaseN; i++) { if (i) l.s(","); l.str(h.phases[i]); }
   l.s("]");

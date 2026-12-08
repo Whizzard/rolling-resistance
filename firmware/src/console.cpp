@@ -325,6 +325,7 @@ void printStatus() {
     Serial.print(speed::channelName(static_cast<speed::Channel>(i)));
     Serial.print(' '); Serial.print(c.count);
     if (i == speed::CH_MARK && speed::markEchoes()) { Serial.print(" (echoes dropped "); Serial.print(speed::markEchoes()); Serial.print(')'); }
+    if (i == speed::CH_MARK && speed::markCoupled()) { Serial.print(" (wheel crosstalk dropped "); Serial.print(speed::markCoupled()); Serial.print(')'); }
     if (c.count) { Serial.print(" "); Serial.print(c.sinceMs); Serial.print(" ms ago"); }
     else         { Serial.print(" NO PULSES"); }
     Serial.print(c.low ? " low" : " high");

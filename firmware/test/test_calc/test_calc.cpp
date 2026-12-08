@@ -324,6 +324,10 @@ static void test_rawcsv_records() {
   char small[20];
   TEST_ASSERT_EQUAL_UINT(0, e.vesc(small, sizeof(small), t0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0));
   TEST_ASSERT_EQUAL_UINT(0, e.edge(small, sizeof(small), t0, 5));        // unknown channel: not written
+  {  // drum edge withdrawn as crosstalk from the wheel Hall (bit 6, 2026-12-08)
+    char x[32]; const size_t m = e.edge(x, sizeof(x), t0 + 70000003u, 0x40 | 0); x[m] = '\0';
+    TEST_ASSERT_EQUAL_STRING("D,70000003,2\n", x);
+  }
   // a long note is cut, but stays a valid record
   { char big[400]; std::memset(big, '"', 300); big[300] = '\0';
     char o[REC_MAX]; const size_t m = e.note(o, sizeof(o), t0, big);

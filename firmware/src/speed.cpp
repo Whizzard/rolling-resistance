@@ -20,6 +20,12 @@ volatile uint32_t g_markCount = 0;      // pulse n is at g_markUs[n % BUF]
 volatile uint32_t g_lastMarkUs = 0;
 volatile uint32_t g_markDtUs = 0;     // last accepted mark interval (echo filter)
 volatile uint32_t g_markEchoes = 0;   // rejected double pulses since start
+// Crosstalk from the wheel Hall (config.h MARK_WHEEL_COUPLE_US): what the last accepted mark
+// replaced, so that a wheel edge right after it can withdraw it.
+volatile uint32_t g_prevLastMarkUs = 0, g_prevMarkDtUs = 0;
+volatile bool     g_lastMarkShort = false;   // the last accepted mark split an interval
+volatile uint32_t g_lastMarkEdge = 0;        // its sequence number in the raw edge ring
+volatile uint32_t g_markCoupled = 0;         // withdrawn drum edges since start
 
 volatile uint32_t g_revCount = 0;
 volatile bool     g_revFlag = false;    // set with every counted revolution
@@ -75,6 +81,7 @@ static_assert((RAWLOG_EDGE_RING & (RAWLOG_EDGE_RING - 1)) == 0, "RAWLOG_EDGE_RIN
 volatile uint32_t g_edgeUs[RAWLOG_EDGE_RING];
 volatile uint8_t  g_edgeCh[RAWLOG_EDGE_RING];
 volatile uint32_t g_edgeHead = 0;
+volatile uint32_t g_edgeFetched = 0;   // rawEdges() has delivered up to here
 
 inline void IRAM_ATTR edge(uint8_t ch, uint32_t nowUs) {
   const uint32_t h = g_edgeHead;
@@ -87,6 +94,21 @@ void IRAM_ATTR tick(Channel ch, uint32_t nowUs) {
   g_chCount[ch]++;
   g_chLastUs[ch] = nowUs;
   edge(ch, nowUs);
+}
+
+// A wheel edge right after a short drum edge (config.h MARK_WHEEL_COUPLE_US): the drum edge was
+// crosstalk, take it back. Under g_mux. The raw log line is marked in place when the main loop
+// has not fetched it yet (nearly always: both ISRs run back to back), else a withdrawal line follows.
+inline void IRAM_ATTR withdrawCoupledMark(uint32_t nowUs) {
+  if (!g_lastMarkShort || g_markCount == 0 || nowUs - g_lastMarkUs > MARK_WHEEL_COUPLE_US) return;
+  const uint32_t t = g_lastMarkUs;
+  g_markCount--;
+  g_lastMarkUs = g_prevLastMarkUs; g_markDtUs = g_prevMarkDtUs; g_lastMarkShort = false;
+  g_chCount[CH_MARK]--; g_chLastUs[CH_MARK] = g_prevLastMarkUs;
+  g_markCoupled++;
+  if (static_cast<int32_t>(g_lastMarkEdge - g_edgeFetched) >= 0 && g_edgeHead - g_lastMarkEdge <= RAWLOG_EDGE_RING)
+    g_edgeCh[g_lastMarkEdge & (RAWLOG_EDGE_RING - 1)] = CH_MARK | 0x40;
+  else edge(CH_MARK | 0x40, t);
 }
 
 void IRAM_ATTR onMark() {
@@ -104,9 +126,21 @@ void IRAM_ATTR onMark() {
     portEXIT_CRITICAL_ISR(&g_mux);
     return;
   }
+  // Splits a mark interval (8 marks only; the intermediate magnet is short by design).
+  const bool shortDt = !MARK_PATTERN_INDEX && g_markDtUs != 0 && g_markDtUs < STALL_TIMEOUT_MS * 1000UL &&
+                       dt < g_markDtUs / 100UL * MARK_SHORT_PCT;
   portENTER_CRITICAL_ISR(&g_mux);
+  // Crosstalk right after a wheel edge (config.h MARK_WHEEL_COUPLE_US): rejected.
+  if (shortDt && g_wheelLastUs != 0 && now - g_wheelLastUs <= MARK_WHEEL_COUPLE_US) {
+    g_markCoupled++;
+    edge(CH_MARK | 0x40, now);
+    portEXIT_CRITICAL_ISR(&g_mux);
+    return;
+  }
+  g_prevLastMarkUs = g_lastMarkUs; g_prevMarkDtUs = g_markDtUs; g_lastMarkShort = shortDt;
   g_markDtUs = calc::markEchoRef(g_markDtUs < STALL_TIMEOUT_MS * 1000UL ? g_markDtUs : 0, dt, MARK_ECHO_GROWTH_PCT);
   g_lastMarkUs = now;
+  g_lastMarkEdge = g_edgeHead;
   g_markUs[g_markCount % BUF] = now;
   g_markCount++;
   tick(CH_MARK, now);
@@ -139,6 +173,7 @@ void IRAM_ATTR onWheel() {
     return;
   }
   portENTER_CRITICAL_ISR(&g_mux);
+  withdrawCoupledMark(now);
   g_wheelDtUs = dt;
   g_wheelLastUs = now;
   g_wheelHead = (g_wheelHead + 1) % WBUF;
@@ -199,6 +234,7 @@ void service() {
     if (chc[i] != g_chSeenCount[i]) { g_chSeenCount[i] = chc[i]; g_chSeenMs[i] = millis(); g_chSeen[i] = chc[i] != 0; }
   if (stalled()) { if (g_pattern || g_refUs > 0) resetPattern(); }
   if (g_seen + BUF <= cnt) g_seen = cnt - 1;   // too far behind: catch up, discard the rest
+  if (cnt < g_seen) { g_seen = cnt; g_glitches++; }   // a mark withdrawn after it was evaluated (crosstalk, rare)
   while (g_seen < cnt) {
     const uint32_t n = g_seen;
     const uint32_t t = g_markUs[n % BUF];
@@ -384,6 +420,7 @@ bool stalled() {
 
 const char* channelName(Channel ch) { return CH_NAME[ch]; }
 uint32_t markEchoes() { return g_markEchoes; }
+uint32_t markCoupled() { return g_markCoupled; }
 uint32_t wheelEchoes() { return g_wheelEchoes; }
 void patternDiag(float& refUs, uint8_t& hits, uint16_t& since, uint32_t& seen, uint32_t& resets) {
   refUs = g_refUs; hits = g_patternHits; since = g_sinceIndex; seen = g_patternSeen; resets = g_patternResets;
@@ -429,7 +466,7 @@ void resetCounters() {
   portEXIT_CRITICAL(&g_mux);
   for (uint8_t i = 0; i < CH_N; i++) { g_chSeenCount[i] = 0; g_chSeen[i] = false; }
   g_resyncs = g_missed = g_glitches = g_extra = 0;
-  g_markEchoes = 0;
+  g_markEchoes = 0; g_markCoupled = 0;
 }
 
 uint32_t rawEdges(uint32_t from, uint32_t* us, uint8_t* ch, uint32_t max, uint32_t* lost) {
@@ -443,6 +480,7 @@ uint32_t rawEdges(uint32_t from, uint32_t* us, uint8_t* ch, uint32_t max, uint32
     ch[n] = g_edgeCh[from & (RAWLOG_EDGE_RING - 1)];
     from++; n++;
   }
+  g_edgeFetched = from;
   portEXIT_CRITICAL(&g_mux);
   return from;
 }
