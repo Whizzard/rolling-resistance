@@ -1,0 +1,2 @@
+# Measurement run 2026-12-03-115048  U=2.8420 r=0.4523 L=0.0850 N_per_count=0.00002369 load_N=478.6 tire_new=-1 tire_thickness_mm=— tare_counts=329853 A0=— B0=— J_drum=1.820 unc_k=0.0020 unc_arm=0.0012 unc_n=0.0050 unc_p=0.0100 unc_bearing=0.0065 unc_rad=0.0000 unc_j=0.030 unc_remount=0.0115 unc_drift_frac=0.50 drift_limit_N=0.040 source=marks
+kind,plateau,k,t_s,v_kmh,v_sd,m_Nm,m_raw_Nm,m_inert_Nm,sd_Nm,ripple_Nm,dvdt_net,i_mot,v_in,t_fet,t_mot,p_bar,t_tire,revs,real_revs,ok

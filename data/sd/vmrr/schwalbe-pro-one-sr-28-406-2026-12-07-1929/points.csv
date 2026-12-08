@@ -1,0 +1,5 @@
+# Measurement run schwalbe-pro-one-sr-28-406-2026-12-07-1929  U=2.8420 r=0.4523 L=0.0850 N_per_count=0.00002369 load_N=480.2 tire_new=0 tire_thickness_mm=— tare_counts=242317 A0=0.14239 B0=0.0000000 A1=0.010779 B1=0.000018971 U_wheel=1.4131 J_wheel=0.02793 J_wheel_src=meas J_drum=1.820 unc_k=0.0020 unc_arm=0.0012 unc_n=0.0050 unc_p=0.0100 unc_bearing=0.0065 unc_rad=0.0050 unc_j=0.030 unc_remount=0.0115 unc_drift_frac=0.50 drift_limit_N=0.040 source=marks
+kind,plateau,k,t_s,v_kmh,v_sd,m_Nm,m_raw_Nm,m_inert_Nm,sd_Nm,ripple_Nm,dvdt_net,i_mot,v_in,t_fet,t_mot,p_bar,t_tire,revs,real_revs,ok
+baseline_pre,0,0,122,28.81,0.005,0.14301,0.14340,0.00039,0.01570,0.1923,0.0003,0.49,41.91,34.1,21.6,7.91,16.0,10,1,1
+baseline_pre,0,1,126,28.80,0.005,0.14176,0.14262,0.00086,0.02194,0.2141,0.0008,0.49,41.90,34.3,21.7,7.83,16.0,10,1,1
+warmup,0,1,60,28.80,,—,,,,,,,,,,7.93,15.0,,,1

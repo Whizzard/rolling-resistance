@@ -1,0 +1,20 @@
+{
+  "file": "raw_2026-12-07-234225.csv",
+  "legend": "raw_2026-12-07-234225.md",
+  "format": "vmrr-raw",
+  "version": 3,
+  "firmware": "2026-12-07 23:41:41",
+  "commit": "def84433",
+  "stand_rev": "Drum 0.2: plate screwed again with more screws, smoother surface (2026-11-29)",
+  "start_local": "2026-12-07 23:42",
+  "unix_start_local": 1796686945,
+  "run_id": null,
+  "layout": "one CSV record per line, no header line: type letter,t_us,fields; the fields per type in 'columns'",
+  "time": "t_us = microseconds since the start of recording (micros() of the ESP32, extended to 64 bit). Edges may lie slightly before the line above them: sort by t_us. sync maps t_us to local unix time.",
+  "columns": {"S":[["t_us","us"],["unix_s","s, local wall clock"],["micros","us, micros() of the ESP32"]],"D":[["t_us","us"],["echo","1 = rejected as echo"]],"W":[["t_us","us"],["echo","1 = rejected as echo"]],"H":[["t_us","us"],["echo","1 = rejected as echo"]],"T":[["t_us","us"],["raw_counts","HX711 counts"]],"M":[["t_us","us"],["erpm","1/min electrical"],["tacho","steps"],["duty","0..1"],["i_motor_A","A"],["i_in_A","A"],["v_in_V","V"],["t_fet_C","degC"],["t_motor_C","degC"],["fault","code"],["status","code"]],"C":[["t_us","us"],["target_kmh","km/h"],["duty_cmd","0..1"],["brake","1 = relays dropped out"],["phase","index into ctrl_phases"]],"P":[["t_us","us"],["p_tire_bar","bar"],["t_tire_C","degC"],["battery_pct","%"]],"G":[["t_us","us"],["dropped_bytes","B"]],"N":[["t_us","us"],["text","CSV-quoted"]],"B":[["t_us","us"],["imu_us","us, micros() of the IMU board"],["gx","counts"],["gy","counts"],["gz","counts"],["ax","counts"],["ay","counts"],["az","counts"]]},
+  "types": {"S":{"name":"sync","description":"sync: time anchor, first line, then every sync_ms"},"D":{"name":"drum","description":"drum mark edge (marks_per_rev per drum revolution)"},"W":{"name":"wheel","description":"test wheel edge (wheel_marks_per_rev per revolution)"},"H":{"name":"motor_hall","description":"motor Hall edge (motor_pole_pairs per motor revolution)"},"T":{"name":"torque","description":"torque load cell, HX711 raw"},"M":{"name":"vesc","description":"motor controller (VESC) packet as received"},"C":{"name":"control","description":"control: speed controller, on change and with every sync"},"P":{"name":"tire","description":"tire pressure sensor, empty = unknown"},"G":{"name":"gap","description":"gap: ring buffer was full, bytes of records dropped before this line"},"N":{"name":"note","description":"note: message of the firmware; 'run <step>.<sub>' at every step change; 'event <name> key=value ...' (2026-11-29): plateau, settled, settle_giveup, point_begin, point_end, wheel_model, step_stopped, step_repeat, step_back, jfit"},"B":{"name":"imu","description":"bifilar pendulum IMU (LSM6DS3TR-C): t_us = packet received, imu_us = sample time; gyro and accel counts, scale PEND_GYRO_MDPS_LSB, PEND_ACC_MG_LSB in config.h"},"L":{"name":"axle_load","description":"axle load cells (planned): reserved, not yet written"}},
+  "echo": "edges D/W/H: echo 1 = rejected as echo/double pulse by the firmware, kept in the file",
+  "ctrl_phases": ["IDLE","TARE","SPINUP","SETTLE","POINT","COAST","FAULT","WIZ_SPINUP","WIZ_LIFT","HOLD"],
+  "setup": {"marks_per_rev":8,"wheel_marks_per_rev":1,"motor_pole_pairs":15,"drum_circumference_m":2.934,"torque_arm_m":0.085,"direction_sign":1,"vesc_poll_ms":200,"hx711_rate_sps":80,"hx711_gain_pulses":1,"loadcell_capacity_n":49.03,"load_empty_kg":6.97,"load_weight_kg":10.46,"load_arm_m":0.205,"wheel_circumference_m":1.459843,"sync_ms":1000},
+  "calibration": {"loadcell_n_per_count":2.369479e-05,"tare_offset_counts":276873,"validity":1,"validity_text":"23.695 µN/count · 2026-12-02 17:27, direct","record":{"ver":2,"gain_pulses":1,"sps":80,"epoch_local":1796232421,"npc":2.369479e-05,"arm_m":0.085,"lcal_m":null,"sps_meas":83.8,"lin_pct_fs":0.004197,"lin_pct_load":0.02231,"hyst_pct_fs":null,"zero_pct_fs":null,"n_loads":3,"n_points":4,"method":"direct"}}
+}

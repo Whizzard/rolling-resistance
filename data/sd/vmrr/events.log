@@ -382,3 +382,1120 @@
 2026-12-02 15:27:35 up=16343.1 airspy connecting AIRSPY-25680
 2026-12-02 15:27:39 up=16348.1 airspy connect failed
 2026-12-02 15:27:51 up=16359.5 airspy AIRSPY-25680 subscribed
+- up=0.4 boot reset=unknown (USB reset when flashing) fw=f28b0877-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=6.7 wlan home ip=10.0.1.33 rssi=-71
+2026-12-02 15:21:17 up=6.7 ntp wall clock set
+2026-12-02 15:32:24 up=13.1 airspy connecting AIRSPY-25680
+2026-12-02 15:32:30 up=18.5 airspy AIRSPY-25680 subscribed
+2026-12-02 15:35:02 up=170.8 ota start 1576000 bytes from 10.0.1.97
+2026-12-02 15:35:02 up=171.2 airspy lost reason=534
+2026-12-02 15:35:14 up=182.5 ota image complete, restart
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=2.2 airspy connecting AIRSPY-25680
+- up=6.8 wlan home ip=10.0.1.33 rssi=-52
+2026-12-02 15:35:22 up=6.8 ntp wall clock set
+2026-12-02 15:35:23 up=7.7 airspy AIRSPY-25680 subscribed
+2026-12-02 15:35:25 up=9.7 ota firmware confirmed
+2026-12-02 15:39:12 up=236.7 ota start 1577008 bytes from 10.0.1.97
+2026-12-02 15:39:12 up=237.1 airspy lost reason=534
+2026-12-02 15:39:24 up=248.3 ota image complete, restart
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.1 wlan home ip=10.0.1.33 rssi=-74
+2026-12-02 15:39:32 up=6.1 ntp wall clock set
+2026-12-02 15:39:32 up=6.3 ota firmware confirmed
+2026-12-02 15:39:51 up=25.2 ota start 1577008 bytes from 10.0.1.97
+2026-12-02 15:40:04 up=38.6 ota image complete, restart (web task stack free 5404)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=2.2 airspy connecting AIRSPY-25680
+- up=6.3 wlan home ip=10.0.1.33 rssi=-55
+2026-12-02 15:40:12 up=6.3 ntp wall clock set
+2026-12-02 15:40:12 up=6.9 airspy AIRSPY-25680 subscribed
+2026-12-02 15:40:15 up=9.6 ota firmware confirmed
+2026-12-02 15:41:42 up=96.3 ota start 1577104 bytes from 10.0.1.97
+2026-12-02 15:41:42 up=96.7 airspy lost reason=534
+2026-12-02 15:41:54 up=109.1 ota image complete, restart (web task stack free 5408)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=2.5 airspy connecting AIRSPY-25680
+- up=6.1 wlan home ip=10.0.1.33 rssi=-54
+2026-12-02 15:42:02 up=6.1 ntp wall clock set
+2026-12-02 15:42:03 up=6.9 airspy AIRSPY-25680 subscribed
+2026-12-02 15:42:06 up=9.7 ota firmware confirmed
+2026-12-02 15:43:57 up=120.3 airspy lost reason=520
+2026-12-02 15:43:57 up=120.6 airspy BLE restarted, heap 83828
+2026-12-02 15:44:34 up=157.5 ota start 1577584 bytes from 10.0.1.97
+2026-12-02 15:44:49 up=173.5 ota image complete, restart (web task stack free 5404)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=0.9 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.1 wlan home ip=10.0.1.33 rssi=-55
+2026-12-02 15:44:57 up=6.1 ntp wall clock set
+2026-12-02 15:45:01 up=9.7 ota firmware confirmed
+2026-12-02 15:45:20 up=28.6 ota start 1577584 bytes from 10.0.1.97
+2026-12-02 15:45:25 up=33.5 ota refused: cancelled
+2026-12-02 15:46:31 up=99.9 airspy rescan
+2026-12-02 15:46:31 up=100.1 airspy BLE restarted, heap 78776
+2026-12-02 15:46:39 up=107.1 airspy connecting AIRSPY-25680
+2026-12-02 15:46:41 up=109.9 airspy AIRSPY-25680 subscribed
+2026-12-02 15:50:31 up=339.3 event wheel_model fresh m_cmp_nm=0.0341 previous_nm=0.0348 change_pct=-1.9 j=measured
+2026-12-02 15:54:51 up=600.0 alive heap=81408 min_heap=56624 psram=7046427 link=home rssi=-50 ip=10.0.1.33 dropped=0
+2026-12-02 16:04:51 up=1200.0 alive heap=81064 min_heap=54720 psram=7046427 link=home rssi=-51 ip=10.0.1.33 dropped=0
+2026-12-02 16:14:08 up=1756.6 event series_next k=1 id=continental-gp5000-s-tr-30-584-2026-12-02-1614
+2026-12-02 16:14:52 up=1800.0 alive heap=74516 min_heap=54524 psram=7046427 link=home rssi=-50 ip=10.0.1.33 dropped=0
+2026-12-02 16:23:00 up=2289.1 event series_next k=2 id=continental-gp5000-s-tr-30-584-2026-12-02-1623
+2026-12-02 16:24:51 up=2400.0 alive heap=80944 min_heap=54524 psram=7046427 link=home rssi=-50 ip=10.0.1.33 dropped=0
+2026-12-02 16:30:24 up=2733.4 event series_end n=3
+2026-12-02 16:31:36 up=2805.1 airspy lost reason=534
+2026-12-02 16:31:37 up=2805.9 upload start continental-gp5000-s-tr-30-584-2026-12-02-1547 files=5
+2026-12-02 16:33:59 up=2948.1 upload published https://vmrr.de/logs/continental-gp5000-s-tr-30-584-2026-12-02-1547
+
+2026-12-02 16:34:01 up=2949.5 airspy connecting AIRSPY-25680
+2026-12-02 16:34:06 up=2954.7 airspy AIRSPY-25680 subscribed
+2026-12-02 16:34:18 up=2966.4 airspy lost reason=534
+2026-12-02 16:34:18 up=2966.8 upload start continental-gp5000-s-tr-30-584-2026-12-02-1614 files=2
+2026-12-02 16:34:32 up=2980.9 upload published https://vmrr.de/logs/continental-gp5000-s-tr-30-584-2026-12-02-1614
+
+2026-12-02 16:34:51 up=3000.0 alive heap=73484 min_heap=54120 psram=7025087 link=home rssi=-50 ip=10.0.1.33 dropped=0
+2026-12-02 16:34:52 up=3001.1 upload start continental-gp5000-s-tr-30-584-2026-12-02-1623 files=2
+2026-12-02 16:35:07 up=3015.5 upload published https://vmrr.de/logs/continental-gp5000-s-tr-30-584-2026-12-02-1623
+
+2026-12-02 16:36:29 up=3098.3 airspy connecting AIRSPY-25680
+2026-12-02 16:36:35 up=3103.5 airspy AIRSPY-25680 subscribed
+2026-12-02 16:44:51 up=3600.1 alive heap=74124 min_heap=54120 psram=7026923 link=home rssi=-51 ip=10.0.1.33 dropped=0
+2026-12-02 16:44:57 up=3606.1 ntp wall clock set
+2026-12-02 16:49:17 up=3865.6 ota start 1577952 bytes from 10.0.1.97
+2026-12-02 16:49:17 up=3866.2 airspy lost reason=534
+2026-12-02 16:49:30 up=3878.7 ota image complete, restart (web task stack free 5300)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.1 wlan home ip=10.0.1.33 rssi=-76
+2026-12-02 16:49:38 up=6.1 ntp wall clock set
+2026-12-02 16:49:38 up=6.5 ota firmware confirmed
+2026-12-02 16:49:44 up=12.3 airspy connecting AIRSPY-25680
+2026-12-02 16:49:50 up=18.8 airspy AIRSPY-25680 subscribed
+2026-12-02 16:53:58 up=266.2 fail FAULT: force limit
+2026-12-02 16:59:31 up=600.0 alive heap=82296 min_heap=61252 psram=7062827 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-02 17:01:41 up=729.1 ota start 1583504 bytes from 10.0.1.97
+2026-12-02 17:01:41 up=729.7 airspy lost reason=534
+2026-12-02 17:01:55 up=743.8 ota image complete, restart (web task stack free 5352)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.1 airspy connecting AIRSPY-25680
+- up=5.8 wlan home ip=10.0.1.33 rssi=-51
+2026-12-02 17:02:03 up=5.8 ntp wall clock set
+2026-12-02 17:02:03 up=6.6 ota firmware confirmed
+2026-12-02 17:02:05 up=8.1 airspy AIRSPY-25680 subscribed
+2026-12-02 17:06:55 up=298.2 ota start 1583552 bytes from 10.0.1.97
+2026-12-02 17:06:55 up=298.8 airspy lost reason=534
+2026-12-02 17:07:09 up=312.3 ota image complete, restart (web task stack free 9172)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=1.4 airspy connecting AIRSPY-25680
+- up=5.2 airspy AIRSPY-25680 subscribed
+- up=5.9 wlan home ip=10.0.1.33 rssi=-81
+2026-12-02 17:07:16 up=5.9 ntp wall clock set
+2026-12-02 17:07:16 up=6.6 ota firmware confirmed
+2026-12-02 17:07:54 up=44.3 control taken by 10.0.1.37
+2026-12-02 17:08:30 up=80.7 control taken by 10.0.1.37
+2026-12-02 17:08:45 up=95.3 airspy lost reason=520
+2026-12-02 17:08:45 up=95.4 airspy BLE restarted, heap 77700
+2026-12-02 17:09:03 up=113.8 control taken by 10.0.1.37
+2026-12-02 17:09:35 up=145.2 control taken by 10.0.1.97
+2026-12-02 17:09:35 up=145.7 control released by 10.0.1.97
+2026-12-02 17:10:29 up=199.1 control taken by 10.0.1.37
+2026-12-02 17:11:01 up=231.7 control taken by 10.0.1.47
+2026-12-02 17:12:06 up=295.3 control taken by 10.0.1.37
+2026-12-02 17:12:58 up=347.5 ota start 1584912 bytes from 10.0.1.97
+2026-12-02 17:13:20 up=369.2 ota image complete, restart (web task stack free 6172)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.2 wlan home ip=10.0.1.33 rssi=-83
+2026-12-02 17:13:28 up=6.2 ntp wall clock set
+2026-12-02 17:13:28 up=6.5 ota firmware confirmed
+2026-12-02 17:13:38 up=16.8 control taken by unknown device 10.0.1.97
+2026-12-02 17:13:39 up=17.5 control override by unknown device 10.0.1.97
+2026-12-02 17:15:54 up=152.6 control taken by iPad Safari 10.0.1.37
+2026-12-02 17:16:31 up=189.9 airspy connecting AIRSPY-25680
+2026-12-02 17:16:34 up=192.7 control override by iPhone Safari 10.0.1.47
+2026-12-02 17:16:38 up=196.7 airspy AIRSPY-25680 subscribed
+2026-12-02 17:16:52 up=210.6 control override by iPad Safari 10.0.1.37
+2026-12-02 17:20:24 up=423.2 event step_repeat step=6
+2026-12-02 17:23:11 up=590.1 ota start 1585168 bytes from 10.0.1.97
+2026-12-02 17:23:12 up=591.0 airspy lost reason=534
+2026-12-02 17:23:21 up=600.0 alive heap=115152 min_heap=52708 psram=7038075 link=home rssi=-84 ip=10.0.1.33 dropped=0
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.5 airspy connecting AIRSPY-25680
+- up=6.2 wlan home ip=10.0.1.33 rssi=-78
+2026-12-02 17:23:45 up=6.2 ntp wall clock set
+2026-12-02 17:23:45 up=6.7 ota firmware confirmed
+2026-12-02 17:23:49 up=10.8 airspy AIRSPY-25680 subscribed
+2026-12-02 17:24:21 up=42.7 control taken by iPad Safari 10.0.1.37
+2026-12-02 17:31:01 up=442.5 ota start 1586656 bytes from 10.0.1.97
+2026-12-02 17:31:01 up=443.0 airspy lost reason=534
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.3 wlan home ip=10.0.1.33 rssi=-81
+2026-12-02 17:31:22 up=6.3 ntp wall clock set
+2026-12-02 17:31:22 up=6.7 ota firmware confirmed
+2026-12-02 17:31:29 up=14.1 control taken by iPad Safari 10.0.1.37
+2026-12-02 17:34:57 up=220.2 ota start 1586592 bytes from 10.0.1.97
+2026-12-02 17:35:21 up=245.1 ota image complete, restart (web task stack free 5216)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.3 wlan home ip=10.0.1.33 rssi=-75
+2026-12-02 17:35:29 up=6.3 ntp wall clock set
+2026-12-02 17:35:29 up=6.8 ota firmware confirmed
+2026-12-02 17:35:45 up=22.6 control taken by iPad Safari 10.0.1.37
+2026-12-02 17:39:40 up=257.7 ota start 1586896 bytes from 10.0.1.97
+2026-12-02 17:39:54 up=271.1 ota image complete, restart (web task stack free 5204)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.5 wlan home ip=10.0.1.33 rssi=-49
+2026-12-02 17:40:02 up=6.5 ntp wall clock set
+2026-12-02 17:40:02 up=7.0 ota firmware confirmed
+2026-12-02 17:40:42 up=46.6 control taken by iPad Safari 10.0.1.37
+2026-12-02 17:42:18 up=141.8 airspy connecting AIRSPY-25680
+2026-12-02 17:42:24 up=148.0 airspy AIRSPY-25680 subscribed
+2026-12-02 17:42:30 up=154.6 ota start 1586960 bytes from 10.0.1.97
+2026-12-02 17:42:31 up=155.0 airspy lost reason=534
+2026-12-02 17:42:44 up=168.0 ota image complete, restart (web task stack free 5172)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=1.9 airspy connecting AIRSPY-25680
+- up=6.5 wlan home ip=10.0.1.33 rssi=-50
+2026-12-02 17:42:52 up=6.6 ntp wall clock set
+2026-12-02 17:42:52 up=7.0 ota firmware confirmed
+2026-12-02 17:42:52 up=7.2 airspy AIRSPY-25680 subscribed
+2026-12-02 17:42:57 up=11.8 control taken by iPad Safari 10.0.1.37
+2026-12-02 17:45:47 up=181.5 ota start 1587120 bytes from 10.0.1.97
+2026-12-02 17:45:47 up=182.1 airspy lost reason=534
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.1 wlan home ip=10.0.1.33 rssi=-53
+- up=6.6 ota firmware confirmed
+2026-12-02 17:46:11 up=8.4 ntp wall clock set
+2026-12-02 17:46:13 up=11.4 control taken by iPad Safari 10.0.1.37
+2026-12-02 17:46:28 up=25.5 airspy connecting AIRSPY-25680
+2026-12-02 17:46:34 up=31.8 airspy AIRSPY-25680 subscribed
+- up=0.4 boot reset=power-on fw=f28b0877-dirty
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=5.4 wlan home ip=10.0.1.33 rssi=-50
+2026-12-03 10:49:48 up=6.6 ntp wall clock set
+2026-12-03 10:53:43 up=242.2 control taken by iPad Safari 10.0.1.37
+2026-12-03 10:54:19 up=277.8 airspy connecting AIRSPY-25680
+2026-12-03 10:54:24 up=282.8 airspy connect failed
+2026-12-03 10:54:46 up=305.0 airspy BLE restarted, heap 78428
+2026-12-03 10:56:42 up=420.9 airspy connecting AIRSPY-25680
+2026-12-03 10:56:49 up=427.1 airspy AIRSPY-25680 subscribed
+2026-12-03 10:57:44 up=482.2 ota refused: drum turning
+2026-12-03 10:58:09 up=507.9 ota start 1598912 bytes from 10.0.1.34
+2026-12-03 10:58:10 up=508.7 airspy lost reason=534
+2026-12-03 10:58:22 up=521.6 ota image complete, restart (web task stack free 5164)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.4 wlan home ip=10.0.1.33 rssi=-74
+2026-12-03 10:58:30 up=5.4 ntp wall clock set
+2026-12-03 10:58:31 up=6.7 ota firmware confirmed
+2026-12-03 10:59:01 up=37.0 airspy connecting AIRSPY-25680
+2026-12-03 10:59:07 up=42.0 airspy connect failed
+2026-12-03 10:59:14 up=48.7 airspy AIRSPY-25680 subscribed
+2026-12-03 11:02:38 up=253.4 fail Abort: no motor current (E-stop or motor disconnected)
+2026-12-03 11:08:24 up=600.0 alive heap=74844 min_heap=55420 psram=7040939 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-03 11:15:21 up=1016.4 fail Abort: no motor current (E-stop or motor disconnected)
+2026-12-03 11:18:24 up=1200.0 alive heap=80320 min_heap=55420 psram=7040939 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-03 11:28:25 up=1800.0 alive heap=68144 min_heap=55420 psram=7040939 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-03 11:29:37 up=1872.5 event wheel_model stored j=measured
+2026-12-03 11:38:25 up=2400.0 alive heap=68380 min_heap=36888 psram=7040939 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-03 11:42:27 up=2642.4 airspy lost reason=534
+2026-12-03 11:42:27 up=2643.0 upload start continental-gp5000-s-tr-30-584-2026-12-03-1129 files=5
+2026-12-03 11:43:32 up=2708.1 upload published https://vmrr.de/logs/continental-gp5000-s-tr-30-584-2026-12-03-1129
+
+2026-12-03 11:43:33 up=2709.1 airspy connecting AIRSPY-25680
+2026-12-03 11:43:37 up=2712.8 airspy AIRSPY-25680 subscribed
+2026-12-03 11:48:25 up=3000.1 alive heap=69172 min_heap=36888 psram=7040939 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-03 11:49:25 up=3060.0 ota start 1600672 bytes from 10.0.1.34
+2026-12-03 11:49:25 up=3060.3 airspy lost reason=534
+2026-12-03 11:49:39 up=3074.3 ota image complete, restart (web task stack free 5252)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.6 wlan home ip=10.0.1.33 rssi=-74
+2026-12-03 11:49:46 up=5.6 ntp wall clock set
+2026-12-03 11:50:00 up=19.6 ota firmware confirmed
+2026-12-03 11:50:43 up=62.5 airspy connecting AIRSPY-25680
+2026-12-03 11:50:45 up=65.1 airspy AIRSPY-25680 subscribed
+2026-12-03 11:52:51 up=191.3 ota refused: drum turning
+2026-12-03 11:53:35 up=234.6 ota start 1600704 bytes from 10.0.1.34
+2026-12-03 11:53:36 up=235.2 airspy lost reason=534
+2026-12-03 11:53:49 up=248.6 ota image complete, restart (web task stack free 5256)
+2026-12-03 11:53:50 up=250.1 wlan lost reason=8 rssi=-72
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.6 wlan home ip=10.0.1.33 rssi=-76
+2026-12-03 11:53:57 up=5.7 ntp wall clock set
+2026-12-03 11:53:57 up=6.0 ota firmware confirmed
+2026-12-03 11:54:09 up=17.7 airspy connecting AIRSPY-25680
+2026-12-03 11:54:12 up=20.1 airspy AIRSPY-25680 subscribed
+2026-12-03 11:57:04 up=191.8 wlan lost reason=200 rssi=-71
+2026-12-03 11:57:05 up=192.7 wlan home ip=10.0.1.33 rssi=-61
+2026-12-03 12:03:52 up=600.0 alive heap=84536 min_heap=61160 psram=7041139 link=home rssi=-61 ip=10.0.1.33 dropped=0
+2026-12-03 12:13:52 up=1200.0 alive heap=83904 min_heap=61160 psram=7041003 link=home rssi=-61 ip=10.0.1.33 dropped=0
+2026-12-03 12:17:44 up=1431.5 airspy lost reason=520
+2026-12-03 12:17:44 up=1431.9 airspy BLE restarted, heap 79084
+2026-12-03 12:23:52 up=1800.0 alive heap=84316 min_heap=61160 psram=7041003 link=home rssi=-61 ip=10.0.1.33 dropped=0
+2026-12-03 12:33:52 up=2400.0 alive heap=84348 min_heap=61160 psram=7041003 link=home rssi=-61 ip=10.0.1.33 dropped=0
+2026-12-03 12:43:52 up=3000.1 alive heap=84332 min_heap=61160 psram=7041003 link=home rssi=-61 ip=10.0.1.33 dropped=0
+2026-12-03 12:53:52 up=3600.1 alive heap=84468 min_heap=61160 psram=7041003 link=home rssi=-61 ip=10.0.1.33 dropped=0
+2026-12-03 12:53:58 up=3605.7 ntp wall clock set
+2026-12-03 12:57:10 up=3798.1 wlan lost reason=200 rssi=-59
+2026-12-03 12:57:12 up=3799.8 wlan home ip=10.0.1.33 rssi=-76
+2026-12-03 13:03:00 up=4148.3 airspy connecting AIRSPY-25680
+2026-12-03 13:03:03 up=4150.8 airspy AIRSPY-25680 subscribed
+2026-12-03 13:03:41 up=4188.6 event wheel_model stored j=measured
+2026-12-03 13:03:52 up=4200.1 alive heap=73968 min_heap=53120 psram=7041003 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-03 13:13:52 up=4800.1 alive heap=75144 min_heap=53120 psram=7041003 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-03 13:16:16 up=4944.3 event series_next k=1 id=continental-gp5000-s-tr-30-584-2026-12-03-1316
+2026-12-03 13:23:52 up=5400.1 alive heap=76632 min_heap=45164 psram=7041003 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-03 13:24:19 up=5427.8 event series_next k=2 id=continental-gp5000-s-tr-30-584-2026-12-03-1324
+2026-12-03 13:32:52 up=5940.3 event series_next k=3 id=continental-gp5000-s-tr-30-584-2026-12-03-1332
+2026-12-03 13:33:52 up=6000.1 alive heap=79612 min_heap=45164 psram=7041003 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-03 13:40:54 up=6422.6 event series_end n=4
+2026-12-03 13:42:22 up=6510.1 airspy lost reason=534
+2026-12-03 13:42:23 up=6511.0 upload start continental-gp5000-s-tr-30-584-2026-12-03-1303 files=5
+2026-12-03 13:43:52 up=6600.1 alive heap=111680 min_heap=45164 psram=6979619 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-03 13:45:18 up=6686.1 upload published https://vmrr.de/logs/continental-gp5000-s-tr-30-584-2026-12-03-1303
+
+2026-12-03 13:45:40 up=6708.3 upload start continental-gp5000-s-tr-30-584-2026-12-03-1316 files=2
+2026-12-03 13:45:54 up=6723.0 upload published https://vmrr.de/logs/continental-gp5000-s-tr-30-584-2026-12-03-1316
+
+2026-12-03 13:46:03 up=6731.0 airspy connecting AIRSPY-25680
+2026-12-03 13:46:05 up=6733.5 airspy AIRSPY-25680 subscribed
+2026-12-03 13:46:19 up=6747.4 airspy lost reason=534
+2026-12-03 13:46:20 up=6747.9 upload start continental-gp5000-s-tr-30-584-2026-12-03-1324 files=2
+2026-12-03 13:46:34 up=6762.3 upload published https://vmrr.de/logs/continental-gp5000-s-tr-30-584-2026-12-03-1324
+
+2026-12-03 13:46:38 up=6766.3 airspy connecting AIRSPY-25680
+2026-12-03 13:46:44 up=6772.7 airspy AIRSPY-25680 subscribed
+2026-12-03 13:46:59 up=6786.5 airspy lost reason=534
+2026-12-03 13:46:59 up=6787.0 upload start continental-gp5000-s-tr-30-584-2026-12-03-1332 files=2
+2026-12-03 13:47:13 up=6801.6 upload published https://vmrr.de/logs/continental-gp5000-s-tr-30-584-2026-12-03-1332
+
+2026-12-03 13:47:42 up=6829.9 ota start 1600784 bytes from 10.0.1.97
+2026-12-03 13:48:02 up=6850.0 ota image complete, restart (web task stack free 5220)
+2026-12-03 13:48:03 up=6851.5 wlan lost reason=8 rssi=-77
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.6 wlan home ip=10.0.1.33 rssi=-53
+2026-12-03 13:48:09 up=5.6 ntp wall clock set
+2026-12-03 13:48:10 up=7.2 ota firmware confirmed
+2026-12-03 13:48:15 up=11.4 airspy connecting AIRSPY-25680
+2026-12-03 13:48:21 up=17.6 airspy AIRSPY-25680 subscribed
+- up=0.4 boot reset=power-on fw=f28b0877-dirty
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=5.2 wlan home ip=10.0.1.33 rssi=-76
+2026-12-03 18:08:48 up=8.1 ntp wall clock set
+2026-12-03 18:08:50 up=10.9 airspy connecting AIRSPY-25680
+2026-12-03 18:08:53 up=13.5 airspy AIRSPY-25680 subscribed
+2026-12-03 18:09:07 up=27.9 control taken by iPad Safari 10.0.1.37
+- up=0.4 boot reset=power-on fw=f28b0877-dirty
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=5.0 airspy connecting AIRSPY-25680
+- up=5.7 wlan home ip=10.0.1.33 rssi=-51
+- up=7.5 airspy AIRSPY-25680 subscribed
+2026-12-03 18:10:31 up=10.7 ntp wall clock set
+2026-12-03 18:10:54 up=34.1 control taken by iPad Safari 10.0.1.37
+2026-12-03 18:20:20 up=600.0 alive heap=81032 min_heap=59964 psram=7057267 link=home rssi=-52 ip=10.0.1.33 dropped=0
+2026-12-03 18:27:57 up=1057.5 control taken by iPhone Safari 10.0.1.47
+2026-12-03 18:30:21 up=1200.0 alive heap=68968 min_heap=59104 psram=7056043 link=home rssi=-57 ip=10.0.1.33 dropped=0
+2026-12-03 18:33:47 up=1406.9 control taken by iPad Safari 10.0.1.37
+2026-12-03 18:36:38 up=1577.3 control override by unknown device 10.0.1.97
+2026-12-03 18:36:48 up=1588.0 fail FAULT: load arm on its stop (cell/motor 0.72, cell 60 %)
+2026-12-03 18:37:09 up=1609.0 control released by 10.0.1.97
+2026-12-03 18:37:10 up=1609.9 control taken by iPad Safari 10.0.1.37
+2026-12-03 18:40:20 up=1800.0 alive heap=74040 min_heap=44744 psram=7057267 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-12-03 18:41:26 up=1865.9 airspy lost reason=520
+2026-12-03 18:41:26 up=1866.2 airspy BLE restarted, heap 81216
+2026-12-03 18:41:39 up=1878.3 fail FAULT: load arm on its stop (cell/motor 0.81, cell 60 %)
+2026-12-03 18:41:56 up=1896.3 fail FAULT: load arm on its stop (cell/motor 0.78, cell 69 %)
+2026-12-03 18:48:31 up=2291.1 ota start 1601088 bytes from 10.0.1.97
+2026-12-03 18:48:44 up=2304.2 ota image complete, restart (web task stack free 5204)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.7 wlan home ip=10.0.1.33 rssi=-82
+2026-12-03 18:48:52 up=5.7 ntp wall clock set
+2026-12-03 18:48:56 up=9.7 ota firmware confirmed
+2026-12-03 18:49:08 up=22.2 control override by unknown device 10.0.1.97
+2026-12-03 18:50:19 up=93.7 control released by 10.0.1.97
+2026-12-03 18:50:20 up=94.8 control taken by iPad Safari 10.0.1.37
+2026-12-03 18:55:26 up=400.0 ota start 1601584 bytes from 10.0.1.97
+2026-12-03 18:55:40 up=413.9 ota image complete, restart (web task stack free 5124)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.7 wlan home ip=10.0.1.33 rssi=-54
+2026-12-03 18:55:47 up=5.7 ntp wall clock set
+2026-12-03 18:55:50 up=9.6 ota firmware confirmed
+2026-12-03 18:56:04 up=22.2 control override by unknown device 10.0.1.97
+2026-12-03 18:57:09 up=87.4 control released by 10.0.1.97
+2026-12-03 18:57:10 up=88.2 control taken by iPad Safari 10.0.1.37
+2026-12-03 18:57:55 up=133.0 ota start 1601616 bytes from 10.0.1.97
+2026-12-03 18:58:07 up=145.8 ota image complete, restart (web task stack free 5224)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.1 wlan home ip=10.0.1.33 rssi=-89
+2026-12-03 18:58:14 up=5.1 ntp wall clock set
+2026-12-03 18:58:20 up=11.9 ota firmware confirmed
+2026-12-03 18:58:34 up=24.8 control override by unknown device 10.0.1.97
+2026-12-03 18:59:36 up=86.8 control released by 10.0.1.97
+2026-12-03 18:59:36 up=87.2 control taken by iPad Safari 10.0.1.37
+2026-12-03 19:02:34 up=265.3 ota start 1602816 bytes from 10.0.1.97
+2026-12-03 19:02:48 up=279.7 ota image complete, restart (web task stack free 5136)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.1 wlan home ip=10.0.1.33 rssi=-55
+2026-12-03 19:02:55 up=5.1 ntp wall clock set
+2026-12-03 19:02:59 up=9.6 ota firmware confirmed
+2026-12-03 19:09:38 up=407.4 ota start 1604896 bytes from 10.0.1.97
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=8.3 wlan home ip=10.0.1.33 rssi=-55
+2026-12-03 19:10:22 up=8.3 ntp wall clock set
+2026-12-03 19:10:24 up=10.1 ota firmware confirmed
+2026-12-03 19:10:38 up=24.1 control override by unknown device 10.0.1.97
+2026-12-03 19:11:20 up=66.1 control taken by iPad Safari 10.0.1.37
+2026-12-03 19:12:23 up=128.9 control override by unknown device 10.0.1.97
+2026-12-03 19:13:29 up=194.6 control released by 10.0.1.97
+2026-12-03 19:13:30 up=195.7 control taken by iPad Safari 10.0.1.37
+2026-12-03 19:14:00 up=225.4 control override by unknown device 10.0.1.97
+2026-12-03 19:14:36 up=262.0 fail FAULT: operator gone
+2026-12-03 19:14:56 up=282.3 control taken by iPad Safari 10.0.1.37
+2026-12-03 19:15:33 up=319.0 control override by unknown device 10.0.1.97
+2026-12-03 19:16:38 up=384.1 ota start 1604944 bytes from 10.0.1.97
+2026-12-03 19:16:51 up=397.9 ota image complete, restart (web task stack free 4776)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.1 wlan home ip=10.0.1.33 rssi=-78
+2026-12-03 19:16:59 up=5.1 ntp wall clock set
+2026-12-03 19:17:03 up=9.4 ota firmware confirmed
+2026-12-03 19:20:25 up=211.8 ota start 1605616 bytes from 10.0.1.97
+2026-12-03 19:20:42 up=228.8 ota image complete, restart (web task stack free 4644)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.9 wlan home ip=10.0.1.33 rssi=-79
+2026-12-03 19:20:49 up=4.9 ntp wall clock set
+2026-12-03 19:20:49 up=5.4 ota firmware confirmed
+2026-12-03 19:26:34 up=350.5 control override by unknown device 10.0.1.97
+2026-12-03 19:29:05 up=500.9 ota start 1605664 bytes from 10.0.1.97
+2026-12-03 19:29:19 up=515.2 ota image complete, restart (web task stack free 4668)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.7 wlan home ip=10.0.1.33 rssi=-55
+2026-12-03 19:29:25 up=4.8 ntp wall clock set
+2026-12-03 19:29:25 up=5.5 ota firmware confirmed
+2026-12-03 19:33:00 up=220.5 control override by iPad Safari 10.0.1.37
+2026-12-03 19:37:30 up=489.6 ota start 1605904 bytes from 10.0.1.97
+2026-12-03 19:37:48 up=507.2 ota image complete, restart (web task stack free 4672)
+2026-12-03 19:37:49 up=508.7 wlan lost reason=8 rssi=-52
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.9 wlan home ip=10.0.1.33 rssi=-55
+2026-12-03 19:37:54 up=4.9 ntp wall clock set
+2026-12-03 19:37:59 up=9.6 ota firmware confirmed
+2026-12-03 19:41:56 up=246.5 ota start 1605872 bytes from 10.0.1.97
+2026-12-03 19:42:10 up=260.5 ota image complete, restart (web task stack free 4596)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.8 wlan home ip=10.0.1.33 rssi=-54
+2026-12-03 19:42:16 up=4.8 ntp wall clock set
+2026-12-03 19:42:17 up=6.4 ota firmware confirmed
+2026-12-03 19:45:04 up=172.6 ota start 1605888 bytes from 10.0.1.97
+2026-12-03 19:45:18 up=186.3 ota image complete, restart (web task stack free 4688)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.0 wlan home ip=10.0.1.33 rssi=-54
+2026-12-03 19:45:24 up=5.0 ntp wall clock set
+2026-12-03 19:45:25 up=5.7 ota firmware confirmed
+2026-12-03 19:55:19 up=599.0 ota start 1606080 bytes from 10.0.1.97
+2026-12-03 19:55:19 up=600.0 alive heap=114096 min_heap=53228 psram=7046259 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-03 19:55:35 up=616.3 ota image complete, restart (web task stack free 4592)
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.0 wlan home ip=10.0.1.33 rssi=-80
+2026-12-03 19:55:42 up=5.0 ntp wall clock set
+2026-12-03 19:55:43 up=5.9 ota firmware confirmed
+2026-12-03 20:01:15 up=338.1 ota start 1606208 bytes from 10.0.1.97
+- up=0.4 boot reset=software fw=f28b0877-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=5.0 wlan home ip=10.0.1.33 rssi=-53
+2026-12-03 20:01:36 up=5.0 ntp wall clock set
+2026-12-03 20:01:41 up=9.8 ota firmware confirmed
+- up=0.4 boot reset=power-on fw=f28b0877-dirty
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=2.2 airspy connecting AIRSPY-25680
+- up=4.6 wlan home ip=10.0.1.33 rssi=-79
+- up=6.2 airspy AIRSPY-25680 subscribed
+2026-12-04 10:53:44 up=9.0 ntp wall clock set
+2026-12-04 10:53:56 up=21.6 control taken by iPad Safari 10.0.1.37
+2026-12-04 10:56:59 up=204.7 control taken by iPhone Safari 10.0.1.47
+- up=0.4 boot reset=power-on fw=f28b0877-dirty
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=5.1 wlan home ip=10.0.1.33 rssi=-55
+2026-12-05 19:43:40 up=8.8 ntp wall clock set
+2026-12-05 19:50:13 up=402.7 ota start 1618208 bytes from 10.0.1.97
+2026-12-05 19:50:29 up=418.1 ota image complete, restart (web task stack free 8608)
+- up=0.4 boot reset=software fw=6163c0f9
+- up=1.0 sd mounted
+- up=6.8 wlan joining "CC1"
+- up=6.9 ota new firmware, waiting for confirmation
+- up=10.7 wlan home ip=10.0.1.33 rssi=-78
+2026-12-05 19:50:42 up=10.7 ntp wall clock set
+2026-12-05 19:50:43 up=12.3 ota firmware confirmed (vmrr.de reached)
+2026-12-05 19:52:45 up=134.5 control taken by Mac Chrome 10.0.1.97
+2026-12-05 20:00:31 up=600.0 alive heap=71416 min_heap=33388 psram=7055571 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-05 20:08:19 up=1067.9 wlan lost reason=200 rssi=-74
+2026-12-05 20:08:20 up=1068.8 wlan home ip=10.0.1.33 rssi=-55
+2026-12-05 20:10:31 up=1200.0 alive heap=72864 min_heap=33388 psram=7054347 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 20:20:30 up=1800.0 alive heap=74152 min_heap=33388 psram=7055571 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 20:30:30 up=2400.0 alive heap=74232 min_heap=33388 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 20:40:31 up=3000.0 alive heap=73556 min_heap=33388 psram=7054347 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 20:50:30 up=3600.0 alive heap=69768 min_heap=33388 psram=7054347 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 20:50:42 up=3610.7 ntp wall clock set
+2026-12-05 21:00:31 up=4200.1 alive heap=74224 min_heap=33388 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 21:10:30 up=4800.1 alive heap=74128 min_heap=33388 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 21:20:30 up=5400.1 alive heap=74160 min_heap=33388 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 21:30:31 up=6000.1 alive heap=73084 min_heap=33388 psram=7053735 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 21:40:31 up=6600.1 alive heap=74224 min_heap=33388 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 21:50:31 up=7200.1 alive heap=74360 min_heap=33388 psram=7055571 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 21:50:42 up=7210.7 ntp wall clock set
+2026-12-05 22:00:30 up=7800.1 alive heap=70956 min_heap=33388 psram=7055571 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 22:10:30 up=8400.1 alive heap=73064 min_heap=33388 psram=7054347 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 22:20:31 up=9000.1 alive heap=70136 min_heap=33388 psram=7053735 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 22:30:31 up=9600.1 alive heap=73044 min_heap=33388 psram=7053735 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 22:40:30 up=10200.1 alive heap=74228 min_heap=33388 psram=7055571 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 22:50:30 up=10800.2 alive heap=73960 min_heap=33388 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 22:50:42 up=10810.7 ntp wall clock set
+2026-12-05 23:00:30 up=11400.2 alive heap=74216 min_heap=33388 psram=7055571 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 23:08:57 up=11905.8 ota pull start 2026-12-05 (1796508512), 1618272 bytes
+2026-12-05 23:09:10 up=11919.7 ota pull image complete, restart
+- up=0.4 boot reset=software fw=4100b546
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.3 wlan home ip=10.0.1.33 rssi=-55
+2026-12-05 23:09:15 up=3.4 ntp wall clock set
+2026-12-05 23:09:16 up=5.3 ota firmware confirmed (vmrr.de reached)
+2026-12-05 23:19:12 up=600.0 alive heap=70424 min_heap=47852 psram=7054347 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 23:29:12 up=1200.0 alive heap=69804 min_heap=47852 psram=7054347 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-05 23:39:12 up=1800.0 alive heap=73276 min_heap=47812 psram=7054347 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 23:49:11 up=2400.0 alive heap=73784 min_heap=47812 psram=7053735 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-05 23:59:12 up=3000.1 alive heap=74296 min_heap=47812 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 00:09:12 up=3600.1 alive heap=74236 min_heap=47812 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 00:09:15 up=3603.4 ntp wall clock set
+2026-12-06 00:19:12 up=4200.1 alive heap=74264 min_heap=47812 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 00:29:11 up=4800.1 alive heap=70192 min_heap=47812 psram=7054347 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-06 00:39:11 up=5400.1 alive heap=73340 min_heap=47812 psram=7054347 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-06 00:49:11 up=6000.1 alive heap=74348 min_heap=47812 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 00:59:12 up=6600.1 alive heap=73648 min_heap=47812 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 01:09:12 up=7200.1 alive heap=74408 min_heap=47812 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 01:09:15 up=7203.4 ntp wall clock set
+2026-12-06 01:19:12 up=7800.1 alive heap=73508 min_heap=47812 psram=7053735 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 01:29:12 up=8400.1 alive heap=73400 min_heap=47812 psram=7054347 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 01:39:12 up=9000.1 alive heap=74392 min_heap=47812 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 01:49:12 up=9600.2 alive heap=74348 min_heap=47812 psram=7055571 link=home rssi=-54 ip=10.0.1.33 dropped=0
+2026-12-06 01:59:11 up=10200.2 alive heap=74352 min_heap=47812 psram=7055571 link=home rssi=-55 ip=10.0.1.33 dropped=0
+2026-12-06 02:08:55 up=10783.8 wlan lost reason=200 rssi=-53
+2026-12-06 02:08:58 up=10785.9 wlan home ip=10.0.1.33 rssi=-77
+2026-12-06 02:09:12 up=10800.2 alive heap=70588 min_heap=47812 psram=7053931 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-06 02:09:15 up=10803.4 ntp wall clock set
+2026-12-06 02:19:11 up=11400.2 alive heap=73092 min_heap=47812 psram=7053731 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-06 02:29:12 up=12000.2 alive heap=73332 min_heap=47812 psram=7054347 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-06 02:39:12 up=12600.2 alive heap=70884 min_heap=47812 psram=7053735 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-12-06 02:49:12 up=13200.2 alive heap=73200 min_heap=47812 psram=7053731 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 02:59:12 up=13800.2 alive heap=74348 min_heap=47812 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 03:09:12 up=14400.3 alive heap=74244 min_heap=47812 psram=7055571 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-06 03:09:15 up=14403.4 ntp wall clock set
+2026-12-06 03:19:12 up=15000.3 alive heap=67588 min_heap=47812 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 03:27:24 up=15492.3 control taken by iPhone Safari 10.0.1.53
+2026-12-06 03:29:12 up=15600.3 alive heap=62772 min_heap=40140 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 03:39:12 up=16200.3 alive heap=67444 min_heap=40140 psram=7055571 link=home rssi=-81 ip=10.0.1.33 dropped=0
+2026-12-06 03:49:12 up=16800.3 alive heap=74220 min_heap=40140 psram=7055571 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-06 03:59:11 up=17400.3 alive heap=70608 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 04:09:12 up=18000.3 alive heap=74168 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 04:09:15 up=18003.4 ntp wall clock set
+2026-12-06 04:19:12 up=18600.4 alive heap=74376 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 04:29:12 up=19200.4 alive heap=71180 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 04:39:12 up=19800.5 alive heap=74380 min_heap=40140 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 04:49:12 up=20400.5 alive heap=70704 min_heap=40140 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 04:59:12 up=21000.5 alive heap=70612 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 05:09:12 up=21600.5 alive heap=69152 min_heap=40140 psram=7053735 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 05:09:15 up=21603.4 ntp wall clock set
+2026-12-06 05:19:12 up=22200.5 alive heap=73216 min_heap=40140 psram=7053731 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 05:29:12 up=22800.5 alive heap=73304 min_heap=40140 psram=7054347 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 05:39:12 up=23400.5 alive heap=73248 min_heap=40140 psram=7054347 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 05:49:12 up=24000.5 alive heap=71836 min_heap=40140 psram=7054343 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 05:59:12 up=24600.5 alive heap=70740 min_heap=40140 psram=7054347 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-06 06:09:12 up=25200.5 alive heap=73248 min_heap=40140 psram=7053735 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 06:09:15 up=25203.4 ntp wall clock set
+2026-12-06 06:19:12 up=25800.6 alive heap=74392 min_heap=40140 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 06:29:12 up=26400.6 alive heap=70096 min_heap=40140 psram=7054347 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 06:39:12 up=27000.6 alive heap=73124 min_heap=40140 psram=7053735 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 06:49:12 up=27600.6 alive heap=72984 min_heap=40140 psram=7054343 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 06:59:12 up=28200.6 alive heap=71712 min_heap=40140 psram=7053735 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 07:09:12 up=28800.6 alive heap=74344 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 07:09:15 up=28803.4 ntp wall clock set
+2026-12-06 07:19:12 up=29400.6 alive heap=70716 min_heap=40140 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 07:29:12 up=30000.6 alive heap=70712 min_heap=40140 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 07:39:12 up=30600.6 alive heap=74344 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 07:49:12 up=31200.7 alive heap=71356 min_heap=40140 psram=7055571 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 07:59:12 up=31800.7 alive heap=74392 min_heap=40140 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 08:08:58 up=32387.3 wlan lost reason=200 rssi=-76
+2026-12-06 08:09:00 up=32389.2 wlan home ip=10.0.1.33 rssi=-78
+2026-12-06 08:09:12 up=32400.7 alive heap=74296 min_heap=40140 psram=7056043 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 08:09:15 up=32403.4 ntp wall clock set
+2026-12-06 08:19:12 up=33000.7 alive heap=74400 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 08:29:12 up=33600.7 alive heap=73368 min_heap=40140 psram=7054347 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 08:39:12 up=34200.7 alive heap=73392 min_heap=40140 psram=7053735 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 08:49:12 up=34800.7 alive heap=70960 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 08:52:04 up=34973.0 control taken by Mac Chrome 10.0.1.97
+2026-12-06 08:59:11 up=35400.7 alive heap=73040 min_heap=40140 psram=7053735 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 09:09:11 up=36000.7 alive heap=74196 min_heap=40140 psram=7055571 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 09:09:14 up=36003.4 ntp wall clock set
+2026-12-06 09:19:11 up=36600.7 alive heap=74004 min_heap=40140 psram=7055571 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 09:29:12 up=37200.8 alive heap=63416 min_heap=40140 psram=7054347 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 09:39:12 up=37800.8 alive heap=71180 min_heap=40140 psram=7055571 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-06 09:49:12 up=38400.8 alive heap=70944 min_heap=40140 psram=7055571 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-06 09:59:12 up=39000.8 alive heap=70164 min_heap=40140 psram=7054347 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-06 10:09:12 up=39600.8 alive heap=69276 min_heap=40140 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 10:09:14 up=39603.4 ntp wall clock set
+2026-12-06 10:19:12 up=40200.8 alive heap=70016 min_heap=40140 psram=7054347 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 10:29:12 up=40800.8 alive heap=64488 min_heap=40140 psram=7055571 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-06 10:39:12 up=41400.8 alive heap=70560 min_heap=40140 psram=7055571 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 10:48:17 up=41946.0 control taken by iPhone Safari 10.0.1.53
+2026-12-06 10:49:12 up=42000.8 alive heap=64964 min_heap=40140 psram=7053735 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 10:56:07 up=42416.2 ota pull start 2026-12-06 (1796550899), 1634368 bytes
+2026-12-06 10:56:21 up=42429.9 ota pull image complete, restart
+- up=0.4 boot reset=software fw=6168b3e5
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.4 wlan home ip=10.0.1.33 rssi=-77
+2026-12-06 10:56:27 up=4.4 ntp wall clock set
+2026-12-06 10:56:28 up=6.0 ota firmware confirmed (vmrr.de reached)
+2026-12-06 11:06:22 up=600.0 alive heap=68032 min_heap=48552 psram=7027663 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 11:06:59 up=636.8 ota pull start 2026-12-06 (1796551558), 1634560 bytes
+2026-12-06 11:07:12 up=650.2 ota pull image complete, restart
+- up=0.4 boot reset=software fw=d791ca13
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.5 wlan home ip=10.0.1.33 rssi=-76
+2026-12-06 11:07:19 up=4.5 ntp wall clock set
+2026-12-06 11:07:20 up=6.0 ota firmware confirmed (vmrr.de reached)
+2026-12-06 11:13:20 up=366.3 ota pull start 2026-12-06 (1796551937), 1634560 bytes
+2026-12-06 11:13:32 up=378.5 ota pull image complete, restart
+- up=0.4 boot reset=software fw=71550110
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.4 wlan home ip=10.0.1.33 rssi=-76
+2026-12-06 11:13:38 up=4.4 ntp wall clock set
+2026-12-06 11:13:39 up=6.0 ota firmware confirmed (vmrr.de reached)
+2026-12-06 11:23:33 up=600.0 alive heap=69960 min_heap=57124 psram=7034235 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-06 11:33:33 up=1200.0 alive heap=70540 min_heap=57020 psram=7034847 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-06 11:43:02 up=1769.0 control taken by Mac Chrome 10.0.1.97
+2026-12-06 11:43:34 up=1800.0 alive heap=67576 min_heap=45228 psram=7027051 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 11:53:34 up=2400.0 alive heap=67152 min_heap=45228 psram=7027663 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 11:54:51 up=2477.2 control override by unknown device 10.0.1.97
+2026-12-06 12:03:21 up=2986.7 control released by 10.0.1.97
+2026-12-06 12:03:34 up=3000.0 alive heap=68196 min_heap=45228 psram=7028887 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-06 12:06:15 up=3160.7 control override by unknown device 10.0.1.97
+2026-12-06 12:06:17 up=3163.2 control released by 10.0.1.97
+2026-12-06 12:06:24 up=3170.1 control override by unknown device 10.0.1.97
+2026-12-06 12:06:24 up=3170.2 control released by 10.0.1.97
+2026-12-06 12:06:30 up=3175.8 control override by unknown device 10.0.1.97
+2026-12-06 12:12:26 up=3532.2 control released by 10.0.1.97
+2026-12-06 12:12:53 up=3559.4 control override by unknown device 10.0.1.97
+2026-12-06 12:13:34 up=3600.0 alive heap=66928 min_heap=45228 psram=7019863 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 12:13:38 up=3604.4 ntp wall clock set
+2026-12-06 12:18:12 up=3878.8 control released by 10.0.1.97
+2026-12-06 12:18:22 up=3889.3 control override by unknown device 10.0.1.97
+2026-12-06 12:23:33 up=4200.1 alive heap=68852 min_heap=45228 psram=7019863 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-06 12:23:40 up=4206.7 control released by 10.0.1.97
+2026-12-06 12:23:49 up=4216.3 control override by unknown device 10.0.1.97
+2026-12-06 12:23:53 up=4220.2 control released by 10.0.1.97
+2026-12-06 12:23:53 up=4220.3 control override by unknown device 10.0.1.97
+2026-12-06 12:23:54 up=4220.5 control released by 10.0.1.97
+2026-12-06 12:33:33 up=4800.1 alive heap=70116 min_heap=45228 psram=7021699 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-06 12:43:33 up=5400.1 alive heap=70080 min_heap=45228 psram=7021699 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-06 12:47:00 up=5606.9 ota pull start 2026-12-06 (1796557588), 1634832 bytes
+2026-12-06 12:47:13 up=5620.1 ota pull image complete, restart
+- up=0.4 boot reset=software fw=37b56fe5
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.5 wlan home ip=10.0.1.33 rssi=-53
+2026-12-06 12:47:20 up=4.5 ntp wall clock set
+2026-12-06 12:47:21 up=6.0 ota firmware confirmed (vmrr.de reached)
+2026-12-06 12:47:26 up=10.7 control taken by iPhone Safari 10.0.1.53
+2026-12-06 12:57:16 up=600.0 alive heap=71192 min_heap=50192 psram=7021699 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-12-06 13:07:16 up=1200.0 alive heap=70924 min_heap=36400 psram=7021699 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-12-06 13:17:16 up=1800.0 alive heap=70920 min_heap=36400 psram=7021699 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-12-06 13:27:16 up=2400.0 alive heap=65536 min_heap=36400 psram=7020475 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-12-06 13:37:16 up=3000.0 alive heap=68464 min_heap=36400 psram=7019863 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-12-06 13:47:16 up=3600.1 alive heap=72872 min_heap=36400 psram=7021699 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-12-06 13:47:20 up=3604.5 ntp wall clock set
+2026-12-06 13:57:15 up=4200.1 alive heap=71744 min_heap=36400 psram=7020475 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-12-06 14:07:15 up=4800.1 alive heap=72964 min_heap=36400 psram=7021699 link=home rssi=-53 ip=10.0.1.33 dropped=0
+2026-12-06 14:08:59 up=4903.5 wlan lost reason=200 rssi=-50
+2026-12-06 14:08:59 up=4904.4 wlan home ip=10.0.1.33 rssi=-55
+- up=0.4 boot reset=power-on fw=37b56fe5
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=4.8 wlan home ip=10.0.1.33 rssi=-51
+- up=6.3 ota pull start 2026-12-07 (1796628708), 1637824 bytes
+2026-12-07 12:58:32 up=9.7 ntp wall clock set
+2026-12-07 12:58:42 up=19.7 ota pull image complete, restart
+- up=0.4 boot reset=software fw=772bc821
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.6 wlan home ip=10.0.1.33 rssi=-52
+2026-12-07 12:58:49 up=4.7 ntp wall clock set
+2026-12-07 12:58:50 up=6.2 ota firmware confirmed (vmrr.de reached)
+2026-12-07 12:58:52 up=7.8 control taken by iPad Safari 10.0.1.37
+2026-12-07 12:59:30 up=45.8 fail FAULT: supply lost
+- up=0.4 boot reset=power-on fw=772bc821
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=2.5 fail FAULT: supply lost
+- up=4.7 wlan home ip=10.0.1.33 rssi=-75
+- up=7.1 control taken by iPad Safari 10.0.1.37
+2026-12-07 12:59:45 up=7.8 ntp wall clock set
+- up=0.4 boot reset=power-on fw=772bc821
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=2.5 fail FAULT: supply lost
+- up=4.8 wlan home ip=10.0.1.33 rssi=-52
+- up=7.9 control taken by iPad Safari 10.0.1.37
+2026-12-07 13:00:35 up=9.9 ntp wall clock set
+- up=0.4 boot reset=power-on fw=772bc821
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=2.8 fail FAULT: supply lost
+- up=4.1 wlan join failed reason=202 rssi=-56
+- up=4.8 wlan home ip=10.0.1.33 rssi=-52
+2026-12-07 13:01:58 up=5.2 ntp wall clock set
+2026-12-07 13:01:59 up=6.5 control taken by iPad Safari 10.0.1.37
+- up=0.4 boot reset=power-on fw=772bc821
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=2.1 fail FAULT: supply lost
+- up=4.6 wlan home ip=10.0.1.33 rssi=-82
+2026-12-07 13:03:07 up=7.8 ntp wall clock set
+2026-12-07 13:03:07 up=7.9 control taken by iPad Safari 10.0.1.37
+- up=0.4 boot reset=power-on fw=772bc821
+- up=1.1 sd mounted
+- up=1.2 wlan joining "CC1"
+- up=6.2 wlan home ip=10.0.1.33 rssi=-52
+- up=7.5 control taken by iPad Safari 10.0.1.37
+- up=7.7 ota pull start 2026-12-07 (1796649234), 1637808 bytes
+2026-12-07 19:12:31 up=10.3 ntp wall clock set
+2026-12-07 19:12:42 up=21.3 ota pull image complete, restart
+- up=0.4 boot reset=software fw=907112ac
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.0 wlan home ip=10.0.1.33 rssi=-51
+2026-12-07 19:12:50 up=6.1 ntp wall clock set
+2026-12-07 19:12:53 up=8.6 ota firmware confirmed (vmrr.de reached)
+2026-12-07 19:22:44 up=600.0 alive heap=63612 min_heap=50504 psram=7028727 link=home rssi=-52 ip=10.0.1.33 dropped=0
+2026-12-07 19:23:06 up=622.1 airspy connecting AIRSPY-25680
+2026-12-07 19:23:11 up=627.1 airspy connect failed
+2026-12-07 19:23:42 up=658.3 airspy AIRSPY-25680 subscribed
+2026-12-07 19:31:34 up=1129.7 event wheel_model fresh m_cmp_nm=0.0363 previous_nm=0.0426 change_pct=-14.7 j=measured
+2026-12-07 19:32:44 up=1200.0 alive heap=62020 min_heap=42584 psram=6979015 link=home rssi=-51 ip=10.0.1.33 dropped=0
+2026-12-07 19:39:20 up=1597.0 event wheel_model fresh m_cmp_nm=0.0340 previous_nm=0.0348 change_pct=-2.3 j=measured
+2026-12-07 19:42:44 up=1800.0 alive heap=69512 min_heap=42584 psram=6979015 link=home rssi=-48 ip=10.0.1.33 dropped=0
+2026-12-07 19:49:40 up=2216.0 control taken by iPhone Safari 10.0.1.47
+2026-12-07 19:52:43 up=2400.1 alive heap=66864 min_heap=28360 psram=6971827 link=home rssi=-48 ip=10.0.1.33 dropped=0
+2026-12-07 20:02:38 up=2994.0 airspy lost reason=520
+2026-12-07 20:02:39 up=2994.4 airspy BLE restarted, heap 67700
+2026-12-07 20:02:44 up=3000.1 alive heap=72200 min_heap=28352 psram=6971827 link=home rssi=-48 ip=10.0.1.33 dropped=0
+2026-12-07 20:12:44 up=3600.1 alive heap=70620 min_heap=28352 psram=6970603 link=home rssi=-49 ip=10.0.1.33 dropped=0
+2026-12-07 20:12:50 up=3606.1 ntp wall clock set
+2026-12-07 20:13:38 up=3655.0 control taken by Mac Chrome 10.0.1.97
+2026-12-07 20:13:47 up=3663.1 ota pull start 2026-12-07 (1796670798), 1636688 bytes
+- up=0.4 boot reset=software fw=8e72dec0
+- up=0.9 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=6.0 wlan home ip=10.0.1.33 rssi=-78
+2026-12-07 20:14:07 up=6.0 ntp wall clock set
+2026-12-07 20:14:08 up=7.5 ota firmware confirmed (vmrr.de reached)
+2026-12-07 20:14:53 up=52.2 airspy rescan
+2026-12-07 20:14:53 up=52.5 airspy BLE restarted, heap 63160
+2026-12-07 20:14:56 up=55.7 airspy connecting AIRSPY-25680
+2026-12-07 20:14:59 up=58.3 airspy AIRSPY-25680 subscribed
+2026-12-07 20:15:23 up=81.7 event wheel_model stored j=measured
+2026-12-07 20:15:32 up=91.6 fail FAULT: load arm on its stop (cell/motor 0.89, cell 92 %)
+2026-12-07 20:15:46 up=104.7 event step_repeat step=9
+2026-12-07 20:21:50 up=469.0 fail FAULT: force limit
+2026-12-07 20:24:01 up=600.0 alive heap=66888 min_heap=30832 psram=6971827 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-07 20:34:01 up=1200.0 alive heap=67108 min_heap=30832 psram=6971827 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-07 20:44:01 up=1800.0 alive heap=69328 min_heap=30832 psram=6971827 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-07 20:48:24 up=2063.4 airspy lost reason=520
+2026-12-07 20:48:25 up=2063.9 airspy BLE restarted, heap 60284
+2026-12-07 20:54:01 up=2400.0 alive heap=69120 min_heap=30832 psram=6969991 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-07 21:00:28 up=2787.7 control override by iPhone Safari 10.0.1.47
+2026-12-07 21:00:42 up=2801.7 fail FAULT: drum not turning
+2026-12-07 21:00:57 up=2815.9 fail FAULT: drum not turning
+2026-12-07 21:01:21 up=2840.9 fail FAULT: drum not turning
+2026-12-07 21:01:50 up=2868.5 fail FAULT: drum not turning
+2026-12-07 21:04:01 up=3000.1 alive heap=69276 min_heap=30832 psram=6971827 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-07 21:14:01 up=3600.1 alive heap=69272 min_heap=30832 psram=6971827 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-07 21:14:07 up=3606.0 ntp wall clock set
+2026-12-07 21:24:01 up=4200.1 alive heap=69116 min_heap=30832 psram=6971827 link=home rssi=-76 ip=10.0.1.33 dropped=0
+2026-12-07 21:34:01 up=4800.1 alive heap=69100 min_heap=30832 psram=6971827 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-07 21:44:01 up=5400.1 alive heap=67956 min_heap=30832 psram=6970603 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-07 21:54:01 up=6000.1 alive heap=69276 min_heap=30832 psram=6971827 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-07 22:04:01 up=6600.1 alive heap=68040 min_heap=30832 psram=6969991 link=home rssi=-77 ip=10.0.1.33 dropped=0
+2026-12-07 22:07:45 up=6824.3 airspy connecting AIRSPY-25680
+2026-12-07 22:07:48 up=6827.9 airspy AIRSPY-25680 subscribed
+2026-12-07 22:14:01 up=7200.1 alive heap=67852 min_heap=30832 psram=6970603 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-12-07 22:14:07 up=7206.0 ntp wall clock set
+2026-12-07 22:18:34 up=7473.9 airspy lost reason=520
+2026-12-07 22:18:35 up=7474.1 airspy BLE restarted, heap 68344
+2026-12-07 22:24:01 up=7800.1 alive heap=68356 min_heap=30824 psram=6970603 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-12-07 22:34:01 up=8400.1 alive heap=66372 min_heap=30824 psram=6969991 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-12-07 22:34:32 up=8431.4 airspy connecting AIRSPY-25680
+2026-12-07 22:34:35 up=8433.9 airspy AIRSPY-25680 subscribed
+2026-12-07 22:44:01 up=9000.1 alive heap=64380 min_heap=30824 psram=6971827 link=home rssi=-74 ip=10.0.1.33 dropped=0
+2026-12-07 22:45:09 up=9068.9 airspy lost reason=520
+2026-12-07 22:45:10 up=9069.3 airspy BLE restarted, heap 60512
+2026-12-07 22:54:01 up=9600.2 alive heap=64788 min_heap=30824 psram=6971827 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-12-07 23:04:01 up=10200.2 alive heap=64848 min_heap=30824 psram=6971827 link=home rssi=-75 ip=10.0.1.33 dropped=0
+2026-12-07 23:12:34 up=10713.5 wlan lost reason=200 rssi=-72
+2026-12-07 23:12:34 up=10713.5 ota pull check: no connection
+2026-12-07 23:12:36 up=10715.3 wlan home ip=10.0.1.33 rssi=-82
+2026-12-07 23:14:01 up=10800.2 alive heap=67080 min_heap=30824 psram=6972027 link=home rssi=-81 ip=10.0.1.33 dropped=0
+2026-12-07 23:14:07 up=10806.0 ntp wall clock set
+2026-12-07 23:21:06 up=11225.8 ota pull 2026-12-07 waiting: recording
+2026-12-07 23:24:01 up=11400.2 alive heap=64512 min_heap=30824 psram=6971827 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-07 23:25:57 up=11516.8 control taken by Mac Chrome 10.0.1.97
+2026-12-07 23:26:10 up=11529.1 ota pull start 2026-12-07 (1796682034), 1636928 bytes
+2026-12-07 23:26:29 up=11549.0 ota pull image complete, restart
+- up=0.4 boot reset=software fw=e033c321
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.3 wlan home ip=10.0.1.33 rssi=-80
+2026-12-07 23:26:35 up=3.4 ntp wall clock set
+2026-12-07 23:26:36 up=5.2 ota firmware confirmed (vmrr.de reached)
+2026-12-07 23:28:34 up=123.0 control override by unknown device 10.0.1.97
+2026-12-07 23:36:31 up=600.0 alive heap=71160 min_heap=45068 psram=7021539 link=home rssi=-78 ip=10.0.1.33 dropped=0
+2026-12-07 23:41:54 up=923.2 ota start 1638112 bytes from 10.0.1.97
+2026-12-07 23:42:09 up=938.3 ota image complete, restart (web task stack free 5516)
+- up=0.4 boot reset=software fw=def84433
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.4 wlan home ip=10.0.1.33 rssi=-51
+2026-12-07 23:42:14 up=3.4 ntp wall clock set
+2026-12-07 23:42:15 up=5.2 ota firmware confirmed (vmrr.de reached)
+2026-12-07 23:42:25 up=15.0 control override by unknown device 10.0.1.97
+2026-12-07 23:48:18 up=368.3 ota start 1638656 bytes from 10.0.1.97
+2026-12-07 23:48:32 up=381.7 ota image complete, restart (web task stack free 5512)
+- up=0.4 boot reset=software fw=b0a644a7
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.9 ota new firmware, waiting for confirmation
+- up=2.5 wlan home ip=10.0.1.33 rssi=-51
+2026-12-07 23:48:37 up=2.5 ntp wall clock set
+2026-12-07 23:48:38 up=4.0 ota firmware confirmed (vmrr.de reached)
+2026-12-07 23:48:47 up=12.5 control override by unknown device 10.0.1.97
+2026-12-07 23:54:36 up=361.5 ota start 1639232 bytes from 10.0.1.97
+2026-12-07 23:54:49 up=375.2 ota image complete, restart (web task stack free 5504)
+- up=0.4 boot reset=software fw=7c30ca35
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.4 wlan home ip=10.0.1.33 rssi=-79
+2026-12-07 23:54:54 up=3.4 ntp wall clock set
+2026-12-07 23:54:55 up=5.2 ota firmware confirmed (vmrr.de reached)
+2026-12-07 23:54:57 up=7.1 control override by unknown device 10.0.1.97
+2026-12-07 23:57:21 up=150.8 ota start 1639568 bytes from 10.0.1.97
+2026-12-07 23:57:35 up=164.8 ota image complete, restart (web task stack free 5508)
+- up=0.4 boot reset=software fw=7c30ca35-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.3 wlan home ip=10.0.1.33 rssi=-51
+2026-12-07 23:57:41 up=3.3 ntp wall clock set
+2026-12-07 23:57:42 up=5.3 ota firmware confirmed (vmrr.de reached)
+2026-12-07 23:57:44 up=7.0 control override by unknown device 10.0.1.97
+2026-12-08 00:00:59 up=201.7 ota start 1638992 bytes from 10.0.1.97
+2026-12-08 00:01:12 up=215.1 ota image complete, restart (web task stack free 5448)
+- up=0.4 boot reset=software fw=7c30ca35-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.9 ota new firmware, waiting for confirmation
+- up=2.5 wlan home ip=10.0.1.33 rssi=-81
+2026-12-08 00:01:16 up=2.5 ntp wall clock set
+2026-12-08 00:01:17 up=4.1 ota firmware confirmed (vmrr.de reached)
+2026-12-08 00:01:20 up=6.8 control override by unknown device 10.0.1.97
+2026-12-08 00:03:13 up=119.5 airspy connecting AIRSPY-25680
+2026-12-08 00:03:19 up=125.9 airspy AIRSPY-25680 subscribed
+2026-12-08 00:04:42 up=209.2 ota start 1639152 bytes from 10.0.1.97
+2026-12-08 00:04:43 up=210.1 airspy lost reason=534
+- up=0.4 boot reset=software fw=dd471c87-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.3 airspy connecting AIRSPY-25680
+- up=3.4 wlan home ip=10.0.1.33 rssi=-51
+2026-12-08 00:05:04 up=3.4 ntp wall clock set
+2026-12-08 00:05:05 up=5.2 ota firmware confirmed (vmrr.de reached)
+2026-12-08 00:05:07 up=6.8 control override by unknown device 10.0.1.97
+2026-12-08 00:05:10 up=9.5 airspy AIRSPY-25680 subscribed
+2026-12-08 00:06:44 up=104.3 ota start 1639184 bytes from 10.0.1.97
+2026-12-08 00:06:45 up=104.9 airspy lost reason=534
+2026-12-08 00:06:59 up=118.4 ota image complete, restart (web task stack free 5356)
+- up=0.4 boot reset=software fw=dd471c87-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.3 wlan home ip=10.0.1.33 rssi=-52
+2026-12-08 00:07:04 up=3.3 ntp wall clock set
+2026-12-08 00:07:05 up=5.2 ota firmware confirmed (vmrr.de reached)
+2026-12-08 00:07:06 up=6.3 airspy connecting AIRSPY-25680
+2026-12-08 00:07:07 up=6.8 control override by unknown device 10.0.1.97
+2026-12-08 00:07:12 up=11.5 airspy AIRSPY-25680 subscribed
+2026-12-08 00:12:47 up=346.3 ota pull check: no connection
+2026-12-08 00:12:48 up=347.8 wlan lost reason=200 rssi=-49
+2026-12-08 00:12:51 up=351.3 wlan home ip=10.0.1.33 rssi=-81
+2026-12-08 00:13:55 up=414.6 airspy lost reason=520
+2026-12-08 00:13:55 up=414.7 airspy BLE restarted, heap 65932
+2026-12-08 00:17:00 up=600.0 alive heap=72780 min_heap=46968 psram=7028727 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 00:27:00 up=1200.0 alive heap=65168 min_heap=46968 psram=7028727 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-08 00:37:00 up=1800.0 alive heap=65628 min_heap=46968 psram=7028727 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 00:47:00 up=2400.1 alive heap=72260 min_heap=46968 psram=7028715 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 00:57:00 up=3000.1 alive heap=71300 min_heap=46968 psram=7028715 link=home rssi=-81 ip=10.0.1.33 dropped=0
+2026-12-08 01:07:00 up=3600.1 alive heap=72128 min_heap=46968 psram=7028727 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 01:07:04 up=3603.3 ntp wall clock set
+2026-12-08 01:17:00 up=4200.1 alive heap=63084 min_heap=46968 psram=7026891 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 01:27:00 up=4800.1 alive heap=63872 min_heap=46968 psram=7028715 link=home rssi=-85 ip=10.0.1.33 dropped=0
+2026-12-08 01:37:00 up=5400.1 alive heap=71752 min_heap=46968 psram=7028715 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 01:47:00 up=6000.1 alive heap=72244 min_heap=46968 psram=7028727 link=home rssi=-83 ip=10.0.1.33 dropped=0
+- up=0.4 boot reset=task watchdog fw=dd471c87-dirty
+- up=0.9 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=6.5 wlan home ip=10.0.1.33 rssi=-48
+2026-12-08 01:56:31 up=6.5 ntp wall clock set
+2026-12-08 02:06:24 up=600.0 alive heap=72668 min_heap=60696 psram=7034687 link=home rssi=-48 ip=10.0.1.33 dropped=0
+2026-12-08 02:09:50 up=805.9 control taken by iPhone Safari 10.0.1.47
+2026-12-08 02:16:14 up=1179.5 fail FAULT: operator gone
+2026-12-08 02:16:31 up=1196.0 wlan lost reason=200 rssi=-47
+2026-12-08 02:16:34 up=1199.4 wlan lost reason=201 rssi=-128
+2026-12-08 02:16:35 up=1200.0 alive heap=72636 min_heap=29588 psram=7029735 link=home rssi=0 ip=0.0.0.0 dropped=0
+2026-12-08 02:17:01 up=1226.0 wlan home gone for 30 s, still trying
+2026-12-08 02:18:36 up=1321.8 wlan home ip=10.0.1.33 rssi=-86
+2026-12-08 02:18:48 up=1333.7 ota pull check: no connection
+2026-12-08 02:26:35 up=1800.0 alive heap=72896 min_heap=29588 psram=7029199 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 02:36:35 up=2400.0 alive heap=72808 min_heap=29588 psram=7028999 link=home rssi=-85 ip=10.0.1.33 dropped=0
+2026-12-08 02:45:48 up=2953.6 airspy connecting AIRSPY-25680
+2026-12-08 02:45:54 up=2959.9 airspy AIRSPY-25680 subscribed
+2026-12-08 02:46:34 up=3000.0 alive heap=69256 min_heap=29588 psram=7028999 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 02:49:33 up=3179.3 fail FAULT: operator gone
+2026-12-08 02:56:34 up=3600.1 alive heap=71860 min_heap=29588 psram=7028999 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 02:56:41 up=3606.5 ntp wall clock set
+2026-12-08 02:59:57 up=3802.6 airspy lost reason=520
+2026-12-08 02:59:57 up=3802.7 airspy BLE restarted, heap 66872
+2026-12-08 03:06:34 up=4200.1 alive heap=68440 min_heap=29588 psram=7027163 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 03:16:34 up=4800.1 alive heap=72416 min_heap=29588 psram=7028999 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 03:26:34 up=5400.1 alive heap=72488 min_heap=29588 psram=7028999 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 03:36:34 up=6000.1 alive heap=72492 min_heap=29588 psram=7028999 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 03:46:34 up=6600.1 alive heap=71980 min_heap=29588 psram=7028999 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 03:56:34 up=7200.1 alive heap=72096 min_heap=29588 psram=7028999 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 03:56:41 up=7206.5 ntp wall clock set
+2026-12-08 04:06:34 up=7800.1 alive heap=72496 min_heap=29588 psram=7028999 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 04:16:34 up=8400.1 alive heap=71464 min_heap=29588 psram=7027163 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 04:26:34 up=9000.1 alive heap=68660 min_heap=29588 psram=7027775 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 04:36:34 up=9600.2 alive heap=67116 min_heap=29588 psram=7027775 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 04:46:34 up=10200.2 alive heap=71524 min_heap=29588 psram=7027775 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 04:56:34 up=10800.2 alive heap=71336 min_heap=29588 psram=7027775 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 04:56:41 up=10806.5 ntp wall clock set
+2026-12-08 05:06:34 up=11400.2 alive heap=71308 min_heap=29588 psram=7027775 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 05:16:34 up=12000.2 alive heap=71436 min_heap=29588 psram=7027775 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 05:26:34 up=12600.2 alive heap=72512 min_heap=29588 psram=7028999 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 05:36:34 up=13200.2 alive heap=72552 min_heap=29588 psram=7028999 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 05:46:34 up=13800.2 alive heap=72472 min_heap=29588 psram=7028999 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 05:56:34 up=14400.2 alive heap=68000 min_heap=29588 psram=7028999 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 05:56:41 up=14406.5 ntp wall clock set
+2026-12-08 06:06:34 up=15000.2 alive heap=71896 min_heap=29588 psram=7019975 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 06:16:34 up=15600.2 alive heap=72236 min_heap=29588 psram=7021811 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 06:26:34 up=16200.3 alive heap=72340 min_heap=29588 psram=7021811 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 06:36:34 up=16800.3 alive heap=69364 min_heap=29588 psram=7021811 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 06:46:34 up=17400.3 alive heap=72256 min_heap=29588 psram=7021811 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 06:56:34 up=18000.3 alive heap=71220 min_heap=29588 psram=7020587 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 06:56:41 up=18006.5 ntp wall clock set
+2026-12-08 07:06:34 up=18600.5 alive heap=68120 min_heap=29588 psram=7020587 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 07:16:35 up=19200.5 alive heap=66888 min_heap=29588 psram=7020587 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 07:26:34 up=19800.5 alive heap=70920 min_heap=29588 psram=7019975 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 07:36:34 up=20400.6 alive heap=69144 min_heap=29588 psram=7019975 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 07:40:17 up=20623.7 ota start 1642880 bytes from 10.0.1.34
+2026-12-08 07:40:39 up=20645.8 ota image complete, restart (web task stack free 5368)
+- up=0.4 boot reset=software fw=976f2e3d-dirty
+- up=1.0 sd mounted
+- up=1.0 wlan joining "CC1"
+- up=1.9 ota new firmware, waiting for confirmation
+- up=2.5 wlan home ip=10.0.1.33 rssi=-81
+2026-12-08 07:40:44 up=2.5 ntp wall clock set
+2026-12-08 07:40:45 up=4.1 ota firmware confirmed (vmrr.de reached)
+2026-12-08 07:42:24 up=103.3 control taken by Mac Chrome 10.0.1.34
+2026-12-08 07:50:41 up=600.0 alive heap=68440 min_heap=27752 psram=7021539 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-08 07:51:21 up=640.5 ota start 1644208 bytes from 10.0.1.34
+2026-12-08 07:51:35 up=653.9 ota image complete, restart (web task stack free 4824)
+- up=0.4 boot reset=software fw=7b2f9368-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.3 wlan home ip=10.0.1.33 rssi=-51
+2026-12-08 07:51:40 up=3.3 ntp wall clock set
+2026-12-08 07:51:41 up=5.3 ota firmware confirmed (vmrr.de reached)
+2026-12-08 07:54:35 up=177.8 ota start 1644368 bytes from 10.0.1.34
+2026-12-08 07:54:49 up=192.2 ota image complete, restart (web task stack free 4748)
+2026-12-08 07:54:50 up=193.7 wlan lost reason=8 rssi=-50
+- up=0.4 boot reset=software fw=6f787f99-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.4 wlan home ip=10.0.1.33 rssi=-51
+2026-12-08 07:54:54 up=3.4 ntp wall clock set
+2026-12-08 07:54:55 up=5.3 ota firmware confirmed (vmrr.de reached)
+2026-12-08 08:02:41 up=471.5 ota start 1644096 bytes from 10.0.1.34
+- up=0.4 boot reset=software fw=865a3072-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.3 wlan home ip=10.0.1.33 rssi=-51
+2026-12-08 08:03:02 up=3.4 ntp wall clock set
+2026-12-08 08:03:04 up=5.3 ota firmware confirmed (vmrr.de reached)
+2026-12-08 08:08:09 up=310.5 ota start 1644288 bytes from 10.0.1.34
+- up=0.4 boot reset=software fw=34d28676-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.4 wlan home ip=10.0.1.33 rssi=-82
+2026-12-08 08:08:28 up=3.5 ntp wall clock set
+2026-12-08 08:08:30 up=5.3 ota firmware confirmed (vmrr.de reached)
+2026-12-08 08:16:31 up=485.9 ota start 1644416 bytes from 10.0.1.34
+2026-12-08 08:16:48 up=503.2 ota image complete, restart (web task stack free 4840)
+- up=0.4 boot reset=software fw=8cb587d2-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=2.9 wlan home ip=10.0.1.33 rssi=-56
+2026-12-08 08:16:52 up=2.9 ntp wall clock set
+2026-12-08 08:16:52 up=3.3 ota firmware confirmed (vmrr.de reached)
+2026-12-08 08:17:05 up=16.8 control override by unknown device 10.0.1.34
+2026-12-08 08:25:20 up=511.5 ota start 1644576 bytes from 10.0.1.34
+2026-12-08 08:25:36 up=527.1 ota image complete, restart (web task stack free 5352)
+- up=0.4 boot reset=software fw=8cb587d2-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.4 wlan home ip=10.0.1.33 rssi=-82
+2026-12-08 08:25:41 up=3.4 ntp wall clock set
+2026-12-08 08:25:42 up=5.3 ota firmware confirmed (vmrr.de reached)
+2026-12-08 08:26:27 up=50.4 ota start 1644576 bytes from 10.0.1.34
+- up=0.4 boot reset=software fw=8cb587d2-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=2.9 wlan home ip=10.0.1.33 rssi=-85
+2026-12-08 08:26:51 up=2.9 ntp wall clock set
+2026-12-08 08:26:51 up=3.4 ota firmware confirmed (vmrr.de reached)
+2026-12-08 08:26:59 up=11.6 control override by unknown device 10.0.1.34
+2026-12-08 08:32:09 up=320.9 ota start 1644560 bytes from 10.0.1.34
+2026-12-08 08:32:24 up=336.5 ota image complete, restart (web task stack free 5372)
+- up=0.4 boot reset=software fw=0d93ccc9-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.2 ota new firmware, waiting for confirmation
+- up=3.4 wlan home ip=10.0.1.33 rssi=-83
+2026-12-08 08:32:30 up=3.4 ntp wall clock set
+2026-12-08 08:32:32 up=5.5 ota firmware confirmed (vmrr.de reached)
+2026-12-08 08:32:33 up=6.8 control override by unknown device 10.0.1.34
+2026-12-08 08:42:26 up=600.0 alive heap=54392 min_heap=40268 psram=6998259 link=home rssi=-82 ip=10.0.1.33 dropped=0
