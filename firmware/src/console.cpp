@@ -2,6 +2,7 @@ extern "C" {
 #include "heatshrink_encoder.h"
 }
 #include "relaytest.h"
+#include "videosync.h"
 #include "psram.h"
 #include "net.h"
 #include "upload.h"
@@ -129,6 +130,7 @@ void telemetry() {
 void printHelp() {
   Serial.println("# Commands:");
   Serial.println("#   R / Rk / Rs / Rn / Rx / Rm<k>=<v>  guided run (run.h)");
+  Serial.println("#   k       video sync mark: raw-log note, every UI flashes (videosync.h)");
   Serial.println("#   v<kmh>  target speed             s  STOP (relay brake)");
   Serial.println("#   c       let it coast down        q  acknowledge fault");
   Serial.println("#   m0      baseline run (wheel lifted)    m1  measurement run");
@@ -680,6 +682,10 @@ void handleCommand(const String& cmd) {
     case 's':
       state::stopRun();            // brakes (relay) and ends a running run
       note("STOP");
+      break;
+    case 'k':   // video sync mark (videosync.h)
+      videosync::mark();
+      note("");
       break;
     case 'b':   // learn the drum by itself (drumlearn.h)
       if (const char* why = drumlearn::start()) fail(why); else note("Learning drum");

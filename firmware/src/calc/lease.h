@@ -59,7 +59,7 @@ struct LeaseKeep {
 // entries, calibration, tare, status. Not: anything that drives, brakes, runs or ends a run, talks
 // to the motor controller directly, resets, formats, records or changes the network.
 inline bool settingsCmd(const char* c) {
-  return (*c && strchr("CPYAWQBKhdalpnwytgi?", *c)) || strcmp(c, "e1") == 0 || strcmp(c, "e-1") == 0;
+  return (*c && strchr("CPYAWQBKhdalpnwytgik?", *c)) || strcmp(c, "e1") == 0 || strcmp(c, "e-1") == 0;
 }
 
 // "iPad Safari" from a User-Agent; only for the display. Order matters: Chrome also says Safari,

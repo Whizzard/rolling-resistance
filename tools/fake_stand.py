@@ -88,7 +88,7 @@ UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battL
       "runPollMs": _cfg("WEBUI_RUN_POLL_MS"), "runMs": _cfg("WEBUI_RUN_TIMEOUT_MS"), "runStuckMs": _cfg("WEBUI_RUN_POLL_STUCK_MS"),
       "cmdRepollMs": _cfg("WEBUI_CMD_REPOLL_MS"), "busyMs": _cfg("WEBUI_BTN_BUSY_MAX_MS"), "stopStaleMs": _cfg("WEBUI_STOP_STALE_MS"),
       "stopTickMs": _cfg("WEBUI_STOP_TICK_MS"), "reopenMs": _cfg("WEBUI_RUN_REOPEN_MS"), "filesMs": _cfg("WEBUI_FILES_REFRESH_MS"),
-      "fmtMs": _cfg("WEBUI_FORMAT_START_MS"), "noteMs": _cfg("NOTE_SHOW_MS"), "atTgt": _cfg("RAMP_AT_TARGET_KMH"),
+      "fmtMs": _cfg("WEBUI_FORMAT_START_MS"), "noteMs": _cfg("NOTE_SHOW_MS"), "vsyncFlashMs": _cfg("VSYNC_FLASH_MS"), "vsyncShowMs": _cfg("VSYNC_SHOW_MS"), "atTgt": _cfg("RAMP_AT_TARGET_KMH"),
       "settleTol": _cfg("SETTLE_TOL_KMH"), "kmhMin": _cfg("WEBUI_KMH_SHOW_MIN"), "minEpoch": _cfg("WALLCLOCK_MIN_EPOCH")}
 UI["cs"] = {"min": _cfg("WEBUI_CS_MIN_HZ"), "beta": _cfg("WEBUI_CS_BETA"), "d": _cfg("WEBUI_CS_D_HZ"),
             "hyst": _cfg("WEBUI_CS_HYST_KG"), "reset": _cfg("WEBUI_CS_RESET_S")}
@@ -235,7 +235,7 @@ class Stand:
             "jMeas": self.set["j_wheel"], **self.spin_json(), "tTire": 21.5, "pSrc": "ble",
             "pBatt": 88, "pAge": 2, "revSrc": "drum", **self.air_list(),
             "spin": [2, 1.04, 84] if v > 0.5 else [0, None, None],   # end-stop test (live.h SpinState)
-            "lift": [1, 1, 20.0, _cfg("LIFT_BUFFER_S"), -1, 0], "relayBrake": False, "wiz": 0, "wizKmh": WIZ_KMH, "taring": False, "descending": False, "uWheelMem": 2105,
+            "lift": [1, 1, 20.0, _cfg("LIFT_BUFFER_S"), -1, 0], "vsync": getattr(self, "vsync", [0, 0]), "relayBrake": False, "wiz": 0, "wizKmh": WIZ_KMH, "taring": False, "descending": False, "uWheelMem": 2105,
             "err": self.err or ("Several AirSpy: choose one" if self.air_list()["pMulti"] else ""), "cal": True, "saturated": False, "cellOk": True, "dir": getattr(self, "dir", 1), "learning": False,
             "brk": time.time() < getattr(self, "jog_until", 0), "brkDuty": (0.042 if getattr(self, "jog_until", 0) and time.time() >= self.jog_until else 0),
             "brkAmps": 0, **self.dir_json(), "up": self.up_ms(),
@@ -420,6 +420,8 @@ class Stand:
         elif k == "v" and arg is not None:
             self.target = max(0.0, min(_cfg("V_MAX_KMH"), arg))
             self.braking = False
+        elif k == "k":   # video sync mark (videosync.h)
+            self.vsync = [self.vsync[0] + 1, self.up_ms()] if hasattr(self, "vsync") else [1, self.up_ms()]
         elif k == "s":
             self.target, self.note, self.braking = 0.0, "STOP", True
             self.run.stop_step("STOP pressed")
@@ -1105,7 +1107,7 @@ def status_json(ctl):
         **{k: s.get(k) for k in ("build", "commit", "kmh", "target", "driving", "mot", "trend", "phase", "bar", "nWheel", "uWheel", "uWheelMem", "err", "ota")},
         **{k: s.get(k) for k in ("cal", "taring", "pct", "kg", "ripple", "counts", "npc", "arm", "fsN", "maxN", "preN", "g", "mMin", "mMax",
                                  "stopMin", "stopMax", "stopBar", "link", "imot", "iin", "watt", "vin", "tmot", "tfet")},   # statejson liveFields
-        "up": s["net"]["up"],
+        "up": s["net"]["up"], "vsync": s.get("vsync"), "vsyncMs": [_cfg("VSYNC_FLASH_MS"), _cfg("VSYNC_SHOW_MS")],
         "run": {**{k: r.get(k) for k in ("step", "id", "eta", "prog", "progTxt", "subMs", "warmMs")},
                 "tire": (r.get("meta") or {}).get("t", ""), "stopped": STAND.run.stopped or ""}}
 

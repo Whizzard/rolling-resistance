@@ -54,6 +54,19 @@ skipped.
 python3 tools/rawlog.py raw_2026-11-27-101500.csv [--out folder/]
 ```
 
+## `record_ui.py` — record the web UI for a video of a run
+
+For a video of a whole run (builder 2026-12-08): a camera films the stand, this records every
+answer the web UI fetches (state, run, status, profiles), with the computer's time, read only and
+without the control token. Press *Setup → Video → Sync mark* (console `k`) while the camera sees a
+screen: every open page flashes white and then shows the mark's number and stand time; the raw log
+gets `event video_sync n=<n>`. Later the page is rendered from the recording and mixed with the
+camera (still to come: render and mix).
+
+```
+python3 tools/record_ui.py [--host 10.0.1.33] [--out data/video/ui_<date-time>.jsonl.gz]
+```
+
 ## `vesc_console.py` — drive the controller by hand
 
 For the first trial run, before the firmware sits in between.

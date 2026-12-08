@@ -1214,6 +1214,9 @@ constexpr uint32_t LINK_TIMEOUT_MS = 10000;
 // loose numbers in the code.
 constexpr uint32_t FAULT_SHOW_MS       = 30000;  // [est] controller fault stays this long in the status line; the controller clears it after 500 ms
 constexpr uint32_t NOTE_SHOW_MS        = 5000;   // [est] an error message stays this long
+// Video sync mark (videosync.h, 2026-12-08): the page flashes white this long, then shows the mark.
+constexpr uint32_t VSYNC_FLASH_MS      = 400;    // [spec] a few camera frames at 25 to 60 fps
+constexpr uint32_t VSYNC_SHOW_MS       = 3000;   // [spec] number and stand time stay this long
 constexpr uint32_t HTTP_SUMMARY_MS     = 5000;   // [est] interval of the HTTP summary on the console
 constexpr uint32_t CONSOLE_LIVE_PERIOD_MS = 200; // [est] interval of j<s>
 constexpr float    CONSOLE_LIVE_DEFAULT_S = 5.0f;// [est] j without a number

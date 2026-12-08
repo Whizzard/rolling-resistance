@@ -330,6 +330,8 @@ typed in. *Earlier versions of this document called everything a
 | `WIZ_DRUM_MIN_RPS` | 0.5 | 1/s | est | The same for the drum while the wizard waits for the lift: below this no ratio is formed. |
 | `FAULT_SHOW_MS` | 30000 | ms | est | Console and UI: a controller fault stays in the status line this long (the controller itself clears it after 500 ms). |
 | `NOTE_SHOW_MS` | 5000 | ms | est | Console and UI: an error message stays this long. |
+| `VSYNC_FLASH_MS` | 400 | ms | spec | Video sync mark: every open page flashes white this long (a few camera frames at 25 to 60 fps). |
+| `VSYNC_SHOW_MS` | 3000 | ms | spec | Then the number of the mark and the stand time stay this long. |
 | `HTTP_SUMMARY_MS` | 5000 | ms | est | Period of the HTTP summary line on the console. |
 | `CONSOLE_LIVE_PERIOD_MS` | 200 | ms | est | Period of the live telemetry `j<s>`. |
 | `CONSOLE_LIVE_DEFAULT_S` | 5 | s | est | `j` without a number. |

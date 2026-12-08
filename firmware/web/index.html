@@ -31,6 +31,13 @@ body {
 /* ---- Tabs: stay at the top ----
    Safari 9 cannot do position: sticky, so fixed, with room left at the top
    of the body. */
+/* Video sync mark (videosync.h): whole page white, then the number in big type. */
+#vsync { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 100; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; font: 700 22vmin/1.1 -apple-system, sans-serif; }
+#vsync[hidden] { display: none; }
+#vsync.flash { background: #fff; }
+#vsync.num { background: #000; color: #fff; }
+#vsync small { font-size: 6vmin; font-weight: 400; margin-top: 2vmin; }
 .tabs { position: fixed; top: 0; left: 0; right: 0; z-index: 20;
         background: #eef1f4; padding: 8px 10px 9px;
         box-shadow: 0 2px 6px rgba(22,32,42,.16); }
@@ -812,6 +819,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="view"><input type="text" id="fLiftB" inputmode="decimal"><small>s</small></div>
       <button type="button" id="bLift">OK</button>
       <div class="hint" id="liftH">Used in every run: lifted for zero, idle loss and spin-down, lowered at speed, lifted after the run.</div>
+    </div>
+
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h9v7h-9zM10.5 7l4-2.5v7l-4-2.5"/></svg>Video</h2>
+    <div class="field">
+      <button type="button" id="bVsync">Sync mark</button>
+      <div class="hint">Every open page flashes white and shows the mark: film it with the camera. Marked in the raw log; tools/record_ui.py records the page for the overlay.</div>
     </div>
 
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13.5h10l-1.5-7h-7zM6 6.5a2 2 0 1 1 4 0"/></svg>Load cell</h2>
@@ -1997,6 +2010,25 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         : (s.sd !== 1 ? "no SD card" : "");
   }
   $("bDrumL").onclick = function () { send("b"); };
+  $("bVsync").onclick = function () { send("k"); };
+  /* Video sync (videosync.h): a new mark flashes the whole page white, then shows its number and
+     the stand time, so the camera frame of the flash and the recorded state line up. */
+  var vsSeen = null, vsTimer = null;
+  function paintVsync(j) {
+    if (!j.vsync) return;
+    var n = j.vsync[0];
+    if (vsSeen === null) { vsSeen = n; return; }   /* page load: no flash for an old mark */
+    if (n === vsSeen) return;
+    vsSeen = n;
+    var o = $("vsync");
+    o.className = "flash"; o.innerHTML = ""; o.hidden = false;
+    clearTimeout(vsTimer);
+    vsTimer = setTimeout(function () {
+      o.className = "num";
+      o.innerHTML = "SYNC " + n + "<small>stand " + (j.vsync[1] / 1000).toFixed(3) + " s</small>";
+      vsTimer = setTimeout(function () { o.hidden = true; }, j.vsyncMs ? j.vsyncMs[1] : U.vsyncShowMs);
+    }, j.vsyncMs ? j.vsyncMs[0] : U.vsyncFlashMs);   /* the viewer has the times from /api/status */
+  }
   /* Wheel lift (lift.h): Manual buttons and Setup. */
   $("bLiftUp").onclick = function () { send("H+"); };
   $("bLiftDn").onclick = function () { send("H-"); };
@@ -3445,6 +3477,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + (j.dLearn && j.dLearn[0] === 1 ? "<br><b>Learning</b> · run-up " + Math.min(j.dLearn[1], j.dLearn[2]) + " of " + j.dLearn[2]
          : j.dLearn && j.dLearn[0] === 3 ? '<br><span style="color:#c0392b">Learning ended: ' + j.dLearn[3] + "</span>" : "");
     paintLift(j);
+    paintVsync(j);
     /* Learning a drum (drumlearn.h): not while it turns or learns; STOP ends it. */
     $("bDrumL").disabled = !!(j.dLearn && j.dLearn[0] === 1) || j.driving || !(j.kmh < j.still);
     $("bDrumX").disabled = !!(j.dLearn && j.dLearn[0] === 1) || j.driving;
@@ -3519,6 +3552,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     show("vWk", wheelKmh(j), 1); show("vWu", j.uWheel, 0);
     vText("vErr", j.err || "");
     if (j.fsN) paintLive(j, "vw");
+    paintVsync(j);
     var r = j.run || { step: ST.OFF }, s = r.step, pg = runPageOf(s), over = s === ST.REPORT || s === ST.ABORT;
     $("vRun").textContent = s === ST.OFF ? "No measurement \u00b7 " + (PHASE_TXT[j.phase] || j.phase || "?")
       : (s === ST.REPORT ? "Measurement done" : s === ST.ABORT ? "Measurement aborted" : s === ST.WHEEL ? "Wheel model" : pg >= 0 ? RUN_PAGES[pg][1] : "Measurement")
@@ -3688,5 +3722,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   poll();
 })();
 </script>
+<div id="vsync" hidden></div>
 </body>
 </html>
