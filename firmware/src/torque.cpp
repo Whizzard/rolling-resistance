@@ -1,4 +1,5 @@
 #include "torque.h"
+#include "speed.h"
 #include "calc/linfit.h"
 #include "config.h"
 #include "settings.h"
@@ -34,8 +35,8 @@ long g_accMin = 0, g_accMax = 0;
 bool     g_smpOn = false;
 double   g_smpSum = 0.0, g_smpSumSq = 0.0;
 uint32_t g_smpN = 0;
-double g_binSum[MARKS_PER_REV] = {0.0};
-uint32_t g_binCount[MARKS_PER_REV] = {0};
+double g_binSum[MARKS_PER_REV_MAX] = {0.0};
+uint32_t g_binCount[MARKS_PER_REV_MAX] = {0};
 
 inline bool ready() { return digitalRead(PIN_HX711_DOUT) == LOW; }
 
@@ -207,7 +208,7 @@ void accumulate(uint8_t markIndex) {
   else { if (g_raw < g_accMin) g_accMin = g_raw; if (g_raw > g_accMax) g_accMax = g_raw; }
   g_sum += static_cast<double>(g_raw);
   g_count++;
-  if (markIndex < MARKS_PER_REV) {
+  if (markIndex < speed::marksPerRev()) {
     g_binSum[markIndex] += static_cast<double>(g_raw);
     g_binCount[markIndex]++;
   }
@@ -217,7 +218,7 @@ void resetAccumulator() {
   g_sum = 0.0;
   g_count = 0;
   g_accMin = g_accMax = 0;
-  for (uint8_t i = 0; i < MARKS_PER_REV; i++) {
+  for (uint8_t i = 0; i < MARKS_PER_REV_MAX; i++) {
     g_binSum[i] = 0.0;
     g_binCount[i] = 0;
   }
@@ -242,10 +243,10 @@ float sampleMean() { return g_smpN ? static_cast<float>(g_smpSum / g_smpN) : NAN
 float sampleSigma() { return calc::sdFromSums(g_smpSum, g_smpSumSq, g_smpN); }
 
 float binAverageRaw(uint8_t bin) {
-  if (bin >= MARKS_PER_REV || g_binCount[bin] == 0) return NAN;
+  if (bin >= speed::marksPerRev() || g_binCount[bin] == 0) return NAN;
   return static_cast<float>(g_binSum[bin] / g_binCount[bin]);
 }
 
-uint8_t binCount() { return MARKS_PER_REV; }
+uint8_t binCount() { return speed::marksPerRev(); }
 
 }  // namespace torque

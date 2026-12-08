@@ -23,8 +23,9 @@ volatile bool     g_revFlag = false;    // set with every counted revolution
 
 // Evaluation (service() only):
 uint32_t g_seen = 0;                    // pulses processed so far
-uint8_t  g_markInRev = 0;               // last seen REGULAR mark, 0..MARKS_PER_REV-1
+uint8_t  g_markInRev = 0;               // last seen REGULAR mark, 0..g_marks-1
 uint8_t  g_pulseInRev = 0;              // pulses since mark 0, incl. intermediate pulse
+uint8_t  g_marks = MARKS_PER_REV;          // marks per revolution: start value, then learned (setMarksPerRev)
 uint8_t  g_pulsesPerRev = MARKS_PER_REV;
 bool     g_pattern = false;             // intermediate magnet confirmed
 bool     g_synced = false;              // mark 0 already set once from the pattern
@@ -148,7 +149,7 @@ void IRAM_ATTR onWheel() {
 void resetPattern() {
   g_patternResets++;
   g_pattern = false; g_synced = false; g_patternHits = 0; g_sinceIndex = 0xFFFF;
-  g_pulsesPerRev = MARKS_PER_REV; g_refUs = 0.0f; g_prevShort = false; g_pulseInRev = 0;
+  g_pulsesPerRev = g_marks; g_refUs = 0.0f; g_prevShort = false; g_pulseInRev = 0;
 }
 
 // Median of the MARK_REF_N intervals ending with pulse `last`.
@@ -164,8 +165,8 @@ inline void newRev() { g_revCount++; g_revFlag = true; g_pulseInRev = 0; }
 }  // namespace
 
 void begin() {
-  // Regular mark interval at MARK_PATTERN_MIN_KMH: 1/MARKS_PER_REV revolution.
-  g_refMaxUs = DRUM_CIRCUMFERENCE_M / (MARK_PATTERN_MIN_KMH * KMH_TO_MS) / MARKS_PER_REV * 1e6f;
+  // Regular mark interval at MARK_PATTERN_MIN_KMH: 1/g_marks revolution.
+  g_refMaxUs = DRUM_CIRCUMFERENCE_M / (MARK_PATTERN_MIN_KMH * KMH_TO_MS) / g_marks * 1e6f;
   pinMode(PIN_MARK, INPUT_PULLUP);
   pinMode(PIN_WHEEL, INPUT_PULLUP);
   pinMode(PIN_MOTOR_HALL, INPUT_PULLUP);
@@ -180,10 +181,10 @@ void begin() {
 //                           per revolution, 8 regular marks; the pattern re-locks the
 //                           count every revolution (lost or extra pulses are counted
 //                           and corrected).
-//   8 marks only:           every MARKS_PER_REV-th edge is a revolution, mark 0 is
+//   8 marks only:           every g_marks-th edge is a revolution, mark 0 is
 //                           the first one seen.
 // The pattern is only confirmed once it came MARK_PATTERN_CONFIRM times at a spacing of
-// exactly MARKS_PER_REV + 1 pulses -- a single glitch also produces two short
+// exactly g_marks + 1 pulses -- a single glitch also produces two short
 // intervals, but not periodically.
 void service() {
   portENTER_CRITICAL(&g_mux);
@@ -223,20 +224,20 @@ void service() {
       g_prevShort = false;
       g_patternSeen++;
       if (!g_pattern) {
-        g_patternHits = (g_sinceIndex == MARKS_PER_REV + 1) ? g_patternHits + 1 : 1;
+        g_patternHits = (g_sinceIndex == g_marks + 1) ? g_patternHits + 1 : 1;
         g_sinceIndex = 0;
-        if (g_patternHits >= MARK_PATTERN_CONFIRM) { g_pattern = true; g_pulsesPerRev = MARKS_PER_REV + 1; }
-        else { g_markInRev = (g_markInRev + 1) % MARKS_PER_REV; if (g_markInRev == 0) newRev(); continue; }
+        if (g_patternHits >= MARK_PATTERN_CONFIRM) { g_pattern = true; g_pulsesPerRev = g_marks + 1; }
+        else { g_markInRev = (g_markInRev + 1) % g_marks; if (g_markInRev == 0) newRev(); continue; }
       } else {
         // Near the expected position? Otherwise a glitch that makes two halves --
-        // unless the pattern came exactly MARKS_PER_REV + 1 pulses after the previous one:
+        // unless the pattern came exactly g_marks + 1 pulses after the previous one:
         // then it is real and the count was off. Without this exception the count locked
         // wrongly once on 2026-11-25 and afterwards took the real pattern for a glitch
         // every revolution (131 glitches, 129 swallowed in 30 s).
-        const bool periodic = g_sinceIndex == MARKS_PER_REV + 1;
+        const bool periodic = g_sinceIndex == g_marks + 1;
         g_sinceIndex = 0;
-        if (g_synced && !periodic && g_pulseInRev < MARKS_PER_REV - 1) { g_glitches++; g_markInRev = (g_markInRev + 1) % MARKS_PER_REV; g_pulseInRev++; continue; }
-        if (g_synced && (g_markInRev != MARKS_PER_REV - 1 || g_pulseInRev != MARKS_PER_REV)) g_resyncs++;
+        if (g_synced && !periodic && g_pulseInRev < g_marks - 1) { g_glitches++; g_markInRev = (g_markInRev + 1) % g_marks; g_pulseInRev++; continue; }
+        if (g_synced && (g_markInRev != g_marks - 1 || g_pulseInRev != g_marks)) g_resyncs++;
       }
       g_synced = true;
       g_markInRev = 0;
@@ -248,10 +249,10 @@ void service() {
     if (g_pattern) {
       g_pulseInRev++;
       if (shortDt) continue;                       // first short one: intermediate pulse, not a mark
-      g_markInRev = (g_markInRev + 1) % MARKS_PER_REV;
+      g_markInRev = (g_markInRev + 1) % g_marks;
       if (g_markInRev == 0) { g_missed++; newRev(); }   // pattern missing: go by count
     } else {
-      g_markInRev = (g_markInRev + 1) % MARKS_PER_REV;
+      g_markInRev = (g_markInRev + 1) % g_marks;
       if (g_markInRev == 0) newRev();
     }
   }
@@ -289,9 +290,9 @@ float revPerSec() {
     // Missed pulses (calc/markspeed.h): the median of the recent spacings gives the revolution.
     const bool haveMed = cnt > MARK_REF_N + 1u && (cnt - 1u - MARK_REF_N) + BUF > cnt;
     rev = calc::markRevUs(static_cast<float>(span), haveMed ? medianIntervalUs(cnt - 1) : 0.0f,
-                          MARKS_PER_REV, MARK_SPAN_TOL_REL);
+                          g_marks, MARK_SPAN_TOL_REL);
   }
-  return 1000000.0f / calc::markRevOverdueUs(rev, static_cast<float>(ageUs), MARKS_PER_REV, MARK_SPAN_TOL_REL);
+  return 1000000.0f / calc::markRevOverdueUs(rev, static_cast<float>(ageUs), g_marks, MARK_SPAN_TOL_REL);
 }
 
 float kmh() { return kmhFromRevPerSec(revPerSec()); }
@@ -311,6 +312,14 @@ bool consumeRevFlag() {
 
 uint8_t  markIndexInRev() { return g_markInRev; }
 uint8_t  pulsesPerRev()   { return g_pulsesPerRev; }
+uint8_t  marksPerRev()    { return g_marks; }
+void setMarksPerRev(uint8_t n) {
+  if (n < MARKS_PER_REV_MIN || n > MARKS_PER_REV_MAX || n == g_marks) return;
+  g_marks = n;
+  g_refMaxUs = DRUM_CIRCUMFERENCE_M / (MARK_PATTERN_MIN_KMH * KMH_TO_MS) / g_marks * 1e6f;
+  g_markInRev = 0;
+  resetPattern();
+}
 RevSource revSource() {
   if (g_pattern)   return REV_PATTERN;
   return REV_COUNT;

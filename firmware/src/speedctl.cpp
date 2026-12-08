@@ -1,5 +1,7 @@
 #include "speedctl.h"
 #include "rawlog.h"
+#include "calc/coastfit.h"
+#include "speed.h"
 #include "calc/start.h"
 #include "calc/speedloop.h"
 #include "config.h"
@@ -22,7 +24,6 @@ float    g_target = 0.0f;   // requested km/h
 float    g_duty   = 0.0f;   // breakaway measurement: its rising duty (the drive's is in g_loop)
 // The loop proper (calc/speedloop.h): reference, clamp, feed-forward, PI-D.
 calc::SpeedLoop g_loop;
-bool g_jKnown = false;   // the loop's inertia is a measured one (this run-up or stored, settings::driveJKgm2)
 bool     g_run    = false;
 bool     g_fresh  = true;   // preset from the actual speed on the next pass
 float         g_markOfs = 0.0f;     // drum marks minus controller speed at steady speed, km/h
@@ -117,14 +118,21 @@ void clearMotorOpenIfStopped() {
 // Including the voltage is not polish: on 2026-11-17 the power supply sagged under
 // load from 40.0 to 33.8 V, and a clamp computed for 40 V then left the run-up
 // stuck at 94 km/h.
-// Inertia the drive accelerates, as the cell sees it: drum and rotor, plus the wheel seen from the
-// drum (circumference ratio squared) when its J is known -- measured, else estimated (wheel.h).
-float jEffKgm2() {
+// The wheel turns with the drum (its sensor pulses): it is down. Lifted, it adds nothing.
+bool wheelTurning() { return speed::channel(speed::CH_WHEEL).sinceMs < SPEED_STOP_US / 1000UL; }
+// The wheel's inertia seen from the drum (circumference ratio squared) -- measured, else estimated
+// (wheel.h); NAN without.
+float wheelJAtDrumKgm2() {
   float jw = settings::wheelJKgm2();
   if (isnan(jw)) jw = wheel::jWheelKgm2();
-  const float uw = settings::wheelCircM(), ud = settings::drumCircumferenceM();
-  const float r = ud / uw;
-  return CELL_INERTIA_KGM2 + (isnan(jw) || !(uw > 0.0f) ? 0.0f : jw * r * r);
+  const float uw = settings::wheelCircM(), r = settings::drumCircumferenceM() / uw;
+  return isnan(jw) || !(uw > 0.0f) ? NAN : jw * r * r;
+}
+// Inertia the drive accelerates: drum and rotor (learned, settings::drumJKgm2), plus the wheel while
+// it turns with the drum.
+float jEffKgm2() {
+  const float jw = wheelTurning() ? wheelJAtDrumKgm2() : 0.0f;
+  return settings::drumJKgm2() + (isnan(jw) ? 0.0f : jw);
 }
 
 float noLoadRpm() {
@@ -169,8 +177,9 @@ void begin() {
 // DRUM_LOSS_*) and wheel, midpoint rule. Only for the decision "is braking worth it".
 float coastTimeS(float vFrom, float vTo) {
   const bool base = settings::haveBaseline();
-  const float a0 = base ? settings::baselineA0() : DRUM_LOSS_CONST_NM;
-  const float b0 = base ? settings::baselineB0() : DRUM_LOSS_OMEGA2_NM;
+  float a0, b0;   // measured baseline, else learned from coast-downs, else DRUM_LOSS_* of drum 1.x
+  if (base) { a0 = settings::baselineA0(); b0 = settings::baselineB0(); }
+  else settings::idleLossFallback(a0, b0);
   const float r  = settings::drumRadiusM();
   const float uW = settings::wheelCircM();
   const float dv = (vFrom - vTo) / DESCENT_COAST_STEPS;
@@ -180,7 +189,7 @@ float coastTimeS(float vFrom, float vTo) {
     const float m = calc::lossNm(w, r, a0, b0, true, settings::wheelA1(), settings::wheelB1(),
                                  settings::haveWheelModel(), uW);
     if (!(m > 0.0f)) return INFINITY;
-    const float aKmhS = m / DRUM_INERTIA_KGM2 * r * MS_TO_KMH;
+    const float aKmhS = m / settings::drumJKgm2() * r * MS_TO_KMH;
     t += dv / aKmhS;
   }
   return t;
@@ -397,6 +406,19 @@ bool serviceCoasting(float actualKmh, float coastKmh, bool afterRelay) {
 }
 
 // Pick up where the drum is turning. See rule 1 in speedctl.h.
+// A run-up measured the inertia (calc/speedloop.h JFit): the drum's share is learned (the wheel's
+// comes off while it turns; with its J unknown nothing can be told apart), and the loop goes on with
+// what was measured. Into the raw log, for the evaluation.
+void learnedInertia() {
+  const float j = g_loop.jKgm2(loopCfg());
+  const bool wheel = wheelTurning();
+  const float jw = wheel ? wheelJAtDrumKgm2() : 0.0f;
+  char t[64]; snprintf(t, sizeof(t), "event jfit J=%.3f wheel=%d J_drum=%.3f", j, wheel ? 1 : 0, j - jw);
+  rawlog::text(t); Serial.printf("# %s\n", t);
+  if (!isnan(jw)) settings::learnDrumJKgm2(j - jw);   // into NVS at standstill
+  g_loop.jScale = j / jEffKgm2();                    // the same J, now from the learned drum
+}
+
 void pickUp(float actualKmh) {
   g_fresh = false;
   // The controller speed of a released, slowly coasting drum reads about 0 (5.6 km/h by the marks,
@@ -404,14 +426,6 @@ void pickUp(float actualKmh) {
   // to 1.8 km/h -- a jolt. The marks count too when they show more.
   const float vMarks = revsrc::angleReference() ? revsrc::kmh() : NAN;
   const float vPick  = !isnan(vMarks) && vMarks > actualKmh ? vMarks : actualKmh;
-  // The inertia measured before on this drum, until a run-up measures it again: the first run-up
-  // after a restart went 0.6 km/h over on the assumed one (2026-12-07 live, drum 2.0 lifted).
-  if (!g_loop.jFits) {
-    const calc::SpeedCfg c = loopCfg();
-    const float j = settings::driveJKgm2();
-    g_jKnown = !isnan(j);
-    g_loop.jScale = g_jKnown ? fminf(c.jScaleMax, fmaxf(c.jScaleMin, j / c.jEffKgm2)) : 1.0f;
-  }
   g_loop.pickUp(loopCfg(), vPick, vesc::values().vIn, vesc::values().currentMotor);
 }
 
@@ -497,12 +511,7 @@ void serviceDrive(uint32_t now, float dt) {
   in.cellN = torque::newtons() + CELL_PRELOAD_N;
   const int fits = g_loop.jFits;
   const float out = g_loop.step(loopCfg(), in);
-  if (g_loop.jFits != fits) {   // a run-up measured the inertia: into the raw log, for the evaluation
-    char t[48]; snprintf(t, sizeof(t), "event jfit J=%.3f", g_loop.jKgm2(loopCfg()));
-    rawlog::text(t); Serial.printf("# %s\n", t);
-    g_jKnown = true;
-    settings::setDriveJKgm2(g_loop.jKgm2(loopCfg()));   // into NVS at standstill
-  }
+  if (g_loop.jFits != fits) learnedInertia();
 
   if (detectEstop(out)) return;
 
@@ -532,6 +541,22 @@ void serviceDrive(uint32_t now, float dt) {
 
 }  // namespace
 
+// Idle loss learned from every free coast-down (calc/coastfit.h): drive released, no relay, wheel
+// lifted, drum marks above the mark dv/dt floor. Fitted when the coast-down ends there.
+calc::CoastFit g_coast;
+void serviceCoastLearn(float dt) {
+  const float v = revsrc::angleReference() ? revsrc::kmh() : NAN;
+  const bool free = !vesc::driving() && !brake::active() && !wheelTurning() && !isnan(v) && v >= SPEEDCTL_DVDT_MIN_KMH;
+  if (free) { g_coast.step(v * KMH_TO_MS / settings::drumRadiusM(), dt, settings::drumJKgm2(), COAST_LOSS_BLOCK_S); return; }
+  float a0, b0;
+  if (g_coast.fit(a0, b0, COAST_LOSS_MIN_POINTS, COAST_LOSS_SPREAD_W2)) {
+    char t[64]; snprintf(t, sizeof(t), "event coastloss a0=%.4f b0=%.3e", a0, b0);
+    rawlog::text(t); Serial.printf("# %s\n", t);
+    settings::learnIdleLoss(a0, b0);   // into NVS at standstill
+  }
+  g_coast.reset();
+}
+
 void service() {
   const uint32_t now = millis();
   if (now - g_lastMs < SPEEDCTL_PERIOD_MS) return;
@@ -543,7 +568,8 @@ void service() {
   if (g_crawl)                               { serviceCrawl(dt); return; }
   if (g_brk)                                 { serviceBreakaway(dt); return; }
   if (g_stopping)                            { serviceStop(); return; }
-  if (!g_run)                                { clearMotorOpenIfStopped(); return; }
+  if (!g_run)                                { clearMotorOpenIfStopped(); serviceCoastLearn(dt); return; }
+  g_coast.reset();
   serviceDrive(now, dt);
 }
 
@@ -551,7 +577,7 @@ bool motorOpen()  { return g_motorOpen; }
 
 float targetKmh() { return g_target; }
 void loopInner(float o[7]) { o[0] = g_loop.iPart; o[1] = g_loop.loadA; o[2] = g_loop.ff; o[3] = g_loop.aRef; o[4] = g_loop.jScale; o[5] = kmhSigned() + g_markOfs; o[6] = g_markOfs; }
-float driveJKgm2() { return g_jKnown ? g_loop.jKgm2(loopCfg()) : NAN; }
+float driveJKgm2() { return g_loop.jKgm2(loopCfg()); }
 float rampKmh()   { return g_run ? g_loop.ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }
 // An output is also applied during the breakaway measurement -- without g_brk here

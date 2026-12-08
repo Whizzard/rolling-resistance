@@ -226,7 +226,15 @@ wheel seen from the drum and is measured in every run-up from the momentum it to
 current of the hold); the next run-up uses it. Stored at standstill (NVS `j_drive` with the drum circumference
 it was measured on) and used from the first run-up after a restart until a run-up measures it again. State JSON `jDrive`, raw-log note `event jfit J=...`. Live 2026-12-07,
 drum 2.0 lifted: J 1.6 against 1.82 assumed; on 1.82 the drum hung 0.5 km/h below the target, then
-went 0.6 over. Until 2026-12-07 the load came from hold
+went 0.6 over.
+
+**Nothing fixed about the drum but its circumference** (builder, 2026-12-08). Learned and stored per
+drum circumference (NVS): the drum inertia from every run-up (the wheel's share taken off while its
+sensor pulses; point correction, auto zero, coast time, protocol), the idle loss from every free
+coast-down with the wheel lifted (fallback where no baseline was measured, calc/coastfit.h, raw note
+`event coastloss`), the marks per revolution from the motor (direct drive, calc/markslearn.h, raw
+note `event marks_learned`; only from evenly spaced marks). `CELL_INERTIA_KGM2`, `DRUM_LOSS_*` and
+`MARKS_PER_REV` are start values for a drum not seen yet. State JSON `jDrum` (learned, null before). Until 2026-12-07 the load came from hold
 duties learned per mode, and four conditions froze the I part: a drum heavier than learned stuck
 1.1 km/h below the target (logbook 2026-12-07).
 

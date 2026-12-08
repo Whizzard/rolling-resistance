@@ -30,9 +30,11 @@ void writeBuild(Print& o, const Record& r) {
   o.println();
   o.println("| Item | Value |"); o.println("|---|---|");
   o.print("| Firmware | commit " FW_COMMIT ", built " FW_BUILD " |\n");
-  o.print("| Drum | circumference "); o.print(u, 4); o.print(" m, Ø "); o.print(u / PI * 1000.0f, 1); o.print(" mm, J "); o.print(CELL_INERTIA_KGM2, 3); o.print(" kg·m² (measured from the ramps; calculated "); o.print(DRUM_INERTIA_KGM2, 3); o.println(") |");
-  o.print("| Drum marks | "); o.print(MARKS_PER_REV); o.print(" per revolution, "); o.print(speed::pulsesPerRev()); o.print(" seen, revolution from ");
-  o.print(speed::revSource() == speed::REV_PATTERN ? "intermediate magnet" : "every 8th edge");
+  o.print("| Drum | circumference "); o.print(u, 4); o.print(" m, Ø "); o.print(u / PI * 1000.0f, 1); o.print(" mm, J "); o.print(settings::drumJKgm2(), 3);
+  if (settings::drumJLearned()) { o.print(" kg·m² (learned in "); o.print(settings::drumJRuns()); o.println(" run-ups, drum and motor rotor) |"); }
+  else o.println(" kg·m² (not learned on this drum yet: CELL_INERTIA_KGM2 of drum 1.x) |");
+  o.print("| Drum marks | "); o.print(speed::marksPerRev()); o.print(settings::drumMarks() ? " per revolution (learned from the motor), " : " per revolution (start value, not learned on this drum), "); o.print(speed::pulsesPerRev()); o.print(" seen, revolution from ");
+  o.print(speed::revSource() == speed::REV_PATTERN ? "intermediate magnet" : "every n-th edge");
   o.print(", echo filter "); o.print(MARK_ECHO_PCT); o.println(" % |");
   o.print("| Test-wheel pulses | "); o.print(WHEEL_MARKS_PER_REV); o.print(" per revolution, echo filter "); o.print(WHEEL_ECHO_PCT); o.println(" % |");
   o.print("| Load cell | "); o.print(LOADCELL_TYPE); o.print(", capacity "); o.print(LOADCELL_CAPACITY_N, 2); o.print(" N; "); o.print(LOADCELL_AMP); o.print(", nominal ");
@@ -130,7 +132,8 @@ void writeMd(Print& o, const Record& r) {
     o.print("calibration of "); o.print(settings::calibEpoch() ? ct : "unknown date");
     o.println(" |"); }
   calib::describe(o);
-  o.print("| J drum (cell) | "); o.print(CELL_INERTIA_KGM2, 3); o.print(" kg·m² ± "); o.print(UNC_J_REL * 100, 1); o.println(" % | config.h, measured from the ramps; inertia correction per point |");
+  o.print("| J drum | "); o.print(settings::drumJKgm2(), 3); o.print(" kg·m² ± "); o.print(UNC_J_REL * 100, 1);
+  o.println(settings::drumJLearned() ? " % | learned in the run-ups; inertia correction per point |" : " % | CELL_INERTIA_KGM2 (drum 1.x), not learned on this drum; inertia correction per point |");
   o.print("| Tare | "); o.print(torque::tareOffset()); o.print(" counts | "); o.print(r.tareTaken ? "step 4 of this run" : "taken before the run (W20)"); o.println(" |");
   o.print("| A0 / B0 | "); pf(o, r.a0, 5); o.print(" Nm / "); pf(o, r.b0, 7); o.print(" | ");
   o.print(r.baseTaken ? "adopted (W02)" : "pre-run of this run");
@@ -243,7 +246,7 @@ void writeCsv(Print& o, const Record& r) {
   if (r.wheelUsed) { o.print(" A1="); o.print(settings::wheelA1(), 6); o.print(" B1="); o.print(settings::wheelB1(), 9);
     o.print(" U_wheel="); o.print(settings::wheelCircM(), 4); o.print(" J_wheel="); o.print(wheel::jWheelKgm2(), 5);
     o.print(" J_wheel_src="); o.print(wheel::jWheelMeasured() ? "meas" : "est"); }
-  o.print(" J_drum="); o.print(CELL_INERTIA_KGM2, 3);
+  o.print(" J_drum="); o.print(settings::drumJKgm2(), 3); o.print(" J_drum_runs="); o.print(settings::drumJRuns());
   o.print(" unc_k="); o.print(UNC_K_REL, 4); o.print(" unc_arm="); o.print(UNC_ARM_REL, 4); o.print(" unc_n="); o.print(UNC_N_REL, 4);
   o.print(" unc_p="); o.print(UNC_P_REL, 4); o.print(" unc_bearing="); o.print(UNC_BEARING_REL, 4);
   o.print(" unc_rad="); o.print(r.wheelUsed ? (wheel::jWheelMeasured() ? UNC_WHEEL_REL : UNC_WHEEL_EST_REL) : 0.0f, 4);

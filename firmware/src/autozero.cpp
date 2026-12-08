@@ -138,7 +138,7 @@ void service() {
       g_revMs = now;
       if (r - g_rev0 < AZ_SPIN_REVS) return;
       // Speed check (2026-11-28): the drum's inertia goes straight into the cell, 0.05 km/h
-      // over the window are about 0.012 Nm with DRUM_INERTIA_KGM2. Drifted: settle and read again.
+      // over the window are about 0.012 Nm with the drum's inertia. Drifted: settle and read again.
       if (fabsf(g_vLast - g_vFirst) > AZ_SPIN_DRIFT_KMH) {   // 0.3 in the test build until 2026-11-30
         Serial.printf("# Auto zero: speed drifted %.3f km/h during the reading, again\n", g_vLast - g_vFirst);
         torque::sampleStop(); g_sampling = false;
@@ -150,7 +150,7 @@ void service() {
         const float dtS = (g_tLast - g_tFirst) / 1000.0f;
         const float alpha = dtS > AZ_MIN_WINDOW_S ? (g_vLast - g_vFirst) * KMH_TO_MS / settings::drumRadiusM() / dtS : 0.0f;   // rad/s² in crawl direction
         const float npc = settings::loadcellNPerCount();
-        g_inertia[g_k] = npc > 0 ? dirOf(g_k) * CELL_INERTIA_KGM2 * alpha / settings::torqueArmM() / npc : 0.0f;   // counts
+        g_inertia[g_k] = npc > 0 ? dirOf(g_k) * settings::drumJKgm2() * alpha / settings::torqueArmM() / npc : 0.0f;   // counts
       }
       g_mean[g_k] = torque::sampleMean() - g_inertia[g_k]; g_sig[g_k] = torque::sampleSigma(); g_n[g_k] = n;
       g_deg[g_k] = (r - g_rev0) * 360.0f; g_spread[g_k] = g_revHi - g_revLo;

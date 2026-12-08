@@ -49,11 +49,18 @@ constexpr float DRUM_INERTIA_KGM2 = 1.94f;
 // point uses THIS value (state.cpp effectiveInertia, autozero), the calculated one stays for energy
 // and coast-down. Wheel turning: median 1.972, i.e. 0.15 for the wheel, as J_wheel (r/r_wheel)^2
 // expects. Measured after the external review 2026-11-29.
+// Since 2026-12-08 only the START VALUE until the run-ups have learned the drum's inertia
+// (settings::drumJKgm2, speedctl.cpp learnedInertia): drum 2.0 with the motor about 1.6 live.
 constexpr float CELL_INERTIA_KGM2 = 1.82f;
 // [meas] Relative uncertainty of CELL_INERTIA_KGM2: quartile half range 1.2 %, plus about 1 % from
 // the loss curve rising over the ramp span (not taken out), rounded up. After the correction
 // UNC_J_REL * J * dw/dt remains as error.
-constexpr float UNC_J_REL = 0.03f;
+// Since 2026-12-08 the inertia is learned in the run-ups: single run-ups on drum 2.0 lifted gave 1.49
+// to 1.73 (about +-7 %), the running mean of DRUM_J_LEARN_WEIGHT over several is taken; [est] 5 %
+// until the scatter of the mean is known.
+constexpr float UNC_J_REL = 0.05f;
+// [est] Weight of a new run-up in the running mean of the learned drum inertia (settings.cpp).
+constexpr float DRUM_J_LEARN_WEIGHT = 0.3f;
 
 // [meas] Idle loss torque of the drum, determined on 2026-11-17 from the FREE SPIN-DOWN:
 // 97 -> 29 km/h in 140 s, eight support points, M = I * dw/dt. Fit
@@ -75,6 +82,13 @@ constexpr float UNC_J_REL = 0.03f;
 // measured, not estimated.
 constexpr float DRUM_LOSS_CONST_NM  = 0.472f;
 constexpr float DRUM_LOSS_OMEGA2_NM = 3.178e-4f;
+// Since 2026-12-08 the two above are only the last fallback (drum 1.x): the idle loss is learned
+// from every free coast-down with the wheel lifted (calc/coastfit.h): blocks of [est]
+// COAST_LOSS_BLOCK_S, a fit from [est] COAST_LOSS_MIN_POINTS blocks spreading by [est]
+// COAST_LOSS_SPREAD_W2 in w^2 (a coast-down 28.8 to 8 km/h spans 23 to 293 (rad/s)^2 on drum 2.0).
+constexpr float COAST_LOSS_BLOCK_S    = 2.0f;
+constexpr int   COAST_LOSS_MIN_POINTS = 5;
+constexpr float COAST_LOSS_SPREAD_W2  = 40.0f;
 
 // Design (docs/08-stand.md §5.2): short arm = larger force = better SNR; the limit is the
 // overload reserve.
@@ -122,7 +136,13 @@ constexpr float BELT_RATIO = 1.00f;
 // of the controller, standstill and slip checks and the angle bins. A separate index
 // Hall (GPIO 5) was never fitted and was removed on 2026-12-07 (builder).
 // Without any sensor: revsrc calculates (source "controller").
+// Since 2026-12-08 only the START VALUE: the marks per revolution are learned from the motor at
+// steady speed (state.cpp learnMarks, calc/markslearn.h) and stored per drum circumference.
 constexpr uint8_t MARKS_PER_REV = 8;
+constexpr uint8_t MARKS_PER_REV_MIN = 2;    // [spec] range a learned count may take (torque bins sized for the max)
+constexpr uint8_t MARKS_PER_REV_MAX = 32;
+constexpr float   MARKS_LEARN_REVS  = 20.0f;   // [est] motor revolutions at steady speed per count
+constexpr float   MARKS_LEARN_TOL_REL = 0.02f; // [est] marks per motor revolution this close to a whole number
 // INTERMEDIATE MAGNET, optional (2026-11-24, docs/04-hardware.md §8.6): a ninth magnet
 // exactly in the middle of ONE 45° gap. The single mark Hall then sees per revolution
 // seven intervals of 45° and two of 22.5°; the pulse between the two short ones

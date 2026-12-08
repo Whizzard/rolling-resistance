@@ -29,6 +29,8 @@
 #include "calc/report_pdf.h"
 #include "calc/armcheck.h"
 #include "calc/markspeed.h"
+#include "calc/coastfit.h"
+#include "calc/markslearn.h"
 #include "calc/pendulum.h"
 #include "calc/otaline.h"
 #include "calc/lease.h"
@@ -1074,6 +1076,36 @@ void test_arm_ratio_low_current_not_judged() {
 }
 
 // Drum marks with missed pulses (calc/markspeed.h): spacings of run 2026-11-29-1857, 28.8 km/h.
+// Idle loss from a coast-down (calc/coastfit.h): drum 2.0 lifted as measured live 2026-12-07
+// (raw_2026-12-07-232834: -dw/dt = 0.0577 + 0.0039 w + 0.00005 w^2 rad/s^2, J 1.6), 28.8 down to
+// 8 km/h, marks every 0.02 s. The fitted a0 + b0 w^2 gives the loss within 5 % over that range.
+void test_marks_from_motor() {
+  TEST_ASSERT_EQUAL_UINT8(8, calc::marksPerRevFromMotor(160, 20.0, 0.02f, 2, 32));
+  TEST_ASSERT_EQUAL_UINT8(6, calc::marksPerRevFromMotor(121, 20.1, 0.02f, 2, 32));
+  TEST_ASSERT_EQUAL_UINT8(0, calc::marksPerRevFromMotor(150, 20.0, 0.02f, 2, 32));   // 7.5: pulses missing
+  TEST_ASSERT_EQUAL_UINT8(0, calc::marksPerRevFromMotor(20, 20.0, 0.02f, 2, 32));    // 1: below the range
+  TEST_ASSERT_EQUAL_UINT8(0, calc::marksPerRevFromMotor(10, 0.0, 0.02f, 2, 32));
+}
+
+void test_coast_fit() {
+  const float J = 1.6f, R = 2.934f / (2.0f * 3.14159265f), dt = 0.02f;
+  calc::CoastFit f;
+  float w = 28.8f / 3.6f / R;
+  while (w * R * 3.6f > 8.0f) {
+    f.step(w, dt, J, 2.0f);
+    w -= (0.0577f + 0.0039f * w + 0.00005f * w * w) * dt;
+  }
+  float a0 = NAN, b0 = NAN;
+  TEST_ASSERT_TRUE(f.fit(a0, b0, 5, 40.0f));
+  for (float kmh = 10.0f; kmh <= 28.8f; kmh += 6.0f) {
+    const float wk = kmh / 3.6f / R, m = J * (0.0577f + 0.0039f * wk + 0.00005f * wk * wk);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f * m, m, a0 + b0 * wk * wk);
+  }
+  calc::CoastFit g;   // too short a coast-down: no fit
+  for (int k = 0; k < 300; k++) g.step(10.0f - 0.01f * k, dt, J, 2.0f);
+  TEST_ASSERT_FALSE(g.fit(a0, b0, 5, 40.0f));
+}
+
 void test_mark_span_count() {
   TEST_ASSERT_EQUAL_UINT8(8, calc::markSpanCount(370000.0f, 8, 1000000.0f));    // 28.8 km/h: whole revolution
   TEST_ASSERT_EQUAL_UINT8(8, calc::markSpanCount(1000000.0f, 8, 1000000.0f));
@@ -1583,6 +1615,8 @@ int main(int, char**) {
   RUN_TEST(test_arm_ratio_low_current_not_judged);
   RUN_TEST(test_mark_rev_overdue);
   RUN_TEST(test_mark_span_count);
+  RUN_TEST(test_coast_fit);
+  RUN_TEST(test_marks_from_motor);
   RUN_TEST(test_mark_speed_braking);
   RUN_TEST(test_mark_rev_missed_pulses);
   RUN_TEST(test_mark_echo_ref_capped);

@@ -49,7 +49,7 @@ bool consumeRevFlag();
 bool realRevolutions();
 
 // Number of the last seen mark within the revolution. Without marks
-// MARKS_PER_REV, and that is the invalid value for torque::accumulate().
+// speed::marksPerRev(), and that is the invalid value for torque::accumulate().
 uint8_t markIndexInRev();
 
 }  // namespace revsrc

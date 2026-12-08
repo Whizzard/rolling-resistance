@@ -139,7 +139,7 @@ bool consumeRevFlag() {
 }
 
 uint8_t markIndexInRev() {
-  return (g_src == SRC_MARKS) ? speed::markIndexInRev() : MARKS_PER_REV;
+  return (g_src == SRC_MARKS) ? speed::markIndexInRev() : speed::marksPerRev();
 }
 
 float dvdtKmhS() {

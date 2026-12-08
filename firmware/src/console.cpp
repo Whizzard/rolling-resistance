@@ -341,7 +341,7 @@ void printStatus() {
                   r, static_cast<unsigned>(h), static_cast<unsigned>(si), static_cast<unsigned long>(se), static_cast<unsigned long>(rs)); }
   // Last 18 intervals in degrees, 9 of them = 360: shows where the intermediate magnet sits.
   float deg[18];
-  const uint8_t nd = speed::recentIntervalsDeg(deg, 18, MARKS_PER_REV + 1);
+  const uint8_t nd = speed::recentIntervalsDeg(deg, 18, speed::marksPerRev() + 1);
   if (nd) {
     Serial.print("#          intervals (9 = 360 deg):");
     for (uint8_t k = 0; k < nd; k++) Serial.printf(" %.1f", deg[k]);
@@ -422,8 +422,9 @@ void printStatus() {
     Serial.print(", Imot ");  Serial.print(speedctl::breakawayAmps(), 1);
     Serial.print(" A, torque ");
     Serial.print(speedctl::breakawayAmps() * MOTOR_KT_NM_PER_A, 2);
+    float a0, b0; settings::idleLossFallback(a0, b0);
     Serial.print(" Nm | running friction for comparison ");
-    Serial.print(DRUM_LOSS_CONST_NM, 3); Serial.println(" Nm");
+    Serial.print(a0, 3); Serial.println(settings::idleLossLearned() ? " Nm (learned)" : " Nm (drum 1.x)");
   }
 
   Serial.print("# Last message: ");

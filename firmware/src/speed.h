@@ -55,7 +55,9 @@ uint8_t markIndexInRev();
 // magnet it stays at REV_COUNT.
 enum RevSource : uint8_t { REV_COUNT = 0, REV_PATTERN };
 RevSource revSource();
-uint8_t   pulsesPerRev();     // 8, or 9 with a detected intermediate magnet
+uint8_t   pulsesPerRev();     // marksPerRev(), or one more with a detected intermediate magnet
+uint8_t   marksPerRev();      // MARKS_PER_REV until learned (state.cpp learnMarks)
+void      setMarksPerRev(uint8_t n);
 uint32_t  patternResyncs();   // pattern came at an unexpected position: count reset
 uint32_t  missedPulses();     // too long intervals (swallowed edge) or pattern missing
 uint32_t  glitchPulses();     // double-short in the middle of the revolution: glitch

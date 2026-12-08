@@ -3,6 +3,7 @@
 #include "calc/settle.h"
 #include "calc/tirewatch.h"
 #include "calc/markcheck.h"
+#include "calc/markslearn.h"
 #include "calc/runtime.h"
 #include "rawlog.h"
 #include <stdarg.h>
@@ -189,6 +190,37 @@ const char* tireCheck() {
 
 // Drum magnets (calc/markcheck.h): missing or extra marks at steady speed.
 calc::MarkCheck g_marks;
+// Drum marks per revolution from the motor (calc/markslearn.h): at steady speed, marks counted over
+// MARKS_LEARN_REVS motor revolutions (direct drive: ERPM / pole pairs is the drum's rpm). A count
+// other than the one in use is taken when two windows in a row agree; stored per drum. Only from
+// evenly spaced marks: a window with a missed or an extra pulse (a magnet missing or the wrong way
+// round: one long or short spacing) counts for nothing -- the magnet check stops the run for it.
+void learnMarks() {
+  static uint32_t lastMs = 0, marks0 = 0, bad0 = 0;
+  static double motorRevs = 0.0;
+  static uint8_t candidate = 0;
+  const uint32_t now = millis();
+  const float dt = lastMs ? (now - lastMs) / 1000.0f : 0.0f;
+  lastMs = now;
+  const bool steady = speedctl::running() && fabsf(speedctl::rampKmh() - speedctl::targetKmh()) < RAMP_AT_TARGET_KMH
+                      && drivespeed::kmh() >= MARK_PATTERN_MIN_KMH;
+  const uint32_t bad = speed::missedPulses() + speed::extraPulses();
+  if (!steady || dt > 0.5f) { motorRevs = 0.0; marks0 = speed::markCount(); bad0 = bad; return; }
+  motorRevs += fabsf(static_cast<float>(vesc::values().erpm)) / MOTOR_POLE_PAIRS / 60.0f * dt;
+  if (motorRevs < MARKS_LEARN_REVS) return;
+  const uint8_t n = calc::marksPerRevFromMotor(speed::markCount() - marks0, motorRevs, MARKS_LEARN_TOL_REL,
+                                               MARKS_PER_REV_MIN, MARKS_PER_REV_MAX);
+  const bool even = bad == bad0;
+  motorRevs = 0.0; marks0 = speed::markCount(); bad0 = bad;
+  if (!n || !even) return;
+  if (n == speed::marksPerRev()) { candidate = 0; settings::setDrumMarks(n); return; }
+  if (n != candidate) { candidate = n; return; }
+  candidate = 0;
+  event("marks_learned n=%u was=%u", static_cast<unsigned>(n), static_cast<unsigned>(speed::marksPerRev()));
+  speed::setMarksPerRev(n);
+  settings::setDrumMarks(n);
+}
+
 const char* markCheck() {
   const bool steady = revsrc::angleReference() && speedctl::running()
                       && fabsf(speedctl::rampKmh() - speedctl::targetKmh()) < RAMP_AT_TARGET_KMH
@@ -203,6 +235,7 @@ const char* markCheck() {
 
 void checkFaults() {
   const char* reason = nullptr;
+  learnMarks();
 
   // Standstill despite a setpoint. Without drum marks speed::stalled() cannot see
   // this, and a revolution calculated from the controller speed never "stalls" —
@@ -320,7 +353,7 @@ bool pointOk(float dvdtNet) {
 // Effective moment of inertia at the drum shaft: drum, and in the measurement run
 // the resting wheel, converted with the square of the radius ratio.
 float effectiveInertia() {
-  float j = CELL_INERTIA_KGM2;   // as the cell sees it (config.h), not the calculated drum J
+  float j = settings::drumJKgm2();   // learned in the run-ups (speedctl.cpp), else CELL_INERTIA_KGM2
   if (g_run == RUN_MEASURE) {
     const float jr = wheel::jWheelKgm2(), uWheel = settings::wheelCircM();
     if (!isnan(jr) && !isnan(uWheel) && uWheel > WHEEL_CIRC_MIN_M) {
@@ -424,6 +457,7 @@ void finishPoint() {
 }  // namespace
 
 void begin() {
+  if (const uint8_t n = settings::drumMarks()) speed::setMarksPerRev(n);   // learned on this drum before
   g_phase = IDLE;
   g_run = RUN_NONE;
   g_loadN = settings::loadN();   // default LOAD_DEFAULT_N or the stored value

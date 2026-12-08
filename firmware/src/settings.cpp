@@ -45,7 +45,11 @@ constexpr char K_AIRSPY[] = "airspy";       // chosen AirSpy name (2026-11-29); 
 constexpr char K_NET[] = "net_mode";        // network mode (net.h, 2026-11-30); survives a reset
 constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)
 constexpr char K_TIMING[] = "run_timing";  // calc::Timing as bytes (2026-11-29)
-constexpr char K_JDRIVE[] = "j_drive"; constexpr char K_JDRIVE_U[] = "j_drive_u";   // inertia the drive measured, on which drum (2026-12-07)
+// Drum inertia learned in the run-ups (drum and motor rotor, without the wheel), the drum circumference
+// it belongs to, and how many run-ups it is made of (2026-12-08; "j_drive" of 2026-12-07 is no longer read).
+constexpr char K_MARKS[] = "marks"; constexpr char K_MARKS_U[] = "marks_u";   // drum marks learned from the motor, on which drum (2026-12-08)
+constexpr char K_LOSS_A0[] = "loss_a0"; constexpr char K_LOSS_B0[] = "loss_b0"; constexpr char K_LOSS_U[] = "loss_u";   // idle loss learned from coast-downs, on which drum (2026-12-08)
+constexpr char K_JDRUM[] = "j_drum"; constexpr char K_JDRUM_U[] = "j_drum_u"; constexpr char K_JDRUM_N[] = "j_drum_n";
 constexpr char K_BL_ZERO[] = "bl_zero"; constexpr char K_BL_PRESS[] = "bl_press";   // taught servo positions, us (2026-12-07)
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
 constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a different layout is ignored
@@ -86,13 +90,13 @@ void writeStamp(const char* k) {
 // Until then wheel.cpp stored the wheel circumference every WHEEL_CIRC_STORE_MS while driving.
 enum Item : uint8_t { I_DRUM, I_ARM, I_NPC, I_DIR, I_PLAT, I_TARE, I_LOAD, I_BASE, I_WMODEL,
                       I_MWHEEL, I_UWHEEL, I_JWHEEL, I_LD_EMPTY, I_LD_WEIGHT, I_LD_ARM, I_LD0,
-                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_BL_ZERO, I_BL_PRESS, I_JDRIVE, I_N };
+                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_BL_ZERO, I_BL_PRESS, I_JDRUM, I_LOSS, I_MARKS, I_N };
 static_assert(I_N <= 32, "one bit per item in g_dirty");
 const char* const ITEM_NAME[I_N] = {"drum circumference", "cell arm", "calibration factor", "direction",
   "measuring speeds", "tare", "load", "no-load model", "wheel model", "wheel mass", "wheel circumference",
   "J_wheel", "lever scale empty", "lever scale weight", "lever scale arm", "load without wheel",
   "stand revision", "AirSpy choice", "network mode", "calibration record", "run timing",
-  "wheel model origin", "run inputs", "servo rest", "servo press", "drive inertia"};
+  "wheel model origin", "run inputs", "servo rest", "servo press", "drum inertia", "coast-down loss", "drum marks"};
 std::atomic<uint32_t> g_dirty{0};
 std::atomic<bool>     g_clearReq{false};   // reset(): clear the namespace before the next writes
 void mark(Item i) { g_dirty.fetch_or(1UL << i); }
@@ -121,7 +125,10 @@ RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
 WheelOrigin g_wo = {};
 float   g_ldEmpty = LOAD_EMPTY_KG, g_ldWeight = LOAD_WEIGHT_KG, g_ldArm = LOAD_ARM_A_M;
 float   g_ld0 = LOAD_NO_WHEEL_KG;   // load without wheel, measured (loadNoWheelKg)
-float g_jDrive = NAN, g_jDriveU = NAN;   // inertia the drive measured, the drum circumference it was on
+float g_jDrum = NAN, g_jDrumU = NAN;   // learned drum inertia, the drum circumference it was learned on
+uint16_t g_jDrumN = 0;
+uint8_t g_marksN = 0; float g_marksU = NAN;   // drum marks learned from the motor, the drum they are on
+float g_lossA0 = NAN, g_lossB0 = NAN, g_lossU = NAN;   // idle loss learned from coast-downs, the drum it is of
 uint16_t g_blZero = BLEED_ZERO_US, g_blPress = BLEED_PRESS_US;   // servo positions, 0 = not taught
 float   g_plat[PLATEAU_MAX];
 uint8_t g_platN = 0;
@@ -210,7 +217,11 @@ void begin() {
       }
     }
     if (g_nvs.isKey(K_BL_ZERO))   g_blZero  = static_cast<uint16_t>(g_nvs.getFloat(K_BL_ZERO, BLEED_ZERO_US));
-    if (g_nvs.isKey(K_JDRIVE) && g_nvs.isKey(K_JDRIVE_U)) { g_jDrive = g_nvs.getFloat(K_JDRIVE, NAN); g_jDriveU = g_nvs.getFloat(K_JDRIVE_U, NAN); }
+    if (g_nvs.isKey(K_MARKS_U)) { g_marksN = g_nvs.getUChar(K_MARKS, 0); g_marksU = g_nvs.getFloat(K_MARKS_U, NAN); }
+    if (g_nvs.isKey(K_LOSS_U)) { g_lossA0 = g_nvs.getFloat(K_LOSS_A0, NAN); g_lossB0 = g_nvs.getFloat(K_LOSS_B0, NAN); g_lossU = g_nvs.getFloat(K_LOSS_U, NAN); }
+    if (g_nvs.isKey(K_JDRUM) && g_nvs.isKey(K_JDRUM_U)) {
+      g_jDrum = g_nvs.getFloat(K_JDRUM, NAN); g_jDrumU = g_nvs.getFloat(K_JDRUM_U, NAN); g_jDrumN = g_nvs.getUShort(K_JDRUM_N, 1);
+    }
     if (g_nvs.isKey(K_BL_PRESS))  g_blPress = static_cast<uint16_t>(g_nvs.getFloat(K_BL_PRESS, BLEED_PRESS_US));
     if (g_nvs.isKey(K_LD_EMPTY))  g_ldEmpty  = g_nvs.getFloat(K_LD_EMPTY,  LOAD_EMPTY_KG);
     if (g_nvs.isKey(K_LD0))       g_ld0      = g_nvs.getFloat(K_LD0, LOAD_NO_WHEEL_KG);
@@ -319,7 +330,9 @@ bool writeItem(Item i) {
     case I_LD0:       return putStamped(K_LD0, g_ld0);
     case I_BL_ZERO:   return putStamped(K_BL_ZERO, g_blZero);
     case I_BL_PRESS:  return putStamped(K_BL_PRESS, g_blPress);
-    case I_JDRIVE:    return g_nvs.putFloat(K_JDRIVE_U, g_jDriveU) && g_nvs.putFloat(K_JDRIVE, g_jDrive);
+    case I_MARKS:     return g_nvs.putUChar(K_MARKS, g_marksN) && g_nvs.putFloat(K_MARKS_U, g_marksU);
+    case I_LOSS:      return g_nvs.putFloat(K_LOSS_A0, g_lossA0) && g_nvs.putFloat(K_LOSS_B0, g_lossB0) && g_nvs.putFloat(K_LOSS_U, g_lossU);
+    case I_JDRUM:     return g_nvs.putFloat(K_JDRUM_U, g_jDrumU) && g_nvs.putFloat(K_JDRUM, g_jDrum) && g_nvs.putUShort(K_JDRUM_N, g_jDrumN);
     case I_REV:       // an empty text is stored as such (putString returns 0 for it)
       if (!g_nvs.putString(K_REV, g_rev) && g_rev[0]) return false;
       writeStamp(K_REV); return true;
@@ -440,11 +453,23 @@ bool  setWheelMassKg(float kg) {
 }
 
 float wheelJKgm2() { return g_jWheel; }
-// Only for the drum it was measured on: another circumference is another drum.
-float driveJKgm2() { return fabsf(g_jDriveU - g_drum) < 1e-3f ? g_jDrive : NAN; }
-void  setDriveJKgm2(float j) {   // written at standstill (service), not from the control round
-  if (!(j > 0.0f) || (fabsf(j - g_jDrive) < 1e-3f && fabsf(g_jDriveU - g_drum) < 1e-3f)) return;
-  g_jDrive = j; g_jDriveU = g_drum; mark(I_JDRIVE);
+// Only for the drum it was learned on: another circumference is another drum.
+bool  drumJLearned() { return fabsf(g_jDrumU - g_drum) < 1e-3f && g_jDrum > 0.0f; }
+float drumJKgm2() { return drumJLearned() ? g_jDrum : CELL_INERTIA_KGM2; }
+uint16_t drumJRuns() { return drumJLearned() ? g_jDrumN : 0; }
+uint8_t drumMarks() { return fabsf(g_marksU - g_drum) < 1e-3f ? g_marksN : 0; }
+void setDrumMarks(uint8_t n) { if (n == drumMarks()) return; g_marksN = n; g_marksU = g_drum; mark(I_MARKS); }
+bool idleLossLearned() { return fabsf(g_lossU - g_drum) < 1e-3f && !isnan(g_lossA0) && !isnan(g_lossB0); }
+void idleLossFallback(float& a0, float& b0) {
+  if (idleLossLearned()) { a0 = g_lossA0; b0 = g_lossB0; }
+  else { a0 = DRUM_LOSS_CONST_NM; b0 = DRUM_LOSS_OMEGA2_NM; }
+}
+void learnIdleLoss(float a0, float b0) { g_lossA0 = a0; g_lossB0 = b0; g_lossU = g_drum; mark(I_LOSS); }
+void  learnDrumJKgm2(float j) {   // written at standstill (service), not from the control round
+  if (!(j >= CELL_INERTIA_KGM2 * SPEEDCTL_J_SCALE_MIN && j <= CELL_INERTIA_KGM2 * SPEEDCTL_J_SCALE_MAX)) return;
+  if (drumJLearned()) { g_jDrum += (j - g_jDrum) * DRUM_J_LEARN_WEIGHT; if (g_jDrumN < 0xFFFF) g_jDrumN++; }
+  else { g_jDrum = j; g_jDrumU = g_drum; g_jDrumN = 1; }
+  mark(I_JDRUM);
 }
 uint32_t g_jSetMs = 0;
 uint32_t wheelJSetMs() { return g_jSetMs; }

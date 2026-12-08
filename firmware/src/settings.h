@@ -111,8 +111,20 @@ float wheelMassKg(); bool setWheelMassKg(float kg);
 // uncertainty of the wheel model drops from UNC_WHEEL_EST_REL to UNC_WHEEL_REL. NAN = not
 // measured; setWheelJKgm2(0) clears it.
 float wheelJKgm2(); bool setWheelJKgm2(float j);
-float driveJKgm2();               // inertia the drive measured last on this drum (calc/speedloop.h JFit), NAN without
-void  setDriveJKgm2(float j);
+// Drum inertia (drum and motor rotor, without the wheel): learned in the run-ups on this drum
+// (calc/speedloop.h JFit, a running mean with DRUM_J_LEARN_WEIGHT), else CELL_INERTIA_KGM2 of drum 1.x.
+bool     drumJLearned();
+float    drumJKgm2();
+uint16_t drumJRuns();              // run-ups it is made of, 0 = not learned
+void     learnDrumJKgm2(float j);
+// Idle loss of the drum where no baseline was measured: learned from the last free coast-down on
+// this drum (calc/coastfit.h), else DRUM_LOSS_* of drum 1.x.
+// Drum marks per revolution learned from the motor on this drum (state.cpp learnMarks), 0 = not yet.
+uint8_t  drumMarks();
+void     setDrumMarks(uint8_t n);
+bool     idleLossLearned();
+void     idleLossFallback(float& a0, float& b0);
+void     learnIdleLoss(float a0, float b0);
 uint32_t wheelJSetMs();   // millis() of the last setWheelJKgm2 with a value, 0 = not in this session
 // Cell arm at the time of calibration [m], recorded with every factor. Since the direct
 // calibration (2026-11-28) the factor is N at the cell and does not depend on the arm; the
