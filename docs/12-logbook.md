@@ -10,6 +10,15 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-08
 
+**First measurement run on drum 2.0** (schwalbe-pro-one-sr-28-406-2026-12-08-1219): Crr 0.00385
+at 28.8 km/h. The stand still wrote "Drum 0.2" (Setup now "Drum 2.0") and the rim "Schwer", which is
+the Kinlin TL-21 (21 mm, renamed on the stand); both corrected in `data/reports/<id>-drum.md`, `-rim.md`.
+The live power kept dropping out in the warm-up: about 85 extra drum-mark edges in 10 min, each
+2 to 3 µs before a wheel-Hall edge (about one wheel edge in 20), none with the wheel lifted. The
+wheel sensor couples into the drum input (GPIO 4); the extra edge made the drum speed jump to 31 to
+33 km/h for one revolution and the live value wait for steady speed again (raw log of the run). The
+motor Hall (GPIO 7) has never delivered an edge in any raw log.
+
 **Drum-independent drive, empty drum 2.0, live.** Nothing fixed about the drum but its
 circumference: inertia, idle loss and marks per revolution are learned and stored per drum
 (commits 7b2f936 to the day's last). The inertia comes from the load cell in every run-up: 1.80
@@ -20,6 +29,10 @@ get through: the SD file list held the web task 3 to 7 s (fixed, 6f787f9). Speed
 surface with the set circumference. Raw logs `data/sd/vmrr/2026-12-08-*` once pulled.
 
 ## 2026-12-07
+
+**New drum finished and mounted (drum 2.0).** Clamps off, outer edge milled true on the boom,
+running surface smoothed a little with an orbital sander; mounted in the stand and balanced with
+55.25 g of washers and screws (builder, photos on vmrr.de/build).
 
 **Speed control on the empty drum, live** (wheel lifted, builder's go). Drum 2.0 with the motor:
 J about 1.6 kg m² from the run-up current and the coast-down (raw_2026-12-07-232834 and the
