@@ -26,9 +26,6 @@ uint32_t revCount();      // revolutions counted from the marks since begin()
 // Consumed by the state machine (via revsrc): true exactly once per counted revolution.
 bool consumeRevFlag();
 
-// Motor (for belt slip monitoring)
-float motorRevPerSec();
-
 // Test wheel, WHEEL_MARKS_PER_REV magnets on the spokes. Same method
 // as on the drum: window over one whole revolution. 0 as long as no
 // complete window is available or the wheel is standing.
@@ -36,9 +33,11 @@ float wheelRevPerSec();
 // Pulse counter of the wheel and timestamp of the last pulse, as a pair.
 void wheelPulses(uint32_t& count, uint32_t& lastUs);
 
-// true if the drum speed deviates from motor speed/i by more than SLIP_TOLERANCE.
-// Returns false as long as one of the two sources has no window yet.
-bool slipDetected();
+// true if the drum's revolutions from the marks deviate from the motor's (controller tachometer,
+// calc/tachoslip.h) by more than SLIP_TOLERANCE over the last window. Call cyclically: it takes
+// each controller packet once. False without a verdict (too slow, no packets).
+bool slipDetected(bool driven);   // driven: the controller drives (coasting: no verdict)
+float slipRatio();   // drum / motor revolutions of the last window, NAN before the first
 
 // true if no mark has come for STALL_TIMEOUT_MS.
 bool stalled();

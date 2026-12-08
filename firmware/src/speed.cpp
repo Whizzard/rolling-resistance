@@ -2,6 +2,8 @@
 #include "config.h"
 #include "calc/markspeed.h"
 #include "settings.h"
+#include "calc/tachoslip.h"
+#include "vesc/vesc.h"
 
 namespace speed {
 namespace {
@@ -47,7 +49,9 @@ uint32_t g_resyncs = 0, g_missed = 0, g_glitches = 0, g_extra = 0;
 uint32_t g_patternSeen = 0, g_patternResets = 0;   // diagnostics: pattern seen, state reset
 
 volatile uint32_t g_motorLastUs = 0;
-volatile uint32_t g_motorPeriodUs = 0;
+calc::TachoSlip g_slip;
+bool g_slipBad = false;
+uint32_t g_slipPkt = 0;
 
 // Wheel: ring buffer as on the drum.
 constexpr uint8_t WBUF = WHEEL_MARKS_PER_REV + 1;
@@ -153,7 +157,6 @@ void IRAM_ATTR onMotorHall() {
   const uint32_t dt = now - g_motorLastUs;
   if (dt < MOTOR_HALL_MIN_US) return;  // noise filter (config.h)
   portENTER_CRITICAL_ISR(&g_mux);
-  g_motorPeriodUs = dt;
   g_motorLastUs = now;
   tick(CH_MOTOR, now);
   portEXIT_CRITICAL_ISR(&g_mux);
@@ -374,17 +377,6 @@ uint32_t missedPulses()   { return g_missed; }
 uint32_t glitchPulses()   { return g_glitches; }
 uint32_t extraPulses()    { return g_extra; }
 
-float motorRevPerSec() {
-  portENTER_CRITICAL(&g_mux);
-  const uint32_t period = g_motorPeriodUs;
-  const uint32_t last = g_motorLastUs;
-  portEXIT_CRITICAL(&g_mux);
-
-  if (period == 0) return 0.0f;
-  if (micros() - last > MOTOR_HALL_STALE_US) return 0.0f;  // standing
-  return 1000000.0f / (static_cast<float>(period) * MOTOR_PULSES_PER_REV);
-}
-
 void wheelPulses(uint32_t& count, uint32_t& lastUs) {
   portENTER_CRITICAL(&g_mux);
   count = g_wheelCount;
@@ -408,14 +400,24 @@ float wheelRevPerSec() {
   return 1000000.0f / static_cast<float>(span);
 }
 
-bool slipDetected() {
-  const float drum = revPerSec();
-  const float motor = motorRevPerSec();
-  if (drum < SLIP_MIN_RPS || motor < SLIP_MIN_RPS) return false;  // too slow to tell
-
-  const float expected = motor / BELT_RATIO;
-  return fabsf(expected - drum) / expected > SLIP_TOLERANCE;
+bool slipDetected(bool driven) {
+  const vesc::Values& v = vesc::values();
+  if (v.count != g_slipPkt) {   // one step per controller packet (calc/tachoslip.h)
+    g_slipPkt = v.count;
+    portENTER_CRITICAL(&g_mux);
+    const uint32_t marks = g_markCount, last = g_lastMarkUs, dt = g_markDtUs;
+    portEXIT_CRITICAL(&g_mux);
+    const double pos = calc::drumMarkPos(marks, g_missed, last, dt, v.rxUs, SLIP_EXTRAP_MARKS);
+    const bool valid = driven && revPerSec() >= SLIP_MIN_RPS;
+    const calc::SlipVerdict r = calc::tachoSlipStep(g_slip, valid, millis(), v.tacho, pos, g_marks, VESC_TACHO_PER_REV,
+                                                    BELT_RATIO, SLIP_TACHO_STEPS, SLIP_WINDOW_MAX_MS, SLIP_PACKET_GAP_MS,
+                                                    SLIP_TOLERANCE, SLIP_BAD_WINDOWS);
+    if (r != calc::SLIP_NONE) g_slipBad = r == calc::SLIP_BAD;
+    else if (!g_slip.open) g_slipBad = false;   // no verdict
+  }
+  return g_slipBad;
 }
+float slipRatio() { return g_slip.lastRatio; }
 
 bool stalled() {
   portENTER_CRITICAL(&g_mux);

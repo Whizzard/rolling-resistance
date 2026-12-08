@@ -31,6 +31,7 @@
 #include "calc/markspeed.h"
 #include "calc/coastfit.h"
 #include "calc/markslearn.h"
+#include "calc/tachoslip.h"
 #include "calc/drumlearn.h"
 #include "calc/lift.h"
 #include "calc/pendulum.h"
@@ -1619,6 +1620,42 @@ void test_markcheck_not_steady_resets() {
   TEST_ASSERT_EQUAL(calc::MARK_OK, calc::markStep(w, true, 4, 6, 0, MARK_FAULT_REVS, MARK_FAULT_MAX));
 }
 
+// Marks against the motor (calc/tachoslip.h): 8 marks, 90 steps per revolution, packets every 200 ms.
+void test_tacho_slip() {
+  using namespace calc;
+  TachoSlip s;
+  // Drum and motor at 1 rev/s: 18 steps and 1.6 marks per packet; windows of 90 steps are good.
+  int bad = 0, ok = 0;
+  for (int k = 0; k < 40; k++) {
+    const SlipVerdict r = tachoSlipStep(s, true, k * 200u, k * 18, k * 1.6, 8, 90, 1.0f, 90, 5000, 600, 0.05f, 2);
+    if (r == SLIP_BAD) bad++;
+    if (r == SLIP_OK) ok++;
+  }
+  TEST_ASSERT_EQUAL(0, bad);
+  TEST_ASSERT_TRUE(ok >= 7);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 1.0f, s.lastRatio);
+  // The drum 10 % short: one bad window is no verdict, the second is.
+  TachoSlip b;
+  SlipVerdict last = SLIP_NONE; int firstBad = -1;
+  for (int k = 0; k < 40; k++) {
+    last = tachoSlipStep(b, true, k * 200u, k * 18, k * 1.44, 8, 90, 1.0f, 90, 5000, 600, 0.05f, 2);
+    if (last == SLIP_BAD && firstBad < 0) firstBad = k;
+  }
+  TEST_ASSERT_EQUAL(10, firstBad);   // windows close at k = 5 and 10
+  // Not driven (coasting): never a verdict, and the window starts again.
+  TachoSlip c;
+  for (int k = 0; k < 40; k++) TEST_ASSERT_EQUAL(SLIP_NONE, tachoSlipStep(c, false, k * 200u, k * 50, k * 0.1, 8, 90, 1.0f, 90, 5000, 600, 0.05f, 2));
+  TEST_ASSERT_FALSE(c.open);
+  // A packet gap restarts the window.
+  TachoSlip g;
+  tachoSlipStep(g, true, 0, 0, 0.0, 8, 90, 1.0f, 90, 5000, 600, 0.05f, 2);
+  TEST_ASSERT_EQUAL(SLIP_NONE, tachoSlipStep(g, true, 1000, 90, 4.0, 8, 90, 1.0f, 90, 5000, 600, 0.05f, 2));
+  TEST_ASSERT_EQUAL(1000u, g.t0Ms);
+  // Position: half an interval after the last mark; capped when the next mark is overdue.
+  TEST_ASSERT_FLOAT_WITHIN(1e-9, 10.5, drumMarkPos(10, 0, 1000, 100, 1050, 4.0f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-9, 15.0, drumMarkPos(10, 1, 1000, 100, 9000, 4.0f));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc32_catalog_value);
@@ -1713,5 +1750,6 @@ int main(int, char**) {
   RUN_TEST(test_bleed_servo_cmd);
   RUN_TEST(test_refruns);
   RUN_TEST(test_ota_pull);
+  RUN_TEST(test_tacho_slip);
   return UNITY_END();
 }

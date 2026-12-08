@@ -283,7 +283,7 @@ void checkFaults() {
                                     reason = "FAULT: control loop switched off";
   else if (speedctl::motorOpen())   reason = "FAULT: disconnect detected";
   else if (standstill)              reason = "FAULT: drum not turning";
-  // Check belt slip and missing speed pulses only when the drum marks really count.
+  // Check marks against the motor and missing speed pulses only when the drum marks really count.
   // Against their own calculated source both would be tautological.
   // And only from STALL_DUTY_MIN: when starting, the ramp is already running while
   // the drum still stands -- without this threshold the FAULT tripped after 2 s,
@@ -291,8 +291,9 @@ void checkFaults() {
   else if (revsrc::angleReference() && speedctl::rampKmh() > STANDSTILL_KMH &&
            speedctl::duty() > STALL_DUTY_MIN && speed::stalled())
                                     reason = "FAULT: no speed pulses";
-  else if (revsrc::angleReference() && speed::slipDetected())
-                                    reason = "FAULT: belt slip";
+  // Marks against the motor (controller tachometer): only with this drum's mark count learned.
+  else if (revsrc::angleReference() && settings::drumMarks() && speed::slipDetected(speedctl::running() && vesc::driving()))
+                                    reason = "FAULT: drum marks disagree with motor";
   else if (const char* m = markCheck()) reason = m;
   else if (const char* t = g_stage == ST_NONE ? tireCheck() : nullptr) reason = t;   // the wheel is not on the drum yet   // debounced in calc/tirewatch.h, then FAULT_SETTLE_MS
 

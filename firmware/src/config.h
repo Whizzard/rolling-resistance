@@ -242,7 +242,16 @@ constexpr uint32_t STALL_TIMEOUT_MS = 2000;
 // [est] n_motor/i versus n_drum. With direct drive there is no slip —
 // this is a PLAUSIBILITY CHECK of the two sensors, not a slip criterion.
 constexpr float SLIP_TOLERANCE = 0.05f;
-constexpr float SLIP_MIN_RPS   = 0.2f;   // [est] below this on drum or motor the check is not made (too slow to tell)
+constexpr float SLIP_MIN_RPS   = 0.2f;   // [est] below this on the drum the check is not made (too slow to tell)
+// Since 2026-12-08 from the controller's tachometer (calc/tachoslip.h), the motor Hall at the ESP32
+// was never wired. A window closes at SLIP_TACHO_STEPS steps (1/90 = 1.1 % quantisation, at 5 km/h
+// on drum 2.0 about 2 s); slower than that within SLIP_WINDOW_MAX_MS, or a gap in the packets:
+// no verdict. Only while driven and on a drum whose marks are learned (state.cpp). Replayed on the
+// 20 raw logs of drum 2.0 (2026-12-07/08): drum/motor 0.987 to 1.013 (1st to 99th percentile).
+constexpr uint32_t SLIP_TACHO_STEPS   = 90;     // [calc] one motor revolution: 1.1 % against SLIP_TOLERANCE 5 %
+constexpr uint32_t SLIP_WINDOW_MAX_MS = 5000;   // [calc] SLIP_MIN_RPS: 0.2 rev/s * 90 steps = 18/s, 90 steps in 5 s
+constexpr uint8_t  SLIP_BAD_WINDOWS   = 2;      // [meas] a missed mark makes one bad window (run 2026-12-08-1219); two in a row
+constexpr float    SLIP_EXTRAP_MARKS  = 4.0f;   // [est] drum position runs on at most this far past the last mark
 
 // [meas] Number of pole pairs, counted via the Hall sensors on 2026-11-17: over 10
 // marked hand turns the controller's tachometer counter rose by exactly 900
@@ -268,7 +277,6 @@ constexpr uint8_t MOTOR_POLE_PAIRS = 15;
 // (detects a failed sensor).
 constexpr uint8_t MOTOR_PULSES_PER_REV = MOTOR_POLE_PAIRS;   // [calc]
 constexpr uint32_t MOTOR_HALL_MIN_US = 100;      // [est] noise filter on the motor Hall; at 480 rpm and 15 edges the spacing is 8.3 ms
-constexpr uint32_t MOTOR_HALL_STALE_US = 500000;  // [est] no motor Hall edge for this long: the motor stands (rps 0)
 // [est] Drum: no mark for this long = standing (2026-12-06). Until then the speed is capped at one
 // mark spacing over the time since the last mark: at 2 s that is 0.64 km/h (U 2.842 m, 8 marks).
 constexpr uint32_t SPEED_STOP_US = 2000000;
@@ -1283,6 +1291,8 @@ constexpr uint32_t VESC_BAUD = 115200;   // [DS] default of the VESC firmware
 // resets the accumulator on reading. 200 ms = 5 Hz, the same rate as the
 // display (docs/10-firmware.md W5).
 constexpr uint32_t VESC_POLL_MS = 200;
+// Slip check (calc/tachoslip.h, SLIP_* above): a longer gap between packets restarts its window.
+constexpr uint32_t SLIP_PACKET_GAP_MS = 3 * VESC_POLL_MS;   // [est] a longer gap restarts the window
 
 // [spec] Repetition of the setpoint. The controller shuts off if nothing arrives for longer than
 // timeout_msec — default there 1000 ms, set to 300 ms.
