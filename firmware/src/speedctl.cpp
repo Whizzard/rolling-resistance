@@ -145,11 +145,11 @@ calc::SpeedCfg loopCfg() {
   calc::SpeedCfg c;
   c.ki = tune::v(tune::KI); c.kpp = tune::v(tune::KPP); c.jerk = tune::v(tune::JERK);
   c.amax = tune::v(tune::AMAX); c.ftgt = tune::v(tune::FTGT); c.loadFf = tune::v(tune::LFF); c.aup = tune::v(tune::AUP);
-  c.adown = tune::v(tune::ADOWN); c.lead = tune::v(tune::LEAD); c.lagS = tune::v(tune::LAG);
+  c.adown = tune::v(tune::ADOWN); c.lead = tune::v(tune::LEAD);
   c.noLoadRpmPerV = MOTOR_NO_LOAD_RPM_PER_V; c.vinFloorV = NOLOAD_VIN_FLOOR_V;
   c.rpmPerKmh = rpmFromKmh(1.0f);
   c.drumRadiusM = settings::drumCircumferenceM() / (2.0f * PI_F); c.jEffKgm2 = jEffKgm2();
-  c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.iHoldKmhS = SPEEDCTL_I_HOLD_KMH_S; c.jFitHoldS = SPEEDCTL_J_FIT_HOLD_S; c.jFitAvgS = SPEEDCTL_J_FIT_AVG_S; c.jFitMinKmh = SPEEDCTL_J_FIT_MIN_KMH; c.jScaleMin = SPEEDCTL_J_SCALE_MIN; c.jScaleMax = SPEEDCTL_J_SCALE_MAX; c.ktNmPerA = MOTOR_KT_NM_PER_A; c.armM = settings::torqueArmM();
+  c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.jFitHoldS = SPEEDCTL_J_FIT_HOLD_S; c.jFitAvgS = SPEEDCTL_J_FIT_AVG_S; c.jFitMinKmh = SPEEDCTL_J_FIT_MIN_KMH; c.ktNmPerA = MOTOR_KT_NM_PER_A; c.armM = settings::torqueArmM();
   c.clampFactor = SPEEDCTL_CLAMP_FACTOR; c.clampOffset = SPEEDCTL_CLAMP_OFFSET; c.startDuty = SPEEDCTL_START_DUTY;
   c.maxDuty = VESC_MAX_DUTY;
   c.upPerS = SPEEDCTL_DUTY_UP_PER_S; c.downPerS = SPEEDCTL_DUTY_DOWN_PER_S;
@@ -407,16 +407,15 @@ bool serviceCoasting(float actualKmh, float coastKmh, bool afterRelay) {
 
 // Pick up where the drum is turning. See rule 1 in speedctl.h.
 // A run-up measured the inertia (calc/speedloop.h JFit): the drum's share is learned (the wheel's
-// comes off while it turns; with its J unknown nothing can be told apart), and the loop goes on with
-// what was measured. Into the raw log, for the evaluation.
+// comes off while it turns; with its J unknown nothing can be told apart); the loop takes it from
+// there (jEffKgm2). Into the raw log, for the evaluation.
 void learnedInertia() {
-  const float j = g_loop.jKgm2(loopCfg());
+  const float j = g_loop.jMeasured;
   const bool wheel = wheelTurning();
   const float jw = wheel ? wheelJAtDrumKgm2() : 0.0f;
   char t[64]; snprintf(t, sizeof(t), "event jfit J=%.3f wheel=%d J_drum=%.3f", j, wheel ? 1 : 0, j - jw);
   rawlog::text(t); Serial.printf("# %s\n", t);
-  if (!isnan(jw)) settings::learnDrumJKgm2(j - jw);   // into NVS at standstill
-  g_loop.jScale = j / jEffKgm2();                    // the same J, now from the learned drum
+  if (!isnan(jw)) settings::learnDrumJKgm2(j - jw);   // into NVS at standstill; implausible ones are dropped
 }
 
 void pickUp(float actualKmh) {
@@ -576,8 +575,8 @@ void service() {
 bool motorOpen()  { return g_motorOpen; }
 
 float targetKmh() { return g_target; }
-void loopInner(float o[7]) { o[0] = g_loop.iPart; o[1] = g_loop.loadA; o[2] = g_loop.ff; o[3] = g_loop.aRef; o[4] = g_loop.jScale; o[5] = kmhSigned() + g_markOfs; o[6] = g_markOfs; }
-float driveJKgm2() { return g_loop.jKgm2(loopCfg()); }
+void loopInner(float o[7]) { o[0] = g_loop.iPart; o[1] = g_loop.loadA; o[2] = g_loop.ff; o[3] = g_loop.aRef; o[4] = jEffKgm2(); o[5] = kmhSigned() + g_markOfs; o[6] = g_markOfs; }
+float driveJKgm2() { return jEffKgm2(); }
 float rampKmh()   { return g_run ? g_loop.ramp : 0.0f; }
 float kmh()       { const float k = kmhSigned(); return k > 0.0f ? k : 0.0f; }
 // An output is also applied during the breakaway measurement -- without g_brk here

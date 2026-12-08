@@ -1405,13 +1405,6 @@ constexpr float SPEEDCTL_LOAD_TAU_S = 1.0f;
 // [est 2026-12-07] Below this the mark dv/dt (D term, load estimate) is not used: a mark every 0.5 s
 // at 3 km/h, the slope jumped by 3 km/h/s on the first marks and the D term stalled the start.
 constexpr float SPEEDCTL_DVDT_MIN_KMH = 8.0f;
-// [est] The drum lags the plan by about this in the measurement: the I part integrates against the
-// plan this much earlier, so a ramp does not wind it up (+1 to +2 km/h before 2026-12-03, when the I
-// part was frozen over every ramp instead). Tunable (lag).
-constexpr float SPEEDCTL_MEAS_LAG_S = 0.3f;
-// [est] The I part holds while the plan accelerates, in full from this planned acceleration on
-// (calc/speedloop.h, 2026-12-07): an error then is a wrong inertia, measured instead (below).
-constexpr float SPEEDCTL_I_HOLD_KMH_S = 1.0f;
 // Inertia measured in every run-up (calc/speedloop.h JFit, 2026-12-07): the current summed from
 // SPEEDCTL_DVDT_MIN_KMH on, the holding current taken as the mean over the last [est] SPEEDCTL_J_FIT_AVG_S
 // of the [est] SPEEDCTL_J_FIT_HOLD_S after the plan arrived; only a run-up of [est] at least

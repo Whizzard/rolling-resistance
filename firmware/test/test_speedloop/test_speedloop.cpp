@@ -46,7 +46,7 @@ template <class C> void common(C& c, float jAssumed) {
 
 calc::SpeedCfg cfg2(float jAssumed = CELL_INERTIA_KGM2) {
   calc::SpeedCfg c; common(c, jAssumed);
-  c.loadFf = SPEEDCTL_LOAD_FF; c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.iHoldKmhS = SPEEDCTL_I_HOLD_KMH_S; c.jFitHoldS = SPEEDCTL_J_FIT_HOLD_S; c.jFitAvgS = SPEEDCTL_J_FIT_AVG_S; c.jFitMinKmh = SPEEDCTL_J_FIT_MIN_KMH; c.jScaleMin = SPEEDCTL_J_SCALE_MIN; c.jScaleMax = SPEEDCTL_J_SCALE_MAX; c.lagS = SPEEDCTL_MEAS_LAG_S;
+  c.loadFf = SPEEDCTL_LOAD_FF; c.rEffOhm = SPEEDCTL_R_EFF_OHM; c.loadTauS = SPEEDCTL_LOAD_TAU_S; c.dvdtMinKmh = SPEEDCTL_DVDT_MIN_KMH; c.jFitHoldS = SPEEDCTL_J_FIT_HOLD_S; c.jFitAvgS = SPEEDCTL_J_FIT_AVG_S; c.jFitMinKmh = SPEEDCTL_J_FIT_MIN_KMH;
   c.upPerS = SPEEDCTL_DUTY_UP_PER_S; c.downPerS = SPEEDCTL_DUTY_DOWN_PER_S;
   return c;
 }
@@ -119,7 +119,7 @@ struct Plant {
 
 float iPartOf(const calc::SpeedLoop& l) { return l.iPart; }
 float iPartOf(const v1::SpeedLoop&) { return NAN; }
-float jOf(const calc::SpeedLoop& l) { return l.jScale; }
+float jOf(const calc::SpeedLoop& l) { return l.jMeasured; }
 float jOf(const v1::SpeedLoop&) { return NAN; }
 
 struct Result { float vEnd, maxOver, tReach, worst, minI, maxF, maxDrop; };
@@ -143,7 +143,7 @@ Result drive(L& loop, Plant& p, const C& c, float target, float seconds, bool fr
     p.step(o);
     const float t = k * DT;
     if (tr && std::fabs(std::atof(tr) - target) < 0.01f && k % (getenv("SIM_FINE") ? 5 : 100) == 0)
-      printf("t %5.1f v %6.2f ramp %6.2f aRef %5.2f out %.3f i %5.1f iPart %+.3f jScale %.3f\n", t, p.v, loop.ramp, loop.aRef, o, p.i, iPartOf(loop), jOf(loop));
+      printf("t %5.1f v %6.2f ramp %6.2f aRef %5.2f out %.3f i %5.1f iPart %+.3f jMeas %.3f\n", t, p.v, loop.ramp, loop.aRef, o, p.i, iPartOf(loop), jOf(loop));
     r.maxOver = std::fmax(r.maxOver, dir * (p.v - target));
     r.minI = std::fmin(r.minI, p.i);
     r.maxF = std::fmax(r.maxF, p.cellN());
@@ -241,7 +241,7 @@ void test_light_then_heavy() {
 void test_inertia_fit() {
   struct Case { const char* name; float j, wheelNm; };
   for (const Case& k : {Case{"J 1.6 lifted", 1.6f, 0.0f}, Case{"J 1.82 wheel down", 1.82f, 1.0f}, Case{"J 2.6 wheel down", 2.6f, 1.0f}, Case{"J 1.2 lifted", 1.2f, 0.0f}}) {
-    calc::SpeedLoop l; const calc::SpeedCfg c = cfg2();
+    calc::SpeedLoop l; calc::SpeedCfg c = cfg2();
     for (int pass = 0; pass < 2; pass++) {
       Plant p; p.j = k.j; p.wheelNm = k.wheelNm;
       char n[80]; snprintf(n, sizeof n, "fit %s #%d", k.name, pass + 1);
@@ -250,9 +250,10 @@ void test_inertia_fit() {
       // km/h at J 1.2). From the second on it runs on the measured one.
       if (pass) check(n, r, 28.8f, 45.0f);
       else { report("v2", n, r); TEST_ASSERT_TRUE_MESSAGE(r.maxOver < 1.0f && r.maxF < MAX_FORCE_N, n); }
-      printf("   measured J %.2f (true %.2f), %d fits\n", l.jKgm2(c), k.j, l.jFits);
+      printf("   measured J %.2f (true %.2f), %d fits\n", l.jMeasured, k.j, l.jFits);
       TEST_ASSERT_EQUAL_INT_MESSAGE(pass + 1, l.jFits, n);
-      TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.1f * k.j, k.j, l.jKgm2(c), n);
+      TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.1f * k.j, k.j, l.jMeasured, n);
+      c.jEffKgm2 = l.jMeasured;   // learned, as speedctl.cpp does (the first fit on a drum whole)
     }
   }
 }

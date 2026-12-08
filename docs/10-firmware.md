@@ -216,15 +216,14 @@ The loop proper is `calc/speedloop.h` (Arduino-free, host-tested against a plant
 stays below a limit that starts from the model (force target over J) and is trimmed along the force
 and current headroom, and fades to zero on the target. Feed-forward: duty = (back-EMF + R_eff·I)/Vin
 with I = (J·α_plan + M_load)/kt, the load from the motor current minus what accelerates the drum
-(`SPEEDCTL_R_EFF_OHM`, `SPEEDCTL_LOAD_FF`). The PI trim only corrects the model (no D part since 2026-12-07, run -2015); its I part
-integrates against the plan `SPEEDCTL_MEAS_LAG_S` earlier and stops only at a limit it presses
-against; while the plan accelerates it holds in proportion (full from `SPEEDCTL_I_HOLD_KMH_S`), since
-an error then is a wrong inertia and would be a wrong I part the moment the drum arrives. Never below
-the no-load duty of the actual speed (no regeneration). J starts as `CELL_INERTIA_KGM2` plus the
-wheel seen from the drum and is measured in every run-up from the momentum it took (JFit, from
-`SPEEDCTL_DVDT_MIN_KMH` to `SPEEDCTL_J_FIT_HOLD_S` after arrival; the load comes off with the
-current of the hold); the next run-up uses it. Stored at standstill (NVS `j_drive` with the drum circumference
-it was measured on) and used from the first run-up after a restart until a run-up measures it again. State JSON `jDrive`, raw-log note `event jfit J=...`. Live 2026-12-07,
+(`SPEEDCTL_R_EFF_OHM`, `SPEEDCTL_LOAD_FF`). The PI trim only corrects the model (no D part since 2026-12-07, run -2015); P and I act on the
+same error, the I part stops only at a limit it presses against (the hold while the plan
+accelerated and the measurement-lag shift went on 2026-12-08: less overshoot in the sim). Never below
+the no-load duty of the actual speed (no regeneration). J is the learned drum inertia plus the wheel
+seen from the drum while it turns; it is measured in every run-up from the momentum it took (JFit,
+from `SPEEDCTL_DVDT_MIN_KMH` to `SPEEDCTL_J_FIT_HOLD_S` after arrival; the load comes off with the
+current of the hold) and learned into the drum's share (below). State JSON `jDrive` (J in use),
+raw-log note `event jfit J=... wheel=... J_drum=...`. Live 2026-12-07,
 drum 2.0 lifted: J 1.6 against 1.82 assumed; on 1.82 the drum hung 0.5 km/h below the target, then
 went 0.6 over.
 

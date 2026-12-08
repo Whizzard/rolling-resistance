@@ -7,7 +7,7 @@
 
 namespace tune {
 
-enum Id : uint8_t { KI, KPP, JERK, AMAX, FTGT, LFF, AUP, ADOWN, LEAD, LAG, N };
+enum Id : uint8_t { KI, KPP, JERK, AMAX, FTGT, LFF, AUP, ADOWN, LEAD, N };
 
 void  begin();
 float v(Id i);

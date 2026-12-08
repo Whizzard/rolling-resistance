@@ -31,12 +31,11 @@ struct SpeedCfg {
   // drive and drum
   float noLoadRpmPerV, vinFloorV;      // MOTOR_NO_LOAD_RPM_PER_V, NOLOAD_VIN_FLOOR_V
   float rpmPerKmh;                     // drum rpm per km/h at the surface: 60 / 3.6 / U
-  float drumRadiusM, jEffKgm2;         // U / 2 pi; inertia the drive accelerates
+  float drumRadiusM, jEffKgm2;         // U / 2 pi; inertia the drive accelerates (learned, speedctl.cpp)
   float rEffOhm, ktNmPerA, armM;       // duty-to-current resistance, torque constant, torque arm
-  float loadTauS, lagS;                // load estimate low-pass; measurement lag taken off the I error
+  float loadTauS;                      // load estimate low-pass
   float dvdtMinKmh;                    // below this the mark dv/dt is no measurement (a mark every 0.5 s)
-  float iHoldKmhS;                     // planned acceleration at which the I part holds in full
-  float jFitHoldS, jFitAvgS, jFitMinKmh, jScaleMin, jScaleMax;   // inertia from the run-up (JFit)
+  float jFitHoldS, jFitAvgS, jFitMinKmh;   // inertia from the run-up (JFit)
   // limits
   float clampFactor, clampOffset, startDuty, maxDuty;
   float upPerS, downPerS;              // output change per second: up; down near the no-load duty (rule 2)
@@ -62,7 +61,7 @@ class SpeedLoop {
   float ff = 0.0f;         // feed-forward of the last round, duty
   float out = 0.0f;        // last output
   float aRef = 0.0f;       // planned acceleration, km/h/s
-  float jScale = 1.0f;     // measured inertia over the assumed one; kept from one run-up to the next
+  float jMeasured = NAN;   // inertia measured in the last run-up (JFit); the caller learns it into jEffKgm2
   int   jFits = 0;         // run-ups the inertia was measured in
 
   float noLoadDuty(const SpeedCfg& c, float kmh, float vin) const {
@@ -73,8 +72,7 @@ class SpeedLoop {
     return noLoadDuty(c, kmh, vin) + c.rEffOhm * amps / vinOf(c, vin);
   }
   // Motor current to accelerate the drum at aKmhS.
-  float accelA(const SpeedCfg& c, float aKmhS) const { return jScale * c.jEffKgm2 * aKmhS / 3.6f / c.drumRadiusM / c.ktNmPerA; }
-  float jKgm2(const SpeedCfg& c) const { return jScale * c.jEffKgm2; }
+  float accelA(const SpeedCfg& c, float aKmhS) const { return c.jEffKgm2 * aKmhS / 3.6f / c.drumRadiusM / c.ktNmPerA; }
 
   // Pick up where the drum turns (rule 1, speedctl.h): the output starts at the duty of the actual
   // speed and current, so nothing jumps.
@@ -82,7 +80,7 @@ class SpeedLoop {
     ramp = vPick > 0.0f ? vPick : 0.0f;
     plan_.reset(ramp);
     const float fTgt = c.forceN * c.ftgt;
-    const float aModel = (fTgt - c.preloadN) * c.armM / jKgm2(c) * c.drumRadiusM * 3.6f;
+    const float aModel = (fTgt - c.preloadN) * c.armM / c.jEffKgm2 * c.drumRadiusM * 3.6f;
     aLim_.reset(std::fmin(c.amax, std::fmax(0.0f, aModel)));
     loadA = ramp >= c.standstillKmh && imotA > 0.0f ? imotA : 0.0f;
     iPart = 0.0f;
@@ -107,7 +105,6 @@ class SpeedLoop {
 
     ff = duty(c, ramp, accelA(c, aRef) + c.loadFf * loadA, in.vin);
     const float err = ramp - in.actualKmh;
-    const float errI = ramp - aRef * c.lagS - in.actualKmh;   // the drum lags the plan by the measurement
     // The clamp guards against the I part running away (rule 3); the measured load is no runaway,
     // so it sits above the feed-forward too (else a heavy wheel had no reserve left to accelerate).
     const float clamp = std::fmin(c.maxDuty, std::fmax(dutyClamp(c, in), ff + c.clampOffset));
@@ -117,18 +114,13 @@ class SpeedLoop {
 
     const float want = ff + iPart + c.kpp * err;
     // Anti-windup only: no integration into a limit it already presses against.
-    const bool atTop = want >= clamp && errI > 0.0f, atBottom = want <= floor && errI < 0.0f;
-    // The I part takes what the drum misses at a steady reference; while the plan accelerates it
-    // holds, in proportion to the planned acceleration: an error then is mostly a wrong inertia, in
-    // proportion to the acceleration, and an I part that took it would be wrong the moment the drum
-    // arrives (2026-12-07 live, drum 2.0 lifted: J 1.6 against 1.82 assumed, the I part ran to -0.03
-    // over the run-up, the drum hung 0.5 km/h below, then went 0.6 over). The inertia itself is
-    // measured in the run-up (JFit). It holds only while the plan accelerates, so it is back in full
-    // as the plan arrives -- unlike the freezes before 2026-12-07.
-    // Not while the plan waits for a drum that falls behind (lead): then torque is missing, not
-    // inertia, and a hold there would be the freeze of before 2026-12-07.
-    const float w = aRef > 0.0f && !waits_ ? std::fmin(1.0f, aRef / c.iHoldKmhS) : 0.0f;
-    if (!atTop && !atBottom) iPart += c.ki * errI * in.dt * (1.0f - w);
+    const bool atTop = want >= clamp && err > 0.0f, atBottom = want <= floor && err < 0.0f;
+    // The I part takes what the model misses, on the same error as the P part. Since 2026-12-08 it
+    // no longer holds while the plan accelerates (2026-12-07; the error it was against came from the
+    // mark offset, 976f2e3) nor integrates against a plan shifted by the measurement lag
+    // (2026-12-03): without both the sim overshoots less (10 km/h 0.13 instead of 0.24, J 1.2 on
+    // the first run-up 0.06 instead of 0.68) and settles as fast.
+    if (!atTop && !atBottom) iPart += c.ki * err * in.dt;
     float o = ff + iPart + c.kpp * err;
     // Rule 2: down only slowly once near the no-load duty of the actual speed -- below it the motor
     // regenerates; above it, it only drives less, and may fall as fast as it rises.
@@ -147,7 +139,6 @@ class SpeedLoop {
  private:
   LimCtl  aLim_;
   Planner plan_;
-  bool    waits_ = false;   // the plan was held back by the lead this round
 
   // JFit: the inertia measured in every run-up, from the momentum it took. From the mark dv/dt floor
   // on, the motor current is summed up, and once more over the last seconds of a hold after the plan
@@ -186,8 +177,7 @@ class SpeedLoop {
     const float k = fitT0_ / holdT_;
     const float dw = (dv - k * (in.actualKmh - holdV0_)) / 3.6f / c.drumRadiusM;
     if (!(dw > 0.0f)) return;
-    const float j = c.ktNmPerA * (fitIntA_ - k * holdInt_) / dw;
-    jScale = std::fmin(c.jScaleMax, std::fmax(c.jScaleMin, j / c.jEffKgm2));
+    jMeasured = c.ktNmPerA * (fitIntA_ - k * holdInt_) / dw;
     jFits++;
   }
 
@@ -209,16 +199,13 @@ class SpeedLoop {
       if (lim < 0.0f) lim = 0.0f;
       plan_.step(in.target, in.dt, aLim_.val * lim, c.jerk);
       const float lead = (in.actualKmh > 0.0f ? in.actualKmh : 0.0f) + c.lead;
-      waits_ = plan_.v > lead && lead < in.target;
-      if (waits_) plan_.v = lead;   // waits for a drum that falls behind
+      if (plan_.v > lead && lead < in.target) plan_.v = lead;   // waits for a drum that falls behind
       ramp = plan_.v;
     } else if (ramp > in.target) {
-      waits_ = false;
       ramp -= c.amax * in.dt;
       if (ramp < in.target) ramp = in.target;
       plan_.reset(ramp);
     } else {
-      waits_ = false;
       plan_.a = 0.0f;
     }
     return plan_.a;

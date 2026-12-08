@@ -20,7 +20,6 @@ const Def DEF[N] = {
   {"aup",   SPEEDCTL_ALIM_UP_PER_S,   NAN, "1/s"},
   {"adown", SPEEDCTL_ALIM_DOWN_PER_S, NAN, "1/s"},
   {"lead",  SPEEDCTL_LEAD_KMH,        SPEEDCTL_LEAD_KMH, "km/h"},   // more: the ramp passes STANDSTILL_KMH at standstill, stall FAULT
-  {"lag",   SPEEDCTL_MEAS_LAG_S,      NAN, "s"},
 };
 float g_v[N];
 constexpr char NS[] = "tune";
