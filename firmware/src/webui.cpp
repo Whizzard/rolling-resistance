@@ -3,6 +3,7 @@
 #include "profiles.h"
 #include "psram.h"
 #include "webui.h"
+#include "ff.h"
 #include "run.h"
 #include "wallclock.h"
 
@@ -687,6 +688,32 @@ bool fsMedia(const String& n, storage::Media& m) {
 }
 bool pathOk(const String& p) { return p.length() && p[0] == '/' && p.indexOf("..") < 0 && p.indexOf('"') < 0; }
 
+// SD directory in one pass through FatFs (2026-12-08): name, size and time come with every entry.
+// Through the Arduino FS each entry was opened and stat'ed on its own -- a directory search per
+// entry at the SD clock of 400 kHz: 78 run folders took 3 to 7 s, the web task stood all that time
+// (STOP not taken, state not pushed: the STOP bar flickered). The SD is FatFs volume 0: (the only one).
+bool listSd(const String& p, String& o) {
+  FF_DIR d;
+  const String fp = String("0:") + p;
+  if (f_opendir(&d, fp.c_str()) != FR_OK) return false;
+  FILINFO fi;
+  bool first = true;
+  while (f_readdir(&d, &fi) == FR_OK && fi.fname[0]) {
+    if (fi.fname[0] == '.') continue;
+    if (!first) o += ",";
+    first = false;
+    struct tm tm = {};
+    tm.tm_year = ((fi.fdate >> 9) & 0x7F) + 80; tm.tm_mon = ((fi.fdate >> 5) & 0x0F) - 1; tm.tm_mday = fi.fdate & 0x1F;
+    tm.tm_hour = (fi.ftime >> 11) & 0x1F; tm.tm_min = (fi.ftime >> 5) & 0x3F; tm.tm_sec = (fi.ftime & 0x1F) * 2; tm.tm_isdst = -1;
+    o += "{\"n\":"; appendJsonString(o, String(fi.fname));
+    o += ",\"dir\":" + String((fi.fattrib & AM_DIR) ? 1 : 0) + ",\"s\":" + String(static_cast<unsigned long>(fi.fsize))
+       + ",\"t\":" + String(static_cast<unsigned long>(mktime(&tm))) + "}";
+    if (o.length() > WEBUI_LIST_JSON_MAX) break;   // a few hundred entries at most per answer
+  }
+  f_closedir(&d);
+  return true;
+}
+
 void handleFiles() {
   g_other++;
   storage::Media m;
@@ -704,10 +731,15 @@ void handleFiles() {
      + ",\"rec\":";
   appendJsonString(o, rawlog::active() && rawlog::media() == m ? String(rawlog::fileName()) : String(""));
   o += ",\"d\":[";
-  if (m == storage::SD_CARD) storage::lockSd();
+  bool first = true, found = false;
+  if (m == storage::SD_CARD) {
+    storage::lockSd();
+    found = listSd(p, o);
+    storage::unlockSd();
+  } else {
   fs::FS* f = storage::fs(m);
   File dir = f ? f->open(p) : File();
-  bool first = true, found = dir && dir.isDirectory();
+  found = dir && dir.isDirectory();
   if (found) {
     for (File x = dir.openNextFile(); x; x = dir.openNextFile()) {
       String fn = String(x.name()); fn = fn.substring(fn.lastIndexOf('/') + 1);
@@ -720,7 +752,7 @@ void handleFiles() {
       if (o.length() > WEBUI_LIST_JSON_MAX) break;   // a few hundred entries at most per answer
     }
   }
-  if (m == storage::SD_CARD) storage::unlockSd();
+  }
   o += "],\"ok\":" + String(found ? "true" : "false") + "}";
   g_server.sendHeader("Cache-Control", "no-store");
   g_server.send(200, "application/json; charset=utf-8", o);

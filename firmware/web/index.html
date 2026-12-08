@@ -1058,6 +1058,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       : found ? ((j.pName) + (j.pBatt !== null ? " · battery " + de(j.pBatt, 0) + " %" : "") + " · " + ageTxt(j.pAge) + " ago")
       : (j.pSrc === "manual" ? "manual entry" : "no sensor — spin wheel");
   }
+  /* Drum speed as shown: 0 below U.kmhMin (config.h WEBUI_KMH_SHOW_MIN). */
+  function kmhShown(v) { return typeof v === "number" && U && U.kmhMin && Math.abs(v) < U.kmhMin ? 0 : v; }
   function show(id, v, d) {
     $(id).innerHTML = (v === null || v === undefined) ? "—" : de(v, d);
   }
@@ -3333,7 +3335,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("st").className = j.link ? "dot ok" : "dot";
     $("st").title = j.link ? "Controller connected" : "No controller";
 
-    show("kmh", j.link ? j.kmh : null, 1);
+    show("kmh", j.link ? kmhShown(j.kmh) : null, 1);
     paintMotion(j, "tgt", "trend");
     paintGrid(j.driving ? j.target : -1);
 
@@ -3443,7 +3445,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     otaPaint(j.ota, j, j.ms);
     vMs = j.pollMs || vMs; vLink = j.linkMs || vLink; vReq = j.reqMs || vReq; CS = j.cs || CS;
     $("vFw").textContent = (j.commit || "?") + " \u00b7 " + (j.build || "?");
-    paintMotion(j, "vTgt", "vTrend"); show("vKmh", j.kmh, 1); paintTire(j, "vBar", "vTt", "vTileBar", "vBarSub");
+    paintMotion(j, "vTgt", "vTrend"); show("vKmh", kmhShown(j.kmh), 1); paintTire(j, "vBar", "vTt", "vTileBar", "vBarSub");
     show("vWk", wheelKmh(j), 1); show("vWu", j.uWheel, 0);
     vText("vErr", j.err || "");
     if (j.fsN) paintLive(j, "vw");

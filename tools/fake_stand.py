@@ -89,7 +89,7 @@ UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battL
       "cmdRepollMs": _cfg("WEBUI_CMD_REPOLL_MS"), "busyMs": _cfg("WEBUI_BTN_BUSY_MAX_MS"), "stopStaleMs": _cfg("WEBUI_STOP_STALE_MS"),
       "stopTickMs": _cfg("WEBUI_STOP_TICK_MS"), "reopenMs": _cfg("WEBUI_RUN_REOPEN_MS"), "filesMs": _cfg("WEBUI_FILES_REFRESH_MS"),
       "fmtMs": _cfg("WEBUI_FORMAT_START_MS"), "noteMs": _cfg("NOTE_SHOW_MS"), "atTgt": _cfg("RAMP_AT_TARGET_KMH"),
-      "settleTol": _cfg("SETTLE_TOL_KMH"), "minEpoch": _cfg("WALLCLOCK_MIN_EPOCH")}
+      "settleTol": _cfg("SETTLE_TOL_KMH"), "kmhMin": _cfg("WEBUI_KMH_SHOW_MIN"), "minEpoch": _cfg("WALLCLOCK_MIN_EPOCH")}
 UI["cs"] = {"min": _cfg("WEBUI_CS_MIN_HZ"), "beta": _cfg("WEBUI_CS_BETA"), "d": _cfg("WEBUI_CS_D_HZ"),
             "hyst": _cfg("WEBUI_CS_HYST_KG"), "reset": _cfg("WEBUI_CS_RESET_S")}
 CHECK_ALIVE_S = _cfg("RUN_CHECK_ALIVE_MS") / 1000

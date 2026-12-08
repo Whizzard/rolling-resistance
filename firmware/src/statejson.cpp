@@ -282,7 +282,7 @@ void build(char* buf, size_t len) {
       "\"spin\":{\"dt\":%g,\"n\":%u,\"s\":%g,\"half\":%g,\"loc\":%u,\"fit\":%u},"
       "\"reqMs\":%lu,\"slowMs\":%lu,\"stateMs\":%lu,\"runPollMs\":%lu,\"runMs\":%lu,\"runStuckMs\":%lu,\"cmdRepollMs\":%lu,"
       "\"busyMs\":%lu,\"stopStaleMs\":%lu,\"stopTickMs\":%lu,\"reopenMs\":%lu,\"filesMs\":%lu,\"fmtMs\":%lu,\"noteMs\":%lu,"
-      "\"atTgt\":%g,\"settleTol\":%g,\"minEpoch\":%lu,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"steps\":%s}}",
+      "\"atTgt\":%g,\"settleTol\":%g,\"kmhMin\":%g,\"minEpoch\":%lu,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"steps\":%s}}",
       static_cast<unsigned long>(LINK_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_POLL_MS), AIRSPY_BATT_LOW_PCT, MOTOR_TEMP_WARN_C, FET_TEMP_WARN_C,
       static_cast<unsigned long>(SENSOR_ACTIVE_MS), static_cast<unsigned long>(RAWLOG_PEND_WARN_KB), static_cast<unsigned>(BIFILAR_N_DEFAULT),
       static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS), static_cast<unsigned long>(OTA_CONFIRM_MS),
@@ -296,7 +296,7 @@ void build(char* buf, size_t len) {
       static_cast<unsigned long>(WEBUI_STOP_STALE_MS), static_cast<unsigned long>(WEBUI_STOP_TICK_MS),
       static_cast<unsigned long>(WEBUI_RUN_REOPEN_MS), static_cast<unsigned long>(WEBUI_FILES_REFRESH_MS),
       static_cast<unsigned long>(WEBUI_FORMAT_START_MS), static_cast<unsigned long>(NOTE_SHOW_MS),
-      RAMP_AT_TARGET_KMH, SETTLE_TOL_KMH, static_cast<unsigned long>(WALLCLOCK_MIN_EPOCH),
+      RAMP_AT_TARGET_KMH, SETTLE_TOL_KMH, WEBUI_KMH_SHOW_MIN, static_cast<unsigned long>(WALLCLOCK_MIN_EPOCH),
       WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S, steps);
     if (w <= 0 || static_cast<size_t>(w) >= len - u + 1) { buf[u - 1] = '}'; buf[u] = '\0'; return; }
   }
