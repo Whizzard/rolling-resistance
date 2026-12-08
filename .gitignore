@@ -33,3 +33,6 @@ hardware/qr-wlan.svg
 # Generated at build time (git commit of the firmware)
 firmware/src/build_id.h
 
+
+# UI recordings for run videos (tools/record_ui.py): local only (builder 2026-12-08)
+data/video/

@@ -67,6 +67,8 @@ camera (still to come: render and mix).
 python3 tools/record_ui.py [--host 10.0.1.33] [--out data/video/ui_<date-time>.jsonl.gz]
 ```
 
+`data/video/` stays local (git-ignored, builder 2026-12-08).
+
 ## `vesc_console.py` — drive the controller by hand
 
 For the first trial run, before the firmware sits in between.
