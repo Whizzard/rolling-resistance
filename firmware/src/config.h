@@ -180,6 +180,10 @@ constexpr uint32_t WHEEL_CIRC_GAP_MS      = 3000; // [est] no pulse: wheel stati
 // away; the window then kept showing (and could store) a wrong value until the wheel
 // stood for WHEEL_CIRC_GAP_MS. Above this deviation the window is discarded.
 constexpr float    WHEEL_CIRC_SLIP_REL    = 0.03f; // [est] 3 %; check on the stand that steady running stays below
+// [est] The wheel counts as rolling on the drum when its surface speed is within this of the drum's
+// (speedctl.cpp wheelOnDrum, 2026-12-08: a lifted wheel spinning down must not take its J off the
+// learned drum inertia). Wider than WHEEL_CIRC_SLIP_REL: the wheel window lags at the end of a run-up.
+constexpr float    WHEEL_ON_DRUM_TOL_REL  = 0.1f;
 constexpr uint32_t MIN_PULSE_US = 800;   // [calc] shortest real spacing is 12.8 ms (8 marks, 103 km/h)
 // [est] DOUBLE PULSE: if a mark edge arrives after less than MARK_ECHO_PCT % of the
 // last mark spacing, it is an echo of the same mark and is discarded. Found

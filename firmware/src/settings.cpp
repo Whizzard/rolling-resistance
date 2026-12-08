@@ -50,7 +50,9 @@ constexpr char K_TIMING[] = "run_timing";  // calc::Timing as bytes (2026-11-29)
 // it belongs to, and how many run-ups it is made of (2026-12-08; "j_drive" of 2026-12-07 is no longer read).
 constexpr char K_MARKS[] = "marks"; constexpr char K_MARKS_U[] = "marks_u";   // drum marks learned from the motor, on which drum (2026-12-08)
 constexpr char K_LOSS_A0[] = "loss_a0"; constexpr char K_LOSS_B0[] = "loss_b0"; constexpr char K_LOSS_U[] = "loss_u";   // idle loss learned from coast-downs, on which drum (2026-12-08)
-constexpr char K_JDRUM[] = "j_drum"; constexpr char K_JDRUM_U[] = "j_drum_u"; constexpr char K_JDRUM_N[] = "j_drum_n";
+// Since the afternoon of 2026-12-08 from the load cell: "j_cell*"; the "j_drum*" learned from the
+// motor current the same morning is no longer read (7.5 % lower, kt calculated).
+constexpr char K_JDRUM[] = "j_cell"; constexpr char K_JDRUM_U[] = "j_cell_u"; constexpr char K_JDRUM_N[] = "j_cell_n";
 constexpr char K_BL_ZERO[] = "bl_zero"; constexpr char K_BL_PRESS[] = "bl_press";   // taught servo positions, us (2026-12-07)
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
 constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a different layout is ignored

@@ -222,7 +222,9 @@ accelerated and the measurement-lag shift went on 2026-12-08: less overshoot in 
 the no-load duty of the actual speed (no regeneration). J is the learned drum inertia plus the wheel
 seen from the drum while it turns; it is measured in every run-up from the momentum it took (JFit,
 from `SPEEDCTL_DVDT_MIN_KMH` to `SPEEDCTL_J_FIT_HOLD_S` after arrival; the load comes off with the
-current of the hold) and learned into the drum's share (below). State JSON `jDrive` (J in use),
+torque of the hold). The torque is the load cell's where it is calibrated, so J is the one the cell
+sees, as the point correction needs (2026-12-08 live: the cell read 7.5 % more than the calculated
+kt·I, J 1.76 against 1.6); without calibration kt·I and learned into the drum's share (below). State JSON `jDrive` (J in use),
 raw-log note `event jfit J=... wheel=... J_drum=...`. Live 2026-12-07,
 drum 2.0 lifted: J 1.6 against 1.82 assumed; on 1.82 the drum hung 0.5 km/h below the target, then
 went 0.6 over.

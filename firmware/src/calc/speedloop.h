@@ -141,17 +141,18 @@ class SpeedLoop {
   Planner plan_;
 
   // JFit: the inertia measured in every run-up, from the momentum it took. From the mark dv/dt floor
-  // on, the motor current is summed up, and once more over the last seconds of a hold after the plan
-  // arrived. With a load L that stays the same, both are momentum plus load:
-  //     kt * int I = J * dw + L * T,   kt * int_hold I = J * dw_hold + L * T_hold,
-  // so  J = kt * (int I - T / T_hold * int_hold I) / (dw - T / T_hold * dw_hold).
+  // on, the drive torque M is summed up (load cell, else kt * I), and once more over the last seconds
+  // of a hold after the plan arrived. With a load L that stays the same, both are momentum plus load:
+  //     int M = J * dw + L * T,   int_hold M = J * dw_hold + L * T_hold,
+  // so  J = (int M - T / T_hold * int_hold M) / (dw - T / T_hold * dw_hold).
   // The hold need not be settled: what it still gains comes off (it took 6 % off J in the sim).
   // No derivative: the mark dv/dt read 7 % high in the run-up of the sim and gave J 8 % low as a line
   // of current against it. 2026-12-07 live, drum 2.0 lifted: 5.5 A at 2.0 km/h/s, 0.4 A at rest,
   // J 1.6. The load at lower speeds is taken as the one at the target (lifted 0.09 to 0.22 Nm, about
   // 3 % of J; with the wheel a little more, and J a little high).
-  float fitIntA_ = 0.0f, fitT0_ = 0.0f, fitV0_ = 0.0f, arrivedS_ = 0.0f, holdInt_ = 0.0f, holdT_ = 0.0f, holdV0_ = 0.0f;
-  bool fitOpen_ = false, fitStarted_ = false;
+  float fitIntA_ = 0.0f,   // torque integrals (N m s)
+        fitT0_ = 0.0f, fitV0_ = 0.0f, arrivedS_ = 0.0f, holdInt_ = 0.0f, holdT_ = 0.0f, holdV0_ = 0.0f;
+  bool fitOpen_ = false, fitStarted_ = false, fitCell_ = false;
 
   void fitInertia(const SpeedCfg& c, const SpeedIn& in) {
     if (ramp < in.target - 1e-3f) {                       // a run-up: (re)open the fit
@@ -164,11 +165,18 @@ class SpeedLoop {
     if (!fitStarted_) {
       if (in.actualKmh < c.dvdtMinKmh || arrivedS_ > 0.0f) return;
       fitStarted_ = true; fitIntA_ = 0.0f; fitT0_ = 0.0f; fitV0_ = in.actualKmh; holdInt_ = holdT_ = 0.0f;
+      fitCell_ = !std::isnan(in.cellN);
     }
-    fitIntA_ += in.imotA * in.dt; fitT0_ += in.dt;
+    // The torque from the load cell where it is calibrated: the measurement instrument, and the J the
+    // point correction needs is the one the cell sees. 2026-12-08 live, drum 2.0 lifted: the cell read
+    // 7.5 % more than kt * I over the same ramps (kt is calculated, the cell calibrated with weights),
+    // J 1.76 from the cell against 1.56 to 1.64 from the current. Without the cell: kt * I.
+    if (fitCell_ && std::isnan(in.cellN)) { fitOpen_ = false; return; }   // the cell dropped out: no fit
+    const float tq = fitCell_ ? (in.cellN - c.preloadN) * c.armM : c.ktNmPerA * in.imotA;
+    fitIntA_ += tq * in.dt; fitT0_ += in.dt;
     if (arrivedS_ >= c.jFitHoldS - c.jFitAvgS) {
       if (holdT_ == 0.0f) holdV0_ = in.actualKmh;
-      holdInt_ += in.imotA * in.dt; holdT_ += in.dt;
+      holdInt_ += tq * in.dt; holdT_ += in.dt;
     }
     if (arrivedS_ < c.jFitHoldS) return;
     fitOpen_ = false;
@@ -177,7 +185,7 @@ class SpeedLoop {
     const float k = fitT0_ / holdT_;
     const float dw = (dv - k * (in.actualKmh - holdV0_)) / 3.6f / c.drumRadiusM;
     if (!(dw > 0.0f)) return;
-    jMeasured = c.ktNmPerA * (fitIntA_ - k * holdInt_) / dw;
+    jMeasured = (fitIntA_ - k * holdInt_) / dw;
     jFits++;
   }
 

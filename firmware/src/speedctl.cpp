@@ -118,8 +118,15 @@ void clearMotorOpenIfStopped() {
 // Including the voltage is not polish: on 2026-11-17 the power supply sagged under
 // load from 40.0 to 33.8 V, and a clamp computed for 40 V then left the run-up
 // stuck at 94 km/h.
-// The wheel turns with the drum (its sensor pulses): it is down. Lifted, it adds nothing.
+// The wheel turns (its sensor pulses): for the inertia the loop accelerates, taken as down.
 bool wheelTurning() { return speed::channel(speed::CH_WHEEL).sinceMs < SPEED_STOP_US / 1000UL; }
+// The wheel rolls on the drum: it turns, and its surface goes at the drum's speed. A lifted wheel
+// still spinning down does not (2026-12-08 review: its J would come off the learned drum J).
+bool wheelOnDrum() {
+  const float uw = settings::wheelCircM(), wr = speed::wheelRevPerSec(), dr = revsrc::revPerSec();
+  if (!wheelTurning() || !(uw > 0.0f) || !(wr > 0.0f) || !(fabsf(dr) > 0.0f)) return false;
+  return fabsf(wr * uw / (fabsf(dr) * settings::drumCircumferenceM()) - 1.0f) < WHEEL_ON_DRUM_TOL_REL;
+}
 // The wheel's inertia seen from the drum (circumference ratio squared) -- measured, else estimated
 // (wheel.h); NAN without.
 float wheelJAtDrumKgm2() {
@@ -411,7 +418,8 @@ bool serviceCoasting(float actualKmh, float coastKmh, bool afterRelay) {
 // there (jEffKgm2). Into the raw log, for the evaluation.
 void learnedInertia() {
   const float j = g_loop.jMeasured;
-  const bool wheel = wheelTurning();
+  const bool wheel = wheelOnDrum();
+  if (wheelTurning() && !wheel) return;   // the wheel spins on its own: its share cannot be told apart
   const float jw = wheel ? wheelJAtDrumKgm2() : 0.0f;
   char t[64]; snprintf(t, sizeof(t), "event jfit J=%.3f wheel=%d J_drum=%.3f", j, wheel ? 1 : 0, j - jw);
   rawlog::text(t); Serial.printf("# %s\n", t);
