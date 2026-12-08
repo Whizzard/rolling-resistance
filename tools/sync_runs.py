@@ -19,7 +19,10 @@
    A wrong hub entry on the stand: data/reports/<id>-hub.md (one line, the hub as the protocol
    writes it) goes in with --hub.
    A missing air temperature (AirSpy off): data/reports/<id>-temp.md (one line, "<°C> (<origin>)") goes
-   in with --temp. Never edit a revision.md by hand, it is written anew with every PDF.
+   in with --temp. A stand revision naming the wrong drum: data/reports/<id>-drum.md (one line, the
+   revision, e.g. 2.0) goes in with --drum (2026-12-08).
+   The uniform evaluation (R4) only covers the aluminium drum 1.x (its constants in config.h); a run
+   on another drum keeps the stand's own evaluation, the corrections still go in (2026-12-08). Never edit a revision.md by hand, it is written anew with every PDF.
    The builder's photos of the tire (data/photos/, tools/add_photo.py) go in as page 3.
    Aborted runs (no result) get no PDF but are published too (builder 2026-11-30), vmrr.de
    marks them.
@@ -143,6 +146,18 @@ def measured_j():
     return out
 
 
+DRUM_ALIAS = {"0.1": "1.0", "0.2": "1.1"}   # the stand's old names (renamed 2026-12-07, vmrr.de runs.js)
+
+
+def drum_of(rid, proto):
+    """Drum revision of a run: data/reports/<id>-drum.md, else the stand revision; None if neither."""
+    f = os.path.join(REPORTS, rid + "-drum.md")
+    if os.path.exists(f):
+        return open(f).read().strip()
+    m = re.search(r"^Stand revision: .*?\bdrum\s*([\d.]+)", proto, re.M | re.I)
+    return DRUM_ALIAS.get(m.group(1), m.group(1)) if m else None
+
+
 def pdfs(dry):
     print("PDFs")
     if not os.path.exists(TOOL):
@@ -161,7 +176,9 @@ def pdfs(dry):
             continue
         pdf = os.path.join(REPORTS, rid + ".pdf")
         rev = os.path.join(REPORTS, rid + "-revision.md")
-        args = [TOOL, os.path.join(RUNS, d), "--uniform", "--id", rid, "--out", pdf, "--revision", rev,
+        drum = drum_of(rid, proto)
+        uniform = drum is None or drum.startswith("1.")
+        args = [TOOL, os.path.join(RUNS, d)] + (["--uniform"] if uniform else []) + ["--id", rid, "--out", pdf, "--revision", rev,
                 "--load0", f"{cfg('LOAD_NO_WHEEL_KG'):g}"]   # measured wheel load (R4, 2026-12-01)
         estimated = "J ESTIMATED" in proto or "J_wheel estimated" in proto
         j = js.get(wheel_parts(proto))
@@ -176,6 +193,9 @@ def pdfs(dry):
         temp = os.path.join(REPORTS, rid + "-temp.md")   # air temperature of a run without the AirSpy, one line (2026-12-03)
         if os.path.exists(temp):
             args += ["--temp", open(temp, encoding="utf-8").read().strip()]
+        drumf = os.path.join(REPORTS, rid + "-drum.md")   # the drum, when the stand revision named another (2026-12-08)
+        if os.path.exists(drumf):
+            args += ["--drum", open(drumf).read().strip()]
         ph = photos(rid)
         for f in ph:
             args += ["--photo", f]
@@ -192,9 +212,10 @@ def pdfs(dry):
                      os.path.getmtime(hub) if os.path.exists(hub) else 0,
                      os.path.getmtime(rim) if os.path.exists(rim) else 0,
                      os.path.getmtime(temp) if os.path.exists(temp) else 0,
+                     os.path.getmtime(drumf) if os.path.exists(drumf) else 0,
                      *[os.path.getmtime(f) for f in ph])
         if not os.path.exists(pdf) or os.path.getmtime(pdf) < newest:
-            print(f"  {rid}: R4" + (f", J_wheel {j:.4f} measured" if estimated and j else ""))
+            print(f"  {rid}: " + ("R4" if uniform else f"drum {drum}, stand's evaluation") + (f", J_wheel {j:.4f} measured" if estimated and j else ""))
             sh(args, dry, capture=True)
         done.append((d, rid))
     return done
@@ -238,7 +259,7 @@ def publish(runs, dry):
     for d, rid in runs:
         raw = raw_dir(d)
         files = [os.path.join(RUNS, d, f) for f in ("protocol.md", "points.csv")] + \
-                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md", "-temp.md")] + photos(rid) + \
+                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md", "-temp.md", "-drum.md")] + photos(rid) + \
                 sorted(os.path.join(raw, f) for f in os.listdir(raw) if f.startswith("raw_"))
         h = digest(files)
         if state.get(rid) == h:
