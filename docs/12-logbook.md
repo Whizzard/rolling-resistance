@@ -30,7 +30,7 @@ surface with the set circumference. Raw logs `data/sd/vmrr/2026-12-08-*` once pu
 
 ## 2026-12-07
 
-**New drum finished and mounted (drum 2.0).** Clamps off, outer edge milled true on the boom,
+**New drum finished and mounted (drum 2.0).** Clamps off, outer edge milled true (a lever on a pivot pin turns the drum past the cutter),
 running surface smoothed a little with an orbital sander; mounted in the stand and balanced with
 55.25 g of washers and screws (builder, photos on vmrr.de/build).
 
@@ -74,8 +74,9 @@ out as far as it would go (builder; photos on vmrr.de/build).
 ## 2026-12-05
 
 **New drum: outer wall glued.** Strips for the outer wall cut to length, sanded and test-screwed
-onto the discs, then glued with epoxy thickened with cotton flock. A temporary boom with a pivot
-pin built on the milling machine table to mill the inner and outer edge true (builder).
+onto the discs, then glued with epoxy thickened with cotton flock. A temporary lever on a pivot
+pin built at the milling machine, to turn the drum past the cutter while milling the inner and
+outer edge true (builder).
 
 **vmrr.de chart: W axis turned over.** 0 W at the top, so good is up and the curves rise instead of
 falling, which reads more positively, although resistance is by nature a loss (builder).
