@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include "calc/drumlearn.h"
 #include "config.h"
+#include "brake.h"
 #include "speed.h"
 #include "speedctl.h"
 #include "state.h"
@@ -14,7 +15,11 @@ const calc::DrumLearnCfg CFG{DRUMLEARN_KMH, DRUMLEARN_HOLD_S, RAMP_AT_TARGET_KMH
 
 calc::DrumLearnIn input(float dt) {
   const float v = speedctl::kmh();
-  return {dt, isnan(v) ? 0.0f : v, !(fabsf(isnan(v) ? 0.0f : v) >= STANDSTILL_KMH) && !speedctl::slowingDown(),
+  // Standing: slow, nothing braking, the relays released and settled (a target before that is
+  // refused, "Relays settling": 2026-12-08 live, the second run-up).
+  const bool still = !(fabsf(isnan(v) ? 0.0f : v) >= STANDSTILL_KMH) && !speedctl::slowingDown() && !brake::active()
+                     && (!brake::available() || brake::releasedForMs() >= RELAY_SETTLE_MS) && state::phase() == state::IDLE;
+  return {dt, isnan(v) ? 0.0f : v, still,
           speedctl::running(), speedctl::targetKmh(), speedctl::jFits(), state::phase() == state::FAULT};
 }
 }  // namespace
@@ -35,7 +40,7 @@ void service() {
   const float dt = (now - g_lastMs) / 1000.0f;
   g_lastMs = now;
   switch (g_l.step(CFG, input(dt))) {
-    case calc::DrumLearn::DRIVE: if (!speedctl::setTargetKmh(CFG.kmh)) g_l.phase = calc::DrumLearn::ABORTED, g_l.why = "refused"; break;
+    case calc::DrumLearn::DRIVE: if (!speedctl::setTargetKmh(CFG.kmh)) { g_l.phase = calc::DrumLearn::ABORTED; g_l.why = speedctl::lastRefusal(); } break;
     case calc::DrumLearn::STOP:  state::stopRun(); break;
     case calc::DrumLearn::COAST: state::coastRun(); break;
     default: break;
