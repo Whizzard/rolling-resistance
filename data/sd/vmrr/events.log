@@ -1499,3 +1499,112 @@
 2026-12-08 08:32:32 up=5.5 ota firmware confirmed (vmrr.de reached)
 2026-12-08 08:32:33 up=6.8 control override by unknown device 10.0.1.34
 2026-12-08 08:42:26 up=600.0 alive heap=54392 min_heap=40268 psram=6998259 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 08:48:45 up=978.5 ota start 1646864 bytes from 10.0.1.34
+2026-12-08 08:49:00 up=993.8 ota image complete, restart (web task stack free 5328)
+- up=0.4 boot reset=software fw=20bcb18e-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.3 wlan home ip=10.0.1.33 rssi=-50
+2026-12-08 08:49:05 up=3.3 ntp wall clock set
+2026-12-08 08:49:06 up=5.3 ota firmware confirmed (vmrr.de reached)
+2026-12-08 08:49:13 up=12.2 control override by unknown device 10.0.1.34
+2026-12-08 08:49:23 up=21.4 control override by unknown device 10.0.1.34
+2026-12-08 08:51:18 up=136.3 ota start 1646928 bytes from 10.0.1.34
+2026-12-08 08:51:31 up=149.9 ota image complete, restart (web task stack free 5316)
+- up=0.4 boot reset=software fw=f973790d-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=3.4 wlan home ip=10.0.1.33 rssi=-84
+2026-12-08 08:51:37 up=3.4 ntp wall clock set
+2026-12-08 08:51:39 up=5.5 ota firmware confirmed (vmrr.de reached)
+2026-12-08 08:51:40 up=6.9 control override by unknown device 10.0.1.34
+2026-12-08 08:59:13 up=459.8 control override by unknown device 10.0.1.34
+2026-12-08 09:01:33 up=600.0 alive heap=69796 min_heap=44412 psram=7028727 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 09:11:33 up=1200.0 alive heap=69356 min_heap=44412 psram=7028727 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 09:21:33 up=1800.0 alive heap=69272 min_heap=44412 psram=7028727 link=home rssi=-84 ip=10.0.1.33 dropped=0
+2026-12-08 09:22:27 up=1854.1 wlan lost reason=8 rssi=-80
+2026-12-08 09:22:57 up=1884.1 wlan home gone for 30 s, still trying
+2026-12-08 09:22:59 up=1886.4 wlan home ip=10.0.1.33 rssi=-47
+2026-12-08 09:31:33 up=2400.0 alive heap=62832 min_heap=44412 psram=7026891 link=home rssi=-47 ip=10.0.1.33 dropped=0
+2026-12-08 09:41:33 up=3000.0 alive heap=68192 min_heap=44412 psram=7027503 link=home rssi=-47 ip=10.0.1.33 dropped=0
+2026-12-08 09:47:15 up=3341.5 ota pull check: no connection
+2026-12-08 09:48:30 up=3416.6 wlan lost reason=8 rssi=-45
+2026-12-08 09:49:00 up=3446.6 wlan home gone for 30 s, still trying
+2026-12-08 09:49:01 up=3447.8 wlan home ip=10.0.1.33 rssi=-48
+2026-12-08 09:51:33 up=3600.0 alive heap=68992 min_heap=44412 psram=7028727 link=home rssi=-48 ip=10.0.1.33 dropped=0
+2026-12-08 09:51:37 up=3603.4 ntp wall clock set
+2026-12-08 10:01:33 up=4200.1 alive heap=68996 min_heap=44412 psram=7028727 link=home rssi=-48 ip=10.0.1.33 dropped=0
+2026-12-08 10:08:21 up=4607.9 ota start 1646928 bytes from 10.0.1.34
+2026-12-08 10:08:35 up=4621.5 ota image complete, restart (web task stack free 5316)
+- up=0.4 boot reset=software fw=38d99a64-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.6 wlan home ip=10.0.1.33 rssi=-48
+2026-12-08 10:08:41 up=4.6 ntp wall clock set
+2026-12-08 10:08:42 up=6.2 ota firmware confirmed (vmrr.de reached)
+2026-12-08 10:08:43 up=7.2 control override by unknown device 10.0.1.34
+2026-12-08 10:18:36 up=600.0 alive heap=70068 min_heap=49836 psram=7028727 link=home rssi=-49 ip=10.0.1.33 dropped=0
+2026-12-08 10:28:06 up=1170.2 ota start 1652688 bytes from 10.0.1.34
+2026-12-08 10:28:20 up=1183.7 ota image complete, restart (web task stack free 5400)
+- up=0.4 boot reset=software fw=29978450-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.8 wlan home ip=10.0.1.33 rssi=-48
+2026-12-08 10:28:26 up=4.9 ntp wall clock set
+2026-12-08 10:28:27 up=6.3 ota firmware confirmed (vmrr.de reached)
+2026-12-08 10:28:28 up=6.9 control override by unknown device 10.0.1.34
+2026-12-08 10:28:28 up=7.1 fail Lift off (Setup)
+2026-12-08 10:38:21 up=600.0 alive heap=69664 min_heap=52984 psram=7027503 link=home rssi=-48 ip=10.0.1.33 dropped=0
+2026-12-08 10:43:50 up=929.7 ota start 1652672 bytes from 10.0.1.34
+2026-12-08 10:44:03 up=942.8 ota image complete, restart (web task stack free 5344)
+- up=0.4 boot reset=software fw=f165f584-dirty
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.7 wlan home ip=10.0.1.33 rssi=-48
+2026-12-08 10:44:11 up=4.8 ntp wall clock set
+2026-12-08 10:44:12 up=6.3 ota firmware confirmed (vmrr.de reached)
+2026-12-08 10:54:06 up=600.0 alive heap=67148 min_heap=53624 psram=7034687 link=home rssi=-48 ip=10.0.1.33 dropped=0
+2026-12-08 10:55:54 up=708.3 control override by unknown device 10.0.1.34
+2026-12-08 11:00:16 up=970.2 ota pull start 2026-12-08 (1796723985), 1652544 bytes
+2026-12-08 11:00:29 up=983.1 ota pull image complete, restart
+- up=0.4 boot reset=software fw=2400cd54
+- up=1.0 sd mounted
+- up=1.1 wlan joining "CC1"
+- up=1.1 ota new firmware, waiting for confirmation
+- up=4.6 wlan home ip=10.0.1.33 rssi=-80
+2026-12-08 11:00:35 up=4.7 ntp wall clock set
+2026-12-08 11:00:36 up=6.2 ota firmware confirmed (vmrr.de reached)
+2026-12-08 11:02:00 up=90.1 control taken by Mac Chrome 10.0.1.34
+2026-12-08 11:10:30 up=600.0 alive heap=69596 min_heap=31536 psram=7027775 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-08 11:20:30 up=1200.0 alive heap=64152 min_heap=31536 psram=7027163 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 11:30:30 up=1800.0 alive heap=70988 min_heap=31536 psram=7027775 link=home rssi=-83 ip=10.0.1.33 dropped=0
+2026-12-08 11:40:30 up=2400.0 alive heap=70952 min_heap=31536 psram=7027775 link=home rssi=-82 ip=10.0.1.33 dropped=0
+2026-12-08 11:50:30 up=3000.0 alive heap=70800 min_heap=31536 psram=7027163 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-08 12:00:30 up=3600.1 alive heap=70800 min_heap=31536 psram=7027163 link=home rssi=-79 ip=10.0.1.33 dropped=0
+2026-12-08 12:00:35 up=3604.7 ntp wall clock set
+2026-12-08 12:10:30 up=4200.1 alive heap=70872 min_heap=31536 psram=7027775 link=home rssi=-80 ip=10.0.1.33 dropped=0
+2026-12-08 12:18:24 up=4674.3 control taken by iPad Safari 10.0.1.37
+2026-12-08 12:18:52 up=4701.8 airspy connecting AIRSPY-25680
+2026-12-08 12:18:58 up=4707.9 airspy AIRSPY-25680 subscribed
+2026-12-08 12:20:29 up=4798.5 wlan lost reason=200 rssi=-84
+2026-12-08 12:20:29 up=4799.1 wlan home ip=10.0.1.33 rssi=-50
+2026-12-08 12:20:30 up=4800.1 alive heap=66968 min_heap=31536 psram=6979487 link=home rssi=-50 ip=10.0.1.33 dropped=0
+2026-12-08 12:22:20 up=4910.1 event wheel_model fresh m_cmp_nm=0.0349 previous_nm=0.0339 change_pct=+2.9 j=measured
+2026-12-08 12:30:30 up=5400.1 alive heap=65432 min_heap=31536 psram=6979015 link=home rssi=-48 ip=10.0.1.33 dropped=0
+2026-12-08 12:35:01 up=5671.0 airspy lost reason=534
+2026-12-08 12:35:02 up=5672.3 upload start schwalbe-pro-one-sr-28-406-2026-12-08-1219 files=5
+2026-12-08 12:36:34 up=5764.1 upload published https://vmrr.de/logs/schwalbe-pro-one-sr-28-406-2026-12-08-1219
+
+2026-12-08 12:36:36 up=5766.4 airspy connecting AIRSPY-25680
+2026-12-08 12:36:43 up=5772.7 airspy AIRSPY-25680 subscribed
+2026-12-08 12:40:31 up=6000.1 alive heap=69388 min_heap=31528 psram=6977179 link=home rssi=-51 ip=10.0.1.33 dropped=0
+2026-12-08 12:50:31 up=6600.1 alive heap=70236 min_heap=31528 psram=6979015 link=home rssi=-51 ip=10.0.1.33 dropped=0
+2026-12-08 12:53:41 up=6790.7 airspy lost reason=520
+2026-12-08 12:53:41 up=6790.9 airspy BLE restarted, heap 71128
+2026-12-08 13:00:31 up=7200.1 alive heap=70736 min_heap=31528 psram=6979015 link=home rssi=-52 ip=10.0.1.33 dropped=0
+2026-12-08 13:00:35 up=7204.7 ntp wall clock set
