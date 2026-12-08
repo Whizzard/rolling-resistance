@@ -1104,7 +1104,7 @@ def status_json(ctl):
         "ctl": ctl or ("free" if LEASE.free() else "taken"), "by": LEASE.by,
         "pollMs": _cfg("WEBUI_VIEW_POLL_MS"), "linkMs": _cfg("LINK_TIMEOUT_MS"), "reqMs": UI["reqMs"], "steps": STEPS, "cs": UI["cs"], "ws": WS_CFG, "ms": STAND.up_ms(),
         "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"), "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "tTire": s.get("tTire"),
-        **{k: s.get(k) for k in ("build", "commit", "kmh", "target", "driving", "mot", "trend", "phase", "bar", "nWheel", "uWheel", "uWheelMem", "err", "ota")},
+        **{k: s.get(k) for k in ("build", "commit", "kmh", "target", "driving", "mot", "trend", "phase", "bar", "pSrc", "pName", "pBatt", "pAge", "pFresh", "nWheel", "uWheel", "uWheelMem", "err", "ota")},
         **{k: s.get(k) for k in ("cal", "taring", "pct", "kg", "ripple", "counts", "npc", "arm", "fsN", "maxN", "preN", "g", "mMin", "mMax",
                                  "stopMin", "stopMax", "stopBar", "link", "imot", "iin", "watt", "vin", "tmot", "tfet")},   # statejson liveFields
         "up": s["net"]["up"], "vsync": s.get("vsync"), "vsyncMs": [_cfg("VSYNC_FLASH_MS"), _cfg("VSYNC_SHOW_MS")],

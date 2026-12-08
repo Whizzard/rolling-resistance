@@ -66,6 +66,20 @@ void num(char* out, size_t n, float v, uint8_t nk) {
   else          snprintf(out, n, "%.*f", nk, v);
 }
 
+// Tire pressure and temperature (tirepressure.h), for state and status alike: the viewer page
+// shows a silent sensor as such too (paintTire). BLE before manual entry, age in ms.
+static void tireFields(char* buf, size_t len) {
+  char bar[16], tt[16], batt[16], age[16], name[80];
+  num(bar, sizeof(bar), tirepressure::bar(), 2);
+  num(tt, sizeof(tt), tirepressure::tempC(), 1);
+  num(batt, sizeof(batt), tirepressure::battery(), 0);
+  if (tirepressure::ageMs() == UINT32_MAX) snprintf(age, sizeof(age), "null");
+  else snprintf(age, sizeof(age), "%lu", static_cast<unsigned long>(tirepressure::ageMs()));
+  calc::jsonStr(name, sizeof(name), tirepressure::name());
+  snprintf(buf, len, "\"bar\":%s,\"tTire\":%s,\"pSrc\":\"%s\",\"pName\":%s,\"pBatt\":%s,\"pAge\":%s,\"pFresh\":%s",
+           bar, tt, tirepressure::sourceName(), name, batt, age, tirepressure::fresh() ? "true" : "false");
+}
+
 }  // namespace
 
 void build(char* buf, size_t len) {
@@ -133,13 +147,8 @@ void build(char* buf, size_t len) {
   num(sMWheel, sizeof(sMWheel), settings::wheelMassKg(), 3);
   num(sJ, sizeof(sJ), wheel::jWheelKgm2(), 4);
 
-  // Tire pressure and temperature (tirepressure.h): BLE before manual entry, age in ms.
-  char sBar[16], sTTire[16], sPBatt[16], sPAge[16];
-  num(sBar, sizeof(sBar), tirepressure::bar(), 2);
-  num(sTTire, sizeof(sTTire), tirepressure::tempC(), 1);
-  num(sPBatt, sizeof(sPBatt), tirepressure::battery(), 0);
-  if (tirepressure::ageMs() == UINT32_MAX) snprintf(sPAge, sizeof(sPAge), "null");
-  else snprintf(sPAge, sizeof(sPAge), "%lu", static_cast<unsigned long>(tirepressure::ageMs()));
+  char sTire[200];
+  tireFields(sTire, sizeof(sTire));
   char sJMeas[16];
   num(sJMeas, sizeof(sJMeas), settings::wheelJKgm2(), 4);
   float li[7]; speedctl::loopInner(li);
@@ -171,10 +180,9 @@ void build(char* buf, size_t len) {
   // pressure sensor would otherwise break the JSON and freeze the user interface.
   // Speeds via num(): since 2026-11-25 they can be NAN (controller gone), and %.1f
   // would write "nan", which JSON.parse rejects.
-  char sNote[200], sErr[200], sPName[80], sFault[120], sKmh[16], sNDrum[16], sNWheel[16];
+  char sNote[200], sErr[200], sFault[120], sKmh[16], sNDrum[16], sNWheel[16];
   calc::jsonStr(sNote, sizeof(sNote), console::lastNote());
   calc::jsonStr(sErr, sizeof(sErr), console::currentError());
-  calc::jsonStr(sPName, sizeof(sPName), tirepressure::name());
   // AirSpys in range and the choice (2026-11-29): the UI warns with pMulti and offers the list.
   char sPList[AIRSPY_LIST_MAX * (2 * AIRSPY_NAME_LEN + 24) + 8], sPPick[2 * AIRSPY_NAME_LEN + 4];
   tirepressure::listJson(sPList, sizeof(sPList));
@@ -197,7 +205,7 @@ void build(char* buf, size_t len) {
     "\"counts\":%ld,\"raw\":%ld,\"rawNow\":%ld,\"tare\":%ld,\"ripple\":%ld,\"n\":%s,\"pct\":%s,\"kg\":%s,"
     "\"nm\":%s,\"roll\":%s,\"pw\":%s,\"crr\":%s,\"corr\":%s,\"steady\":%s,"
     "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"jDrive\":%s,\"jDrum\":%s,\"jRuns\":%u,\"dMarks\":%u,\"dLoss\":%s,\"dLearn\":[%d,%d,%d,\"%s\"],\"lift\":[%d,%d,%s,%.1f,%d,%d],\"loop\":[%.4f,%.2f,%.4f,%.2f,%.3f,%.2f,%.2f],\"spindown\":%s,\"spindownN\":%lu,"
-    "\"bar\":%s,\"tTire\":%s,\"pSrc\":\"%s\",\"pName\":%s,\"pBatt\":%s,\"pAge\":%s,\"pFresh\":%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"revSrc\":\"%s\","
+    "%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"revSrc\":\"%s\","
     "\"relayBrake\":\"%s\",\"mot\":\"%s\",\"trend\":\"%s\",\"wiz\":%u,\"wizKmh\":%.0f,\"taring\":%s,\"descending\":%s,\"uWheelMem\":%s,"
     "\"err\":%s,"
     "\"cal\":%s,\"saturated\":%s,\"cellOk\":%s,"
@@ -226,8 +234,7 @@ void build(char* buf, size_t len) {
     settings::idleLossLearned() ? "true" : "false", dlPh, dlRun, dlRuns, dlWhy, settings::liftChosen() ? 1 : 0, static_cast<int>(lift::pos()), sLiftT, settings::liftBufferS(),
     static_cast<int>(lift::contact()), state::liftStaging() ? 1 : 0, li[0], li[1], li[2], li[3], li[4], li[5], li[6], wheel::spindownActive() ? "true" : "false",
     static_cast<unsigned long>(wheel::spindownRevs()),
-    sBar, sTTire, tirepressure::sourceName(), sPName, sPBatt, sPAge,
-    tirepressure::fresh() ? "true" : "false", tirepressure::connected() ? "true" : "false", sPList, sPPick, tirepressure::ambiguous() ? "true" : "false", revsrc::sourceName(),
+    sTire, tirepressure::connected() ? "true" : "false", sPList, sPPick, tirepressure::ambiguous() ? "true" : "false", revsrc::sourceName(),
     brake::stateName(), mo.mot, mo.trend, static_cast<unsigned>(state::wizardStep()), WIZ_KMH, torque::tareBusy() ? "true" : "false",
     speedctl::slowingDown() ? "true" : "false", sUWheelMem,
     sErr,
@@ -392,7 +399,7 @@ static void liveFields(char* buf, size_t len) {
 }
 
 void status(char* buf, size_t len) {
-  char kmh[16], tgt[16], bar[16], tt[16], nw[16], uw[16], um[16], oj[40];
+  char kmh[16], tgt[16], tire[200], nw[16], uw[16], um[16], oj[40];
   static auto& err = psram<char[200]>();   // web task only, its stack and the internal RAM are tight
   static auto& rj  = psram<char[560]>();
   static auto& up  = psram<char[240]>();
@@ -402,8 +409,7 @@ void status(char* buf, size_t len) {
   num(kmh, sizeof(kmh), revsrc::kmh(), 1);
   const Motion mo = motion();
   num(tgt, sizeof(tgt), speedctl::targetKmh(), 1);
-  num(bar, sizeof(bar), tirepressure::bar(), 2);
-  num(tt,  sizeof(tt),  tirepressure::tempC(), 1);
+  tireFields(tire, sizeof(tire));
   num(nw,  sizeof(nw),  speed::wheelRevPerSec() * 60.0f, 1);
   num(uw,  sizeof(uw),  wheel::circumferenceM() * 1000.0f, 0);
   num(um,  sizeof(um),  settings::wheelCircM() * 1000.0f, 0);
@@ -413,14 +419,14 @@ void status(char* buf, size_t len) {
   if (!ota::json(oj, sizeof(oj))) snprintf(oj, sizeof(oj), "null");
   const int n = snprintf(buf, len,
     "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"reqMs\":%lu,\"steps\":%s,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"ws\":{\"port\":%u,\"aliveMs\":%lu,\"staleMs\":%lu,\"retryMs\":%lu},\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"mot\":\"%s\",\"trend\":\"%s\",\"phase\":\"%s\","
-    "\"bar\":%s,\"tTire\":%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,\"vsync\":[%lu,%lu],\"vsyncMs\":[%lu,%lu],%s}",
+    "%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,\"vsync\":[%lu,%lu],\"vsyncMs\":[%lu,%lu],%s}",
     FW_BUILD, FW_COMMIT, static_cast<unsigned long>(WEBUI_VIEW_POLL_MS), static_cast<unsigned long>(LINK_TIMEOUT_MS),
     static_cast<unsigned long>(WEBUI_REQ_TIMEOUT_MS), steps, WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S,
     static_cast<unsigned>(WEBUI_WS_PORT), static_cast<unsigned long>(WEBUI_WS_ALIVE_MS), static_cast<unsigned long>(WEBUI_WS_STALE_MS),
     static_cast<unsigned long>(WEBUI_WS_RETRY_MS),
     static_cast<unsigned long>(millis()), static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS),
     static_cast<unsigned long>(OTA_CONFIRM_MS),
-    kmh, tgt, vesc::driving() ? "true" : "false", mo.mot, mo.trend, state::name(), bar, tt, nw, uw, um, err, rj, up, oj,
+    kmh, tgt, vesc::driving() ? "true" : "false", mo.mot, mo.trend, state::name(), tire, nw, uw, um, err, rj, up, oj,
     static_cast<unsigned long>(videosync::count()), static_cast<unsigned long>(videosync::atMs()),
     static_cast<unsigned long>(VSYNC_FLASH_MS), static_cast<unsigned long>(VSYNC_SHOW_MS), lf);
   if (n <= 0 || static_cast<size_t>(n) >= len) snprintf(buf, len, "{}");
