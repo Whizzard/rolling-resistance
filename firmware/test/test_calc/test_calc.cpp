@@ -448,6 +448,13 @@ static calc::RunData rsRun(const calc::Point* meas, uint8_t n, const float* pl, 
   d.a1 = 0.01f; d.b1 = 0.00005f; d.wheelCircM = 1.5f; d.wheelUsed = true; d.jWheelMeasured = true;
   return d;
 }
+void test_anchor_for() {   // only selected speeds are driven (2026-12-08)
+  const float a[] = {15, 28.8f, 40}, b[] = {65}, c[] = {15, 40, 60};
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 28.8f, calc::anchorFor(a, 3, 28.8f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 65.0f, calc::anchorFor(b, 1, 28.8f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 40.0f, calc::anchorFor(c, 3, 28.8f));
+  TEST_ASSERT_TRUE(std::isnan(calc::anchorFor(a, 0, 28.8f)));
+}
 void test_runstats_plateau() {
   const float pl[2] = {20.0f, 30.0f};
   const calc::Point meas[7] = {rsPt(0, 20, 1.00f), rsPt(0, 20, 1.02f), rsPt(0, 20, 0.98f),
@@ -787,13 +794,19 @@ void test_refruns() {
   TEST_ASSERT_EQUAL_STRING("Drum 0.2", p.r.drum);
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 6.06f, p.r.bar);
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 17.4f, p.r.w);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 28.8f, p.r.kmh);
   char b[256]; line(p.r, b, sizeof(b));
   Run r; TEST_ASSERT_TRUE(parse(b, r));
   TEST_ASSERT_FALSE(parse(HEADER, r));
   TEST_ASSERT_TRUE(parse(b, r));
-  TEST_ASSERT_TRUE(matches(r, "continental gp5000 s tr", "30-584", 6.2f, 0.15f));
-  TEST_ASSERT_FALSE(matches(r, "Continental GP5000 S TR", "30-584", 6.25f, 0.15f));
-  TEST_ASSERT_FALSE(matches(r, "Continental GP5000 S TR", "28-584", 6.06f, 0.15f));
+  TEST_ASSERT_TRUE(matches(r, "continental gp5000 s tr", "30-584", 6.2f, 0.15f, 28.8f, 0.5f, 28.8f));
+  TEST_ASSERT_FALSE(matches(r, "Continental GP5000 S TR", "30-584", 6.25f, 0.15f, 28.8f, 0.5f, 28.8f));
+  TEST_ASSERT_FALSE(matches(r, "Continental GP5000 S TR", "28-584", 6.06f, 0.15f, 28.8f, 0.5f, 28.8f));
+  TEST_ASSERT_FALSE(matches(r, "Continental GP5000 S TR", "30-584", 6.06f, 0.15f, 65.0f, 0.5f, 28.8f));   // other warm-up speed
+  Run old; TEST_ASSERT_TRUE(parse("id1;T;30-584;6.06;2026-12-02 11:34;;17.4", old));   // before 2026-12-08: no speed
+  TEST_ASSERT_TRUE(std::isnan(old.kmh));
+  TEST_ASSERT_TRUE(matches(old, "T", "30-584", 6.06f, 0.15f, 28.8f, 0.5f, 28.8f));
+  TEST_ASSERT_FALSE(matches(old, "T", "30-584", 6.06f, 0.15f, 65.0f, 0.5f, 28.8f));
   char d[24]; drumLabel("not entered (Setup)", d, sizeof(d)); TEST_ASSERT_EQUAL_STRING("", d);
 }
 
@@ -1749,6 +1762,7 @@ int main(int, char**) {
   RUN_TEST(test_bleed_model_run);
   RUN_TEST(test_bleed_servo_cmd);
   RUN_TEST(test_refruns);
+  RUN_TEST(test_anchor_for);
   RUN_TEST(test_ota_pull);
   RUN_TEST(test_tacho_slip);
   return UNITY_END();

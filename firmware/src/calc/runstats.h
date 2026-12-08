@@ -156,6 +156,16 @@ inline float baselineUncN(const RunData& d, const RunCfg& c) {
   return u;
 }
 
+// Reference speed of a run (builder 2026-12-08: only the selected speeds are driven): the selected
+// plateau closest to the preferred one (WARMUP_KMH, the published database's speed). Warm-up and
+// reference points run there; a single selected speed is the reference itself (refOnly).
+inline float anchorFor(const float* pl, uint8_t n, float preferred) {
+  float best = NAN;
+  for (uint8_t i = 0; i < n; i++)
+    if (std::isnan(best) || std::fabs(pl[i] - preferred) < std::fabs(best - preferred)) best = pl[i];
+  return best;
+}
+
 // Reference speed only (builder 2026-11-30): the one plateau is the reference; its block's
 // first and last third stand in for the references before and after.
 inline bool refOnly(const RunData& d, const RunCfg& c) {

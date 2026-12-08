@@ -511,8 +511,10 @@ constexpr uint8_t  WARMUP_STABLE_MIN      = 5;
 constexpr uint32_t WARMUP_SERIES_MIN_MS   = WARMUP_STABLE_MIN * MS_PER_MIN;
 constexpr float    WARMUP_STABLE_NM       = 0.025f;   // [est]
 constexpr float    WARMUP_TTIRE_K_PER_MIN = 0.2f;   // [est]
-// [spec] Speed at which the warm-up counts, and the band around it.
-// WARMUP_KMH is PLATEAUS_KMH[1] — the same support point, for the same reason.
+// [spec] Preferred reference speed, and the band around the warm-up speed.
+// WARMUP_KMH is PLATEAUS_KMH[1] — the same support point, for the same reason. Only the selected
+// speeds are driven (builder 2026-12-08): warm-up and reference points run at the selected speed
+// closest to WARMUP_KMH (calc::anchorFor); a single selected speed is the reference itself.
 constexpr float WARMUP_KMH = 28.8f;
 constexpr float WARMUP_TOL_KMH = 1.0f;        // [est] band in which time counts
 // [est] Earlier runs as a reference in the warm-up (calc/refruns.h, builder 2026-12-05): same tire,

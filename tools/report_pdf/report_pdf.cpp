@@ -157,6 +157,7 @@ int main(int argc, char** argv) {
 
   // ---- protocol.md
   enum { NONE, WARM, RESULT, WARNS } sec = NONE;
+  float warmKmh = NAN;
   for (auto& l : md) {
     if (l.rfind("# Measurement run ", 0) == 0) cp(d.id, sizeof(d.id), trim(l.substr(18)));
     if (l.rfind("Tire: ", 0) == 0) {
@@ -189,6 +190,7 @@ int main(int argc, char** argv) {
     if (l.rfind("| Zeroing, wheel lifted |", 0) == 0) { d.tareSigmaN = after(l, "noise σ = "); d.tarePpN = after(l, "counts ("); }
     if (l.rfind("| Zero point after the run |", 0) == 0) { const auto c = cells(l); if (c.size() >= 3) d.zeroEndN = num(c[2]); }
     if (l.rfind("| A0 / B0 |", 0) == 0) { auto o = split(textAfter(l, "before ", " |"), " / "); if (o.size() == 2) { d.a0Old = num(o[0]); d.b0Old = num(o[1]); } }
+    if (l.rfind("## Warm-up ", 0) == 0) warmKmh = num(l.substr(11));   // the warm-up speed = reference (2026-12-08)
     if (l.rfind("## ", 0) == 0) sec = l.find("Warm-up") != std::string::npos ? WARM : l.find("Result per plateau") != std::string::npos ? RESULT : l.find("Warnings") != std::string::npos ? WARNS : NONE;
     if (sec == WARM && l.rfind("| ", 0) == 0 && isdigit(static_cast<unsigned char>(l[2])) && d.warmN < calc::report::MAX_WARM) {
       const auto c = cells(l); auto& w = d.warm[d.warmN++];
@@ -226,7 +228,7 @@ int main(int argc, char** argv) {
     }
     if (sec == WARNS && l.rfind("- ", 0) == 0 && d.warnN < calc::report::MAX_WARN) cp(d.warn[d.warnN++], sizeof(d.warn[0]), l.substr(2));
   }
-  d.refKmh = WARMUP_KMH;   // the reference point runs at the warm-up speed (run.cpp)
+  d.refKmh = std::isnan(warmKmh) ? WARMUP_KMH : warmKmh;   // the reference point runs at the warm-up speed (run.cpp)
   { const auto a = calc::report::meanOf(d, calc::report::ANCHOR_PRE, -1); if (a.n) d.refKmh = a.v; }
   d.zeroLimitN = RUN_ZERO_LIMIT_N;
   if (!idOver.empty()) cp(d.id, sizeof(d.id), idOver);

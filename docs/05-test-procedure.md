@@ -222,10 +222,11 @@ every drive at 92 %, so a stop above that never disturbs a measurement. At stead
 ### B6 Measurement run
 
 1. *Measure* at the top right (console `m1`), enter the wheel load first.
-   **The same list** as in B4 — there is only one. The guided run first drives the
-   reference point 28.8 km/h straight out of the warm-up, then the list with 28.8 km/h
-   again between two plateaus, then 28.8 km/h once more; the difference is the drift of the
-   run. Since 2026-11-28 every plateau is normalised with these reference points to the tire
+   **The same list** as in B4 — there is only one. Only the ticked speeds are driven
+   (since 2026-12-08). The reference speed is the ticked one closest to 28.8 km/h: the warm-up
+   runs there, the guided run drives it straight out of the warm-up, then the list with the
+   reference again between two plateaus, then once more; the difference is the drift of the
+   run. A single ticked speed is the reference itself (one block, thirds for the drift). Since 2026-11-28 every plateau is normalised with these reference points to the tire
    state after the warm-up (`firmware/src/calc/drift.h`, column "Crr norm." in the protocol):
    the anchor had been lower after the plateaus in all 8 runs of that day. (21)
 2. Pressure after the warm-up is in the report (AirSpy); without the sensor, read it now.

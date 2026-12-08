@@ -563,7 +563,7 @@ void writeFiles(Record& r, bool completed) {
     calc::refruns::put(rr.etrto, sizeof(rr.etrto), r.meta.etrto, strlen(r.meta.etrto));
     fmtTime(r.meta.epoch, rr.start, sizeof(rr.start), true);
     calc::refruns::drumLabel(settings::standRev(), rr.drum, sizeof(rr.drum));
-    rr.bar = r.meta.bar; rr.w = r.warm[r.warmN - 1].p;
+    rr.bar = r.meta.bar; rr.w = r.warm[r.warmN - 1].p; rr.kmh = r.anchorKmh;
     refruns::append(*fsp, rr);
   }
   if (m == storage::SD_CARD) storage::unlockSd();
@@ -607,7 +607,7 @@ void stepStop(const char* why) {
   if (settings::liftOn()) lift::raise();
 }
 void startWarmup() {
-  if (!state::startHold(WARMUP_KMH)) { stepStop(logger::lastNote()); return; }
+  if (!state::startHold(g_r.anchorKmh)) { stepStop(logger::lastNote()); return; }
   go(S_WARMUP); g_r.warmStartMs = millis(); g_r.warmCut = false; g_r.warmN = 0; g_r.warmSettledMin = 0; g_r.wAvg.reset();
 }
 void startPlateaus() {
@@ -624,7 +624,7 @@ void startAnchor() {
 }
 
 // ------------------------------------------------------------- Start
-// Reference point = warm-up speed; the plateaus follow in ascending order, with the reference
+// Reference point = warm-up speed = one of the selected plateaus (calc::anchorFor); the plateaus follow in ascending order, with the reference
 // point again between two plateaus (2026-11-28, calc/drift.h) -- not next to a plateau at the
 // reference speed itself, that one serves as a reference sample. The last reference is S_ANCHOR.
 void buildSeq() {
@@ -649,6 +649,7 @@ void selectPlateaus(uint32_t mask) {
   if (!k) return;
   g_r.plateauN = 0;
   for (uint8_t i = 0; i < n; i++) if (mask & (1UL << i)) g_r.plateaus[g_r.plateauN++] = settings::plateauKmh(i);
+  g_r.anchorKmh = calc::anchorFor(g_r.plateaus, g_r.plateauN, WARMUP_KMH);
   buildSeq();
 }
 
@@ -687,7 +688,7 @@ void startRun() {
     if (!isnan(rm.loadKg) && rm.loadKg > 0) { g_r.meta.loadKg = rm.loadKg; g_r.loadN = rm.loadKg * GRAVITY_MS2; }
     g_r.meta.bar = tirepressure::fresh() ? tirepressure::liveBar() : rm.bar; }
   g_r.a0Old = settings::baselineA0(); g_r.b0Old = settings::baselineB0();
-  g_r.anchorKmh = WARMUP_KMH;
+  g_r.anchorKmh = calc::anchorFor(g_r.plateaus, g_r.plateauN, WARMUP_KMH);
   buildSeq();
   storage::sessionName(g_r.id, sizeof(g_r.id));   // also the name of the session directory
   go(S_META);
@@ -1261,7 +1262,7 @@ void refsJson(char* buf, size_t n) {
   if (g_step == S_OFF) { snprintf(buf, n, "{\"r\":[]}"); return; }
   if (m == storage::SD_CARD) storage::lockSd();
   fs::FS* f = storage::fs(m);
-  if (f) refruns::json(*f, buf, n, g_r.meta.tire, g_r.meta.etrto, g_r.meta.bar, g_r.id); else snprintf(buf, n, "{\"r\":[]}");
+  if (f) refruns::json(*f, buf, n, g_r.meta.tire, g_r.meta.etrto, g_r.meta.bar, g_r.anchorKmh, g_r.id); else snprintf(buf, n, "{\"r\":[]}");
   if (m == storage::SD_CARD) storage::unlockSd();
 }
 uint8_t step() { return static_cast<uint8_t>(g_step); }

@@ -17,7 +17,7 @@
 // check that followed step 4 until 2026-11-28.
 //
 // Since 2026-11-24 (docs/11-review.md): every point is corrected for J*dw/dt, the
-// reference point (WARMUP_KMH) is driven right after the warm-up and after the
+// reference point (the selected speed nearest WARMUP_KMH, 2026-12-08) is driven right after the warm-up and after the
 // plateaus (anchor drift over the whole measurement drive), pressure and tire
 // temperature come with every point from the AirSpy, and the uncertainty per plateau
 // uses the pooled spread of all plateaus.

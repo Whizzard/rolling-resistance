@@ -102,6 +102,11 @@ R_DRUM = DRUM_U / (2 * math.pi)
 ARM = _cfg("TORQUE_ARM_M")
 FS_N = _cfg("LOADCELL_CAPACITY_N")
 WARMUP_KMH = _cfg("WARMUP_KMH")
+
+
+def anchor_kmh(plat):
+    """calc::anchorFor: the run's speed closest to WARMUP_KMH; warm-up and reference run there."""
+    return min(plat, key=lambda v: abs(v - WARMUP_KMH)) if plat else WARMUP_KMH
 LOCK = threading.Lock()
 
 
@@ -522,7 +527,7 @@ class Run:
 
     def live_crr(self):
         """Crr of the warming tire at this moment of the warm-up (same curve as the minute points)."""
-        return crr_true(WARMUP_KMH) * (1 + 0.06 * math.exp(-getattr(self, "sub_ms", 0) / 60000 / 8))
+        return crr_true(anchor_kmh(self.s.set["plateaus"])) * (1 + 0.06 * math.exp(-getattr(self, "sub_ms", 0) / 60000 / 8))
 
     def go(self, step, sub=0):
         self.step, self.sub, self.t_sub, self.k = step, sub, time.time(), 0
@@ -612,14 +617,14 @@ class Run:
                 self.next_sub()
         elif st == ST.WARMUP:
             warm_ms = _cfg("WARMUP_MS")
-            S.target = WARMUP_KMH
+            S.target = anchor_kmh(S.set["plateaus"])
             S.loaded = True
             # fast: one warm-up minute per 6 s of real time
             self.sub_ms = min(warm_ms, e * 1000 * 10)
             minute = int(self.sub_ms / 60000)
             while len(self.warm) < minute:
                 n = len(self.warm) + 1
-                c = crr_true(WARMUP_KMH) * (1 + 0.06 * math.exp(-n / 8)) * random.uniform(0.995, 1.005)
+                c = crr_true(anchor_kmh(S.set["plateaus"])) * (1 + 0.06 * math.exp(-n / 8)) * random.uniform(0.995, 1.005)
                 self.warm.append([n, round(c * LOAD_N * 8, 1), round(c, 5), 5.0, round(c * LOAD_N * R_DRUM, 4), round(13.0 + 0.5 * (1 - math.exp(-n / 4)), 1)])   # min, W, Crr, bar, M, tire degC
             nst = int(_cfg("WARMUP_STABLE_MIN"))
             if self.sub_ms >= warm_ms or (minute >= _cfg("WARMUP_MIN_MS") / 60000 and len(self.warm) >= nst
@@ -629,7 +634,7 @@ class Run:
             S.loaded = True
             # as run.cpp buildSeq (2026-11-28): reference, plateaus with the reference between two
             # of them, not next to the plateau at the reference speed; role -1 = reference
-            plat, ref = S.set["plateaus"], WARMUP_KMH
+            plat, ref = S.set["plateaus"], anchor_kmh(S.set["plateaus"])
             seq = [(ref, -1)]
             for j, v in enumerate(plat):
                 seq.append((v, j))
@@ -650,10 +655,10 @@ class Run:
             else:
                 self.go(ST.ANCHOR)
         elif st == ST.ANCHOR:
-            S.target = WARMUP_KMH
+            S.target = anchor_kmh(S.set["plateaus"])
             self.prog, self.prog_txt = min(1, e / 4), "Reference after"
             if e >= 4 and not self.anchor:
-                self.anchor.append(self.point(WARMUP_KMH, 0))
+                self.anchor.append(self.point(anchor_kmh(S.set["plateaus"]), 0))
                 self.anchor_dn = round(self.anchor[0][2] / R_DRUM - self.anchor_pre[0][2] / R_DRUM, 3)
                 if self.ser_auto() and self.nom > self.ser["f"] + self.ser["j"]:
                     self.bl_try = self.bl_turns = 0
@@ -1013,7 +1018,7 @@ class Run:
                 (ST.POST, 1): "Zero point", (ST.POST, 3): "Stopping"}.get((st, sub), "Reference point" if st == ST.PLATEAUS and self.seq_role() < 0 else "")
 
     def seq_role(self):
-        plat, ref = self.s.set["plateaus"], WARMUP_KMH
+        plat, ref = self.s.set["plateaus"], anchor_kmh(self.s.set["plateaus"])
         roles = [-1]
         for j, v in enumerate(plat):
             roles.append(j)
@@ -1047,7 +1052,7 @@ class Run:
             ok, alt, redo, back = None, None, "Repeat" if idle else None, idle and self.step <= ST.PLATEAUS
             act = "" if idle else "Keep clear"
             cue = "down" if idle and self.step in (ST.WARMUP, ST.PLATEAUS, ST.ANCHOR, ST.BLEED) else ""
-        live = self.step == ST.WARMUP and abs(S.kmh - WARMUP_KMH) < _cfg("WARMUP_TOL_KMH")
+        live = self.step == ST.WARMUP and abs(S.kmh - anchor_kmh(S.set["plateaus"])) < _cfg("WARMUP_TOL_KMH")
         md = f"/fs/sd/vmrr/{self.id}/protocol.md" if self.step in (ST.REPORT, ST.ABORT) else None
         if md:
             FILES.write_run(self.id)
@@ -1072,7 +1077,7 @@ class Run:
             "pre": self.pre, "a0": self.a0, "b0": self.b0, "a0Old": 0.05, "post": self.post, "warm": self.warm,
             "anchorPre": self.anchor_pre, "mid": self.mid, "pts": self.pts, "wheel": cue, "act": act,
             "stopped": bool(self.stopped), "eta": self.eta(), "anchor": self.anchor, "stat": self.stat,
-            "anchorKmh": WARMUP_KMH, "anchorDN": self.anchor_dn, "warn": self.warns, "md": md,
+            "anchorKmh": anchor_kmh(S.set["plateaus"]), "anchorDN": self.anchor_dn, "warn": self.warns, "md": md,
             "csv": f"/fs/sd/vmrr/{self.id}/points.csv" if md else None, "dir": f"/fs/sd/vmrr/{self.id}" if md else None,
             "plateaus": S.set["plateaus"], "plAll": S.set["plateaus"],
             **self.trace_json(),

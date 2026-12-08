@@ -9,6 +9,6 @@
 namespace refruns {
 void buildIfMissing(fs::FS& f);   // from the protocols under storage::ROOT_DIR
 void append(fs::FS& f, const calc::refruns::Run& r);
-// {"r":[[start,drum,bar,w],...]} for the tire, newest first, without the run exclude.
-void json(fs::FS& f, char* buf, size_t n, const char* tire, const char* etrto, float bar, const char* exclude);
+// {"r":[[start,drum,bar,w],...]} for the tire warmed up at kmh, newest first, without the run exclude.
+void json(fs::FS& f, char* buf, size_t n, const char* tire, const char* etrto, float bar, float kmh, const char* exclude);
 }

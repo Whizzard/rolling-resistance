@@ -160,7 +160,7 @@ void writeMd(Print& o, const Record& r) {
     o.println();
   }
   if (r.warmN) {
-    o.print("## Warm-up "); o.print(WARMUP_KMH, 1); o.println(" km/h");
+    o.print("## Warm-up "); o.print(r.anchorKmh, 1); o.println(" km/h");
     o.println("| min | M Nm | P W | Crr corr. | p bar | T AirSpy °C |"); o.println("|---|---|---|---|---|---|");
     for (uint8_t i = 0; i < r.warmN; i++) { const Warm& w = r.warm[i]; o.print("| "); o.print(w.min); o.print(" | "); pf(o, w.m, 4); o.print(" | "); pf(o, w.p, 1);
       o.print(" | "); pf(o, w.crr, 5); o.print(" | "); pf(o, w.bar, 2); o.print(" | "); pf(o, w.tTire, 1); o.println(" |"); }
@@ -255,7 +255,7 @@ void writeCsv(Print& o, const Record& r) {
   o.println("kind,plateau,k,t_s,v_kmh,v_sd,m_Nm,m_raw_Nm,m_inert_Nm,sd_Nm,ripple_Nm,dvdt_net,i_mot,v_in,t_fet,t_mot,p_bar,t_tire,revs,real_revs,ok");
   for (uint8_t i = 0; i < r.preN; i++)    csvPoint(o, r, "baseline_pre", r.pre[i]);
   for (uint8_t i = 0; i < r.warmN; i++) { const Warm& w = r.warm[i];
-    o.print("warmup,0,"); o.print(w.min); o.print(','); o.print(w.min * 60); o.print(','); o.print(WARMUP_KMH, 2);
+    o.print("warmup,0,"); o.print(w.min); o.print(','); o.print(w.min * 60); o.print(','); o.print(r.anchorKmh, 2);
     o.print(",,"); pf(o, w.m, 5); o.print(",,,,,,,,,,"); pf(o, w.bar, 2); o.print(','); pf(o, w.tTire, 1); o.println(",,,1"); }
   for (uint8_t i = 0; i < r.anchorPreN; i++) csvPoint(o, r, "anchor_pre", r.anchorPre[i]);
   for (uint8_t i = 0; i < r.measN; i++)   csvPoint(o, r, "measure", r.meas[i]);

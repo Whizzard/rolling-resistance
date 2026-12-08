@@ -50,14 +50,14 @@ void append(fs::FS& f, const calc::refruns::Run& r) {
   out.close();
 }
 
-void json(fs::FS& f, char* buf, size_t n, const char* tire, const char* etrto, float bar, const char* exclude) {
+void json(fs::FS& f, char* buf, size_t n, const char* tire, const char* etrto, float bar, float kmh, const char* exclude) {
   // The newest REFRUN_MAX matches: the index is in run order, so keep a ring of the last ones.
   static calc::refruns::Run hit[REFRUN_MAX];
   int cnt = 0;
   File in = f.open(REFRUN_FILE, "r");
   char b[256]; calc::refruns::Run r;
   while (in && readLine(in, b, sizeof(b)))
-    if (calc::refruns::parse(b, r) && strcmp(r.id, exclude) && calc::refruns::matches(r, tire, etrto, bar, REFRUN_BAR_TOL)) hit[cnt++ % REFRUN_MAX] = r;
+    if (calc::refruns::parse(b, r) && strcmp(r.id, exclude) && calc::refruns::matches(r, tire, etrto, bar, REFRUN_BAR_TOL, kmh, RUN_REF_MATCH_KMH, WARMUP_KMH)) hit[cnt++ % REFRUN_MAX] = r;
   if (in) in.close();
   size_t k = snprintf(buf, n, "{\"r\":[");
   const int m = cnt < REFRUN_MAX ? cnt : REFRUN_MAX;
