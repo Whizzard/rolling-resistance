@@ -4,6 +4,7 @@
 #include "psram.h"
 #include "webui.h"
 #include "ff.h"
+#include "revsrc.h"
 #include "run.h"
 #include "wallclock.h"
 
@@ -105,6 +106,14 @@ bool inUse() { return run::busy() || state::phase() != state::IDLE || vesc::driv
 bool refusedInUse() {   // a client without the control, while somebody measures or drives
   if (g_byHolder || !inUse()) return false;
   g_server.send(409, "text/plain", "Run open or drum driven");
+  return true;
+}
+
+// Large downloads from anybody, the holder included, while the drum turns or is driven (builder
+// 2026-12-08): the web task streams them and takes nothing else meanwhile -- no STOP, no state push.
+bool refusedTurning() {
+  if (!vesc::driving() && !(fabsf(revsrc::kmh()) >= STANDSTILL_KMH)) return false;
+  g_server.send(409, "text/plain", "Drum turning");
   return true;
 }
 
@@ -766,7 +775,7 @@ void sendPlain(storage::Media m, const String& path, bool view) {
   const size_t size = in ? in.size() : 0;
   if (sd) storage::unlockSd();
   if (!in || in.isDirectory()) { if (in) in.close(); g_server.send(404, "text/plain", "not found"); return; }
-  if ((!view || size > TEXT_VIEW_MAX_BYTES) && refusedInUse()) { if (sd) storage::lockSd(); in.close(); if (sd) storage::unlockSd(); return; }
+  if ((!view || size > TEXT_VIEW_MAX_BYTES) && (refusedTurning() || refusedInUse())) { if (sd) storage::lockSd(); in.close(); if (sd) storage::unlockSd(); return; }
   // Small text for the viewer in one piece through the normal send() path (2026-11-26: a
   // 713 B info.md came out empty in the viewer on the iPad with the streamed variant).
   if (view && size <= TEXT_VIEW_MAX_BYTES) {
@@ -927,7 +936,7 @@ void handleFs() {
   if (storage::info(m).formatting) { g_server.send(503, "text/plain", "formatting"); return; }
   // While this task streams, the operator's polls wait and the dead-man check would act: others get
   // only small text files then (sendPlain).
-  if ((g_server.hasArg("info") || g_server.hasArg("zip") || g_server.hasArg("csv")) && refusedInUse()) return;
+  if ((g_server.hasArg("info") || g_server.hasArg("zip") || g_server.hasArg("csv")) && (refusedTurning() || refusedInUse())) return;
   if (g_server.hasArg("info")) { sendRawInfo(m, path); return; }
   const bool zip = g_server.hasArg("zip"), csv = g_server.hasArg("csv");
   if (!zip && !csv) { sendPlain(m, path, g_server.hasArg("view")); return; }
