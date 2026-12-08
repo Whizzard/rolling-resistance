@@ -5,6 +5,7 @@
 #include <Preferences.h>
 #include <atomic>
 #include "storage.h"
+#include "speed.h"
 #include "wallclock.h"
 
 namespace settings {
@@ -582,6 +583,7 @@ int8_t directionSign()     { return g_dir; }
 bool setDrumCircumferenceM(float m) {
   if (!okDrum(m)) return false;
   g_drum = m; touch(K_DRUM); mark(I_DRUM);
+  speed::setMarksPerRev(drumMarks() ? drumMarks() : MARKS_PER_REV);   // that drum's count (or the start value)
   return true;
 }
 

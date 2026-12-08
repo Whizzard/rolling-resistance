@@ -10,7 +10,10 @@ namespace {
 // The ISR ONLY stores timestamps (CLAUDE.md: ISRs short). Everything that turns them
 // into a revolution, a mark number or the pattern of the intermediate magnet is
 // computed by service() in the main loop from the ring.
-constexpr uint8_t BUF = 16;   // >= pulses per revolution (8 or 9) + 1
+// >= pulses per revolution + 2 for every mark count that can be learned (MARKS_PER_REV_MAX plus the
+// intermediate magnet); a power of two, so that n % BUF stays right across the counter wrap.
+constexpr uint8_t BUF = 64;
+static_assert(BUF >= MARKS_PER_REV_MAX + 2 && (BUF & (BUF - 1)) == 0, "mark ring too small");
 
 volatile uint32_t g_markUs[BUF] = {0};
 volatile uint32_t g_markCount = 0;      // pulse n is at g_markUs[n % BUF]

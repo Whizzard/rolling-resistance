@@ -202,7 +202,8 @@ void learnMarks() {
   const uint32_t now = millis();
   const float dt = lastMs ? (now - lastMs) / 1000.0f : 0.0f;
   lastMs = now;
-  const bool steady = speedctl::running() && fabsf(speedctl::rampKmh() - speedctl::targetKmh()) < RAMP_AT_TARGET_KMH
+  // Not in a run: a new count mid-point would mix the angle bins of the old and the new one.
+  const bool steady = g_run == RUN_NONE && speedctl::running() && fabsf(speedctl::rampKmh() - speedctl::targetKmh()) < RAMP_AT_TARGET_KMH
                       && drivespeed::kmh() >= MARK_PATTERN_MIN_KMH;
   const uint32_t bad = speed::missedPulses() + speed::extraPulses();
   if (!steady || dt > 0.5f) { motorRevs = 0.0; marks0 = speed::markCount(); bad0 = bad; return; }
@@ -248,7 +249,9 @@ void checkFaults() {
   else if (!torque::isResponding()) reason = "FAULT: HX711 not responding";
   else if (isCalibrated() && fabsf(torque::newtons() + CELL_PRELOAD_N) > MAX_FORCE_N)   // absolute cell load (2026-11-28)
                                     reason = "FAULT: force limit";
-  else if (fabsf(revsrc::revPerSec()) * 60.0f > MAX_DRUM_RPM)   // either direction (2026-12-06)
+  // Either direction (2026-12-06), from the marks AND the controller (2026-12-08): a mark count not
+  // learned yet on this drum reads the marks too slow when the drum has fewer of them.
+  else if (fmaxf(fabsf(revsrc::revPerSec()), isnan(drivespeed::revPerSec()) ? 0.0f : fabsf(drivespeed::revPerSec())) * 60.0f > MAX_DRUM_RPM)
                                     reason = "FAULT: speed limit";
   // Operator gone FIRST: loop() has then already released the drive, and the
   // dropout criterion below would otherwise name the wrong cause.

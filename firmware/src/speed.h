@@ -48,7 +48,7 @@ bool stalled();
 uint8_t markIndexInRev();
 
 // WHERE THE REVOLUTION COMES FROM (docs/04-hardware.md §8.6):
-//   REV_COUNT       the 8 marks only: every 8th edge, mark 0 is the first one seen
+//   REV_COUNT       the marks only: every marksPerRev()-th edge, mark 0 is the first one seen
 //   REV_PATTERN     intermediate magnet in a 45° gap detected (two short intervals):
 //                   fixed zero, the count re-locks every revolution
 // The pattern is detected automatically (MARK_PATTERN_INDEX); without the intermediate
@@ -61,7 +61,7 @@ void      setMarksPerRev(uint8_t n);
 uint32_t  patternResyncs();   // pattern came at an unexpected position: count reset
 uint32_t  missedPulses();     // too long intervals (swallowed edge) or pattern missing
 uint32_t  glitchPulses();     // double-short in the middle of the revolution: glitch
-uint32_t  extraPulses();      // short intervals with 8 marks only: an extra edge split one (calc/markcheck.h)
+uint32_t  extraPulses();      // short intervals without the intermediate magnet: an extra edge split one (calc/markcheck.h)
 
 // Wiring test (docs/10-firmware.md D4/D5): is every channel alive? Per sensor a
 // separate pulse counter that does not touch the measurement counters and may

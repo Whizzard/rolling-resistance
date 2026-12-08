@@ -700,10 +700,12 @@ bool pathOk(const String& p) { return p.length() && p[0] == '/' && p.indexOf("..
 // SD directory in one pass through FatFs (2026-12-08): name, size and time come with every entry.
 // Through the Arduino FS each entry was opened and stat'ed on its own -- a directory search per
 // entry at the SD clock of 400 kHz: 78 run folders took 3 to 7 s, the web task stood all that time
-// (STOP not taken, state not pushed: the STOP bar flickered). The SD is FatFs volume 0: (the only one).
+// (STOP not taken, state not pushed: the STOP bar flickered).
 bool listSd(const String& p, String& o) {
+  const int drv = storage::sdDrive();
+  if (drv < 0) return false;
   FF_DIR d;
-  const String fp = String("0:") + p;
+  const String fp = String(drv) + ":" + p;
   if (f_opendir(&d, fp.c_str()) != FR_OK) return false;
   FILINFO fi;
   bool first = true;

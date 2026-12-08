@@ -473,6 +473,7 @@ void sdBench() {
                 (unsigned long)(tSingle / 1000), 64000.0 / (tSingle / 1000.0 + 1e-3), esp_err_to_name(e2));
 }
 
+int  sdDrive()  { return g_sdMounted && g_card ? ff_diskio_get_pdrv_card(g_card) : -1; }
 void lockSd()   { if (g_sdLock) xSemaphoreTake(g_sdLock, portMAX_DELAY); }
 bool tryLockSd() { return !g_sdLock || xSemaphoreTake(g_sdLock, 0) == pdTRUE; }
 void unlockSd() { if (g_sdLock) xSemaphoreGive(g_sdLock); }

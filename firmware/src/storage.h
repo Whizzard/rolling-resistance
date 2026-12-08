@@ -80,6 +80,7 @@ uint16_t formatsDone(Media m);       // counts up when a format has finished (UI
 // a multi-block read. Formatting holds it for minutes. The FatFs calls themselves are
 // serialised by FatFs (one mutex per volume); the storage task's own writes (raw log,
 // event log) run in the same task as the insertion check and therefore take no lock.
+int  sdDrive();           // FatFs drive number of the mounted SD, -1 without
 void lockSd();            // web task, console, upload: may wait
 bool tryLockSd();         // main loop: never waits; false = busy, try again next round
 void unlockSd();

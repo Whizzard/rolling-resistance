@@ -562,13 +562,13 @@ void service() {
   const float dt = (now - g_lastMs) / 1000.0f;
   g_lastMs = now;
 
+  if (g_learn || g_crawl || g_brk || g_stopping || g_run) g_coast.reset();   // a coast-down starts only from here
   if (g_learn)                               { serviceLearn(now); return; }
   if ((g_crawl || g_brk) && brake::active()) { endSlowDriveOnRelays(); return; }
   if (g_crawl)                               { serviceCrawl(dt); return; }
   if (g_brk)                                 { serviceBreakaway(dt); return; }
   if (g_stopping)                            { serviceStop(); return; }
   if (!g_run)                                { clearMotorOpenIfStopped(); serviceCoastLearn(dt); return; }
-  g_coast.reset();
   serviceDrive(now, dt);
 }
 

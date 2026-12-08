@@ -330,7 +330,7 @@ void printStatus() {
   Serial.println();
   // Evaluation of the drum marks (speed.h RevSource): pattern of the intermediate
   // magnet and the counters that show whether it is detected cleanly or interferes.
-  static const char* const SRC[] = {"8 marks counted", "intermediate magnet detected"};
+  static const char* const SRC[] = {"marks counted", "intermediate magnet detected"};
   Serial.printf("# Marks    %s, %u pulses/rev | re-locked %lu | missed %lu | glitches %lu | echoes %lu | revolutions %lu\n",
                 SRC[speed::revSource()], static_cast<unsigned>(speed::pulsesPerRev()),
                 static_cast<unsigned long>(speed::patternResyncs()), static_cast<unsigned long>(speed::missedPulses()),
