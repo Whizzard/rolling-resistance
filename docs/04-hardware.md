@@ -135,6 +135,8 @@ that the firmware does not yet touch.
 | 21 | `PIN_DRIVE_RX` | UART1 RX ← controller | in | |
 | ~~39~~ | ~~`PIN_BTN_OK`~~ | ~~D-pad center~~ | — | **free since 2026-11-22** |
 | 40 | `PIN_BRAKE_RELEASE` | low-side transistor (2N5551) in the coil ground of the brake relays, in series with the emergency stop (§9.1) | out | **high = relays on = brake released.** 10 kΩ base–emitter: braked on reset. Wired and driven by `brake.cpp` since 2026-11-25 (`RELAY_BRAKE_WIRED`); sequence in §9.4 |
+| 41 | `PIN_LIFT_UP` | relay "raise" of the wheel lift (§17) | out | since 2026-12-08, not wired yet; level `LIFT_RELAY_ACTIVE_LOW` [TBD] |
+| 42 | `PIN_LIFT_DOWN` | relay "lower" of the wheel lift (§17) | out | since 2026-12-08, not wired yet |
 | 48 | `PIN_STATUS_LED` | status LED | out | on DevKitC-1 **v1.0** this is the RGB LED, on v1.1 it is on GPIO 38 |
 
 ### Which GPIOs are blocked on this board
@@ -2749,3 +2751,23 @@ As of 2026-12-07, firmware on the stand (teaching in Setup not flashed yet), ble
 - **At zero the signal is off** (`BLEED_SERVO_OFF_MS` after the move): no hum next to the load cell.
   Every press ends by itself after the longest time the dose can take.
 - **Procedure:** [05-test-procedure](05-test-procedure.md) §B9b.
+
+## 17 Wheel lift (2026-12-08)
+
+As of 2026-12-08, not fitted yet. Lifts and lowers the test wheel instead of the eccentric by hand
+(builder, plan since 2026-11-28; the loaded drum did not break away that day).
+
+- **Actuator:** DCHOUSE linear actuator, DC 12 V, 1500 N, 100 mm stroke (product page, builder's order).
+  Two wires, direction by polarity; end switches built in (builder 2026-12-02). Speed, current and
+  duty cycle: [TBD] from the part (the travel time is measured on the stand and set in Setup).
+- **Drive:** two changeover relays as a bridge on GPIO 41 (`PIN_LIFT_UP`) and 42 (`PIN_LIFT_DOWN`):
+  relay "raise" puts +12 V on wire A, relay "lower" on wire B; released, each wire is on GND, so
+  the actuator stands and brakes. The firmware never pulls both in and releases both for
+  `LIFT_REVERSE_MS` before a reversal (`calc/lift.h`). Relay board and its input level [TBD]
+  (`LIFT_RELAY_ACTIVE_LOW`).
+- **Supply:** 12 V of its own [TBD: power supply or converter, fuse by the actuator current]; GND in
+  common with the ESP32 only through the relay board's inputs.
+- **Position:** no sensor. A move counts as done after the travel time plus a buffer (Setup); whether
+  the wheel rolls on the drum is told by the wheel against the drum while it turns
+  ([10-firmware](10-firmware.md) §7.3).
+

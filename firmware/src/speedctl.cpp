@@ -119,6 +119,7 @@ void clearMotorOpenIfStopped() {
 // load from 40.0 to 33.8 V, and a clamp computed for 40 V then left the run-up
 // stuck at 94 km/h.
 // The wheel turns (its sensor pulses): for the inertia the loop accelerates, taken as down.
+}  // namespace
 bool wheelTurning() { return speed::channel(speed::CH_WHEEL).sinceMs < SPEED_STOP_US / 1000UL; }
 // The wheel rolls on the drum: it turns, and its surface goes at the drum's speed. A lifted wheel
 // still spinning down does not (2026-12-08 review: its J would come off the learned drum J).
@@ -127,6 +128,7 @@ bool wheelOnDrum() {
   if (!wheelTurning() || !(uw > 0.0f) || !(wr > 0.0f) || !(fabsf(dr) > 0.0f)) return false;
   return fabsf(wr * uw / (fabsf(dr) * settings::drumCircumferenceM()) - 1.0f) < WHEEL_ON_DRUM_TOL_REL;
 }
+namespace {
 // The wheel's inertia seen from the drum (circumference ratio squared) -- measured, else estimated
 // (wheel.h); NAN without.
 float wheelJAtDrumKgm2() {

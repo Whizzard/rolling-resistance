@@ -235,7 +235,7 @@ class Stand:
             "jMeas": self.set["j_wheel"], **self.spin_json(), "tTire": 21.5, "pSrc": "ble",
             "pBatt": 88, "pAge": 2, "revSrc": "drum", **self.air_list(),
             "spin": [2, 1.04, 84] if v > 0.5 else [0, None, None],   # end-stop test (live.h SpinState)
-            "relayBrake": False, "wiz": 0, "wizKmh": WIZ_KMH, "taring": False, "descending": False, "uWheelMem": 2105,
+            "lift": [1, 1, 20.0, _cfg("LIFT_BUFFER_S"), -1, 0], "relayBrake": False, "wiz": 0, "wizKmh": WIZ_KMH, "taring": False, "descending": False, "uWheelMem": 2105,
             "err": self.err or ("Several AirSpy: choose one" if self.air_list()["pMulti"] else ""), "cal": True, "saturated": False, "cellOk": True, "dir": getattr(self, "dir", 1), "learning": False,
             "brk": time.time() < getattr(self, "jog_until", 0), "brkDuty": (0.042 if getattr(self, "jog_until", 0) and time.time() >= self.jog_until else 0),
             "brkAmps": 0, **self.dir_json(), "up": self.up_ms(),

@@ -95,6 +95,16 @@ both parts (e.g. a measured value with an estimated margin). The same tags stand
 | — | `DRUMLEARN_RUNS` | 1 | – | est | Run-ups, relay stop between; the last coasts down freely (idle loss). One since 2026-12-08: every measuring run-up refines J afterwards (EMA `DRUM_J_LEARN_WEIGHT`), the marks and the idle loss are learned in normal runs too; a J error of a few % barely matters on a plateau (dv/dt about 0). |
 | — | `DRUMLEARN_HOLD_S` | 16 | s | est | At speed per run-up, at least: JFit needs 6 s after arrival, the marks two windows of `MARKS_LEARN_REVS` (about 15 s at 28.8 km/h on drum 2.0). |
 | — | `DRUMLEARN_TIMEOUT_S` | 400 | s | est | Per step; the free coast-down from 28.8 km/h took about 200 s on drum 2.0. |
+| — | `LIFT_BUFFER_S` | 2.0 | s | spec | Wheel lift ([10-firmware](10-firmware.md) §7.3): default buffer on top of the travel time (builder 2026-12-02: travel time + 1–2 s). The travel time itself is set in Setup (NVS `lift`), TBD until measured. |
+| — | `LIFT_TRAVEL_MIN_S`, `LIFT_TRAVEL_MAX_S` | 1, 120 | s | est | Plausible travel time in Setup. |
+| — | `LIFT_BUFFER_MAX_S` | 30 | s | est | Plausible buffer in Setup. |
+| — | `LIFT_REVERSE_MS` | 300 | ms | est | Both relays released before the other one pulls in. |
+| — | `LIFT_LOWER_KMH` | 10 | km/h | spec | The drum runs up to this with the wheel lifted, then the wheel is lowered (breakaway under load, logbook 2026-11-28; builder 2026-12-08). Also the speed at which the wheel is turned for the AirSpy. |
+| — | `LIFT_LOWER_TOL_KMH` | 1.0 | km/h | est | This close to `LIFT_LOWER_KMH`: lower. |
+| — | `LIFT_SEE_KMH` | 3.0 | km/h | est | Drum at least this fast: the wheel against the drum tells contact. |
+| — | `LIFT_CONTACT_MS` | 5000 | ms | est | Lowered but not rolling this long after the move: the drive stops, "Wheel not on drum". |
+| — | `LIFT_FREE_TIMEOUT_MS` | 30000 | ms | est | Lifted in the wizard, but the wheel still not slower than the drum (`WIZ_SLIP_RATIO`): stop, "Wheel not lifted". |
+| — | `LIFT_AIRSPY_TIMEOUT_MS` | 90000 | ms | est | Turning the wheel for the AirSpy before the run: then give up, pressure by hand. |
 | — | `MIN_PULSE_US` | 800 | µs | calc | Shortest spacing at 8 marks and U = 2.842 m: 60 km/h → 21.3 ms, 103 km/h (`MAX_DRUM_RPM`) → 12.8 ms. 800 µs safely filters only interference. |
 | — | `MARK_ECHO_GROWTH_PCT` | 150 | % | est | The echo reference (last accepted mark spacing) grows by at most this per spacing (calc/markspeed.h, 2026-11-29). Run 2026-11-29-1857: the Hall missed two pulses per revolution, the 132 ms gap became the reference and the next real mark (45 ms) was discarded as an echo (116 echoes). |
 | — | `IDLE_ONE_SPEED_TOL_KMH` | 1.0 | km/h | est | Idle-loss pre-run with all points within this span = one speed: their mean is the idle loss at that speed (A0, B0 = 0, calc/loss.h `idleOneSpeed`, 2026-11-29). Before, a run with only one plateau had no idle loss subtracted (W12): all runs on drum 0.2 on 2026-11-29 lacked 0.09–0.14 Nm, Crr 0.0004–0.0006 too high. |
@@ -780,6 +790,8 @@ driven via `neopixelWrite()`, which internally uses RMT.
 | Constant | Value | Unit | Origin | Note |
 |---|---|---|---|---|
 | `PIN_BLEED_SERVO` | 14 | – | spec | Servo of the valve bleeder, reserved 2026-12-03, not wired yet |
+| `PIN_LIFT_UP`, `PIN_LIFT_DOWN` | 41, 42 | – | spec | Relays of the wheel lift ([04-hardware](04-hardware.md) §17), 2026-12-08, not wired yet |
+| `LIFT_RELAY_ACTIVE_LOW` | true | – | **TBD** | Level that pulls a relay in. Most 5 V relay boards with optocoupler switch on LOW; check on the fitted board. |
 | `PIN_STATUS_LED` | 48 | – | **meas** | Confirmed on the installed board (2026-11-15). On DevKitC-1 v1.1 the LED would sit at GPIO 38 — this board has it at 48, as the Arduino core for the S3 also assumes (`RGB_BUILTIN`). |
 | `STATUS_LED_DIV` | 6 | – | spec | Brightness divider. At full drive the LED is blinding on the desk. |
 | `STATUS_BLINK_MS` | 600 | ms | spec | Half period of the blue blink while the stand looks for the home WLAN. Since 2026-11-30 the LED shows the network only: green browser connected, red network fault (home WLAN without internet, fallback access point, AP failed), blue blinking looking, blue steady WLAN up. Until 2026-11-30 1200 ms, waiting blink by network and red for raw data. |

@@ -37,6 +37,7 @@
 #include "statejson.h"
 #include "statusled.h"
 #include "torque.h"
+#include "lift.h"
 #include "drumlearn.h"
 #include "speedctl.h"
 #include "revsrc.h"
@@ -80,6 +81,7 @@ void setup() {
   tune::begin();
   brake::begin();      // energise the relays as soon as the firmware runs (brake.h)
   bleeder::begin();    // servo of the valve bleeder to zero
+  lift::begin();       // wheel-lift relays released
   statusled::begin();
   torque::begin();
   revsrc::begin();
@@ -149,6 +151,7 @@ void loop() {
   TIMED("wheel", wheel::service());
   TIMED("speedctl", speedctl::service());
   drumlearn::service();
+  lift::service();
   TIMED("brake", brake::service());
   bleeder::service();
   relaytest::service();

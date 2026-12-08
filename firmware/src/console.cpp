@@ -38,6 +38,7 @@ extern "C" {
 #include "run.h"
 #include "bleeder.h"
 #include "calc/bleed.h"
+#include "lift.h"
 #include "storage.h"
 #include "rawlog.h"
 #include "calc/crc32.h"
@@ -711,6 +712,30 @@ void handleCommand(const String& cmd) {
       break;
     // --- Measurement speeds: h25 adds 25 km/h, h-25 removes it.
     //     The list stays sorted, settings.cpp takes care of that.
+    case 'H': {   // wheel lift (lift.h): H+ raise, H- lower, H0 stop; Ho1/Ho0 on/off, Ht<s> travel, Hb<s> buffer, Hs<on>,<travel>,<buffer> all (Setup)
+      const char c = cmd.length() > 1 ? cmd[1] : '?';
+      const float v = cmd.length() > 2 ? cmd.substring(2).toFloat() : NAN;
+      if (c == '0') { lift::stop(); break; }
+      if (c == '+' || c == '-') {
+        if (run::busy()) { fail("Run active"); break; }
+        if (c == '+' ? lift::raise() : lift::lower()) note(c == '+' ? "Lifting wheel" : "Lowering wheel");
+        break;
+      }
+      bool ok = false;
+      if (c == 's') {
+        int on = 0; float t = NAN, b = NAN;
+        if (sscanf(cmd.c_str() + 2, "%d,%f,%f", &on, &t, &b) == 3) {
+          if (!settings::setLiftTravelS(t)) { fail("Travel time implausible"); break; }
+          if (!settings::setLiftBufferS(b)) { fail("Buffer implausible"); break; }
+          ok = settings::setLiftOn(on != 0);
+        }
+      }
+      else if (c == 'o') ok = settings::setLiftOn(v > 0.0f);
+      else if (c == 't') ok = settings::setLiftTravelS(v);
+      else if (c == 'b') ok = settings::setLiftBufferS(v);
+      if (ok) note("Lift set");
+      else fail(c == 'o' ? "Travel time first" : "Lift value implausible");
+      break; }
     case 'h':
       if (cmd.length() < 2) { fail("h<kmh> add, h-<kmh> remove"); break; }
       if (arg < 0.0f) {

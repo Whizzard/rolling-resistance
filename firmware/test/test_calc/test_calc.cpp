@@ -32,6 +32,7 @@
 #include "calc/coastfit.h"
 #include "calc/markslearn.h"
 #include "calc/drumlearn.h"
+#include "calc/lift.h"
 #include "calc/pendulum.h"
 #include "calc/otaline.h"
 #include "calc/lease.h"
@@ -1121,6 +1122,28 @@ void test_drum_learn() {
   TEST_ASSERT_EQUAL_INT(1, drives); TEST_ASSERT_EQUAL_INT(0, stops); TEST_ASSERT_EQUAL_INT(1, coasts);
 }
 
+// Wheel lift relays (calc/lift.h): never both, a pause between directions, done by the clock.
+void test_lift() {
+  const calc::LiftCfg c{2.0f, 1.0f, 300};
+  calc::Lift l;
+  uint32_t t = 1000;
+  auto run = [&](uint32_t until) { for (; t < until; t += 10) { l.step(c, t); TEST_ASSERT_FALSE(l.relUp && l.relDown); } };
+  l.command(calc::Lift::RAISE, t);
+  TEST_ASSERT_EQUAL_INT(calc::Lift::RAISING, l.pos);
+  run(1500); TEST_ASSERT_TRUE(l.relUp);
+  run(5000); TEST_ASSERT_FALSE(l.relUp); TEST_ASSERT_EQUAL_INT(calc::Lift::UP, l.pos);   // 3 s after it pulled in
+  l.command(calc::Lift::RAISE, t); run(5500); TEST_ASSERT_FALSE(l.relUp);                // already up: nothing
+  // Lowering, reversed half-way: the down relay drops, the up relay only after the pause.
+  l.command(calc::Lift::LOWER, t); run(6000); TEST_ASSERT_TRUE(l.relDown);
+  l.command(calc::Lift::RAISE, t); TEST_ASSERT_FALSE(l.relDown);
+  const uint32_t rev = t;
+  while (!l.relUp) { l.step(c, t); TEST_ASSERT_FALSE(l.relDown); t += 10; }
+  TEST_ASSERT_TRUE(t - rev >= 300);
+  // Stopped half-way: position unknown, relays released.
+  l.command(calc::Lift::STOP, t); run(t + 100);
+  TEST_ASSERT_EQUAL_INT(calc::Lift::HALTED, l.pos); TEST_ASSERT_FALSE(l.relUp || l.relDown);
+}
+
 void test_marks_from_motor() {
   TEST_ASSERT_EQUAL_UINT8(8, calc::marksPerRevFromMotor(160, 20.0, 0.02f, 2, 32));
   TEST_ASSERT_EQUAL_UINT8(6, calc::marksPerRevFromMotor(121, 20.1, 0.02f, 2, 32));
@@ -1660,6 +1683,7 @@ int main(int, char**) {
   RUN_TEST(test_coast_fit);
   RUN_TEST(test_marks_from_motor);
   RUN_TEST(test_drum_learn);
+  RUN_TEST(test_lift);
   RUN_TEST(test_mark_speed_braking);
   RUN_TEST(test_mark_rev_missed_pulses);
   RUN_TEST(test_mark_echo_ref_capped);

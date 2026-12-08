@@ -20,6 +20,7 @@
 #include "webui.h"
 #include "wheel.h"
 #include "live.h"
+#include "lift.h"
 
 namespace state {
 namespace {
@@ -45,6 +46,15 @@ uint32_t g_pointMs = 0;          // begin of the current point
 const char* g_stopWhy = nullptr; // why the state machine stopped a sequence by itself (stopWhy())
 Phase    g_obsPhase = IDLE; uint32_t g_obsMs = 0; float g_obsKmh = 0;   // phase observer
 bool     g_coastBraked = false;   // COAST entered by stopRun (brake), not by coastRun (free coasting)
+// Wheel lift around a drive (liftGate below).
+enum Want : uint8_t { W_ANY, W_UP, W_DOWN };
+enum Stage : uint8_t { ST_NONE, ST_UP, ST_SPIN, ST_LOWER };
+enum Resume : uint8_t { R_PLATEAU, R_HOLD, R_WIZARD };
+Stage  g_stage = ST_NONE;
+Want   g_want = W_ANY;
+Resume g_resume = R_HOLD;
+float  g_resKmh = NAN;
+bool   g_stageIdle = false;   // ST_UP with nothing driving meanwhile (no "loop switched off")
 // "event <name> key=value ..." to the console and as a note into the raw log. Not through
 // logger::note: that line is the UI's message line, an event must not overwrite a failure.
 void event(const char* fmt, ...) {
@@ -268,7 +278,7 @@ void checkFaults() {
   // The control loop switched itself off (dropout: no controller values, emergency-stop
   // path) while this side is still driving: without this case the machine stayed in
   // POINT on 2026-11-24, and the guided run waited forever for its point.
-  else if (!speedctl::running() && (g_phase == SPINUP || g_phase == SETTLE || g_phase == POINT ||
+  else if (!speedctl::running() && !(g_stage == ST_UP && g_stageIdle) && (g_phase == SPINUP || g_phase == SETTLE || g_phase == POINT ||
                                     g_phase == HOLD || g_phase == WIZ_SPINUP))
                                     reason = "FAULT: control loop switched off";
   else if (speedctl::motorOpen())   reason = "FAULT: disconnect detected";
@@ -284,7 +294,7 @@ void checkFaults() {
   else if (revsrc::angleReference() && speed::slipDetected())
                                     reason = "FAULT: belt slip";
   else if (const char* m = markCheck()) reason = m;
-  else if (const char* t = tireCheck()) reason = t;   // debounced in calc/tirewatch.h, then FAULT_SETTLE_MS
+  else if (const char* t = g_stage == ST_NONE ? tireCheck() : nullptr) reason = t;   // the wheel is not on the drum yet   // debounced in calc/tirewatch.h, then FAULT_SETTLE_MS
 
   if (reason == nullptr) {
     g_faultSinceMs = 0;
@@ -309,8 +319,67 @@ bool supplyLost() {
   return now - since >= FAULT_SETTLE_MS;
 }
 
+// ---- Wheel lift around a drive (lift.h, builder 2026-12-08). With the lift on, a drive that wants
+// the wheel on the drum never starts the loaded drum from rest (breakaway, logbook 2026-11-28): the
+// wheel goes up, the drum runs to LIFT_LOWER_KMH, the wheel comes down, and only when it rolls at
+// drum speed the drive goes on to its target. A drive that wants it lifted (idle loss) waits until
+// it is up. Meanwhile the phase stays what the start set (SPINUP, HOLD, WIZ_SPINUP); SPINUP and
+// WIZ_SPINUP hold still, the tire watch rests, and liftService() calls the start again at the end.
+
+bool drumTurning() { return fabsf(revsrc::kmh()) >= LIFT_SEE_KMH; }
+void stageSpin() {
+  if (!speedctl::setTargetKmh(LIFT_LOWER_KMH)) { g_stage = ST_NONE; enterFault(speedctl::lastRefusal()); return; }
+  g_stage = ST_SPIN; g_stageIdle = false;
+}
+// true: the lift takes this start over; false: drive now.
+bool liftGate(Want w, Resume r, float kmh) {
+  if (!settings::liftOn() || w == W_ANY) return false;
+  const bool turning = drumTurning();
+  if (w == W_UP && lift::isUp()) return false;
+  if (w == W_DOWN && lift::isDown() && turning) return false;
+  g_want = w; g_resume = r; g_resKmh = kmh;
+  if (w == W_DOWN && lift::isUp()) { stageSpin(); return true; }
+  lift::raise();
+  g_stage = ST_UP; g_stageIdle = !speedctl::running();
+  event("lift stage=up want=%s", w == W_UP ? "up" : "down");
+  return true;
+}
+void gotoPlateau(uint8_t idx);
+void liftFail(const char* why) {
+  g_stage = ST_NONE;
+  logger::fail(why);
+  g_stopWhy = why;
+  if (g_wizard) g_wizardAborted = true;
+  stopRun();
+}
+void liftService() {
+  if (g_stage == ST_NONE) return;
+  if (g_phase == FAULT || g_phase == IDLE || g_phase == COAST) { g_stage = ST_NONE; return; }
+  if (lift::pos() == lift::HALTED) { liftFail("Lift stopped"); return; }
+  bool done = false;
+  if (!settings::liftOn()) done = true;                      // switched off in Setup: drive as before
+  else if (g_stage == ST_UP && lift::isUp()) {
+    if (g_want == W_UP) done = true; else stageSpin();
+  } else if (g_stage == ST_SPIN && fabsf(revsrc::kmh() - LIFT_LOWER_KMH) < LIFT_LOWER_TOL_KMH) {
+    lift::lower(); g_stage = ST_LOWER;
+    event("lift stage=lower kmh=%.1f", revsrc::kmh());
+  } else if (g_stage == ST_LOWER && lift::isDown()) {
+    if (lift::contact() == 1) done = true;
+    else if (lift::sinceDoneMs() > LIFT_CONTACT_MS) { liftFail("Wheel not on drum"); return; }
+  }
+  if (!done) return;
+  g_stage = ST_NONE;
+  event("lift stage=done");
+  switch (g_resume) {
+    case R_PLATEAU: gotoPlateau(g_plateau); break;
+    case R_HOLD:    if (!speedctl::setTargetKmh(g_resKmh)) enterFault(speedctl::lastRefusal()); break;
+    case R_WIZARD:  g_wizSteadyMs = 0; if (!speedctl::setTargetKmh(g_resKmh)) enterFault(speedctl::lastRefusal()); break;
+  }
+}
+
 void gotoPlateau(uint8_t idx) {
   g_plateau = idx;
+  if (liftGate(g_run == RUN_BASELINE ? W_UP : W_DOWN, R_PLATEAU, g_seq[idx])) { g_phase = SPINUP; return; }
   g_k = 0;
   if (!speedctl::setTargetKmh(g_seq[idx])) {
     enterFault(speedctl::lastRefusal());
@@ -495,6 +564,8 @@ void service() {
     enterFault(why);
   }
 
+  liftService();
+
   switch (g_phase) {
     case IDLE:
       break;
@@ -525,6 +596,7 @@ void service() {
       break;
 
     case SPINUP:
+      if (g_stage != ST_NONE) break;   // the lift first
       if (fabsf(revsrc::kmh() - speedctl::rampKmh()) < SPEED_TOLERANCE_KMH) {
         calc::settleBegin(g_settle, millis());
         g_phase = SETTLE;
@@ -587,6 +659,7 @@ void service() {
       break;
 
     case WIZ_SPINUP:
+      if (g_stage != ST_NONE) break;   // the lift first: up, drum to LIFT_LOWER_KMH, wheel down
       // With the wheel resting to WIZ_KMH, then 3 s steady -> lifting allowed.
       if (fabsf(revsrc::kmh() - WIZ_KMH) < WIZ_TOL_KMH) {
         if (g_wizSteadyMs == 0) g_wizSteadyMs = millis();
@@ -599,7 +672,8 @@ void service() {
           g_wizRatioRef = speed::wheelRevPerSec() / revsrc::revPerSec();
           g_wizSlipMs = 0;
           g_phase = WIZ_LIFT;
-          logger::note("Lift wheel now");
+          if (settings::liftOn()) lift::raise();
+          logger::note(settings::liftOn() ? "Lifting wheel" : "Lift wheel now");
         }
       } else {
         g_wizSteadyMs = 0;
@@ -607,6 +681,14 @@ void service() {
       break;
 
     case WIZ_LIFT: {
+      // With the lift: only once it is up (travel time and buffer). It is slower than a hand, the
+      // tire may still brush the drum on the way (builder 2026-12-08): the spin-down and the idle
+      // loss begin only after the whole move, from a wheel that has run free since.
+      if (settings::liftOn()) {
+        if (lift::pos() == lift::HALTED) { liftFail("Lift stopped"); break; }
+        if (!lift::isUp()) { g_wizSlipMs = 0; break; }
+        if (lift::sinceDoneMs() > LIFT_FREE_TIMEOUT_MS) { liftFail("Wheel not lifted: still at drum speed"); break; }
+      }
       // Wheel turns slower than it would via the drum -> lifted.
       const float ratio = (revsrc::revPerSec() > WIZ_DRUM_MIN_RPS)
           ? speed::wheelRevPerSec() / revsrc::revPerSec() / g_wizRatioRef : 1.0f;
@@ -703,11 +785,14 @@ bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
   return g_phase == SPINUP;
 }
 
+bool liftStaging() { return g_stage != ST_NONE; }
+
 bool startHold(float kmh) {
   if (g_phase != IDLE && g_phase != HOLD) {
     logger::fail("Start refused: not IDLE");
     return false;
   }
+  if (liftGate(W_DOWN, R_HOLD, kmh)) { g_phase = HOLD; return true; }   // the wheel rolls in a hold (warm-up, AirSpy, valve)
   if (!speedctl::setTargetKmh(kmh)) { logger::fail(speedctl::lastRefusal()); return false; }
   g_phase = HOLD;
   return true;
@@ -739,7 +824,9 @@ void startWizard(PointFn onPoint, SeqDoneFn onDone, const float* kmh, uint8_t n)
     logger::fail("Start refused: wheel mass missing"); return;
   }
   if (settings::plateauCount() == 0) { logger::fail("Start refused: no measurement speeds"); return; }
-  if (!speedctl::setTargetKmh(WIZ_KMH)) { logger::fail(speedctl::lastRefusal()); return; }
+  g_stage = ST_NONE;
+  const bool gated = liftGate(W_DOWN, R_WIZARD, WIZ_KMH);
+  if (!gated && !speedctl::setTargetKmh(WIZ_KMH)) { logger::fail(speedctl::lastRefusal()); return; }
   g_wizard = true;
   g_wizardDone = false;
   g_wizardAborted = false;

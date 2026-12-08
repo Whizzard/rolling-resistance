@@ -2,6 +2,8 @@
 #include <Arduino.h>
 #include "calc/drumlearn.h"
 #include "config.h"
+#include "lift.h"
+#include "settings.h"
 #include "brake.h"
 #include "speed.h"
 #include "speedctl.h"
@@ -18,7 +20,8 @@ calc::DrumLearnIn input(float dt) {
   // Standing: slow, nothing braking, the relays released and settled (a target before that is
   // refused, "Relays settling": 2026-12-08 live, the second run-up).
   const bool still = !(fabsf(isnan(v) ? 0.0f : v) >= STANDSTILL_KMH) && !speedctl::slowingDown() && !brake::active()
-                     && (!brake::available() || brake::releasedForMs() >= RELAY_SETTLE_MS) && state::phase() == state::IDLE;
+                     && (!brake::available() || brake::releasedForMs() >= RELAY_SETTLE_MS) && state::phase() == state::IDLE
+                     && (!settings::liftOn() || lift::isUp());
   return {dt, isnan(v) ? 0.0f : v, still,
           speedctl::running(), speedctl::targetKmh(), speedctl::jFits(), state::phase() == state::FAULT};
 }
@@ -28,7 +31,8 @@ const char* start() {
   if (g_l.active()) return "Learning already";
   if (speedctl::driving() || !(speedctl::kmh() < STANDSTILL_KMH)) return "Stop first";
   if (state::phase() != state::IDLE) return "Run active";
-  if (speed::channel(speed::CH_WHEEL).sinceMs < SPEED_STOP_US / 1000UL) return "Lift the wheel";
+  if (settings::liftOn()) lift::raise();   // the lift takes it up; the first run-up waits for it (input().still)
+  else if (speed::channel(speed::CH_WHEEL).sinceMs < SPEED_STOP_US / 1000UL) return "Lift the wheel";
   g_lastMs = millis();
   g_l.start(input(0.0f));
   return nullptr;

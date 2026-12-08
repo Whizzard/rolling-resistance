@@ -463,6 +463,37 @@ the absolute pressure p = p_gauge + `ATM_BAR`. With the air volume V and a valve
 `step_stopped`, `step_repeat`, `step_back`, `jfit` (inertia the run-up measured, J in kg m²). Not through `logger::note`, which is the
 UI's message line.
 
+### 7.3 Wheel lift (2026-12-08)
+
+Optional (*Setup → Wheel lift*: on, travel time end to end, buffer; NVS `lift`, survives a settings
+reset; console `Hs<on>,<travel>,<buffer>`, `Ho`, `Ht`, `Hb`). Hardware [04-hardware](04-hardware.md) §17,
+relay logic `calc/lift.h` (host test `test_lift`), `lift.cpp`. Position by the clock: a move counts as
+done after travel time plus buffer; a move stopped half-way leaves the position unknown. Contact:
+with the drum at `LIFT_SEE_KMH` or more, the wheel rolls when it turns at a speed that makes a
+plausible wheel of it (`WHEEL_CIRC_MIN_M` … `WHEEL_CIRC_MAX_M`).
+
+When it is on, it is used everywhere:
+
+- **Starting with the wheel on the drum** (warm-up, plateaus, wizard spin-up, valve; `state.cpp`
+  `liftGate`): never from rest under load. Wheel up, drum to `LIFT_LOWER_KMH`, wheel down, on to the
+  target once it rolls. Until then SPINUP and WIZ_SPINUP hold, the tire watch rests, the warm-up
+  clock starts only afterwards. Events `lift stage=…` in the raw log.
+- **Idle loss** (pre- and post-run, `m0`): waits until the wheel is up.
+- **Spin-down wizard:** at `WIZ_KMH` the lift takes the wheel up; the spin-down and the idle loss begin
+  only after the whole move (travel time and buffer) and once the wheel runs slower than the drum:
+  the actuator is slower than a hand, the tire may brush the drum on the way.
+- **Zero and post-run zero:** lifted, then started by themselves once settled (`RUN_TARE_SETTLE_MS`)
+  and the drum stands.
+- **AirSpy before the run:** with no fresh AirSpy value, *Next* in step 1 turns the wheel on the drum
+  at `LIFT_LOWER_KMH` until one comes (at most `LIFT_AIRSPY_TIMEOUT_MS`, once per run), then lifts.
+- **After the plateaus, at the end and on every stop of a step:** lifted.
+- **Learn drum:** lifts first, the first run-up waits for it.
+
+UI: symbol at the wheel tile (↑ up, ↓ down, pulsing while moving or while a drive lowers it, ‖
+stopped half-way, ? unknown, red ↓ when lowered but not rolling); Manual buttons ↑ ↓ ■ (console `H+`,
+`H-`, `H0`; ↑ ↓ refused while a run is open). State JSON `lift`: [chosen, position, travel s, buffer s,
+contact, lowering for a drive].
+
 ## 8 Inputs Before the Run
 
 Via the serial console, single-line, and included in the CSV header.

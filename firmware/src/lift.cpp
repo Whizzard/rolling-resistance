@@ -1,0 +1,66 @@
+#include "lift.h"
+
+#include <Arduino.h>
+#include <math.h>
+
+#include "calc/lift.h"
+#include "config.h"
+#include "logger.h"
+#include "revsrc.h"
+#include "settings.h"
+#include "speed.h"
+#include "speedctl.h"
+
+namespace lift {
+namespace {
+
+calc::Lift g_l;
+
+void write(uint8_t pin, bool on) { digitalWrite(pin, (on != LIFT_RELAY_ACTIVE_LOW) ? HIGH : LOW); }
+void out() { write(PIN_LIFT_UP, g_l.relUp); write(PIN_LIFT_DOWN, g_l.relDown); }
+
+bool move(calc::Lift::Dir d) {
+  if (!settings::liftOn()) { logger::fail(settings::liftChosen() ? "Lift: travel time missing" : "Lift off (Setup)"); return false; }
+  g_l.command(d, millis());
+  return true;
+}
+
+}  // namespace
+
+void begin() {
+  write(PIN_LIFT_UP, false); write(PIN_LIFT_DOWN, false);   // released before they are outputs
+  pinMode(PIN_LIFT_UP, OUTPUT); pinMode(PIN_LIFT_DOWN, OUTPUT);
+  out();
+}
+
+void service() {
+  if (!settings::liftOn() && g_l.moving()) g_l.command(calc::Lift::STOP, millis());   // switched off in Setup
+  const calc::LiftCfg c{settings::liftTravelS(), settings::liftBufferS(), LIFT_REVERSE_MS};
+  const calc::Lift::Pos before = g_l.pos;
+  g_l.step(c, millis());
+  out();
+  if (g_l.pos != before && (g_l.pos == calc::Lift::UP || g_l.pos == calc::Lift::DOWN))
+    logger::note(g_l.pos == calc::Lift::UP ? "Wheel lifted" : "Wheel lowered");
+}
+
+bool raise() { return move(calc::Lift::RAISE); }
+bool lower() { return move(calc::Lift::LOWER); }
+void stop()  { g_l.command(calc::Lift::STOP, millis()); out(); }
+
+Pos  pos()    { return static_cast<Pos>(g_l.pos); }
+bool isUp()   { return g_l.pos == calc::Lift::UP; }
+bool isDown() { return g_l.pos == calc::Lift::DOWN; }
+bool moving() { return g_l.moving(); }
+uint32_t sinceDoneMs() { return millis() - g_l.doneMs; }
+
+int8_t contact() {
+  if (!(fabsf(revsrc::kmh()) >= LIFT_SEE_KMH)) return -1;
+  // The circumference in the settings may be another wheel's (a new one is measured only in the
+  // wizard spin-up): rolling = turning at a speed that makes a plausible wheel of it.
+  const float wr = speed::wheelRevPerSec();
+  if (!speedctl::wheelTurning() || !(wr > 0.0f)) return 0;
+  const float u = fabsf(revsrc::kmh()) * KMH_TO_MS / wr;   // circumference the wheel would have on the drum
+  return u >= WHEEL_CIRC_MIN_M && u <= WHEEL_CIRC_MAX_M ? 1 : 0;
+}
+
+}  // namespace lift

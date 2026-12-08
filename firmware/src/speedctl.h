@@ -135,4 +135,8 @@ bool  detectingDirection();
 int   directionResult();    // 1 kept, -1 reversed, 0 inconclusive, -2 not run yet
 float directionDeltaN();    // change at the cell, N (with the sign used while driving)
 
+// The test wheel turns; it rolls on the drum at drum speed (within WHEEL_ON_DRUM_TOL_REL).
+bool wheelTurning();
+bool wheelOnDrum();
+
 }  // namespace speedctl

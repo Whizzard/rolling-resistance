@@ -54,6 +54,7 @@ constexpr char K_LOSS_A0[] = "loss_a0"; constexpr char K_LOSS_B0[] = "loss_b0"; 
 // motor current the same morning is no longer read (7.5 % lower, kt calculated).
 constexpr char K_JDRUM[] = "j_cell"; constexpr char K_JDRUM_U[] = "j_cell_u"; constexpr char K_JDRUM_N[] = "j_cell_n";
 constexpr char K_BL_ZERO[] = "bl_zero"; constexpr char K_BL_PRESS[] = "bl_press";   // taught servo positions, us (2026-12-07)
+constexpr char K_LIFT[] = "lift";          // wheel lift (lift.h): on, travel s, buffer s as bytes (2026-12-08); hardware, survives a reset
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
 constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a different layout is ignored
 
@@ -93,13 +94,13 @@ void writeStamp(const char* k) {
 // Until then wheel.cpp stored the wheel circumference every WHEEL_CIRC_STORE_MS while driving.
 enum Item : uint8_t { I_DRUM, I_ARM, I_NPC, I_DIR, I_PLAT, I_TARE, I_LOAD, I_BASE, I_WMODEL,
                       I_MWHEEL, I_UWHEEL, I_JWHEEL, I_LD_EMPTY, I_LD_WEIGHT, I_LD_ARM, I_LD0,
-                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_BL_ZERO, I_BL_PRESS, I_JDRUM, I_LOSS, I_MARKS, I_N };
+                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_BL_ZERO, I_BL_PRESS, I_JDRUM, I_LOSS, I_MARKS, I_LIFT, I_N };
 static_assert(I_N <= 32, "one bit per item in g_dirty");
 const char* const ITEM_NAME[I_N] = {"drum circumference", "cell arm", "calibration factor", "direction",
   "measuring speeds", "tare", "load", "no-load model", "wheel model", "wheel mass", "wheel circumference",
   "J_wheel", "lever scale empty", "lever scale weight", "lever scale arm", "load without wheel",
   "stand revision", "AirSpy choice", "network mode", "calibration record", "run timing",
-  "wheel model origin", "run inputs", "servo rest", "servo press", "drum inertia", "coast-down loss", "drum marks"};
+  "wheel model origin", "run inputs", "servo rest", "servo press", "drum inertia", "coast-down loss", "drum marks", "wheel lift"};
 std::atomic<uint32_t> g_dirty{0};
 std::atomic<bool>     g_clearReq{false};   // reset(): clear the namespace before the next writes
 void mark(Item i) { g_dirty.fetch_or(1UL << i); }
@@ -128,6 +129,8 @@ RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
 WheelOrigin g_wo = {};
 float   g_ldEmpty = LOAD_EMPTY_KG, g_ldWeight = LOAD_WEIGHT_KG, g_ldArm = LOAD_ARM_A_M;
 float   g_ld0 = LOAD_NO_WHEEL_KG;   // load without wheel, measured (loadNoWheelKg)
+struct LiftCfg { uint8_t on; float travelS, bufferS; };
+LiftCfg g_lift = {0, NAN, LIFT_BUFFER_S};   // travel TBD until set in Setup (no datasheet speed)
 float g_jDrum = NAN, g_jDrumU = NAN;   // learned drum inertia, the drum circumference it was learned on
 uint16_t g_jDrumN = 0;
 uint8_t g_marksN = 0; float g_marksU = NAN;   // drum marks learned from the motor, the drum they are on
@@ -220,6 +223,7 @@ void begin() {
       }
     }
     if (g_nvs.isKey(K_BL_ZERO))   g_blZero  = static_cast<uint16_t>(g_nvs.getFloat(K_BL_ZERO, BLEED_ZERO_US));
+    if (g_nvs.isKey(K_LIFT) && g_nvs.getBytesLength(K_LIFT) == sizeof(LiftCfg)) g_nvs.getBytes(K_LIFT, &g_lift, sizeof(LiftCfg));
     if (g_nvs.isKey(K_MARKS_U)) { g_marksN = g_nvs.getUChar(K_MARKS, 0); g_marksU = g_nvs.getFloat(K_MARKS_U, NAN); }
     if (g_nvs.isKey(K_LOSS_U)) { g_lossA0 = g_nvs.getFloat(K_LOSS_A0, NAN); g_lossB0 = g_nvs.getFloat(K_LOSS_B0, NAN); g_lossU = g_nvs.getFloat(K_LOSS_U, NAN); }
     if (g_nvs.isKey(K_JDRUM) && g_nvs.isKey(K_JDRUM_U)) {
@@ -333,6 +337,7 @@ bool writeItem(Item i) {
     case I_LD0:       return putStamped(K_LD0, g_ld0);
     case I_BL_ZERO:   return putStamped(K_BL_ZERO, g_blZero);
     case I_BL_PRESS:  return putStamped(K_BL_PRESS, g_blPress);
+    case I_LIFT:      return g_nvs.putBytes(K_LIFT, &g_lift, sizeof(LiftCfg)) == sizeof(LiftCfg);
     case I_MARKS:     return g_nvs.putUChar(K_MARKS, g_marksN) && g_nvs.putFloat(K_MARKS_U, g_marksU);
     case I_LOSS:      return g_nvs.putFloat(K_LOSS_A0, g_lossA0) && g_nvs.putFloat(K_LOSS_B0, g_lossB0) && g_nvs.putFloat(K_LOSS_U, g_lossU);
     case I_JDRUM:     return g_nvs.putFloat(K_JDRUM_U, g_jDrumU) && g_nvs.putFloat(K_JDRUM, g_jDrum) && g_nvs.putUShort(K_JDRUM_N, g_jDrumN);
@@ -441,6 +446,22 @@ bool setAirspyPick(const char* t) {
   portEXIT_CRITICAL(&g_airMux);
   mark(I_AIR);
   return true;
+}
+bool  liftOn()      { return g_lift.on && liftTravelS() > 0.0f; }
+bool  liftChosen()  { return g_lift.on; }
+float liftTravelS() { return g_lift.travelS; }
+float liftBufferS() { return g_lift.bufferS; }
+bool setLiftOn(bool on) {
+  if (on && !(g_lift.travelS > 0.0f)) return false;   // travel time first
+  g_lift.on = on; mark(I_LIFT); return true;
+}
+bool setLiftTravelS(float s) {
+  if (!(s >= LIFT_TRAVEL_MIN_S && s <= LIFT_TRAVEL_MAX_S)) return false;
+  g_lift.travelS = s; mark(I_LIFT); return true;
+}
+bool setLiftBufferS(float s) {
+  if (!(s >= 0.0f && s <= LIFT_BUFFER_MAX_S)) return false;
+  g_lift.bufferS = s; mark(I_LIFT); return true;
 }
 uint8_t netMode() { return g_net; }
 bool setNetMode(uint8_t m) {
@@ -649,6 +670,7 @@ void reset() {
   if (g_rev[0]) { touch(K_REV); mark(I_REV); }
   if (g_air[0]) mark(I_AIR);
   if (g_net != NET_MODE_DEFAULT) mark(I_NET);
+  mark(I_LIFT);   // hardware: survives
 }
 
 size_t stampsJson(char* out, size_t n) {

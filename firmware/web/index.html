@@ -249,6 +249,15 @@ h2.sec svg.bi { width: 24px; height: 24px; margin: 0 10px -5px 0; stroke: #2f6f9
   color: #2b3a46; border-radius: 7px; padding: 8px 16px; margin: -9px 0 0;
   min-width: 48px; min-height: 40px; text-transform: none; letter-spacing: 0; }
 .lab .ico:active { background: #2f6f99; color: #fff; }
+/* Wheel lift (2026-12-08): position at the wheel tile, moving ones pulse; Manual buttons. */
+.liftIco { float: right; font-size: 20px; font-weight: 700; letter-spacing: 0; color: #2b3a46; }
+.liftIco.mv { animation: pend .6s ease-in-out infinite alternate; color: #2f6f99; }
+.liftIco.bad { color: #c0392b; }
+.liftBtns { margin-top: 8px; display: flex; gap: 8px; }
+.liftBtns button { -webkit-appearance: none; border: 0; cursor: pointer; font-family: inherit; font-size: 22px; font-weight: 700;
+  background: #c3ccd4; color: #16202a; border-radius: 7px; min-width: 48px; min-height: 44px; flex: 1; }
+.liftBtns button:active { background: #16202a; color: #fff; }
+.liftBtns button:disabled { opacity: .4; }
 .lab .ico.busy { background: #2f6f99; color: #fff; }
 .airList { border-collapse: collapse; font-size: 17px; line-height: 1.5; margin-top: 10px; }
 .airList td { padding: 3px 14px 3px 0; }
@@ -696,10 +705,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <!-- Power loss and Crr removed from the manual page 2026-11-28: they need the zero and
            the idle-loss curve of a run; live they only showed offsets. -->
       <div class="tile half"><div>
-        <div class="lab">Wheel</div>
+        <div class="lab">Wheel <span class="liftIco" id="liftIco" hidden></span></div>
         <div class="vals mid"><div class="val"><span id="wKmh">—</span><small>km/h</small></div>
           <div class="val"><span id="uWheel">—</span><small>mm</small></div></div>
         <div class="sub"><span id="nWheel">—</span> rpm</div>
+        <div class="liftBtns" id="liftBtns" hidden><button type="button" id="bLiftUp" title="Raise">&#8593;</button><button type="button" id="bLiftDn" title="Lower">&#8595;</button><button type="button" id="bLiftSt" title="Stop">&#9632;</button></div>
       </div></div>
       <div class="tile half" id="tileBar"><div>
         <div class="lab">AirSpy <button type="button" class="ico" id="bAir" title="Sensor">i</button></div>
@@ -791,6 +801,17 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="hint" id="drumL">—</div>
       <button type="button" id="bDrumL">Learn drum</button>
       <button type="button" class="plain" id="bDrumX">Reset learned</button>
+    </div>
+
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4.5 6.5L8 3l3.5 3.5M3 14.5h10"/></svg>Wheel lift</h2>
+    <div class="field">
+      <div class="spdsel"><label><input type="checkbox" id="fLiftOn"><span class="cb"></span>Lift and lower the wheel by actuator</label></div>
+      <label>Travel time end to end</label>
+      <div class="view"><input type="text" id="fLiftT" inputmode="decimal" placeholder="TBD"><small>s</small></div>
+      <label>Buffer on top</label>
+      <div class="view"><input type="text" id="fLiftB" inputmode="decimal"><small>s</small></div>
+      <button type="button" id="bLift">OK</button>
+      <div class="hint" id="liftH">Used in every run: lifted for zero, idle loss and spin-down, lowered at speed, lifted after the run.</div>
     </div>
 
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13.5h10l-1.5-7h-7zM6 6.5a2 2 0 1 1 4 0"/></svg>Load cell</h2>
@@ -1873,6 +1894,26 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("bSv" + k).onclick = function () { send("V" + k.toLowerCase() + r.value); };
   });
   $("bSvOff").onclick = function () { send("V0"); };
+  /* Wheel lift (state JSON lift: [chosen, pos, travel s, buffer s, contact, lowering for a drive]);
+     pos 0 unknown, 1 up, 2 down, 3 raising, 4 lowering, 5 stopped half-way. */
+  var LIFT_SYM = ["?", "&#8593;", "&#8595;", "&#8593;", "&#8595;", "&#8214;"],
+      LIFT_TXT = ["position unknown", "up", "down", "raising", "lowering", "stopped half-way"];
+  function paintLift(j) {
+    var l = j.lift; if (!l) return;
+    var on = l[0] === 1, p = l[1], ic = $("liftIco");
+    ic.hidden = !on; $("liftBtns").hidden = !on;
+    if (on) {
+      ic.innerHTML = LIFT_SYM[p] || "?";
+      /* down by the clock but not rolling at drum speed while the drum turns: red */
+      ic.className = "liftIco" + (p === 3 || p === 4 || l[5] ? " mv" : "") + (p === 2 && l[4] === 0 ? " bad" : "");
+      ic.title = "Wheel " + (LIFT_TXT[p] || "") + (l[5] ? ", lowered at speed for the drive" : "");
+    }
+    if (!editing.Lift) {
+      $("fLiftOn").checked = on;
+      $("fLiftT").value = l[2] === null ? "" : String(l[2]);
+      $("fLiftB").value = String(l[3]);
+    }
+  }
   function paintValve(j) {
     var v = j.valve; if (!v) return;
     var moving = !!(j.driving || j.rs > 0 || Math.abs(j.kmh) >= j.still);
@@ -1956,6 +1997,16 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         : (s.sd !== 1 ? "no SD card" : "");
   }
   $("bDrumL").onclick = function () { send("b"); };
+  /* Wheel lift (lift.h): Manual buttons and Setup. */
+  $("bLiftUp").onclick = function () { send("H+"); };
+  $("bLiftDn").onclick = function () { send("H-"); };
+  $("bLiftSt").onclick = function () { send("H0"); };
+  $("bLift").onclick = function () {
+    var on = $("fLiftOn").checked, t = $("fLiftT").value.replace(",", "."), b = $("fLiftB").value.replace(",", ".");
+    editing.Lift = false;
+    send(t === "" && !on ? "Ho0" : "Hs" + (on ? 1 : 0) + "," + t + "," + (b === "" ? 0 : b));
+  };
+  ["fLiftOn", "fLiftT", "fLiftB"].forEach(function (k) { $(k).oninput = $(k).onchange = function () { editing.Lift = true; }; });
   $("bDrumX").onclick = function () {
     if (confirm("Forget the inertia, marks and coast-down learned on this drum?")) sendFresh("dx");
   };
@@ -3393,6 +3444,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + " · marks " + (j.dMarks ? "<b>" + j.dMarks + "</b>" : "not learned") + " · coast-down " + (j.dLoss ? "learned" : "not learned")
       + (j.dLearn && j.dLearn[0] === 1 ? "<br><b>Learning</b> · run-up " + Math.min(j.dLearn[1], j.dLearn[2]) + " of " + j.dLearn[2]
          : j.dLearn && j.dLearn[0] === 3 ? '<br><span style="color:#c0392b">Learning ended: ' + j.dLearn[3] + "</span>" : "");
+    paintLift(j);
     /* Learning a drum (drumlearn.h): not while it turns or learns; STOP ends it. */
     $("bDrumL").disabled = !!(j.dLearn && j.dLearn[0] === 1) || j.driving || !(j.kmh < j.still);
     $("bDrumX").disabled = !!(j.dLearn && j.dLearn[0] === 1) || j.driving;

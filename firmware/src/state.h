@@ -58,6 +58,7 @@ typedef void (*PointFn)(const PointStats&);
 typedef void (*SeqDoneFn)(bool completed);
 bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
                    bool coastAtEnd, PointFn onPoint, SeqDoneFn onDone);
+bool liftStaging();            // the wheel lift is still bringing the wheel to where a drive wants it (lift.h)
 bool startHold(float kmh);     // from IDLE or HOLD; false with the reason in logger::lastNote()
 void tireWatch(bool on);       // tire watch on/off (run.cpp: wheel on the driven drum), calc/tirewatch.h
 void tireWatchNewRun();        // next arming starts with a new pressure/circumference reference

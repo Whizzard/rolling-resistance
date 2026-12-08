@@ -38,7 +38,7 @@ class DrumLearn {
     if (t_ > c.timeoutS) return end("timeout");
     switch (phase) {
       case UP:
-        if (!sent_) { sent_ = true; return DRIVE; }
+        if (!sent_) { if (!in.still) return NONE; sent_ = true; return DRIVE; }   // e.g. the wheel lift still on its way up
         if (!in.running || std::fabs(in.target - c.kmh) > 0.01f) return end("stopped");
         if (in.kmh >= c.kmh - c.atKmh) at_ += in.dt;
         if (in.jFits > fits0_ && at_ >= c.holdS) { next(run + 1 < c.runs ? STOPPING : COASTING); return run + 1 < c.runs ? STOP : COAST; }

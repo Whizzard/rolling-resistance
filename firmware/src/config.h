@@ -748,7 +748,26 @@ constexpr float   WIZ_TOL_KMH = 1.0f;           // [est] this close to WIZ_KMH c
 constexpr float   WIZ_WHEEL_MIN_RPS = 0.5f;     // [est] below this the wheel is not turning along, do not form a ratio
 constexpr float   WIZ_DRUM_MIN_RPS  = 0.5f;     // [est] the same for the drum while waiting for the lift
 constexpr uint32_t WIZ_STEADY_MS = 3000;        // [est] this long steady at WIZ_KMH, then lifting is allowed
-constexpr uint32_t WIZ_LIFT_CONFIRM_MS = 500;   // [est] this long below WIZ_SLIP_RATIO, then the wheel counts as lifted
+constexpr uint32_t WIZ_LIFT_CONFIRM_MS = 500;
+// Wheel lift by actuator (lift.h, calc/lift.h, builder 2026-12-08). The actuator has no position
+// output: a move counts as done after the travel time set in Setup plus its buffer (the end
+// switches stop it before). Whether the wheel touches is told by the wheel against the drum
+// (speedctl::wheelOnDrum) while the drum turns.
+constexpr float    LIFT_BUFFER_S      = 2.0f;    // [spec] builder 2026-12-02: travel time + 1-2 s
+constexpr float    LIFT_TRAVEL_MIN_S  = 1.0f;    // [est] plausible travel time set in Setup
+constexpr float    LIFT_TRAVEL_MAX_S  = 120.0f;  // [est]
+constexpr float    LIFT_BUFFER_MAX_S  = 30.0f;   // [est]
+constexpr uint32_t LIFT_REVERSE_MS    = 300;     // [est] both relays released before the other one pulls in
+// Starting the loaded drum (breakaway, logbook 2026-11-28): the drum runs up to LIFT_LOWER_KMH with
+// the wheel lifted, then the wheel is lowered, then on to the target.
+constexpr float    LIFT_LOWER_KMH     = 10.0f;   // [spec] builder 2026-11-28 / 2026-12-08
+constexpr float    LIFT_LOWER_TOL_KMH = 1.0f;    // [est] this close to LIFT_LOWER_KMH: lower
+constexpr float    LIFT_SEE_KMH       = 3.0f;    // [est] drum at least this fast: the wheel against the drum tells contact
+constexpr uint32_t LIFT_CONTACT_MS    = 5000;    // [est] lowered but not rolling at drum speed (or lifted but still rolling) this long after the move: fault
+constexpr uint32_t LIFT_FREE_TIMEOUT_MS = 30000; // [est] lifted, but the wheel still not slower than the drum (WIZ_SLIP_RATIO): fault
+// Before the run the AirSpy reports only once the wheel turns (2026-11-29): with the lift the
+// stand turns it itself (wheel lowered onto the drum at LIFT_LOWER_KMH) until a value comes.
+constexpr uint32_t LIFT_AIRSPY_TIMEOUT_MS = 90000;   // [est] then give up: pressure by hand   // [est] this long below WIZ_SLIP_RATIO, then the wheel counts as lifted
 constexpr uint8_t SPINDOWN_MIN_REVS = 30;       // [est] fewer is not a fit
 constexpr uint8_t SPINDOWN_MIN_FIT_N = 4;       // [spec] points of the fit at least: three unknowns plus one
 constexpr float   SPINDOWN_MIN_DT_S  = 1e-3f;   // [est] a shorter wheel interval is not a point (glitch)
@@ -981,7 +1000,18 @@ constexpr uint8_t PIN_BLEED_SERVO = 14;   // [spec]
 // by the firmware. It is listed here so that the assignment is maintained in exactly
 // one place.
 //
-// GPIO 1, 39, 41, 42 and 47 remain free.
+// Wheel lift (lift.h, builder 2026-12-08): linear actuator DCHOUSE 12 V, 1500 N, 100 mm stroke,
+// end switches built in, two wires; its direction by polarity. Two changeover relays form the
+// bridge: one relay puts +12 V on the one wire, the other on the other; both released = both
+// wires on GND (actuator brakes). Never both: lift.cpp switches one off, waits LIFT_REVERSE_MS,
+// then the other.
+constexpr uint8_t PIN_LIFT_UP   = 41;   // [spec] relay "raise"
+constexpr uint8_t PIN_LIFT_DOWN = 42;   // [spec] relay "lower"
+// [TBD] level that pulls a relay in: most 5 V relay boards with an optocoupler switch on LOW
+// (then high during reset is safe as well); check on the board that is fitted.
+constexpr bool    LIFT_RELAY_ACTIVE_LOW = true;
+//
+// GPIO 1, 39 and 47 remain free.
 
 // ------------------------------------------------------- Storage and raw data
 // storage.cpp / rawlog.cpp, since 2026-11-25. Rationale docs/10-firmware.md §11.

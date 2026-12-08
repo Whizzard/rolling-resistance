@@ -24,6 +24,7 @@
 #include <new>
 #include <memory>
 #include "config.h"
+#include "lift.h"
 #include "settings.h"
 #include "state.h"
 #include "torque.h"
@@ -107,6 +108,15 @@ void rawNote(const char* fmt, ...) {
 void go(Step s, uint8_t sub = 0) {
   g_step = s; g_sub = sub; g_subMs = millis(); rawMark();
   state::tireWatch(s == S_WARMUP || s == S_PLATEAUS || s == S_ANCHOR);   // wheel on the driven drum
+  // Wheel lift (lift.h): up for the zero, after the plateaus and at every end of a run (builder
+  // 2026-12-08). Lowering is state.cpp's, at LIFT_LOWER_KMH when a drive wants the wheel.
+  if (settings::liftOn() && ((s == S_TARE && sub == 0) || s == S_STOP || s == S_POST || s == S_REPORT || s == S_ABORT)) lift::raise();
+}
+// With the lift the stand lifts and waits by itself where the operator would lift and press OK:
+// up, settled, drum still.
+bool g_airSpun = false;   // the wheel was turned for the AirSpy in this run (step 1)
+bool liftReady() {
+  return settings::liftOn() && lift::isUp() && lift::sinceDoneMs() >= RUN_TARE_SETTLE_MS && state::phase() == state::IDLE && revsrc::standing();
 }
 void sub(uint8_t s) { g_sub = s; g_subMs = millis(); rawMark(); }
 uint32_t inSubMs() { return millis() - g_subMs; }
@@ -594,6 +604,7 @@ void stepStop(const char* why) {
   const state::Phase ph = state::phase();
   if (ph != state::IDLE && ph != state::FAULT && ph != state::COAST) state::stopRun();
   state::wizardAck();
+  if (settings::liftOn()) lift::raise();
 }
 void startWarmup() {
   if (!state::startHold(WARMUP_KMH)) { stepStop(logger::lastNote()); return; }
@@ -642,6 +653,7 @@ void selectPlateaus(uint32_t mask) {
 }
 
 void startRun() {
+  g_airSpun = false;
   {
     Lock l;
     g_r.~Record();
@@ -857,6 +869,14 @@ void onOk() {
       if (profiles::missing(g_r.profile).length()) break;
       // Entries the run cannot do without (moved here from the system check, 2026-11-29).
       if (isnan(g_r.loadN) || g_r.loadN <= 0.0f) { logger::fail("Wheel load missing"); break; }
+      // The AirSpy reports only while the wheel turns: with the lift the stand turns it (wheel
+      // lowered onto the drum at LIFT_LOWER_KMH) until a value comes (builder 2026-12-08).
+      if (g_sub == 0 && settings::liftOn() && !g_airSpun && isnan(tirepressure::liveBar()) && state::phase() == state::IDLE) {
+        g_airSpun = true;   // once per run: a silent AirSpy then takes the pressure by hand
+        if (state::startHold(LIFT_LOWER_KMH)) { sub(1); logger::note("Turning the wheel for the AirSpy"); }
+        break;
+      }
+      if (g_sub != 0) break;
       if (isnan(g_r.meta.bar)) { logger::fail("Tire pressure missing"); break; }
       if (g_r.series && !isnan(g_r.endBar)) {
         if (!bleeder::positionsKnown()) { logger::fail("Valve servo not set up: leave the end pressure empty"); break; }
@@ -896,6 +916,7 @@ void onOk() {
         g_r.baseTaken = false; g_r.wheelFresh = false; g_r.a0 = g_r.b0 = NAN;
         dropWarnings([](const char* w) { return isWarn(w, "W02"); });
         sub(1);
+        if (settings::liftOn()) onOk();   // no "wheel resting?": the lift lowers it at LIFT_LOWER_KMH
       }
       else if (g_sub == 1) {                        // confirmed -> wizard: spin up, lift, both models
         g_r.preN = 0;
@@ -1071,7 +1092,20 @@ void service() {
   if (g_step == S_CHECKS && g_sub == 1 && millis() - chkMs >= RUN_CHECK_REFRESH_MS) { chkMs = millis(); runChecks(); }
 
   switch (g_step) {
+    case S_META:
+      if (g_sub == 1) {   // turning the wheel for the AirSpy
+        const bool got = !isnan(tirepressure::liveBar());
+        if (got) g_r.meta.bar = tirepressure::liveBar();   // stale again by the time the wheel is up
+        if (got || inSubMs() > LIFT_AIRSPY_TIMEOUT_MS || state::phase() != state::HOLD) {
+          if (state::phase() == state::HOLD) state::stopRun();
+          lift::raise();
+          sub(2);   // OK again once the drum stands and the wheel is up
+          if (!got) logger::fail("AirSpy silent: enter the pressure");
+        }
+      } else if (g_sub == 2 && liftReady()) { sub(0); onOk(); }
+      break;
     case S_TARE:
+      if (g_sub == 0 && liftReady()) { state::startTare(); sub(1); break; }
       if (g_sub == 1 && state::phase() == state::IDLE && !torque::tareBusy() && inSubMs() > RUN_TARE_SETTLE_MS) {
         // Ended by TARE_TIMEOUT_MS with fewer values (HX711 dropout): no zero of this run
         // (review 2026-12-06: the old offset was kept and the protocol called it step 4's).
@@ -1102,7 +1136,7 @@ void service() {
       // sequence callback exists yet, so seqDone never comes (review 2026-11-29).
       { static bool lift = false;   // the lift moment: once per entry (notify.h)
         const bool now = g_sub == 2 && state::wizardStep() == state::WS_LIFT;
-        if (now && !lift) notify::send(notify::URGENT, "arrow_up", "Lift wheel NOW", "Drum at %.0f km/h.", WIZ_KMH);
+        if (now && !lift && !settings::liftOn()) notify::send(notify::URGENT, "arrow_up", "Lift wheel NOW", "Drum at %.0f km/h.", WIZ_KMH);
         lift = now; }
       if (g_sub == 2 && state::wizardStep() == state::WS_ABORTED) { stepStop(logger::lastNoteBad() ? logger::lastNote() : "STOP pressed"); return; }
       // Drum stands still AND the wheel spin-down has ended (otherwise lowering would cut the fit short).
@@ -1116,10 +1150,13 @@ void service() {
         }
         if (!g_r.wheelFresh) warn("W19", "Wheel model not determinable from the spin-down (too few revolutions)");
         sub(4);   // -> lower the wheel
+        if (settings::liftOn()) { wheelModelOrPage(); break; }   // stays up: the warm-up lowers it at speed
         notify::send(notify::HIGH_PRIO, "arrow_down", "Lower wheel", "Idle-loss model done. Drum and wheel still.");
       }
       break;
     case S_WARMUP:
+      // The warm-up begins when the wheel rolls: not while the lift still brings it down.
+      if (g_sub == 0 && state::liftStaging()) { g_subMs = g_r.warmStartMs = millis(); if (state::phase() == state::HOLD) break; }
       if (g_sub == 0) {
         // one live point per minute; continue after WARMUP_MS
         const uint8_t minute = inSubMs() / MS_PER_MIN;
@@ -1160,7 +1197,7 @@ void service() {
           }
         }
         if (g_sub == 0 && inSubMs() >= WARMUP_MS) sub(1);
-        if (state::phase() != state::HOLD) { stepStop("STOP pressed"); return; }
+        if (state::phase() != state::HOLD) { const char* w = state::stopWhy(); stepStop(w ? w : "STOP pressed"); return; }
       }
       if (g_sub == 1) {
         g_r.barWarm = tirepressure::bar(); g_r.tTireWarm = tirepressure::tempC();
@@ -1173,10 +1210,11 @@ void service() {
       if (state::phase() == state::IDLE && g_r.series && !bleedAuto()) { go(S_PRESSURE);
         notify::send(notify::HIGH_PRIO, "arrow_down", "Next pressure", "Pressure %u done. Set the next pressure or end the series.", static_cast<unsigned>(g_r.seriesK + 1)); }
       else if (state::phase() == state::IDLE) { go(S_POST);   // also an automatic series at its end pressure
-        notify::send(notify::HIGH_PRIO, "arrow_up", "Lift wheel", "Plateaus done. Lift for the post-run."); }
+        if (!settings::liftOn()) notify::send(notify::HIGH_PRIO, "arrow_up", "Lift wheel", "Plateaus done. Lift for the post-run."); }
       break;
     case S_BLEED: serviceBleed(); break;
     case S_POST:
+      if (g_sub == 0 && liftReady()) { torque::sampleBegin(); sub(1); break; }
       if (g_sub == 1 && inSubMs() >= RUN_ZERO_AVG_MS) {
         torque::sampleStop();
         g_r.zeroEndN = zeroDeviationN();

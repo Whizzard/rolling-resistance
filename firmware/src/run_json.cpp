@@ -1,5 +1,6 @@
 // /api/run and the run part of /api/status (run_internal.h). Both run in the web task on core 0
 // and read the record under the lock (run_internal.h Lock).
+#include "lift.h"
 #include "run_internal.h"
 
 #include "bleeder.h"
@@ -232,6 +233,19 @@ void json(char* buf, size_t len) {
     case S_ABORT:  title = "Aborted"; txt = g_r.abortWhy; ok = "Close"; break;
     default: break;
   }
+  // Wheel lift (lift.h, 2026-12-08): the stand lifts and lowers by itself, nothing to do by hand.
+  if (settings::liftOn()) {
+    wheelCue = "";
+    static char tl[100];
+    if (g_step == S_META && g_sub == 1) { title = "Turning wheel"; snprintf(tl, sizeof(tl), "Wheel on the drum at %.0f km/h until the AirSpy reports.", LIFT_LOWER_KMH); txt = tl; ok = ""; act = "Keep clear"; }
+    else if (g_step == S_META && g_sub == 2) { title = "Lifting wheel"; txt = ""; ok = ""; }
+    else if ((g_step == S_TARE || g_step == S_POST) && g_sub == 0) { txt = lift::isUp() ? "Wheel up: starts once the drum stands." : "Lifting wheel."; ok = ""; }
+    else if (g_step == S_BASE && g_sub == 0) txt = "The drum runs up with the wheel lowered, the lift takes it up at speed: idle loss and wheel model in one.";
+    else if (g_step == S_BASE && g_sub == 2 && state::wizardStep() == state::WS_LIFT) { title = "Lifting wheel"; txt = "The spin-down begins once the lift is up and the wheel runs free."; }
+    else if (g_step == S_READY) txt = "Sliding weight in position, beam level, wheel centred. The wheel is lowered at speed.";
+    else if (g_step == S_PRESSURE) txt = "Set the next pressure or end the series. The wheel is lowered at speed.";
+    if (state::liftStaging() && !g_r.stopped) { snprintf(tl, sizeof(tl), "Wheel is lowered at %.0f km/h.", LIFT_LOWER_KMH); if (!txt[0]) txt = tl; }
+  }
   // Stopped (STOP or FAULT, 2026-11-29): the step waits. Repeat once the drum stands and the
   // fault has cleared; the wheel cue says where the wheel must be for the repeat.
   if (g_r.stopped) {
@@ -240,7 +254,7 @@ void json(char* buf, size_t len) {
     snprintf(stx, sizeof(stx), "Stopped: %s. %s", g_r.stopWhy,
              idle ? "Repeat runs the whole step again." : (state::phase() == state::FAULT ? "Wait until the drum stands and the fault clears." : "Wait until the drum stands."));
     txt = stx; ok = ""; alt = ""; redo = idle ? "Repeat" : ""; act = idle ? "" : "Keep clear";
-    wheelCue = (idle && (g_step == S_WARMUP || g_step == S_PLATEAUS || g_step == S_ANCHOR || g_step == S_BLEED)) ? "down" : "";
+    wheelCue = (idle && !settings::liftOn() && (g_step == S_WARMUP || g_step == S_PLATEAUS || g_step == S_ANCHOR || g_step == S_BLEED)) ? "down" : "";
     if (g_step == S_BASE && g_sub >= 2) title = "Idle-loss model";
     if (g_step == S_POST && g_sub >= 1) title = "Idle-loss post-run";
   }

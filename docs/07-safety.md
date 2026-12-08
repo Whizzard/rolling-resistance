@@ -38,6 +38,7 @@ Without a guard, the speed limit, balance quality and visual inspection carry th
 | Drum bursting or coming loose | Speed limit §5, balancing §6, visual inspection before every run (checklist §7 and [05-test-procedure](05-test-procedure.md) B0; since 2026-11-29 no longer a page of the guided run). Do not stand in the plane of rotation. |
 | Detached marker magnet | 2 g at 16.7 m/s = 0.28 J. Safety glasses. Check magnet screws before every run. |
 | Drawing-in between drum and test wheel | No loose clothing, no long hair left open, no gloves. Do not reach into the gap. |
+| Wheel lift (2026-12-08, [04-hardware](04-hardware.md) §17) | Moves by itself during a run (lowered onto the drum at `LIFT_LOWER_KMH`, lifted after it): hands off the arm and the actuator whenever a run is open. Never both relays (`calc/lift.h`, pause `LIFT_REVERSE_MS`). Lowered but not rolling at drum speed after `LIFT_CONTACT_MS`: the drive stops ("Wheel not on drum"); lifted in the spin-down wizard but still at drum speed after `LIFT_FREE_TIMEOUT_MS`: stop ("Wheel not lifted"). Manual buttons refused while a run is open, Stop always. |
 | Touching the drum surface while running | Defined standing position to the side, outside the plane of rotation. |
 | Braking path | §3. Relays installed and measured (3.25 Nm, 368 rpm → standstill in 26 s). Free spin-down from 100 km/h takes **160 s** by comparison. |
 | Detached test wheel | Positively secured, not merely clamped. |
