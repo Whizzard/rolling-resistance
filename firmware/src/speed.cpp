@@ -26,6 +26,7 @@ volatile uint32_t g_prevLastMarkUs = 0, g_prevMarkDtUs = 0;
 volatile bool     g_lastMarkShort = false;   // the last accepted mark split an interval
 volatile uint32_t g_lastMarkEdge = 0;        // its sequence number in the raw edge ring
 volatile uint32_t g_markCoupled = 0;         // withdrawn drum edges since start
+volatile uint32_t g_wheelAnyUs = 0;          // last wheel edge of any kind, phantom ones included
 
 volatile uint32_t g_revCount = 0;
 volatile bool     g_revFlag = false;    // set with every counted revolution
@@ -127,17 +128,17 @@ void IRAM_ATTR onMark() {
     return;
   }
   // Splits a mark interval (8 marks only; the intermediate magnet is short by design).
-  const bool shortDt = !MARK_PATTERN_INDEX && g_markDtUs != 0 && g_markDtUs < STALL_TIMEOUT_MS * 1000UL &&
-                       dt < g_markDtUs / 100UL * MARK_SHORT_PCT;
+  const bool coupleDt = !MARK_PATTERN_INDEX && g_markDtUs != 0 && g_markDtUs < STALL_TIMEOUT_MS * 1000UL &&
+                        dt < g_markDtUs / 100UL * MARK_WHEEL_COUPLE_PCT;
   portENTER_CRITICAL_ISR(&g_mux);
   // Crosstalk right after a wheel edge (config.h MARK_WHEEL_COUPLE_US): rejected.
-  if (shortDt && g_wheelLastUs != 0 && now - g_wheelLastUs <= MARK_WHEEL_COUPLE_US) {
+  if (coupleDt && g_wheelAnyUs != 0 && now - g_wheelAnyUs <= MARK_WHEEL_COUPLE_US) {
     g_markCoupled++;
     edge(CH_MARK | 0x40, now);
     portEXIT_CRITICAL_ISR(&g_mux);
     return;
   }
-  g_prevLastMarkUs = g_lastMarkUs; g_prevMarkDtUs = g_markDtUs; g_lastMarkShort = shortDt;
+  g_prevLastMarkUs = g_lastMarkUs; g_prevMarkDtUs = g_markDtUs; g_lastMarkShort = coupleDt;
   g_markDtUs = calc::markEchoRef(g_markDtUs < STALL_TIMEOUT_MS * 1000UL ? g_markDtUs : 0, dt, MARK_ECHO_GROWTH_PCT);
   g_lastMarkUs = now;
   g_lastMarkEdge = g_edgeHead;
@@ -160,6 +161,12 @@ void IRAM_ATTR onMotorHall() {
 
 void IRAM_ATTR onWheel() {
   const uint32_t now = micros();
+  // Every wheel edge counts for the crosstalk check, the phantom ones too: the same spike hits both
+  // inputs (run -1219: the coupled drum edges sit at wheel echoes as well as at real wheel edges).
+  portENTER_CRITICAL_ISR(&g_mux);
+  g_wheelAnyUs = now;
+  withdrawCoupledMark(now);
+  portEXIT_CRITICAL_ISR(&g_mux);
   const uint32_t dt = now - g_wheelLastUs;
   if (dt < MIN_PULSE_US) return;
   // Phantom pulse (config.h WHEEL_ECHO_PCT): a few ms after a real one, e.g. when the
@@ -173,7 +180,6 @@ void IRAM_ATTR onWheel() {
     return;
   }
   portENTER_CRITICAL_ISR(&g_mux);
-  withdrawCoupledMark(now);
   g_wheelDtUs = dt;
   g_wheelLastUs = now;
   g_wheelHead = (g_wheelHead + 1) % WBUF;

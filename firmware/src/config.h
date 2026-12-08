@@ -153,8 +153,7 @@ constexpr float   MARKS_LEARN_TOL_REL = 0.02f; // [est] marks per motor revoluti
 // 2026-11-30 (builder): the ninth magnet is removed, only the 8 marks count -- it caused
 // error after error and brings nothing to the measurement (whole revolutions come from the 8).
 constexpr bool    MARK_PATTERN_INDEX   = false;  // [spec] detection off (true until 2026-11-30)
-constexpr uint32_t MARK_SHORT_PCT      = 70;     // [est] an interval below this % (of the mean) counts as a half one; integer for the ISR
-constexpr float   MARK_SHORT_RATIO     = MARK_SHORT_PCT / 100.0f;
+constexpr float   MARK_SHORT_RATIO     = 0.7f;   // [est] an interval below this (relative to the mean) counts as a half one
 constexpr float   MARK_MISSED_RATIO    = 1.6f;   // [est] above this an edge counts as missed
 // [est 2026-12-07] Magnet check (calc/markcheck.h): at steady speed more than MARK_FAULT_MAX missing
 // or extra marks within MARK_FAULT_REVS drum revolutions is a FAULT. A magnet the wrong way round
@@ -211,11 +210,13 @@ constexpr uint32_t MARK_ECHO_GROWTH_PCT = 150;
 // [measured 2026-12-08] CROSSTALK from the wheel Hall: in the warm-up of run
 // schwalbe-pro-one-sr-28-406-2026-12-08-1219 about 85 extra drum edges in 10 min, each 2 to 3 us
 // (once 38 us) before a wheel edge, about one wheel edge in 20, none with the wheel lifted. The
-// wheel sensor switching couples into the drum input (4.7 nF at the sensors missing). A drum edge
-// within this of a wheel edge (before or after) that also splits a mark interval (below
-// MARK_SHORT_PCT of the last one) is withdrawn (speed.cpp); a real mark next to a wheel edge has a
+// same spike hits both inputs: the coupled drum edges sit at real wheel edges and at the wheel's
+// phantom edges (WHEEL_ECHO_PCT) alike (4.7 nF at the sensors missing). A drum edge within this of
+// any wheel edge (before or after) that also splits a mark interval (below MARK_WHEEL_COUPLE_PCT of
+// the last one; seen 0.35 to 0.74) is withdrawn (speed.cpp); a real mark next to a wheel edge has a
 // whole interval and stays. Raw log: echo = 2.
 constexpr uint32_t MARK_WHEEL_COUPLE_US = 50;
+constexpr uint32_t MARK_WHEEL_COUPLE_PCT = 85;   // [est] a real interval is 100 % within a few % of pitch error
 // [est] Idle-loss pre-run at one speed (calc/loss.h idleOneSpeed, 2026-11-29): points within this
 // span count as one speed; their mean is the idle loss there (A0, B0 = 0). Before, a one-plateau
 // run had no idle loss subtracted at all (W12; runs on drum 0.2, 0.09-0.14 Nm missing).
