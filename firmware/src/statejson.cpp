@@ -1,5 +1,6 @@
 #include "videosync.h"
 #include "bleeder.h"
+#include "bleedtest.h"
 #include "lift.h"
 #include "net.h"
 #include "upload.h"
@@ -339,9 +340,11 @@ void build(char* buf, size_t len) {
   // taught positions (0 = not taught).
   {
     const size_t uv = strlen(buf);
-    const int wv = snprintf(buf + uv - 1, len - uv + 1, ",\"valve\":{\"usMin\":%u,\"usMax\":%u,\"usStep\":%u,\"usCoarse\":%u,\"at\":%u,\"zero\":%u,\"press\":%u}}",
+    char btT[12]; num(btT, sizeof(btT), bleedtest::target(), 2);   // bleed test: [phase, doser phase, target bar, default drop, km/h]
+    const int wv = snprintf(buf + uv - 1, len - uv + 1, ",\"valve\":{\"usMin\":%u,\"usMax\":%u,\"usStep\":%u,\"usCoarse\":%u,\"at\":%u,\"bt\":[%d,%d,%s,%.2f,%.0f],\"zero\":%u,\"press\":%u}}",
       static_cast<unsigned>(BLEED_US_MIN), static_cast<unsigned>(BLEED_US_MAX), static_cast<unsigned>(BLEED_US_STEP),
-      static_cast<unsigned>(BLEED_US_COARSE), static_cast<unsigned>(bleeder::atUs()), static_cast<unsigned>(settings::bleedZeroUs()),
+      static_cast<unsigned>(BLEED_US_COARSE), static_cast<unsigned>(bleeder::atUs()),
+      static_cast<int>(bleedtest::phase()), static_cast<int>(bleedtest::doserPhase()), btT, BLEED_STEP_BAR, BLEED_KMH, static_cast<unsigned>(settings::bleedZeroUs()),
       static_cast<unsigned>(settings::bleedPressUs()));
     if (wv <= 0 || static_cast<size_t>(wv) >= len - uv + 1) { buf[uv - 1] = '}'; buf[uv] = '\0'; return; }
   }

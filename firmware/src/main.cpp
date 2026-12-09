@@ -37,6 +37,7 @@
 #include "statejson.h"
 #include "statusled.h"
 #include "torque.h"
+#include "bleedtest.h"
 #include "lift.h"
 #include "drumlearn.h"
 #include "speedctl.h"
@@ -154,6 +155,7 @@ void loop() {
   lift::service();
   TIMED("brake", brake::service());
   bleeder::service();
+  bleedtest::service();
   relaytest::service();
   calib::service();
   autozero::service();   // console Z only (autozero.h)

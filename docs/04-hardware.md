@@ -2752,14 +2752,13 @@ stand around it (bearing stack and magnet read from `valve_bleeder.py`),
   servo and slide fill the 40 mm bay, the ring runs 1.0 mm beyond the profile's inner face [est]. Axle axis to the
   profile's underside **25 mm, TBD** (builder: half the height of the item hinge 40x40, "about 25"; item24 shows
   that height only in a drawing, not as text).
-- **Base** (`valve-bleeder-base.step`, 70.0 × 43.6 × 33.5 mm, 32.0 cm³, as of 2026-12-09: shorter, not symmetric, slimmer,
+- **Base** (`valve-bleeder-base.step`, 77.0 × 44.1 × 33.6 mm, 35.5 cm³, as of 2026-12-09: shorter, not symmetric, slimmer,
   builder): one prism along the profile, cross-section a U: flange under the profile, 4.0 mm like the plate of the
   ESP bracket (§7.5), so the M6 reach the T-slot nuts, with two M6 into
   T-slot nuts at x −20 and +33 mm beside the servo; under each a 7 mm hole [est] through the foot for the hex key.
   Web across the axle (9.0 mm, set by the servo's tabs), foot 4.0 mm like the flange at the bottom for the Hall (builder
-  2026-12-09); the Hall housing's M6 goes from below straight into the foot and a 12 mm boss 6.5 mm high on its top
-  (5.0 mm pilot, 5.0 mm deep, 1.5 mm left [est]), no nut
-  (builder 2026-12-09). Prints on its end face; all holes round (builder 2026-12-09: no teardrop noses).
+  2026-12-09); the Hall housing's M6 goes from below into a modelled M6 thread through the foot and a 12 mm
+  boss 6.5 mm high on its top [est], no nut (builder 2026-12-09: threaded through hole). Prints on its end face; all holes round (builder 2026-12-09: no teardrop noses).
 - **Servo** (builder's 12 g hobbyfans digital servo, measured 2026-12-09: case 24 × 12 × 20.7 mm, 29.4 mm to the
   top of the horn, tabs 32.2 mm end to end and 1.6 mm thick with 2 mm holes 27 mm apart, their underside 15.3 mm
   above the bottom, shaft 5.8 mm from one end): **upright** (builder 2026-12-09), shaft at the top end, x 16.5 mm
@@ -2769,14 +2768,16 @@ stand around it (bearing stack and magnet read from `valve_bleeder.py`),
   Two M2 × 8 from below through the tabs straight into the web, 1.6 mm pilot [est], no nuts; the holes are 1.5 mm
   off the case, so heads up to about 3 mm. The tab position makes the web 9.0 mm thick; the servo's bottom stays
   8.1 mm off the clamp plate. Servo and base go together on the bench, then onto the profile.
-- **Slide** (`valve-bleeder-slide.step`, 70.0 × 36.1 mm, as of 2026-12-09): moves **along the profile** (builder
-  2026-12-08). A 6 mm thick middle (x −12 to +27 mm) carries bearing seat and horn pocket; thin side bands 2.7 mm
-  thick and 20.3 mm high, 6 mm walls round the guide slots [est] (builder 2026-12-09: flatter, wider), carry the guide slots. The guides lie at x −20.5 and +33.5 mm (54 mm apart, the
-  short side opposite the servo), flats top and bottom 8 mm long, 8 mm flat to flat [est], ends pointed at 45°.
-  Held by two M4 × 10 button heads [est] with body washers (12 × 1 assumed, **TBD** what is on hand), screwed
-  straight into guide and web (3.3 mm blind pilot [est], no nuts, builder 2026-12-09); the guides are 0.1 mm longer
-  than the band is thick, so the screws clamp the guides and the slide moves. On the thin bands washers and heads
-  end 1.0 mm under the ring's plate-side face with ISO 7380 heads (2.2 mm [est]; a pan head ISO 7045, 2.6 mm, leaves 0.6 mm; 15 mm washers would sit on the thick middle on the servo side), so the turning ring passes over them. **No pin** (builder
+- **Slide** (`valve-bleeder-slide.step`, 77.0 × 37.1 mm, as of 2026-12-09): moves **along the profile** (builder
+  2026-12-08). A 6 mm thick middle (x −12 to +27 mm) carries bearing seat and horn pocket; thin side bands 2.35 mm
+  thick and 22.3 mm high, 6 mm walls round the guide slots [est], carry the guide slots. The guides lie at x −21.5 and
+  +37.5 mm (59 mm apart, the short side opposite the servo), flats top and bottom 8 mm long, 10 mm flat to flat [est],
+  ends pointed at 45°; the slots leave 1.5 mm [est] beyond guide and travel on both sides (builder 2026-12-09: more room).
+  Held by two M5 × 12 button heads (about 3 mm high) with body washers 1.1 mm thick (builder 2026-12-09; 15 mm
+  outside [est]), in a modelled M5 thread through guide and web (builder 2026-12-09), tip 0.7 mm short of the back; the guides
+  are 0.1 mm longer than the band is thick, so the screws clamp the guides and the slide moves. Washers and heads end
+  0.4 mm under the ring's plate-side face, so the turning ring passes over them; the washers stay clear of the
+  thick middle over the whole travel (checked), hence the guides further out than before. **No pin** (builder
   2026-12-09): the single-arm horn (1.8 mm thick, 6 mm wide at the pivot, 4 mm at the rounded tip 15 mm out,
   measured) lies in a pocket through the middle, open to the front (builder 2026-12-09), and points **down** into a slot
   that is 4.8 mm wide (arm 4.6 mm plus 0.2 mm play, arm width there **TBD**, caliper) where it leaves a 9 mm circle
@@ -2816,7 +2817,9 @@ As of 2026-12-07, firmware on the stand (teaching in Setup not flashed yet), ble
   Slide mounted, drum standing: *Setup → Valve servo* has buttons for **Rest** and **Press**
   (`BLEED_US_MIN` to `BLEED_US_MAX`, steps `BLEED_US_STEP` and `BLEED_US_COARSE`; sliders until
   2026-12-09); each tap changes the stored position and moves the servo there live, *Set* drives to
-  it without changing it, *active* marks where the servo is. At rest the signal goes off by itself. Rest = bearing concentric, the spoke tip clear of the pin over a whole turn (turn the wheel by
+  it without changing it, *active* marks where the servo is. At rest the signal goes off by itself.
+  *Bleed test* below: lets a given drop out at `BLEED_KMH` by the run's own dosing, then stops
+  ([10-firmware](10-firmware.md) §7, builder 2026-12-09). Rest = bearing concentric, the spoke tip clear of the pin over a whole turn (turn the wheel by
   hand); press = the pin is pushed. The same on the console: `V1500` moves, `V0` signal off,
   `Vz<us>` / `Vp<us>` store rest / press and move there (`Vz0` forgets). Refused, except `V0`, while the drum turns
   or a run is open ([07-safety](07-safety.md) §4.x).

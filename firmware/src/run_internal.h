@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "profiles.h"
 #include "calc/bleed.h"
+#include "bleeder.h"
 #include "calc/drift.h"
 #include "calc/runstats.h"
 #include "calc/warmup.h"
@@ -122,8 +123,7 @@ extern uint32_t g_subMs;
 extern LiveFn   g_live;
 extern SeriesStore& g_ser;
 extern Record&  g_r;          // the run the UI shows
-extern calc::Bleed g_bl;      // automatic pressure change under way
-extern uint32_t g_blRev;
+extern bleeder::Doser g_dose;   // automatic pressure change under way (bleeder.h)
 
 // ------------------------------------------------------------- Lock
 // json() and statusJson() run in the web task on core 0 while the main loop changes g_r

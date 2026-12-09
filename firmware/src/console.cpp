@@ -39,6 +39,7 @@ extern "C" {
 #include "run.h"
 #include "bleeder.h"
 #include "calc/bleed.h"
+#include "bleedtest.h"
 #include "lift.h"
 #include "storage.h"
 #include "rawlog.h"
@@ -584,6 +585,9 @@ void handleCommand(const String& cmd) {
   if (cmd[0] == 'V') {   // servo of the valve bleeder (bleeder.h): move, or store a position (Setup sliders)
     // A pushed valve on a turning wheel lets air out: only V0 while driven, turning or in a run.
     const bool moving = speedctl::driving() || run::busy() || fabsf(revsrc::kmh()) >= STANDSTILL_KMH;
+    // Setup bleed test (bleedtest.h, builder 2026-12-09): Vb<bar> lets that much out at BLEED_KMH, Vx stops.
+    if (cmd[1] == 'b') { if (bleedtest::start(cmd.substring(2).toFloat())) note(""); return; }
+    if (cmd[1] == 'x') { bleedtest::stop(); note(""); return; }
     calc::BleedServoCmd v;
     if (const char* e = calc::bleedServoParse(cmd.c_str() + 1, moving, v)) { fail(e); return; }
     // Storing also moves there (builder 2026-12-09: the Setup buttons act live, no separate Set).

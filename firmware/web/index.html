@@ -840,6 +840,15 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="svSteps" id="sSvP"></div>
       <div class="hint" id="hSvP">—</div>
     </div>
+    <div class="field">
+      <label>Bleed test · pressure now</label>
+      <div class="view"><span id="vBtBar">—</span><small>bar</small></div>
+      <label>Let out</label>
+      <div class="view"><input type="text" id="fBtD" inputmode="decimal"><small>bar</small></div>
+      <button type="button" id="bBtGo">Test</button>
+      <button type="button" class="plain" id="bBtStop">Stop</button>
+      <div class="hint" id="hBt">—</div>
+    </div>
 
 
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h9v7h-9zM10.5 7l4-2.5v7l-4-2.5"/></svg>Video</h2>
@@ -1895,6 +1904,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("vSv" + k).innerHTML = sv[k];
     send("V" + k.toLowerCase() + sv[k]);
   }
+  /* Bleed test (bleedtest.h, builder 2026-12-09): the run's dosing at valve.bt[4] km/h, Vb<bar> / Vx. */
+  $("bBtGo").onclick = function () { var d = $("fBtD").value.replace(",", "."); if (d !== "") send("Vb" + d); };
+  $("bBtStop").onclick = function () { send("Vx"); };
   ["Z", "P"].forEach(function (k) {
     $("bSv" + k).onclick = function () { if (sv[k] !== null) send("V" + sv[k]); };
   });
@@ -1942,6 +1954,16 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       $("aSv" + k).hidden = !(st && v.at === st);
       $("hSv" + k).innerHTML = st ? "Stored <b>" + st + "</b> µs" : "Not taught";
     });
+    var bt = v.bt; if (!bt) return;
+    $("vBtBar").innerHTML = fm(j.bar, 2) + (j.bar !== null && !j.pFresh ? " <small>old</small>" : "");
+    if ($("fBtD").value === "" && document.activeElement !== $("fBtD")) $("fBtD").value = de(bt[3], 1);
+    $("bBtGo").disabled = bt[0] !== 0 || moving || !(v.zero && v.press);
+    $("bBtStop").disabled = bt[0] === 0;
+    var tg = bt[2] === null ? "" : ", target <b>" + fm(bt[2], 2) + "</b> bar";
+    $("hBt").innerHTML = bt[0] === 0
+      ? "Lifts the wheel, runs the drum to " + fm(bt[4], 0) + " km/h, lowers it, lets air out as in a run, then stops."
+      : bt[0] === 1 ? "Drum to " + fm(bt[4], 0) + " km/h, wheel down, waiting for the AirSpy"
+      : (bt[1] === 1 ? "Waiting for the AirSpy to settle" : "Letting air out") + tg;
   }
 
 

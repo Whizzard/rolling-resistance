@@ -429,7 +429,12 @@ control lease. `/api/state` `valve`: `usMin`, `usMax`, `usStep`, `usCoarse`, `at
 (right under *Wheel lift*): buttons −50 −10 Mid +10 +50 µs for **Rest** and **Press** change the stored position and move the servo there live
 (`Vz` / `Vp`; Mid = middle of the range; builder 2026-12-09: sliders were jerky, no separate store), *Set* drives to the
 stored position without changing it (`V<us>`), *active* marks the position last driven to; greyed while the drum turns
-or a run is open.
+or a run is open. *Bleed test* (builder 2026-12-09, `bleedtest.cpp`): shows the pressure now, takes a drop (default
+`BLEED_STEP_BAR`); *Test* (`Vb<bar>`) runs the drum to `BLEED_KMH` with `state::startHold` (with the lift: up, spin,
+down at `LIFT_LOWER_KMH`), takes the AirSpy pressure there minus the drop as the target and runs the **same dosing loop
+as the run** (`bleeder::Doser`, shared with `S_BLEED`; air volume from the ETRTO of the last run inputs, valve constant
+learned from this test's doses only), then stops the drum; *Stop* (`Vx`) or the stand's STOP end it. State JSON
+`valve.bt` = [phase 0 idle 1 spin 2 dose, doser phase, target bar, default drop, km/h]; events `bleedtest` in the event log.
 
 *Dose model* (2026-12-07, `calc/bleed.h`, host tests `test_bleed_etrto_volume`, `_model_dose`,
 `_learns_c`, `_fallback`, `_model_run`). The end pressure is at least `BLEED_MIN_END_BAR` gauge, so

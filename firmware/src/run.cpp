@@ -283,7 +283,7 @@ void nextPressure() {
     g_r.zeroEndN = g_r.stRatio = g_r.stPeakPct = NAN; g_r.meta.tempEndC = NAN;
     g_r.armBad = g_r.armPtWarned = false;
     g_r.byServo = g_step == S_BLEED;
-    g_r.blVolM3 = g_r.byServo ? g_bl.vol : NAN; g_r.blCM3 = g_r.byServo ? g_bl.c : NAN;
+    g_r.blVolM3 = g_r.byServo ? g_dose.b.vol : NAN; g_r.blCM3 = g_r.byServo ? g_dose.b.c : NAN;
     g_r.startMs = millis(); g_r.readsStart = torque::readsTotal();
     g_r.endMs = 0; g_r.readsEnd = 0;   // set when this pressure ends (writeFiles keeps a set one)
     // Without a clock the time base of the pressure before goes on (review 2026-12-06: it was
@@ -309,8 +309,7 @@ void nextPressure() {
 // ---- Automatic pressure change (S_BLEED, 2026-12-03). Sub-steps: 0 slowing to BLEED_KMH,
 // 1 waiting for the AirSpy (first reading, then after every dose), 2 waiting for the next wheel
 // pulse, 3 valve pushed for the dose.
-calc::Bleed g_bl;
-uint32_t    g_blRev = 0;   // wheel revolution at the start of sub 2 and 3
+bleeder::Doser g_dose;   // the dosing loop (bleeder.h), shared with the Setup test
 using calc::BLEED_CFG;
 using calc::BLEED_LIM;
 bool bleedAuto() { return g_r.series && !isnan(g_r.endBar) && !g_r.bleedWhy[0]; }
@@ -329,8 +328,6 @@ void pressureSet() {
   if (g_step == S_WARMUP) g_r.nomBar = nom;
 }
 bool bleedPending() { return bleedAuto() && calc::bleedMore(g_r.nomBar, g_r.endBar, g_r.winBar); }
-// Longest time for n wheel turns: the largest wheel at BLEED_KMH, one turn spare.
-uint32_t bleedMaxMs(uint16_t n) { return static_cast<uint32_t>((n + 1) * WHEEL_CIRC_MAX_M / (BLEED_KMH * KMH_TO_MS) * 1000.0f); }
 // The tire watch is off in this step (go()); the floor of calc/bleed.h stands in for it, and
 // nextPressure() gives it the new pressure as its reference. Also the Repeat: the target stays.
 void startBleed() {
@@ -352,40 +349,30 @@ void bleedGiveUp(const char* why) {
 }
 void serviceBleed() {
   if (state::phase() != state::HOLD) { stepStop("STOP pressed"); return; }
-  const uint32_t now = millis(), rev = wheel::revCount();
+  const uint32_t now = millis();
   const float bar = tirepressure::liveBar();
-  if (g_sub >= 2 && calc::bleedFloor(g_bl, BLEED_CFG, bar)) { bleedGiveUp(calc::bleedWhy(calc::BLEED_TOO_MUCH)); return; }
-  switch (g_sub) {
-    case 0:
-      if (fabsf(revsrc::kmh() - BLEED_KMH) < SPEED_TOLERANCE_KMH) {
-        // Dose model (calc/bleed.h): air volume from the ETRTO size, the valve constant of this series
-        // (none at the first stage: probe dose of one turn).
-        calc::bleedArm(g_bl, calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar), g_r.winBar, now,
-                       calc::bleedVolumeM3(g_r.meta.etrto), g_r.seriesCM3);
-        sub(1);
-      } else if (inSubMs() >= SETTLE_GIVEUP_MS) bleedGiveUp("speed not reached");
-      break;
-    case 1: {
-      const calc::BleedOut o = calc::bleedStep(g_bl, BLEED_CFG, now, bar);
-      if (o == calc::BLEED_WAIT) break;
-      rawNote("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", g_bl.tries, g_bl.turns, bar, g_bl.target, static_cast<unsigned>(o));
-      evlog::add("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", g_bl.tries, g_bl.turns, bar, g_bl.target, static_cast<unsigned>(o));
-      g_r.seriesCM3 = g_bl.c;   // the series' c (blended in bleedStep) goes on to the next stage
-      rawNote("event bleed_model vol=%.4g c=%.4g cdose=%.4g", g_bl.vol, g_bl.c, g_bl.cDose);
-      evlog::add("event bleed_model vol=%.4g c=%.4g cdose=%.4g", g_bl.vol, g_bl.c, g_bl.cDose);
-      if (o == calc::BLEED_PRESS) { g_blRev = rev; sub(2); }
-      else if (o == calc::BLEED_DONE) { const float t = g_bl.target; nextPressure(); g_r.nomBar = t; }
-      else bleedGiveUp(calc::bleedWhy(o));
-      break; }
-    case 2:   // start on a wheel pulse
-      if (rev != g_blRev) { g_blRev = rev; bleeder::press(bleedMaxMs(g_bl.turns)); sub(3); }
-      else if (inSubMs() >= bleedMaxMs(1)) bleedGiveUp("no wheel pulse");
-      break;
-    case 3:   // and end on one
-      if (rev - g_blRev >= g_bl.turns) { bleeder::zero(); calc::bleedReleased(g_bl, now); sub(1); }
-      else if (!bleeder::pressed()) bleedGiveUp("no wheel pulse");   // ended by its own time limit
-      break;
+  if (g_sub == 0) {
+    if (fabsf(revsrc::kmh() - BLEED_KMH) < SPEED_TOLERANCE_KMH) {
+      // Dose model (calc/bleed.h): air volume from the ETRTO size, the valve constant of this series
+      // (none at the first stage: probe dose of one turn).
+      g_dose.arm(calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar), g_r.winBar, now,
+                 calc::bleedVolumeM3(g_r.meta.etrto), g_r.seriesCM3);
+      sub(1);
+    } else if (inSubMs() >= SETTLE_GIVEUP_MS) bleedGiveUp("speed not reached");
+    return;
   }
+  const int8_t r = g_dose.step(now, wheel::revCount(), bar);
+  const calc::Bleed& b = g_dose.b;
+  if (g_dose.judged != calc::BLEED_WAIT) {
+    rawNote("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", b.tries, b.turns, bar, b.target, static_cast<unsigned>(g_dose.judged));
+    evlog::add("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", b.tries, b.turns, bar, b.target, static_cast<unsigned>(g_dose.judged));
+    g_r.seriesCM3 = b.c;   // the series' c (blended in bleedStep) goes on to the next stage
+    rawNote("event bleed_model vol=%.4g c=%.4g cdose=%.4g", b.vol, b.c, b.cDose);
+    evlog::add("event bleed_model vol=%.4g c=%.4g cdose=%.4g", b.vol, b.c, b.cDose);
+  }
+  if (r > 0) { const float t = b.target; nextPressure(); g_r.nomBar = t; }
+  else if (r < 0) bleedGiveUp(g_dose.why);
+  else if (g_dose.ph != g_sub) sub(g_dose.ph);   // sub 1..3 = the doser's phase (run_json shows it)
 }
 
 // Sequence over all plateaus, idle loss (one point per plateau).

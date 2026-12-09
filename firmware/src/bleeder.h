@@ -15,6 +15,8 @@
 //
 #include <Arduino.h>
 
+#include "calc/bleed.h"
+
 namespace bleeder {
 
 void begin();
@@ -25,5 +27,20 @@ void zero();                  // any time, also when already there
 bool pressed();
 bool testUs(uint16_t us);     // console V: 0 = off; false = outside BLEED_US_MIN..MAX
 uint16_t atUs();              // last pulse driven (0 = none since boot): Setup shows rest / press
+
+// The dosing loop at BLEED_KMH, ONE copy for the run (S_BLEED) and the Setup test (bleedtest.h; builder
+// 2026-12-09: the same method as in the run). ph 1 judge after the AirSpy settles (calc::bleedStep),
+// 2 wait for a wheel pulse, 3 valve pushed for b.turns turns. step() returns 1 done, -1 given up (why),
+// 0 busy; judged is the outcome of a judgement made in this call (BLEED_WAIT: none), for the logs.
+uint32_t maxMs(uint16_t turns);   // longest time for n wheel turns at BLEED_KMH, largest wheel, one spare
+struct Doser {
+  calc::Bleed b;
+  uint8_t ph = 0;
+  uint32_t rev0 = 0, phMs = 0;
+  calc::BleedOut judged = calc::BLEED_WAIT;
+  const char* why = "";
+  void arm(float target, float win, uint32_t now, float vol, float c) { calc::bleedArm(b, target, win, now, vol, c); ph = 1; phMs = now; }
+  int8_t step(uint32_t now, uint32_t rev, float bar);
+};
 
 }  // namespace bleeder

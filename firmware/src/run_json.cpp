@@ -108,8 +108,8 @@ float progress(char* ptxt, size_t n) {
     if (g_sub == 0) snprintf(ptxt, n, "Slowing down to %.0f km/h", BLEED_KMH);
     else if (g_sub == 1) { prog = static_cast<float>(inSubMs()) / BLEED_WAIT_MIN_MS;
       snprintf(ptxt, n, "Waiting for the AirSpy, %lu s of at least %lu s", static_cast<unsigned long>(inSubMs() / 1000), static_cast<unsigned long>(BLEED_WAIT_MIN_MS / 1000)); }
-    else { prog = g_sub == 3 ? static_cast<float>(wheel::revCount() - g_blRev) / g_bl.turns : 0.0f;
-      snprintf(ptxt, n, "Letting air out: %u wheel turn%s", g_bl.turns, g_bl.turns == 1 ? "" : "s"); }
+    else { prog = g_sub == 3 ? static_cast<float>(wheel::revCount() - g_dose.rev0) / g_dose.b.turns : 0.0f;
+      snprintf(ptxt, n, "Letting air out: %u wheel turn%s", g_dose.b.turns, g_dose.b.turns == 1 ? "" : "s"); }
   }
   else if (seqStep) {
     const uint8_t sn = state::seqLength(), pi = state::plateauIndex(), pp = state::pointsPerPlateau(), k = state::pointIndex();
@@ -308,7 +308,7 @@ void json(char* buf, size_t len) {
   J(",\"serOk\":%s", bleeder::positionsKnown() ? "true" : "false");
   { const bool on = g_step == S_BLEED;   // dose only once given
     J(",\"blTgt\":"); JN(on || g_step == S_PRESSURE ? seriesNext() : NAN, 2);
-    J(",\"blTry\":%u,\"blTurns\":%u", on && g_sub ? g_bl.tries : 0, on && g_sub ? g_bl.turns : 0); }
+    J(",\"blTry\":%u,\"blTurns\":%u", on && g_sub ? g_dose.b.tries : 0, on && g_sub ? g_dose.b.turns : 0); }
   J(",\"meta\":{\"t\":"); JS(g_r.meta.tire); J(",\"w\":"); JS(g_r.meta.rim); J(",\"h\":"); JS(g_r.meta.hub);
   J(",\"u\":%d,\"k\":", g_r.meta.tireNew); JN(g_r.meta.treadMm, 2);
   J(",\"q\":%d,\"qmiss\":", g_r.profile); JS(profiles::missing(g_r.profile).c_str()); J(",\"n\":"); JS(g_r.meta.note);

@@ -40,6 +40,33 @@ void service() {
   if (g_on && positionsKnown() && now - g_zeroMs >= BLEED_SERVO_OFF_MS) out(0);
 }
 uint16_t atUs() { return g_atUs; }
+
+uint32_t maxMs(uint16_t n) { return static_cast<uint32_t>((n + 1) * WHEEL_CIRC_MAX_M / (BLEED_KMH * KMH_TO_MS) * 1000.0f); }
+
+int8_t Doser::step(uint32_t now, uint32_t rev, float bar) {
+  judged = calc::BLEED_WAIT;
+  auto fail = [&](const char* w) { zero(); why = w; ph = 0; return static_cast<int8_t>(-1); };
+  auto to = [&](uint8_t p) { ph = p; phMs = now; };
+  if (ph >= 2 && calc::bleedFloor(b, calc::BLEED_CFG, bar)) return fail(calc::bleedWhy(calc::BLEED_TOO_MUCH));
+  switch (ph) {
+    case 1: {
+      const calc::BleedOut o = calc::bleedStep(b, calc::BLEED_CFG, now, bar);
+      if (o == calc::BLEED_WAIT) return 0;
+      judged = o;
+      if (o == calc::BLEED_PRESS) { rev0 = rev; to(2); return 0; }
+      if (o == calc::BLEED_DONE) { ph = 0; return 1; }
+      return fail(calc::bleedWhy(o)); }
+    case 2:   // start on a wheel pulse
+      if (rev != rev0) { rev0 = rev; press(maxMs(b.turns)); to(3); }
+      else if (now - phMs >= maxMs(1)) return fail("no wheel pulse");
+      return 0;
+    case 3:   // and end on one
+      if (rev - rev0 >= b.turns) { zero(); calc::bleedReleased(b, now); to(1); }
+      else if (!pressed()) return fail("no wheel pulse");   // ended by its own time limit
+      return 0;
+    default: return 0;
+  }
+}
 bool testUs(uint16_t us) {
   if (us && (us < BLEED_US_MIN || us > BLEED_US_MAX)) return false;
   g_pressed = false; g_zeroMs = millis();   // with known positions the signal ends by itself

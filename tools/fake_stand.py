@@ -263,7 +263,7 @@ class Stand:
                     "up": {"on": True, **self.upload(), "last": "schwalbe-sx-r-42-406-2026-11-29-1911", "err": ""}},
             "chg": self.chg, "ota": self.ota(),
             "valve": {"usMin": _cfg("BLEED_US_MIN"), "usMax": _cfg("BLEED_US_MAX"), "usStep": _cfg("BLEED_US_STEP"),
-                      "usCoarse": _cfg("BLEED_US_COARSE"), "at": self.sv_us, "zero": self.sv_zero, "press": self.sv_press},
+                      "usCoarse": _cfg("BLEED_US_COARSE"), "at": self.sv_us, "bt": [0, 0, None, _cfg("BLEED_STEP_BAR"), _cfg("BLEED_KMH")], "zero": self.sv_zero, "press": self.sv_press},
             "calV": 1, "calWhy": f"{self.set['npc'] * 1e6:.3f} \u00b5N/count \u00b7 direct (FAKE)",
         })
         c = self.cal_json()
@@ -391,6 +391,8 @@ class Stand:
             try: v = float(c[2:].replace(",", "."))
             except ValueError: return 400, "bad"
             self.ld0 = v if v > 0 else _cfg("LOAD_NO_WHEEL_KG")
+            return 200, "ok"
+        if c.startswith("Vb") or c == "Vx":   # bleed test (bleedtest.h): accepted, not simulated
             return 200, "ok"
         if c.startswith("H"):   # wheel lift (console.cpp): Hs<on>,<travel> Setup, Hr reverse, H+/H-/H0
             self.lift = getattr(self, "lift", [1, 1, 20.0, 0, -1, 0, 0.0])
