@@ -9,7 +9,9 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
             on the valve's end. Above the roof a clevis with a short axle (a piece of welding wire).
             Asymmetric (builder 2026-12-09): the sleeve only takes pressure, so it is a clip open to the same side
             as the fork; the fork carries the pull, so its underside stays flat and open as a clip while its top
-            is padded round into the corner to the rail, following the AirSpy's rounded edge.
+            is padded round into the corner to the rail, following the AirSpy's rounded edge. A tangential hole
+            low in the rail takes a thin spring steel wire resting on the spokes just above the nipples: the
+            clamp cannot turn about the valve.
     Lever   two-armed, parallel to the wheel axle: the short arm reaches over the valve, an M2 screw in
             it is the tip on the pin (adjusted with the hex key, locked by its own thread); the long arm points
             outwards (+x, away from the valve) and a double-conical hole for the spoke (builder 2026-12-09: no slot).
@@ -53,6 +55,8 @@ P = dict(
     fork_r=7.0,                    # [est] fork outline around the stem
     slot_w=6.3, mouth_w=5.6,       # [est] fork slot for the stem; mouth narrower: snaps on (PETG)
     pad_h=3.0,                     # [est] fork's top padded round into the corner to the rail, this high (builder 2026-12-09: takes the pull)
+    wire_s_d=1.0,                  # TBD: spring steel wire across the fork, rests on the spokes just above the nipples, keeps the clamp from turning (builder 2026-12-09)
+    wire_s_fit=0.2,                # [est] clearance on the diameter
     pad_fit=0.2,                   # [est] pad to the AirSpy's edge and side wall: bears on it
     rail_gap=1.0, rail_t=3.0,      # [est] rail beside the AirSpy, its thickness (x)
 
@@ -135,6 +139,7 @@ ears = ears.fuse(ears.mirror(V(0, 0, 0), Y)).fuse(box(xa - p.eye_r, xa + p.eye_r
 assert zw0 - (lz0 + p.lh) >= p.eye_r * math.tan(math.atan(p.pin_travel / p.a) * 1.5), "lever clears the web" 
 clamp = fork.fuse(pad).fuse(rail).fuse(sleeve).fuse(roof).fuse(ears)
 clamp = clamp.common(box(-50, 50, -hw, hw, -50, 100))   # flat on both sides
+clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (rx0 + rx1) / 2, -hw - 1, -p.fork_t / 2, Y))   # spring wire, tangential; vertical in the lying print
 clamp = clamp.cut(tear(p.tip_hole, 0, zt - 1, 0, p.roof_t + 2))
 clamp = clamp.cut(cyl(p.wire_d + p.wire_fit, 2 * (ye + p.ear_t) + 2, xa, -ye - p.ear_t - 1, za, Y))
 clamp = clamp.removeSplitter()

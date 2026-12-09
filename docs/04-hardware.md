@@ -2814,7 +2814,9 @@ sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.
   the roof to it instead of hanging out (builder 2026-12-09). Asymmetric (builder 2026-12-09): the sleeve only
   takes pressure, so it is a clip open to the same side as the fork (5.0 mm mouth over the 5.5 mm Clik Valve, roof
   whole); the fork takes the pull, so its underside stays flat and open as a clip, its top is padded round into the
-  corner to the rail, 3 mm high, bearing on the AirSpy's lower edge (edge radius **TBD**, 2 mm assumed).
+  corner to the rail, 3 mm high, bearing on the AirSpy's lower edge (edge radius **TBD**, 2 mm assumed). Low in the rail a tangential hole
+  (1.2 mm) for a thin spring steel wire (diameter **TBD**, 1.0 mm assumed) resting on the spokes just above the
+  nipples, so the clamp cannot turn about the valve (builder 2026-12-09).
   21.4 × 10.4 × 54.9 mm, 2.8 cm³.
 - **Lever**, two-armed, parallel to the wheel axle: short arm a = 12 mm [est] over the valve with an M2 screw as the
   tip, cutting its own thread in a 1.6 mm hole (builder 2026-12-09), set from the top, long arm outwards with a **double-conical hole** for the spoke at L = 18 mm
