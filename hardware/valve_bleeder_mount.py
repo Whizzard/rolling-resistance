@@ -49,7 +49,8 @@ def bleeder_params():
 B = type('B', (), bleeder_params())
 P = dict(
     # stand (context)
-    frame_y=25.0,                  # TBD: axle axis to the profile's underside; builder: half the height of the item hinge 40x40, "about 25"
+    srv_frame_y=25.0,              # servo placed as for this profile distance (slide printed for it, builder 2026-12-09)
+    frame_y=30.0,                  # axle axis to the profile's underside, measured (builder 2026-12-09; before an estimate of 25)
     prof=40.0, bay=40.0,           # profile 40 x 40; bay from the clamp plate to the profile's inner face (builder)
     slot_w=8.2, slot_z=20.0,       # item line 8: slot opening [est], centred on the 40 mm face
     clamp_t=8.0,                   # TBD: clamp plate, only drawn
@@ -174,7 +175,9 @@ L, W = p.srv_l, p.srv_w
 # the servo stands between foot and flange (builder 2026-12-09: flange through above it, no overhang when printing)
 fy0 = yp - p.fl_t                         # flange underside
 foot_y1 = -B.mag_r + p.hh_sens + p.foot_t # foot top (hy1 + foot_t)
-scy = (foot_y1 + fy0) / 2                 # body centre y, tab holes at +-tab_pitch/2
+# Servo centred as designed for a profile at 25 mm; at the measured 30 mm (2026-12-09) it stays there so the
+# printed slide (horn pocket over the shaft) still fits (builder): 2.5 mm more air towards the flange.
+scy = (foot_y1 + p.srv_frame_y - p.fl_t) / 2   # body centre y, tab holes at +-tab_pitch/2
 assert (fy0 - foot_y1 - p.tab_l) / 2 >= p.srv_air - 1e-9, fy0 - foot_y1 - p.tab_l
 sx, sy = p.srv_sx, scy + L / 2 - p.srv_shaft
 x0s, x1s, y0s, y1s = sx - W / 2, sx + W / 2, scy - L / 2, scy + L / 2   # case outline
@@ -352,7 +355,7 @@ def turned(s, d):
 
 ring_hall = min(turned(ring, d).distToShape(hall)[0] for d in range(0, 360, 10))
 mag_hall = min(turned(magnet, d).distToShape(hall)[0] for d in range(-20, 21, 2))
-print("profile underside y %.1f (TBD); profile inner face z %.1f, ring %.1f, bearing %.1f to %.1f, slide %.1f to %.1f, web %.1f to %.1f" % (yp, z_in, z0, zb, zb + B.brg_w, zs0, zs1, zw0, zs0))
+print("profile underside y %.1f; profile inner face z %.1f, ring %.1f, bearing %.1f to %.1f, slide %.1f to %.1f, web %.1f to %.1f" % (yp, z_in, z0, zb, zb + B.brg_w, zs0, zs1, zw0, zs0))
 print("servo bottom z %.1f (clamp plate at 0), tabs on the web's back at z %.1f, web %.1f mm; shaft x %.1f y %.1f; case x %.1f to %.1f, y %.1f to %.1f (tabs %.1f to %.1f, profile at %.1f); tab M2 x %.0f at y %.1f, %.1f, %.1f mm into the web, %.1f left in front" % (z_sb, zw0, web_t, sx, sy, x0s, x1s, y0s, y1s, scy - p.tab_l / 2, scy + p.tab_l / 2, yp, p.m2_l, tab_y[0], tab_y[1], m2_in, web_t - m2_in - 0.5))
 print("horn z %.1f to %.1f in the slide (open to the front, face %.1f mm ahead); arm drives at r %.1f, V slot %.2f wide there: %.1f deg of horn per mm, stroke %.1f mm = %.1f deg" % (z_hb, z_ht, zs1 - z_ht, p.horn_re, 2 * hw, math.degrees(1 / p.horn_re), p.stroke, math.degrees(math.atan(p.stroke / p.horn_re))))
 print("slide along x: x %.1f to %.1f (%.1f long), thick middle x %.1f to %.1f, side bands %.1f thick, %.1f high; guides at x %.1f and %.1f (%.0f apart), flats %.0f mm long, %.0f mm flat to flat; axle stop at %.1f mm" % (xb0, xb1, xb1 - xb0, p.c_x0, c_x1, p.t_side, 2 * gb, p.g_xn, p.g_xp, p.g_xp - p.g_xn, 2 * p.g_flat, 2 * p.g_a, p.slot_l + B.shaft_fit / 2))

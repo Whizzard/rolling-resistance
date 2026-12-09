@@ -2750,9 +2750,8 @@ stand around it (bearing stack and magnet read from `valve_bleeder.py`),
 
 - **Space:** 40 × 40 item profile above, 15 mm thru-axle across below it, clamp plate outside as the limit; base,
   servo and slide fill the 40 mm bay, the ring runs 1.0 mm beyond the profile's inner face [est]. Axle axis to the
-  profile's underside **25 mm, TBD** (builder: half the height of the item hinge 40x40, "about 25"; item24 shows
-  that height only in a drawing, not as text).
-- **Base** (`valve-bleeder-base.step`, 77.0 × 44.1 × 33.6 mm, 35.5 cm³, as of 2026-12-09: shorter, not symmetric, slimmer,
+  profile's underside **30 mm**, measured (builder 2026-12-09; before estimated at 25 mm from the item hinge 40x40). The base grew 5 mm for it; the servo stays where it was for 25 mm so the printed slide fits unchanged.
+- **Base** (`valve-bleeder-base.step`, 77.0 × 49.1 × 33.6 mm, 39.0 cm³, as of 2026-12-09: shorter, not symmetric, slimmer,
   builder): one prism along the profile, cross-section a U: flange under the profile, 4.0 mm like the plate of the
   ESP bracket (§7.5), so the M6 reach the T-slot nuts, with two M6 into
   T-slot nuts at x −20 and +33 mm beside the servo; under each a 7 mm hole [est] through the foot for the hex key.
