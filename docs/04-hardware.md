@@ -2820,8 +2820,8 @@ sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.
   22.0 × 12.2 × 54.9 mm, 2.9 cm³.
 - **Lever**, two-armed, parallel to the wheel axle: short arm a = 12 mm [est] over the valve with an M2 screw as the
   tip, cutting its own thread in a 1.6 mm hole (builder 2026-12-09), set from the top, long arm outwards with an **hourglass slot** for the spoke at L = 18 mm
-  [est] (builder 2026-12-09: more angle), 3.2 × 2.2 mm at the waist, opening to both faces at 30° along the lever
-  and 15° across to 6.1 × 3.5 mm, so the spoke may tilt as the lever swings. The spoke runs
+  [est] (builder 2026-12-09: more angle), 2.2 mm wide straight across (no cone sideways, builder 2026-12-09), along the
+  lever 3.2 mm at the waist opening at 30° to 6.1 mm at both faces, so the spoke may tilt as the lever swings. The spoke runs
   parallel to the wheel plane; the ring **pulls** it towards the hub, so it never bends. Centrifugal force on the
   longer outer arm turns the tip away from the pin: fails shut (builder). 39.6 × 7.0 × 5.0 mm, 1.0 cm³.
 - **Spoke clamp** under the lever (builder): slides on the spoke to set the length, slit from the bore, M4 3.9 mm

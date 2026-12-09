@@ -73,8 +73,7 @@ P = dict(
     L=18.0,                        # [est] axle to the spoke hole: 1.5 mm spoke travel gives 1.0 mm at the pin
     lw=5.0, lh=5.0,                # [est] lever width (y) and height (z)
     lw_hole=7.0,                   # [est] wider round the spoke hole
-    spoke_d=2.0, spoke_fit=0.2,    # spoke; the hole is double-conical (builder 2026-12-09): narrow in the middle,
-    cone_deg=15.0,                 # [est] opening to both faces across the lever (y) by this half angle
+    spoke_d=2.0, spoke_fit=0.2,    # spoke; the hole is an hourglass slot (builder 2026-12-09), straight across (y), no cone there
     sl_waist=1.0,                  # [est] hourglass slot (builder 2026-12-09): waist this much longer than round, along the lever (x)
     sl_deg=30.0,                   # [est] opening along the lever by this half angle: the spoke tilts as the lever swings
     sl_wall=1.6,                   # [est] boss wall round the slot at the faces
@@ -147,7 +146,6 @@ clamp = clamp.removeSplitter()
 # --- lever
 xs = xa + p.L                                  # spoke hole
 d0 = p.spoke_d + p.spoke_fit                   # hourglass slot: narrowest in the middle
-d1 = d0 + p.lh * math.tan(math.radians(p.cone_deg))                 # width (y) at the faces
 l0 = d0 + p.sl_waist                                                 # length (x) at the waist
 l1 = l0 + p.lh * math.tan(math.radians(p.sl_deg))                    # length (x) at the faces
 zm = lz0 + p.lh / 2
@@ -165,7 +163,7 @@ boss = Part.Face(stadium(max(hb, p.lw_hole), p.lw_hole, lz0)).extrude(V(0, 0, p.
 lever = box(-p.lw, xs, -p.lw / 2, p.lw / 2, lz0, lz0 + p.lh).fuse(boss)
 x_end = boss.BoundBox.XMax
 for zf in (lz0 - 0.01, lz0 + p.lh + 0.01):
-    lever = lever.cut(Part.makeLoft([stadium(l0, d0, zm), stadium(l1, d1, zf)], True, True))
+    lever = lever.cut(Part.makeLoft([stadium(l0, d0, zm), stadium(l1, d0, zf)], True, True))
 lever = lever.cut(cyl(p.m2_tap, p.lh + 2, 0, 0, lz0 - 1))                       # M2 tip over the pin
 lever = lever.cut(cyl(p.wire_d + p.wire_fit, p.lw + 2, xa, -p.lw / 2 - 1, za, Y))
 lever = lever.removeSplitter()
@@ -191,8 +189,8 @@ ck = ck.removeSplitter()
 # --- printout
 print("clamp: fork z %.1f to 0, roof on the valve end z %.1f, axle z %.1f at x %.1f (wire %.1f mm, %.1f mm long)"
       % (-p.fork_t, zt, za, xa, p.wire_d, 2 * (ye + p.ear_t)))
-print("lever: tip x 0 (M2, reaches %.1f mm below the lever to the pin %.1f mm deep), spoke hole x %.1f, hourglass %.1f x %.1f waist to %.1f x %.1f at the faces"
-      % (p.lift + p.roof_t + p.pin_depth, p.pin_depth, xs, l0, d0, l1, d1))
+print("lever: tip x 0 (M2, reaches %.1f mm below the lever to the pin %.1f mm deep), spoke hole x %.1f, hourglass %.1f to %.1f mm long (x), %.1f wide straight"
+      % (p.lift + p.roof_t + p.pin_depth, p.pin_depth, xs, l0, l1, d0))
 print("ratio a/L %.2f: %.1f mm spoke travel gives %.2f mm at the pin (needs %.1f TBD); M4 %.1f mm beside the spoke"
       % (p.a / p.L, p.spoke_travel, p.spoke_travel * p.a / p.L, p.pin_travel, xm4 - xs))
 for n, s in (("clamp", clamp), ("lever", lever), ("spoke-clamp", ck)):
