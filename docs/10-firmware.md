@@ -423,12 +423,13 @@ step, `Rmj` window. Procedure [05-test-procedure](05-test-procedure.md) §B9b, e
 *Servo positions* (2026-12-07): settings `bleedZeroUs` / `bleedPressUs` (NVS keys `bl_zero`, `bl_press`,
 with time stamps, cleared by a settings reset; defaults `BLEED_ZERO_US` / `BLEED_PRESS_US`, 0 = not
 taught). Commands, parsed by `calc::bleedServoParse`: `V<us>` moves (`V0` signal off), `Vz<us>` /
-`Vp<us>` store rest / press (0 forgets), range `BLEED_US_MIN` … `BLEED_US_MAX`; all but `V0` refused
+`Vp<us>` store rest / press and move there (0 forgets; since 2026-12-09), range `BLEED_US_MIN` … `BLEED_US_MAX`; all but `V0` refused
 while the drum is driven or turns or a run is open ([07-safety](07-safety.md) §4.x); they need the
-control lease. `/api/state` `valve`: `usMin`, `usMax`, `usStep`, `usCoarse`, `testMs`, `zero`, `press`; stamps `bl_zero`, `bl_press` in `chg`. *Setup → Valve servo*
-(right under *Wheel lift*): buttons −50 −10 Mid +10 +50 µs for **Rest** and **Press** move the servo live (Mid = middle of the range) (`V<us>`; sliders until
-2026-12-09, builder: jerky), *Set* stores, *Test* sends `Vt` (press for `BLEED_TEST_MS`, then rest; needs both positions),
-*Off* sends `V0`; greyed while the drum turns or a run is open.
+control lease. `/api/state` `valve`: `usMin`, `usMax`, `usStep`, `usCoarse`, `at` (pulse last driven), `zero`, `press`; stamps `bl_zero`, `bl_press` in `chg`. *Setup → Valve servo*
+(right under *Wheel lift*): buttons −50 −10 Mid +10 +50 µs for **Rest** and **Press** change the stored position and move the servo there live
+(`Vz` / `Vp`; Mid = middle of the range; builder 2026-12-09: sliders were jerky, no separate store), *Set* drives to the
+stored position without changing it (`V<us>`), *active* marks the position last driven to; greyed while the drum turns
+or a run is open.
 
 *Dose model* (2026-12-07, `calc/bleed.h`, host tests `test_bleed_etrto_volume`, `_model_dose`,
 `_learns_c`, `_fallback`, `_model_run`). The end pressure is at least `BLEED_MIN_END_BAR` gauge, so

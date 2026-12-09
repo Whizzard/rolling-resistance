@@ -584,17 +584,11 @@ void handleCommand(const String& cmd) {
   if (cmd[0] == 'V') {   // servo of the valve bleeder (bleeder.h): move, or store a position (Setup sliders)
     // A pushed valve on a turning wheel lets air out: only V0 while driven, turning or in a run.
     const bool moving = speedctl::driving() || run::busy() || fabsf(revsrc::kmh()) >= STANDSTILL_KMH;
-    if (cmd == "Vt") {   // Setup test (builder 2026-12-09): press for BLEED_TEST_MS, then back to rest
-      if (moving) { fail("Not while turning"); return; }
-      if (!bleeder::positionsKnown()) { fail("Teach rest and press first"); return; }
-      bleeder::press(BLEED_TEST_MS);
-      note("");
-      return;
-    }
     calc::BleedServoCmd v;
     if (const char* e = calc::bleedServoParse(cmd.c_str() + 1, moving, v)) { fail(e); return; }
-    const bool ok = v.kind == 'z' ? settings::setBleedZeroUs(v.us)
-                  : v.kind == 'p' ? settings::setBleedPressUs(v.us) : bleeder::testUs(v.us);
+    // Storing also moves there (builder 2026-12-09: the Setup buttons act live, no separate Set).
+    const bool ok = v.kind == 'z' ? settings::setBleedZeroUs(v.us) && (!v.us || bleeder::testUs(v.us))
+                  : v.kind == 'p' ? settings::setBleedPressUs(v.us) && (!v.us || bleeder::testUs(v.us)) : bleeder::testUs(v.us);
     if (ok) note(""); else fail("Servo pulse out of range");
     return;
   }

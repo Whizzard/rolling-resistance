@@ -185,6 +185,7 @@ h2.sec svg.bi { width: 24px; height: 24px; margin: 0 10px -5px 0; stroke: #2f6f9
 .field:after { content: ""; display: table; clear: both; }
 /* Valve servo step buttons (2026-12-09, instead of sliders): one row of four under the value. */
 .svSteps { display: flex; gap: 6px; clear: both; padding-top: 8px; }
+.svAt { background: #2f6f99; color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 12px; margin-left: 6px; }
 /* Quick taps on any button must not zoom the iPad (double-tap zoom, builder 2026-12-09). */
 button { touch-action: manipulation; }
 .field .svSteps button { float: none; width: auto; flex: 1; margin: 0; background: #c3ccd4; color: #16202a; }
@@ -826,23 +827,18 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     </div>
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h4M10 8h4M6 5h4v6H6zM8 5V2M6.5 2h3"/></svg>Valve servo</h2>
     <div class="field">
-      <label>Rest</label>
+      <label>Rest <span class="svAt" id="aSvZ" hidden>active</span></label>
       <div class="view"><span id="vSvZ">—</span><small>µs</small>
         <button type="button" id="bSvZ">Set</button></div>
       <div class="svSteps" id="sSvZ"></div>
       <div class="hint" id="hSvZ">—</div>
     </div>
     <div class="field">
-      <label>Press</label>
+      <label>Press <span class="svAt" id="aSvP" hidden>active</span></label>
       <div class="view"><span id="vSvP">—</span><small>µs</small>
         <button type="button" id="bSvP">Set</button></div>
       <div class="svSteps" id="sSvP"></div>
       <div class="hint" id="hSvP">—</div>
-    </div>
-    <div class="field">
-      <button type="button" id="bSvTest">Test</button>
-      <button type="button" class="plain" id="bSvOff">Off</button>
-      <div class="hint" id="hSvTest">—</div>
     </div>
 
 
@@ -1885,24 +1881,23 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
 
   /* ---------- Valve servo (bleeder.h), since 2026-12-07 ----------
-     Step buttons (builder 2026-12-09: the sliders were jerky) teach the positions on the mounted
-     bleeder: each tap moves the servo live by the fine or coarse step (V<us>), Set stores the shown
-     value (Vz / Vp), Test presses for valve.testMs and returns to rest (Vt), Off cuts the signal
-     (V0). Range and steps come from the stand (j.valve, config.h BLEED_US_*). The stand refuses all
-     but V0 while the drum turns or a run is open; the page greys the buttons then. */
-  var sv = { Z: null, P: null };
+     Step buttons (builder 2026-12-09: no sliders, no separate store) change the stored position and
+     move the servo there live (Vz<us> / Vp<us>); Set drives to that position without changing it
+     (V<us>), to try it. "active" marks the position the servo was last driven to (valve.at). Range
+     and steps come from the stand (j.valve, config.h BLEED_US_*). The stand refuses all but V0 while
+     the drum turns or a run is open; the page greys the buttons then. */
+  var sv = { Z: null, P: null, tZ: 0, tP: 0 };
   function svMid(v) { return Math.round((v.usMin + v.usMax) / 2 / v.usStep) * v.usStep; }
-  function svStep(k, d) {   /* d = null: to the middle (builder 2026-12-09) */
+  function svStep(k, d) {   /* d = null: to the middle */
     var v = lastJ && lastJ.valve; if (!v || sv[k] === null) return;
     sv[k] = d === null ? svMid(v) : Math.max(v.usMin, Math.min(v.usMax, sv[k] + d));
+    sv["t" + k] = Date.now();
     $("vSv" + k).innerHTML = sv[k];
-    send("V" + sv[k]);
+    send("V" + k.toLowerCase() + sv[k]);
   }
   ["Z", "P"].forEach(function (k) {
-    $("bSv" + k).onclick = function () { if (sv[k] !== null) send("V" + k.toLowerCase() + sv[k]); };
+    $("bSv" + k).onclick = function () { if (sv[k] !== null) send("V" + sv[k]); };
   });
-  $("bSvTest").onclick = function () { send("Vt"); };
-  $("bSvOff").onclick = function () { send("V0"); };
   /* Wheel lift (state JSON lift: [chosen, pos, travel s, reversed, contact, lowering for a drive, relay on-time s]);
      pos 0 unknown, 1 up, 2 down, 3 raising, 4 lowering, 5 stopped half-way. */
   var LIFT_SYM = ["?", "&#8593;", "&#8595;", "&#8593;", "&#8595;", "&#8214;"],
@@ -1930,8 +1925,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var moving = !!(j.driving || j.rs > 0 || Math.abs(j.kmh) >= j.still);
     ["Z", "P"].forEach(function (k) {
       var st = k === "Z" ? v.zero : v.press, box = $("sSv" + k);
-      if (sv[k] === null) {   /* until touched the value is the stored one, else the middle */
-        sv[k] = st || svMid(v);
+      /* the stored value, unless just tapped (the answer may still be on its way); untaught: the middle */
+      if (sv[k] === null || Date.now() - sv["t" + k] > 3000) {
+        sv[k] = st || (sv[k] === null ? svMid(v) : sv[k]);
         $("vSv" + k).innerHTML = sv[k];
       }
       if (!box.firstChild)
@@ -1942,12 +1938,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           box.appendChild(b);
         });
       Array.prototype.forEach.call(box.children, function (b) { b.disabled = moving; });
-      $("bSv" + k).disabled = moving;
+      $("bSv" + k).disabled = moving || !st;
+      $("aSv" + k).hidden = !(st && v.at === st);
       $("hSv" + k).innerHTML = st ? "Stored <b>" + st + "</b> µs" : "Not taught";
     });
-    $("bSvTest").disabled = moving || !(v.zero && v.press);
-    $("hSvTest").innerHTML = "Test: press " + fm(v.testMs / 1000, 0) + " s, then back to rest";
   }
+
 
 
   /* ---------- When each setting was last changed (settings::stampsJson) ----------

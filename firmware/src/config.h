@@ -472,7 +472,6 @@ constexpr uint16_t BLEED_US_MIN       = 800;     // [est] range of the sliders a
 constexpr uint16_t BLEED_US_MAX       = 2200;    // [est]
 constexpr uint16_t BLEED_US_STEP      = 10;      // [spec] fine step of the Setup buttons (the LEDC resolves 1.2 us)
 constexpr uint16_t BLEED_US_COARSE    = 50;      // [est] coarse step of the Setup buttons (builder 2026-12-09: buttons, not sliders)
-constexpr uint32_t BLEED_TEST_MS      = 2000;    // [spec] Setup test: press this long, then back to rest (builder 2026-12-09)
 constexpr uint32_t BLEED_SERVO_HZ     = 50;      // [spec] analog servo frame rate
 constexpr uint32_t BLEED_SERVO_OFF_MS = 1000;    // [est] at zero the signal goes off after this (longer than the travel)
 constexpr uint8_t  BLEED_LEDC_CH      = 0;       // [spec] only LEDC user

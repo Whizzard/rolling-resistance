@@ -2815,10 +2815,10 @@ As of 2026-12-07, firmware on the stand (teaching in Setup not flashed yet), ble
   defaults, both **TBD** (0). Until both are taught the firmware refuses the automatic series.
   Slide mounted, drum standing: *Setup → Valve servo* has buttons for **Rest** and **Press**
   (`BLEED_US_MIN` to `BLEED_US_MAX`, steps `BLEED_US_STEP` and `BLEED_US_COARSE`; sliders until
-  2026-12-09); each tap moves the servo live; *Set* stores the shown value, *Test* presses for
-  `BLEED_TEST_MS` and returns to rest, *Off* switches the signal off. Rest = bearing concentric, the spoke tip clear of the pin over a whole turn (turn the wheel by
+  2026-12-09); each tap changes the stored position and moves the servo there live, *Set* drives to
+  it without changing it, *active* marks where the servo is. At rest the signal goes off by itself. Rest = bearing concentric, the spoke tip clear of the pin over a whole turn (turn the wheel by
   hand); press = the pin is pushed. The same on the console: `V1500` moves, `V0` signal off,
-  `Vz<us>` / `Vp<us>` store rest / press (`Vz0` forgets). Refused, except `V0`, while the drum turns
+  `Vz<us>` / `Vp<us>` store rest / press and move there (`Vz0` forgets). Refused, except `V0`, while the drum turns
   or a run is open ([07-safety](07-safety.md) §4.x).
 - **At zero the signal is off** (`BLEED_SERVO_OFF_MS` after the move): no hum next to the load cell.
   Every press ends by itself after the longest time the dose can take.

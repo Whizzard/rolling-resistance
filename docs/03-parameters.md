@@ -394,7 +394,6 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_US_MAX` | 2200 | µs | est | Automatic pressure series (2026-12-03): upper end of that range |
 | `BLEED_US_STEP` | 10 | µs | spec | Setup → Valve servo: fine step of the buttons (sliders until 2026-12-09); the LEDC resolves 1.2 µs |
 | `BLEED_US_COARSE` | 50 | µs | est | Setup → Valve servo (2026-12-09): coarse step of the buttons |
-| `BLEED_TEST_MS` | 2000 | ms | spec | Setup → Valve servo → *Test* (builder 2026-12-09): press this long, then back to rest |
 | `BLEED_SERVO_HZ` | 50 | Hz | spec | Automatic pressure series (2026-12-03): analog servo frame rate |
 | `BLEED_SERVO_OFF_MS` | 1000 | ms | est | Automatic pressure series (2026-12-03): at zero the signal goes off after this (longer than the travel) |
 | `BLEED_LEDC_CH` | 0 | – | spec | Automatic pressure series (2026-12-03): only LEDC user |

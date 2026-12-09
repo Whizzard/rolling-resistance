@@ -9,8 +9,9 @@
 //
 // The positions are taught at the stand (settings bleedZeroUs / bleedPressUs, since 2026-12-07;
 // defaults BLEED_ZERO_US, BLEED_PRESS_US = 0 = not taught): until both are set positionsKnown() is
-// false and the automatic series refuses. Setup -> Valve servo (two sliders), or the console:
-// V<us> moves, V0 signal off, Vz<us> / Vp<us> store (calc::bleedServoParse).
+// false and the automatic series refuses. Setup -> Valve servo (step buttons store and move live,
+// builder 2026-12-09), or the console: V<us> moves, V0 signal off, Vz<us> / Vp<us> store and move
+// there (calc::bleedServoParse).
 //
 #include <Arduino.h>
 
@@ -23,5 +24,6 @@ void press(uint32_t maxMs);   // no effect without known positions
 void zero();                  // any time, also when already there
 bool pressed();
 bool testUs(uint16_t us);     // console V: 0 = off; false = outside BLEED_US_MIN..MAX
+uint16_t atUs();              // last pulse driven (0 = none since boot): Setup shows rest / press
 
 }  // namespace bleeder
