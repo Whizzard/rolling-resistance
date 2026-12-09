@@ -2801,6 +2801,22 @@ stand around it (bearing stack and magnet read from `valve_bleeder.py`),
 - Checked in the script: slide clear of base, axle, profile, Hall and screws over the stroke; ring with magnet
   clear of base, profile, Hall, slide and washers over 360° and the stroke; servo and Hall clear of the clamp plate.
 
+### 16.0b Valve lever, second variant (draft 2026-12-09)
+
+Adjusting cap and clamp on the spoke was fiddly (builder 2026-12-09: the spoke bends, the joints shift, it
+sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.py` (`valve-lever-{clamp,lever}.step`):
+
+- **Clamp** with a fixed length: fork under the AirSpy around the Presta stem (snaps on from the side), rail beside
+  the AirSpy, sleeve over the Clik Valve, roof on the valve's end; AirSpy underside to valve end **40 mm, est**
+  (builder). Clevis on the roof with a short axle from welding wire (diameter **TBD**). 21.4 × 14.0 × 53.0 mm, 2.6 cm³.
+- **Lever**, two-armed, parallel to the wheel axle: short arm a = 12 mm [est] over the valve with an M3 grub screw as
+  the tip (set and locked by its thread), long arm outwards with a slot 12 to 30 mm from the axle [est]. The spoke runs
+  parallel to the wheel plane through the slot, its head under the lever; the ring **pulls** it towards the hub, so it
+  never bends. Centrifugal force on the longer outer arm turns the tip away from the pin: fails shut (builder).
+  51.0 × 8.0 × 5.0 mm, 1.4 cm³.
+- Ratio a/L 0.40 to 1.00: 1.5 mm of spoke travel [est] gives 0.6 to 1.5 mm at the pin. **TBD** with a caliper:
+  AirSpy diameter (22 assumed), free Clik Valve length (12 assumed), pin depth and travel.
+
 ### 16.1 Servo and firmware
 
 As of 2026-12-07, firmware on the stand (teaching in Setup not flashed yet), bleeding not tried there, nothing wired.
