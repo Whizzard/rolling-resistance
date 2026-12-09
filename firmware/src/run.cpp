@@ -1133,6 +1133,9 @@ void service() {
       }
       break;
     case S_BASE:
+      // With the lift and nothing to choose (no stored model usable) no confirmation (builder
+      // 2026-12-09): the spin-up starts once the wheel is up and settled and the drum stands.
+      if (g_sub == 0 && !g_r.stopped && liftReady() && !(storedBaselineUsable() && storedWheelUsable())) { onOk(); break; }
       // STOP or a refused sequence start during the wizard spin-up or the lift wait: no
       // sequence callback exists yet, so seqDone never comes (review 2026-11-29).
       { static bool lift = false;   // the lift moment: once per entry (notify.h)

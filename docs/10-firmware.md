@@ -481,8 +481,12 @@ plausible wheel of it (`WHEEL_CIRC_MIN_M` … `WHEEL_CIRC_MAX_M`).
 
 When it is on, it is used everywhere:
 
-- **No confirmation before the warm-up** (step 5 *Wheel down, load*, builder 2026-12-09): it starts by
-  itself once the wheel is up and settled and the drum stands (`run.cpp` `liftReady`).
+- **No confirmations for lifting or lowering** (builder 2026-12-09): step 4 *Idle-loss model* starts the
+  spin-up by itself when there is nothing to choose (no stored model usable; with one, *Measure new* /
+  *Use stored* stays a choice), step 5 *Wheel down, load* the warm-up; both once the wheel is up and
+  settled and the drum stands (`run.cpp` `liftReady`). Zero (step 3), the wheel-resting question, the
+  lowering after the spin-down and the post-run zero needed none already. Still by hand: the pressure
+  in a series without the servo.
 - **Starting with the wheel on the drum** (warm-up, plateaus, wizard spin-up, valve; `state.cpp`
   `liftGate`): never from rest under load. Wheel up, drum to `LIFT_LOWER_KMH`, wheel down, on to the
   target once it rolls. Until then SPINUP and WIZ_SPINUP hold, the tire watch rests, the warm-up

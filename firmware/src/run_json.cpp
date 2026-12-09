@@ -240,7 +240,10 @@ void json(char* buf, size_t len) {
     if (g_step == S_META && g_sub == 1) { title = "Turning wheel"; snprintf(tl, sizeof(tl), "Wheel on the drum at %.0f km/h until the AirSpy reports.", LIFT_LOWER_KMH); txt = tl; ok = ""; act = "Keep clear"; }
     else if (g_step == S_META && g_sub == 2) { title = "Lifting wheel"; txt = ""; ok = ""; }
     else if ((g_step == S_TARE || g_step == S_POST) && g_sub == 0) { txt = lift::isUp() ? "Wheel up: starts once the drum stands." : "Lifting wheel."; ok = ""; }
-    else if (g_step == S_BASE && g_sub == 0) txt = "The drum runs up with the wheel lowered, the lift takes it up at speed: idle loss and wheel model in one.";
+    else if (g_step == S_BASE && g_sub == 0) {
+      txt = "The drum runs up with the wheel lowered, the lift takes it up at speed: idle loss and wheel model in one.";
+      if (!alt[0]) { txt = "Starts by itself once the drum stands: the drum runs up with the wheel lowered, the lift takes it up at speed."; ok = ""; act = "Keep clear"; }
+    }
     else if (g_step == S_BASE && g_sub == 2 && state::wizardStep() == state::WS_LIFT) { title = "Lifting wheel"; txt = "The spin-down begins once the lift is up and the wheel runs free."; }
     else if (g_step == S_READY) { txt = "Starts by itself once the drum stands; the wheel is lowered at speed."; ok = ""; act = "Keep clear"; }
     else if (g_step == S_PRESSURE) txt = "Set the next pressure or end the series. The wheel is lowered at speed.";

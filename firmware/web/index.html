@@ -2087,7 +2087,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var steps = [
       ["Prepare", "wheel down, load on, area clear"],
       ["Spin up, measure circumference", "to " + de(j.wizKmh, 0) + " km/h · circumference " + fmt(j.uWheelMem) + " mm"],
-      ["Lift wheel", "pull lever once shown here"],
+      ["Lift wheel", j.lift && j.lift[0] === 1 ? "the lift takes it up" : "pull lever once shown here"],
       ["Coast-down and no-load", "wheel coasts freely, drum runs the plateaus · " + fmt(j.spindownN) + " wheel revs"],
       ["Result", "No-load A0 " + fm(j.a0, 5) + " · B0 " + fm(j.b0, 7) + "<br>Wheel A1 " + fm(j.a1, 5) + " · B1 " + fm(j.b1, 7)]
     ];
