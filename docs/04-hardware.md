@@ -2812,12 +2812,12 @@ sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.
   (diameter **TBD**). One width throughout, **prints lying on its side** (builder: fibres), holes across the bed as
   teardrops. A 1.6 mm web over the lever (0.8 mm clear) joins the cheeks, so lying the upper cheek bridges from
   the roof to it instead of hanging out (builder 2026-12-09). Both clips open sideways (−y, builder 2026-12-09):
-  fork mouth 5.6 mm over the M6 stem and sleeve slot 5.0 mm over the 5.5 mm Clik Valve (roof whole), both on the
+  fork mouth 5.6 mm over the M6 stem and sleeve slot 5.0 mm over the 5.5 mm Clik Valve (roof whole; the sleeve a full-width block flush with both faces, no step, builder 2026-12-09), both on the
   flat face that lies on the print bed; the fork's closed side stands proud in an arc (R 7 mm round the stem) so it
   is not too thin, and comes on top in the print. Through the fork plate, between stem and rail at mid-thickness, a tangential hole
   (1.2 mm) for a thin spring steel wire (diameter **TBD**, 1.0 mm assumed) resting on the spokes just above the
   nipples, so the clamp cannot turn about the valve (builder 2026-12-09).
-  22.0 × 12.2 × 54.9 mm, 2.8 cm³.
+  22.0 × 12.2 × 54.9 mm, 2.9 cm³.
 - **Lever**, two-armed, parallel to the wheel axle: short arm a = 12 mm [est] over the valve with an M2 screw as the
   tip, cutting its own thread in a 1.6 mm hole (builder 2026-12-09), set from the top, long arm outwards with an **hourglass slot** for the spoke at L = 18 mm
   [est] (builder 2026-12-09: more angle), 3.2 × 2.2 mm at the waist, opening to both faces at 30° along the lever

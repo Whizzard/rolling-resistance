@@ -122,9 +122,10 @@ cap_od = cap_d + 2 * p.cap_wall
 fork = box(0, rx1, -hw, hw, -p.fork_t, 0)       # joins the rail; the round part is added after the width cut
 arc = cyl(2 * p.fork_r, p.fork_t, z=-p.fork_t).common(box(-50, 50, -hw, 50, -p.fork_t, 0))   # flat at -y (bed), arc at +y
 rail = box(rx0, rx1, -hw, hw, -p.fork_t, z_roof)
-sleeve = cyl(cap_od, p.scv_l + p.roof_t, z=zt - p.scv_l).cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
+sleeve = box(-cap_od / 2, cap_od / 2, -hw, hw, zt - p.scv_l, z_roof)   # full width, flush with the roof on both faces: no overhang, no step in the lying print (builder 2026-12-09)
+sleeve = sleeve.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
 sleeve = sleeve.cut(box(-p.cap_mouth / 2, p.cap_mouth / 2, -cap_od, 0, zt - p.scv_l - 1, zt))   # clip: open to -y like the fork, roof stays whole
-roof = box(0, rx1, -hw, hw, zt, z_roof).fuse(cyl(cap_od, p.roof_t, z=zt))
+roof = box(0, rx1, -hw, hw, zt, z_roof)
 xa = p.a                                       # axle
 assert rx1 >= xa + p.eye_r, "the rail carries the clevis"
 lz0 = z_roof + p.lift                          # lever bottom
