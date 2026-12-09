@@ -84,6 +84,7 @@ bool active();                        // step 1..14 or abort visible
 // A run that is still measuring: active() minus the report / abort page at the end.
 // Downloads, the SD listing, formatting and the raw log go by this (2026-11-26).
 bool busy();
+bool bleeding();   // step S_BLEED: the dosing loop owns the valve servo
 const char* id();                     // run id = session directory under storage::ROOT_DIR, "" if none
 // Earlier runs of this run's tire at its cold pressure (refruns.h), for /api/refs; web task.
 void refsJson(char* buf, size_t n);

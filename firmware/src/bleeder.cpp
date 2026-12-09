@@ -1,8 +1,8 @@
 #include "bleeder.h"
 #include "config.h"
-#include "revsrc.h"
+#include "logger.h"
 #include "settings.h"
-#include "speedctl.h"
+#include "wheel.h"
 
 #include <math.h>
 
@@ -12,6 +12,8 @@ bool     g_pressed = false, g_on = false;
 uint32_t g_pressMs = 0, g_maxMs = 0, g_zeroMs = 0;
 uint16_t g_atUs = 0;       // last pulse driven: the servo stays there when the signal goes off
 uint32_t g_settleMs = 0;   // AirSpy lag seen at the last judgement after a dose (0 = none yet)
+uint8_t  g_shot = 0;       // Manual Bleed: 0 none, 1 waiting for a wheel pulse, 2 pushed for one turn
+uint32_t g_shotRev = 0, g_shotMs = 0;
 
 void out(uint16_t us) {   // 0 = no pulses, line low
   ledcWrite(BLEED_LEDC_CH, (static_cast<uint32_t>(us) << BLEED_LEDC_BITS) / (1000000UL / BLEED_SERVO_HZ));
@@ -36,17 +38,29 @@ void press(uint32_t maxMs) {
 }
 void zero() {
   if (!positionsKnown()) return;
-  g_pressed = false; g_zeroMs = millis();
+  g_pressed = false; g_shot = 0; g_zeroMs = millis();
   out(settings::bleedZeroUs());
 }
 void service() {
   const uint32_t now = millis();
-  if (g_pressed) { if (now - g_pressMs >= g_maxMs) zero(); return; }
-  // Left on another position from Setup (press, or a step button) and the drum starts: back to rest at
-  // once, before the wheel turns the valve open (review 2026-12-09). Only a dose may push it while moving.
-  if (positionsKnown() && g_atUs != settings::bleedZeroUs() && (speedctl::driving() || fabsf(revsrc::kmh()) >= STANDSTILL_KMH)) { zero(); return; }
-  if (g_on && positionsKnown() && now - g_zeroMs >= BLEED_SERVO_OFF_MS) out(0);
+  if (g_shot) {   // Manual Bleed: from one wheel pulse to the next
+    const uint32_t rev = wheel::revCount();
+    if (g_shot == 1) {
+      if (rev != g_shotRev) { g_shotRev = rev; press(maxMs(1)); g_shot = 2; }
+      else if (now - g_shotMs >= maxMs(1)) { g_shot = 0; logger::fail("Bleed: no wheel pulse"); }
+    } else if (rev != g_shotRev) { g_shot = 0; zero(); }
+    else if (!g_pressed) { g_shot = 0; logger::fail("Bleed: no wheel pulse"); }   // ended by its own time limit
+  }
+  if (g_pressed) { if (now - g_pressMs >= g_maxMs) { g_shot = 0; zero(); } return; }
+  // At rest the signal goes off (no hum next to the load cell); any other position is held (builder 2026-12-09).
+  if (g_on && positionsKnown() && g_atUs == settings::bleedZeroUs() && now - g_zeroMs >= BLEED_SERVO_OFF_MS) out(0);
 }
+bool shot() {
+  if (!positionsKnown() || g_shot || g_pressed) return false;
+  g_shot = 1; g_shotRev = wheel::revCount(); g_shotMs = millis();
+  return true;
+}
+bool shooting() { return g_shot != 0; }
 uint16_t atUs() { return g_atUs; }
 uint32_t lastSettleMs() { return g_settleMs; }
 
@@ -81,7 +95,7 @@ int8_t Doser::step(uint32_t now, uint32_t rev, float bar) {
 }
 bool testUs(uint16_t us) {
   if (us && (us < BLEED_US_MIN || us > BLEED_US_MAX)) return false;
-  g_pressed = false; g_zeroMs = millis();   // with known positions the signal ends by itself
+  g_pressed = false; g_shot = 0; g_zeroMs = millis();   // held, except at rest (service)
   out(us);
   return true;
 }

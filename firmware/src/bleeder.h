@@ -5,7 +5,9 @@
 //
 // Failing to ZERO: every press carries its own longest time, service() ends it by itself. At ZERO
 // the signal is switched off after BLEED_SERVO_OFF_MS, so the servo does not hum next to the load
-// cell during a measurement; at boot it is driven to ZERO once.
+// cell during a measurement; any other position is held (builder 2026-12-09); at boot it is driven
+// to ZERO once. Setup and Manual have full control, also while the drum turns (builder 2026-12-09):
+// only a run and the bleed test take it to ZERO when they start.
 //
 // The positions are taught at the stand (settings bleedZeroUs / bleedPressUs, since 2026-12-07;
 // defaults BLEED_ZERO_US, BLEED_PRESS_US = 0 = not taught): until both are set positionsKnown() is
@@ -27,6 +29,8 @@ void zero();                  // any time, also when already there
 bool pressed();
 bool testUs(uint16_t us);     // console V: 0 = off; false = outside BLEED_US_MIN..MAX
 uint16_t atUs();              // last pulse driven (0 = none since boot): Setup shows rest / press
+bool shot();                  // Manual Bleed (console Vo): pushed from one wheel pulse to the next; false = refused
+bool shooting();
 
 // The dosing loop at BLEED_KMH, ONE copy for the run (S_BLEED) and the Setup test (bleedtest.h; builder
 // 2026-12-09: the same method as in the run). ph 1 judge after the AirSpy settles (calc::bleedStep),

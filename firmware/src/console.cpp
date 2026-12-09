@@ -583,8 +583,8 @@ void handleCommand(const String& cmd) {
     return;
   }
   if (cmd[0] == 'V') {   // servo of the valve bleeder (bleeder.h): move, or store a position (Setup sliders)
-    // A pushed valve on a turning wheel lets air out: only V0 while driven, turning or in a run.
-    const bool moving = speedctl::driving() || run::busy() || fabsf(revsrc::kmh()) >= STANDSTILL_KMH;
+    // Full control, also while the drum turns (builder 2026-12-09); not while a dosing loop owns the servo.
+    const bool owned = bleedtest::phase() != bleedtest::IDLE || run::bleeding();
     // Setup bleed test (bleedtest.h, builder 2026-12-09): Vb<bar> lets that much out at BLEED_KMH, Vx stops.
     if (cmd[1] == 'b') { if (bleedtest::start(cmd.substring(2).toFloat())) note(""); return; }
     if (cmd[1] == 'x') { bleedtest::stop(); note(""); return; }
@@ -594,8 +594,13 @@ void handleCommand(const String& cmd) {
       else fail("Wait implausible");
       return;
     }
+    if (cmd[1] == 'o') {   // Vo: Manual Bleed, one wheel turn pushed
+      if (owned) fail("Bleeding in progress"); else if (bleeder::shot()) note(""); else fail("Servo not taught or busy");
+      return;
+    }
     calc::BleedServoCmd v;
-    if (const char* e = calc::bleedServoParse(cmd.c_str() + 1, moving, v)) { fail(e); return; }
+    if (const char* e = calc::bleedServoParse(cmd.c_str() + 1, v)) { fail(e); return; }
+    if (owned && v.us) { fail("Bleeding in progress"); return; }
     // Storing also moves there (builder 2026-12-09: the Setup buttons act live, no separate Set).
     const bool ok = v.kind == 'z' ? settings::setBleedZeroUs(v.us) && (!v.us || bleeder::testUs(v.us))
                   : v.kind == 'p' ? settings::setBleedPressUs(v.us) && (!v.us || bleeder::testUs(v.us)) : bleeder::testUs(v.us);

@@ -42,9 +42,11 @@ void giveUp(const char* why) {
 bool start(float delta) {
   if (g_ph != IDLE) { logger::fail("Test running"); return false; }
   if (run::busy()) { logger::fail("Run active"); return false; }
+  if (bleeder::shooting()) { logger::fail("Bleed running"); return false; }
   if (state::phase() != state::IDLE) { logger::fail("Drum busy"); return false; }
   if (!bleeder::positionsKnown()) { logger::fail("Teach rest and press first"); return false; }
   if (!(delta > 0.0f)) { logger::fail("Pressure drop implausible"); return false; }
+  bleeder::zero();   // left pressed from Setup or Manual: rest before the drum starts
   if (!state::startHold(BLEED_KMH)) return false;
   g_delta = delta; g_target = NAN; g_atSpeed = false; g_ms = millis(); g_ph = SPIN;
   evlog::add("event bleedtest start delta=%.2f", delta);

@@ -269,6 +269,7 @@ button { touch-action: manipulation; }
   background: #c3ccd4; color: #16202a; border-radius: 7px; min-width: 48px; min-height: 44px; flex: 1; }
 .liftBtns button:active { background: #16202a; color: #fff; }
 .liftBtns button:disabled { opacity: .4; }
+.airBtns button { font-size: 17px; }
 .lab .ico.busy { background: #2f6f99; color: #fff; }
 .airList { border-collapse: collapse; font-size: 17px; line-height: 1.5; margin-top: 10px; }
 .airList td { padding: 3px 14px 3px 0; }
@@ -727,6 +728,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <div class="vals mid"><div class="val"><span id="bar">—</span><small>bar</small></div>
           <div class="val"><span id="tTire">—</span><small>°C</small></div></div>
         <div class="sub" id="barSub">—</div>
+        <div class="liftBtns airBtns" id="airBtns" hidden><button type="button" id="bBleed" title="Valve pushed for one wheel turn">Bleed</button></div>
       </div></div>
     </div>
     <div class="note" id="airInfo" hidden></div>
@@ -829,14 +831,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     <div class="field">
       <label>Rest <span class="svAt" id="aSvZ" hidden>active</span></label>
       <div class="view"><span id="vSvZ">—</span><small>µs</small>
-        <button type="button" id="bSvZ">Set</button></div>
+        <button type="button" id="bSvZ">Activate</button></div>
       <div class="svSteps" id="sSvZ"></div>
       <div class="hint" id="hSvZ">—</div>
     </div>
     <div class="field">
       <label>Press <span class="svAt" id="aSvP" hidden>active</span></label>
       <div class="view"><span id="vSvP">—</span><small>µs</small>
-        <button type="button" id="bSvP">Set</button></div>
+        <button type="button" id="bSvP">Activate</button></div>
       <div class="svSteps" id="sSvP"></div>
       <div class="hint" id="hSvP">—</div>
     </div>
@@ -1958,11 +1960,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           b.onclick = function () { svStep(k, d); };
           box.appendChild(b);
         });
-      Array.prototype.forEach.call(box.children, function (b) { b.disabled = moving; });
-      $("bSv" + k).disabled = moving || !st;
+      $("bSv" + k).disabled = !st;   /* full control, also while the drum turns (builder 2026-12-09) */
       $("aSv" + k).hidden = !(st && v.at === st);
       $("hSv" + k).innerHTML = st ? "Stored <b>" + st + "</b> µs" : "Not taught";
     });
+    $("airBtns").hidden = !(v.zero && v.press);
+    $("bBleed").disabled = !!v.sh || !!(v.bt && v.bt[0] !== 0);
+    $("bBleed").classList.toggle("on", !!v.sh);
     var bt = v.bt; if (!bt) return;
     $("vBtBar").innerHTML = fm(j.bar, 2) + (j.bar !== null && !j.pFresh ? " <small>old</small>" : "");
     if ($("fBtD").value === "" && document.activeElement !== $("fBtD")) $("fBtD").value = de(bt[3], 1);
@@ -2070,6 +2074,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   /* Wheel lift (lift.h): Manual buttons and Setup. */
   $("bLiftUp").onclick = function () { send("H+"); };
+  $("bBleed").onclick = function () { send("Vo"); };   /* valve pushed for one wheel turn (bleeder::shot) */
   $("bLiftDn").onclick = function () { send("H-"); };
   $("bLiftSt").onclick = function () { send("H0"); };
   $("bLift").onclick = function () {

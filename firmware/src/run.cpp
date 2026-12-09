@@ -643,6 +643,7 @@ void selectPlateaus(uint32_t mask) {
 
 void startRun() {
   g_airSpun = false; g_wentBack = false;
+  bleeder::zero();   // left pressed from Setup or Manual: rest before anything turns
   {
     Lock l;
     g_r.~Record();
@@ -1258,6 +1259,7 @@ bool command(const char* t) {
 }
 
 bool active() { return g_step != S_OFF; }
+bool bleeding() { return g_step == S_BLEED && !g_r.stopped; }
 bool busy()   { return g_step != S_OFF && g_step != S_REPORT && g_step != S_ABORT; }
 const char* id() { return g_step != S_OFF ? g_r.id : ""; }
 void refsJson(char* buf, size_t n) {

@@ -342,12 +342,12 @@ void build(char* buf, size_t len) {
     const size_t uv = strlen(buf);
     // bt: bleed test [phase, doser phase, target bar, default drop, km/h]; bc: [wait s, last AirSpy lag s, wait range s]
     char btT[12]; num(btT, sizeof(btT), bleedtest::target(), 2);
-    const int wv = snprintf(buf + uv - 1, len - uv + 1, ",\"valve\":{\"usMin\":%u,\"usMax\":%u,\"usStep\":%u,\"usCoarse\":%u,\"at\":%u,\"bt\":[%d,%d,%s,%.2f,%.0f],\"bc\":[%.0f,%.0f,%.0f,%.0f],\"zero\":%u,\"press\":%u}}",
+    const int wv = snprintf(buf + uv - 1, len - uv + 1, ",\"valve\":{\"usMin\":%u,\"usMax\":%u,\"usStep\":%u,\"usCoarse\":%u,\"at\":%u,\"bt\":[%d,%d,%s,%.2f,%.0f],\"bc\":[%.0f,%.0f,%.0f,%.0f],\"zero\":%u,\"press\":%u,\"sh\":%d}}",
       static_cast<unsigned>(BLEED_US_MIN), static_cast<unsigned>(BLEED_US_MAX), static_cast<unsigned>(BLEED_US_STEP),
       static_cast<unsigned>(BLEED_US_COARSE), static_cast<unsigned>(bleeder::atUs()),
       static_cast<int>(bleedtest::phase()), static_cast<int>(bleedtest::doserPhase()), btT, BLEED_STEP_BAR, BLEED_KMH, settings::bleedWaitMs() / 1000.0f, bleeder::lastSettleMs() / 1000.0f,
       BLEED_WAIT_SET_MIN_MS / 1000.0f, BLEED_WAIT_SET_MAX_MS / 1000.0f, static_cast<unsigned>(settings::bleedZeroUs()),
-      static_cast<unsigned>(settings::bleedPressUs()));
+      static_cast<unsigned>(settings::bleedPressUs()), bleeder::shooting() ? 1 : 0);
     if (wv <= 0 || static_cast<size_t>(wv) >= len - uv + 1) { buf[uv - 1] = '}'; buf[uv] = '\0'; return; }
   }
 

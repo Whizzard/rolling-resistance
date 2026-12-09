@@ -482,15 +482,14 @@ With the next warm-up the watch is armed again, with the new pressure and circum
 **Not covered:** a valve that stays open above that floor (it ends as "pressure does not settle" or
 "too much air let out"); the AirSpy lags.
 
-**Servo moves only with the drum still (2026-12-07).** A pushed valve on a turning wheel lets air out.
-The servo commands outside the series (`V<us>` move, `Vz<us>` / `Vp<us>` store a position, Setup →
-Valve servo sliders) are refused while the drum is driven (`speedctl::driving()`), turns at
-`STANDSTILL_KMH` or more, or a run is open (`run::busy()`); only `V0` (signal off) is taken then.
-The rule is `calc::bleedServoParse` (host test `test_bleed_servo_cmd`); they also need the control
-lease (not in `calc::settingsCmd`).
-Since 2026-12-09 the Setup buttons store and move live, so the servo may be left at the press
-position: as soon as the drum is driven or turns, `bleeder::service` takes it back to rest unless a
-dose is under way (review 2026-12-09). The same failures as in the series end the **Setup bleed test**
+**Servo under full control (2026-12-09, builder; before only with the drum still).** A pushed valve
+on a turning wheel lets air out, and that is now the operator's call: Setup → Valve servo (step
+buttons store and move live, *Activate* drives a stored position) and Manual → AirSpy *Bleed* (`Vo`,
+valve pushed from one wheel pulse to the next, ended by its own time limit without pulses) work also
+while the drum turns. Any position but rest is held with the signal on. Refused only while a dosing
+loop owns the servo (run step `S_BLEED`, the bleed test); `V0` (signal off) is always taken. The
+commands need the control lease (not in `calc::settingsCmd`). A run and the bleed test take the servo
+to rest when they start. The same failures as in the series end the **Setup bleed test**
 (`bleedtest.cpp`, same dosing loop `bleeder::Doser`), plus the AirSpy silent while the valve is pushed
 (released at once) in both; then valve to rest, drum stopped, URGENT push. Lift buttons, runs and
 `m0`/`m1` are refused while the test runs.
