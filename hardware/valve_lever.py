@@ -59,6 +59,7 @@ P = dict(
     wire_fit=0.15,                 # [est] clearance on the diameter
     ear_t=2.5, ear_gap=0.2,        # [est] clevis cheeks, play per side to the lever
     eye_r=3.0,                     # [est] material around the axle
+    web_gap=0.8, web_t=1.6,        # [est] web over the lever joining the cheeks: lying, the upper cheek bridges from the roof to it (builder 2026-12-09)
     # lever
     a=12.0,                        # [est] axle to the tip (short arm); not too small (builder 2026-12-09)
     L=18.0,                        # [est] axle to the spoke hole: 1.5 mm spoke travel gives 1.0 mm at the pin
@@ -116,8 +117,11 @@ xa = p.a                                       # axle
 assert rx1 >= xa + p.eye_r, "the rail carries the clevis"
 lz0 = z_roof + p.lift                          # lever bottom
 za = lz0 + p.lh / 2                            # axle height
-ears = box(xa - p.eye_r, xa + p.eye_r, ye, ye + p.ear_t, zt, za).fuse(cyl(2 * p.eye_r, p.ear_t, xa, ye, za, Y))
-ears = ears.fuse(ears.mirror(V(0, 0, 0), Y))
+zw0 = lz0 + p.lh + p.web_gap                   # web over the lever
+zw1 = zw0 + p.web_t
+ears = box(xa - p.eye_r, xa + p.eye_r, ye, ye + p.ear_t, zt, zw1)
+ears = ears.fuse(ears.mirror(V(0, 0, 0), Y)).fuse(box(xa - p.eye_r, xa + p.eye_r, -hw, hw, zw0, zw1))
+assert zw0 - (lz0 + p.lh) >= p.eye_r * math.tan(math.atan(p.pin_travel / p.a) * 1.5), "lever clears the web" 
 clamp = fork.fuse(rail).fuse(sleeve).fuse(roof).fuse(ears)
 clamp = clamp.common(box(-50, 50, -hw, hw, -50, 100))   # flat on both sides
 clamp = clamp.cut(tear(p.tip_hole, 0, zt - 1, 0, p.roof_t + 2))

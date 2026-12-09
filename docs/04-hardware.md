@@ -2810,7 +2810,8 @@ sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.
   the AirSpy, a short sleeve (4.5 mm, builder: 4 to 5 mm are enough) over the Clik Valve, roof on the valve's end;
   AirSpy underside to valve end **40 mm, est** (builder). Clevis on the roof with a short axle from welding wire
   (diameter **TBD**). One width throughout, **prints lying on its side** (builder: fibres), holes across the bed as
-  teardrops. 21.4 × 10.4 × 53.0 mm, 2.6 cm³.
+  teardrops. A 1.6 mm web over the lever (0.8 mm clear) joins the cheeks, so lying the upper cheek bridges from
+  the roof to it instead of hanging out (builder 2026-12-09). 21.4 × 10.4 × 54.9 mm, 2.8 cm³.
 - **Lever**, two-armed, parallel to the wheel axle: short arm a = 12 mm [est] over the valve with an M2 screw as the
   tip, cutting its own thread in a 1.6 mm hole (builder 2026-12-09), set from the top, long arm outwards with a **double-conical hole** for the spoke at L = 18 mm
   [est] (builder: no slot), 2.2 mm in the middle, opening at 15° to both faces so the spoke may tilt. The spoke runs
