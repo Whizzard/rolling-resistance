@@ -90,6 +90,15 @@ An iPad takes a free lease by itself (builder 2026-12-03, `autoTake` in index.ht
 The token lies in the page's `localStorage` (key `ctl`).
 The holder keeps the lease over a restart or an update (copy in RTC memory, `calc::LeaseKeep`, no flash write); a power-off clears it. USB and the WLAN update do not need it. Viewers see the "Updating" box too, without Cancel.
 
+The viewer shows every passive element of the control page (builder 2026-12-10): speeds and rpm,
+wheel lift, bleeding, the load cell and drive tiles, temperature warnings, the end-stop test, the line
+of a manual sequence, the recording, and the run's progress. Each comes from one field function in
+`statejson.cpp` (`liftFields`, `bleedFields`, `spinFields`, `seqFields`, …) that both JSONs use, and
+is painted by one function in the page for both views. **Bleeding** at the AirSpy tile (`bleed`: [mode,
+target bar]): a pulsing drop while the valve is pushed (a pass of the dosing loop, Manual Bleed, or held
+pressed), a still drop while the loop waits for the wheel pulse, a gauge while the AirSpy settles to
+judge a dose; the target beside it while a dosing loop runs (run step or Setup test).
+
 Viewers must not disturb a measurement:
 
 - `/api/status` is small, built at most once per `WEBUI_VIEW_POLL_MS` for all viewers together,

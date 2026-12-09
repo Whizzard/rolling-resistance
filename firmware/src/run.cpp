@@ -1271,5 +1271,6 @@ void refsJson(char* buf, size_t n) {
   if (m == storage::SD_CARD) storage::unlockSd();
 }
 uint8_t step() { return static_cast<uint8_t>(g_step); }
+const bleeder::Doser* doser() { return g_step == S_BLEED && g_sub >= 1 ? &g_dose : nullptr; }
 
 }  // namespace run

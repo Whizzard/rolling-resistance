@@ -264,6 +264,10 @@ button { touch-action: manipulation; }
 .liftIco { float: right; font-size: 20px; font-weight: 700; letter-spacing: 0; color: #2b3a46; }
 .liftIco.mv { animation: pend .6s ease-in-out infinite alternate; color: #2f6f99; }
 .liftIco.bad { color: #c0392b; }
+/* Bleeding (2026-12-10): drop = valve pushed (pulses) or waiting for the wheel pulse, gauge = the AirSpy settles to judge a dose; target beside it. */
+.bleedIco { float: right; font-weight: 700; color: #2f6f99; }
+.bleedIco svg.bi { width: 18px; height: 18px; margin: 0 4px -4px 0; }
+.bleedIco.mv svg { animation: pend .4s ease-in-out infinite alternate; }
 .liftBtns { margin-top: 8px; display: flex; gap: 8px; }
 .liftBtns button { -webkit-appearance: none; border: 0; cursor: pointer; font-family: inherit; font-size: 22px; font-weight: 700;
   background: #c3ccd4; color: #16202a; border-radius: 7px; min-width: 48px; min-height: 44px; flex: 1; }
@@ -731,7 +735,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <div class="liftBtns" id="liftBtns" hidden><button type="button" id="bLiftUp" title="Raise">&#8593;</button><button type="button" id="bLiftDn" title="Lower">&#8595;</button><button type="button" id="bLiftSt" title="Stop">&#9632;</button></div>
       </div></div>
       <div class="tile half" id="tileBar"><div>
-        <div class="lab">AirSpy <button type="button" class="ico" id="bAir" title="Sensor">i</button></div>
+        <div class="lab">AirSpy <button type="button" class="ico" id="bAir" title="Sensor">i</button><span class="bleedIco" id="bleedIco" hidden></span></div>
         <div class="vals mid"><div class="val"><span id="bar">—</span><small>bar</small></div>
           <div class="val"><span id="tTire">—</span><small>°C</small></div></div>
         <div class="sub" id="barSub">—</div>
@@ -956,10 +960,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   <h1>Test stand</h1>
   <div class="tiles">
     <div class="tile half big"><div><div class="lab">Target</div><div class="val"><span id="vTgt">—</span><small>km/h</small></div></div></div>
-    <div class="tile half big"><div><div class="lab">Actual</div><div class="val"><span id="vKmh">—</span><small>km/h</small><span class="trend" id="vTrend"></span></div></div></div>
-    <div class="tile half"><div><div class="lab">Wheel <span class="liftIco" id="vLiftIco" hidden></span></div><div class="vals mid"><div class="val"><span id="vWk">—</span><small>km/h</small></div><div class="val"><span id="vWu">—</span><small>mm</small></div></div></div></div>
-    <div class="tile half" id="vTileBar"><div><div class="lab">AirSpy</div><div class="vals mid"><div class="val"><span id="vBar">—</span><small>bar</small></div><div class="val"><span id="vTt">—</span><small>°C</small></div></div><div class="sub" id="vBarSub"></div></div></div>
+    <div class="tile half big"><div><div class="lab">Actual</div><div class="vals"><div class="val"><span id="vKmh">—</span><small>km/h</small><span class="trend" id="vTrend"></span></div><div class="val second"><span id="vnDrum">—</span><small>rpm</small></div></div></div></div>
+    <div class="tile half"><div><div class="lab">Wheel <span class="liftIco" id="vLiftIco" hidden></span></div><div class="vals mid"><div class="val"><span id="vWk">—</span><small>km/h</small></div><div class="val"><span id="vWu">—</span><small>mm</small></div></div><div class="sub"><span id="vnWheel">—</span> rpm</div></div></div>
+    <div class="tile half" id="vTileBar"><div><div class="lab">AirSpy<span class="bleedIco" id="vBleedIco" hidden></span></div><div class="vals mid"><div class="val"><span id="vBar">—</span><small>bar</small></div><div class="val"><span id="vTt">—</span><small>°C</small></div></div><div class="sub" id="vBarSub"></div></div></div>
   </div>
+  <div class="runhint" id="vSpin" hidden></div>
+  <div class="runhint" id="vSeq" hidden></div>
   <div class="tiles">
     <div class="tile half big"><div><div class="lab">Load</div><div class="val"><span id="vwkg">—</span><small>kg</small></div><div class="sub" id="vwppSub">—</div></div></div>
     <div class="tile half big"><div><div class="lab">Utilization</div><div class="val"><span id="vwpct">—</span><small>%</small></div><div class="sub" id="vwpctSub">—</div></div></div>
@@ -968,8 +974,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     <div class="tile"><div><div class="lab">Input</div><div class="val"><span id="vwiin">—</span><small>A</small></div></div></div>
     <div class="tile"><div><div class="lab">Power</div><div class="val"><span id="vwwatt">—</span><small>W</small></div></div></div>
     <div class="tile"><div><div class="lab">Voltage</div><div class="val"><span id="vwvin">—</span><small>V</small></div></div></div>
-    <div class="tile half"><div><div class="lab">Motor</div><div class="val"><span id="vwtmot">—</span><small>°C</small></div></div></div>
-    <div class="tile half"><div><div class="lab">Controller</div><div class="val"><span id="vwtfet">—</span><small>°C</small></div></div></div>
+    <div class="tile half" id="vTileMot"><div><div class="lab">Motor</div><div class="val"><span id="vwtmot">—</span><small>°C</small></div></div></div>
+    <div class="tile half" id="vTileFet"><div><div class="lab">Controller</div><div class="val"><span id="vwtfet">—</span><small>°C</small></div></div></div>
   </div>
   <div class="note bad" id="vErr" hidden></div>
   <div class="panel">
@@ -978,6 +984,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     <div class="bar" id="vBarW" hidden><div id="vProg"></div></div>
     <div class="txt" id="vTxt" hidden></div>
   </div>
+  <div class="sub" id="vRec" hidden></div>
   <div class="sub" id="vUp"></div>
   <div class="stopbar"><button type="button" id="vCtl" disabled>Take control here</button>
     <p id="vOvr" hidden><a class="link" id="vOvrA">Override</a><span id="vOvrQ" hidden><span id="vOvrT"></span> <a class="link" id="vOvrY">Yes, take control</a> &middot; <a class="link" id="vOvrN">No</a></span></p></div>
@@ -1943,6 +1950,41 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      pos 0 unknown, 1 up, 2 down, 3 raising, 4 lowering, 5 stopped half-way. */
   var LIFT_SYM = ["?", "&#8593;", "&#8595;", "&#8593;", "&#8595;", "&#8214;"],
       LIFT_TXT = ["position unknown", "up", "down", "raising", "lowering", "stopped half-way"];
+  /* Bleeding at the AirSpy tile (state JSON bleed: [mode, target]), control page and viewer alike:
+     1 judging (gauge), 2 waiting for the wheel pulse (drop), 3 valve pushed (drop, pulsing). */
+  var BLEED_SVG = ['', '<svg class="bi" viewBox="0 0 16 16"><path d="M2 11a6 6 0 0 1 12 0M8 11l3-4M2 13.5h12"/></svg>',
+                   '<svg class="bi" viewBox="0 0 16 16"><path d="M8 2C6.5 5 4.5 7 4.5 10a3.5 3.5 0 0 0 7 0C11.5 7 9.5 5 8 2z"/></svg>'],
+      BLEED_TXT = ["", "Judging the dose", "Waiting for the wheel pulse", "Valve pushed"];
+  function bleedIco(ic, b) {
+    var m = b ? b[0] : 0;
+    ic.hidden = !m;
+    if (!m) return;
+    ic.className = "bleedIco" + (m === 3 ? " mv" : "");
+    ic.innerHTML = BLEED_SVG[m === 1 ? 1 : 2] + (b[1] === null ? "" : "→ " + de(b[1], 2));
+    ic.title = BLEED_TXT[m] + (b[1] === null ? "" : ", target " + de(b[1], 2) + " bar");
+  }
+  /* Manual sequence (state JSON seq: [kind, point, of, km/h]); "" in normal operation. */
+  function seqHint(j) {
+    var q = j.seq;
+    if (!q || !q[0]) return "";
+    return "<b>" + (q[0] === 1 ? "No-load" : "Test run") + "</b> · point " + (q[1] + 1) + " of " + q[2] + " · "
+      + de(q[3], 1) + " km/h · " + (PHASE_TXT[j.phase] || j.phase);
+  }
+  /* End-stop test of every spin-up (live.h SpinState): into each of the ids. */
+  function paintSpin(j, ids, turning) {
+    var sp = j.spin || [0], spV = (sp[1] === null ? "" : " · cell/motor " + fm(sp[1], 2)) + (sp[2] === null ? "" : " · cell " + fm(sp[2], 0) + " %");
+    var spT = ["", "End-stop test…", "End stop ok", "Load arm on its stop", "End stop not judged"][sp[0]] || "";
+    ids.forEach(function (id) {
+      $(id).innerHTML = (sp[0] === 3 ? mark("bad") : "") + "<b>" + spT + "</b>" + (sp[0] ? spV : "");
+      $(id).hidden = !spT || !(turning || sp[0] === 3);
+    });
+  }
+  function tempWarn(j, idMot, idFet, mw, fw) {
+    $(idMot).className = "tile half" + (j.tmot > mw ? " warn" : "");
+    $(idFet).className = "tile half" + (j.tfet > fw ? " warn" : "");
+  }
+  /* STOP only while the drum turns or is driven (builder 2026-11-29 in the run, 2026-12-04 everywhere). */
+  function drumTurning(j) { return !!(j.driving || j.kmh === null || j.kmh === undefined || Math.abs(j.kmh) >= j.still); }   /* config.h STANDSTILL_KMH */
   /* The symbol at the wheel tile, control page and viewer alike. */
   function liftIco(ic, l) {
     var on = l[0] === 1, p = l[1];
@@ -3500,14 +3542,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (key !== gridKey) { buildGrid(list); buildChips(list); gridKey = key; }
 
     /* Run progress */
-    var ph = PHASE_TXT[j.phase] || j.phase, rh;
-    if (j.run) {
-      rh = "<b>" + (j.run === 1 ? "No-load" : "Test run") + "</b> · point "
-         + (j.plateau + 1) + " of " + list.length + " · "
-         + de(list[j.plateau] || 0, 1) + " km/h · " + ph;
-    } else {
-      rh = "";                        /* normal operation: no text */
-    }
+    var rh = seqHint(j);
     $("runHint").innerHTML = rh;
     $("runHint").hidden = (rh === "");
 
@@ -3519,8 +3554,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     paintGrid(j.driving ? j.target : -1);
 
     paintLive(j, "");
-    $("tileMot").className = "tile half" + (j.tmot > j.ui.tmotWarn ? " warn" : "");
-    $("tileFet").className = "tile half" + (j.tfet > j.ui.tfetWarn ? " warn" : "");
+    tempWarn(j, "tileMot", "tileFet", j.ui.tmotWarn, j.ui.tfetWarn);
 
     if (typeof j.up === "number") lastUp = j.up;
     paintSensors(j.sensors, j.ui.sensMs);
@@ -3572,6 +3606,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     /* Tire pressure and temperature: AirSpy via BLE, otherwise manual entry.
        Found without data: dash. Data no longer fresh (AIRSPY_STALE_MS): warning. */
     paintTire(j, "bar", "tTire", "tileBar", "barSub");
+    bleedIco($("bleedIco"), j.bleed);
     paintAir(j);
     paintCalib(j);
     lastJ = j;
@@ -3586,20 +3621,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     }
     if (j.rs > 0 && !runOpen && !runParked && Date.now() - runClosedAt > U.reopenMs) { runOpen = true; $("run").hidden = false; pollRun(); }
     if (j.rs === ST.OFF) runParked = false;
-    /* STOP only while the drum turns or is driven (builder 2026-11-29 in the run, 2026-12-04 everywhere). */
-    var turning = !!(j.driving || j.kmh === null || j.kmh === undefined || Math.abs(j.kmh) >= j.still);   /* config.h STANDSTILL_KMH */
+    var turning = drumTurning(j);
     stillAt = turning ? 0 : Date.now();
     stopVis();
     $("bRunTxt").innerHTML = j.rs > 0 ? "Back to run" : "Measure";
     if (j.rs === ST.OFF && runOpen && runStep > 0 && runStep !== ST.REPORT && runStep !== ST.ABORT) runClose();
 
     /* End-stop test of every spin-up (live.h SpinState), on the manual and the run page */
-    var sp = j.spin || [0], spV = (sp[1] === null ? "" : " \u00b7 cell/motor " + fm(sp[1], 2)) + (sp[2] === null ? "" : " \u00b7 cell " + fm(sp[2], 0) + " %");
-    var spT = ["", "End-stop test\u2026", "End stop ok", "Load arm on its stop", "End stop not judged"][sp[0]] || "";
-    ["spinM", "spinR"].forEach(function (id) {
-      $(id).innerHTML = (sp[0] === 3 ? mark("bad") : "") + "<b>" + spT + "</b>" + (sp[0] ? spV : "");
-      $(id).hidden = !spT || !(turning || sp[0] === 3);
-    });
+    paintSpin(j, ["spinM", "spinR"], turning);
 
     /* Error: the firmware supplies ONE text or nothing (currentError). */
     var errTxt = j.err || (Date.now() < localErrUntil ? localErr : "");
@@ -3637,6 +3666,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     paintMotion(j, "vTgt", "vTrend"); show("vKmh", kmhShown(j.kmh), 1); paintTire(j, "vBar", "vTt", "vTileBar", "vBarSub");
     show("vWk", wheelKmh(j), 1); show("vWu", j.uWheel, 0);
     if (j.lift) liftIco($("vLiftIco"), j.lift); else $("vLiftIco").hidden = true;
+    show("vnDrum", j.nDrum, 1); show("vnWheel", j.nWheel, 1);
+    bleedIco($("vBleedIco"), j.bleed);
+    paintSpin(j, ["vSpin"], drumTurning(j));
+    var sq = seqHint(j); $("vSeq").innerHTML = sq; $("vSeq").hidden = !sq;
+    if (j.tWarn) tempWarn(j, "vTileMot", "vTileFet", j.tWarn[0], j.tWarn[1]);
+    vText("vRec", j.rec && j.rec[0] ? "Recording \u00b7 " + j.rec[1] + " kB" + (j.rec[2] ? "" : " \u00b7 by the run") : "");
     vText("vErr", j.err || "");
     if (j.fsN) paintLive(j, "vw");
     paintVsync(j);

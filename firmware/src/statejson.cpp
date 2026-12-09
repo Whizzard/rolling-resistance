@@ -78,6 +78,32 @@ static void liftFields(char* buf, size_t len) {
            settings::liftReversed() ? 1 : 0, static_cast<int>(lift::contact()), state::liftStaging() ? 1 : 0, lift::runS());
 }
 
+// Bleeding (bleeder.h), operator and viewer alike: [mode, target bar]. mode 0 none, 1 dosing loop judging
+// (the AirSpy settles: the measurement that evaluates a dose), 2 dosing loop waiting for the wheel pulse,
+// 3 valve pushed (a pass of the loop, Manual Bleed, or held pressed). Target only while a dosing loop runs
+// (the run's S_BLEED or the Setup test).
+static void bleedFields(char* buf, size_t len) {
+  const bleeder::Doser* d = bleedtest::phase() == bleedtest::DOSE ? &bleedtest::doser() : run::doser();
+  if (d && !d->ph) d = nullptr;
+  const int mode = bleeder::shooting() || bleeder::pressed() ? 3 : d ? d->ph : 0;
+  char t[12]; num(t, sizeof(t), d ? d->b.target : NAN, 2);
+  snprintf(buf, len, "[%d,%s]", mode, t);
+}
+
+// End-stop test of the last spin-up (live.h): [state, lowest cell/motor, highest cell load %].
+static void spinFields(char* buf, size_t len) {
+  char r_[16], p_[16];
+  num(r_, sizeof(r_), live::spin().ratio, 2); num(p_, sizeof(p_), live::spin().peakPct, 0);
+  snprintf(buf, len, "[%u,%s,%s]", static_cast<unsigned>(live::spin().st), r_, p_);
+}
+
+// Manual sequence (state.h): [kind 0 none / 1 idle loss / 2 test run, plateau index, plateau count, its km/h].
+static void seqFields(char* buf, size_t len) {
+  const uint8_t k = state::plateauIndex();
+  snprintf(buf, len, "[%u,%u,%u,%.1f]", static_cast<unsigned>(state::runMode()), static_cast<unsigned>(k),
+           static_cast<unsigned>(settings::plateauCount()), k < settings::plateauCount() ? settings::plateauKmh(k) : 0.0f);
+}
+
 static void tireFields(char* buf, size_t len) {
   char bar[16], tt[16], batt[16], age[16], name[80];
   num(bar, sizeof(bar), tirepressure::bar(), 2);
@@ -198,8 +224,8 @@ void build(char* buf, size_t len) {
   tirepressure::listJson(sPList, sizeof(sPList));
   calc::jsonStr(sPPick, sizeof(sPPick), tirepressure::pick());
   calc::jsonStr(sFault, sizeof(sFault), state::faultReason());
-  char sSpR[16], sSpP[16];   // end-stop test of the last spin-up: state, lowest cell/motor, highest cell load
-  num(sSpR, sizeof(sSpR), live::spin().ratio, 2); num(sSpP, sizeof(sSpP), live::spin().peakPct, 0);
+  char sSpin[48], sSeq[40], sBleed[24];
+  spinFields(sSpin, sizeof(sSpin)); seqFields(sSeq, sizeof(sSeq)); bleedFields(sBleed, sizeof(sBleed));
   num(sKmh, sizeof(sKmh), revsrc::kmh(), 1);
   const Motion mo = motion();
   num(sNDrum, sizeof(sNDrum), nDrum * 60.0f, 1);
@@ -225,7 +251,7 @@ void build(char* buf, size_t len) {
     "\"plateaus\":[%s],\"phase\":\"%s\",\"run\":%u,\"plateau\":%u,"
     "\"sfault\":%s,\"load\":%s,\"motorOpen\":%s,"
     "\"drumU\":%.4f,\"arm\":%.4f,\"npc\":%.8f,"
-    "\"vmax\":%.0f,\"vmin\":%.0f,\"still\":%.1f,\"step\":%.0f,\"fsN\":%.1f,\"maxN\":%.1f,\"mMin\":%.2f,\"mMax\":%.2f,\"stopMin\":%.0f,\"stopMax\":%.0f,\"stopBar\":%.0f,\"rs\":%u,\"spin\":[%u,%s,%s]}",
+    "\"vmax\":%.0f,\"vmin\":%.0f,\"still\":%.1f,\"step\":%.0f,\"fsN\":%.1f,\"maxN\":%.1f,\"mMin\":%.2f,\"mMax\":%.2f,\"stopMin\":%.0f,\"stopMax\":%.0f,\"stopBar\":%.0f,\"rs\":%u,\"spin\":%s,\"seq\":%s,\"bleed\":%s}",
     ok ? "true" : "false",
     static_cast<unsigned>(v.fault), vesc::faultText(v.fault),
     static_cast<unsigned>(v.status), static_cast<unsigned long>(v.ageMs),
@@ -267,7 +293,7 @@ void build(char* buf, size_t len) {
     settings::drumCircumferenceM(), settings::torqueArmM(),
     settings::loadcellNPerCount(),
     V_MAX_KMH, V_MIN_KMH, STANDSTILL_KMH, SPEED_STEP_KMH, LOADCELL_CAPACITY_N, MAX_FORCE_N, MEAS_TORQUE_MIN_NM, MEAS_TORQUE_MAX_NM, RUN_STOP_MIN_PCT, RUN_STOP_MAX_PCT, RUN_STOP_BAR_PCT,
-    static_cast<unsigned>(run::step()), static_cast<unsigned>(live::spin().st), sSpR, sSpP);
+    static_cast<unsigned>(run::step()), sSpin, sSeq, sBleed);
 
   // Storage and raw data (storage.h, rawlog.h), since 2026-11-25. Appended instead of in
   // the big call above: there every argument counts, here not. With it the constants the UI
@@ -422,7 +448,7 @@ static void liveFields(char* buf, size_t len) {
 }
 
 void status(char* buf, size_t len) {
-  char kmh[16], tgt[16], tire[200], nw[16], uw[16], um[16], oj[40], lift[48];
+  char kmh[16], tgt[16], tire[200], nw[16], nd[16], uw[16], um[16], oj[40], lift[48], bl[24], sp[48], sq[40];
   static auto& err = psram<char[200]>();   // web task only, its stack and the internal RAM are tight
   static auto& rj  = psram<char[560]>();
   static auto& up  = psram<char[240]>();
@@ -433,7 +459,8 @@ void status(char* buf, size_t len) {
   const Motion mo = motion();
   num(tgt, sizeof(tgt), speedctl::targetKmh(), 1);
   tireFields(tire, sizeof(tire));
-  liftFields(lift, sizeof(lift));
+  liftFields(lift, sizeof(lift)); bleedFields(bl, sizeof(bl)); spinFields(sp, sizeof(sp)); seqFields(sq, sizeof(sq));
+  num(nd,  sizeof(nd),  revsrc::revPerSec() * 60.0f, 1);
   num(nw,  sizeof(nw),  speed::wheelRevPerSec() * 60.0f, 1);
   num(uw,  sizeof(uw),  wheel::circumferenceM() * 1000.0f, 0);
   num(um,  sizeof(um),  settings::wheelCircM() * 1000.0f, 0);
@@ -443,14 +470,16 @@ void status(char* buf, size_t len) {
   if (!ota::json(oj, sizeof(oj))) snprintf(oj, sizeof(oj), "null");
   const int n = snprintf(buf, len,
     "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"reqMs\":%lu,\"steps\":%s,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"ws\":{\"port\":%u,\"aliveMs\":%lu,\"staleMs\":%lu,\"retryMs\":%lu},\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"mot\":\"%s\",\"trend\":\"%s\",\"phase\":\"%s\","
-    "%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"lift\":%s,\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,\"vsync\":[%lu,%lu],\"vsyncMs\":[%lu,%lu],%s}",
+    "%s,\"nDrum\":%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"lift\":%s,\"bleed\":%s,\"spin\":%s,\"seq\":%s,\"still\":%.1f,"
+    "\"tWarn\":[%g,%g],\"rec\":[%d,%lu,%d],\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,\"vsync\":[%lu,%lu],\"vsyncMs\":[%lu,%lu],%s}",
     FW_BUILD, FW_COMMIT, static_cast<unsigned long>(WEBUI_VIEW_POLL_MS), static_cast<unsigned long>(LINK_TIMEOUT_MS),
     static_cast<unsigned long>(WEBUI_REQ_TIMEOUT_MS), steps, WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S,
     static_cast<unsigned>(WEBUI_WS_PORT), static_cast<unsigned long>(WEBUI_WS_ALIVE_MS), static_cast<unsigned long>(WEBUI_WS_STALE_MS),
     static_cast<unsigned long>(WEBUI_WS_RETRY_MS),
     static_cast<unsigned long>(millis()), static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS),
     static_cast<unsigned long>(OTA_CONFIRM_MS),
-    kmh, tgt, vesc::driving() ? "true" : "false", mo.mot, mo.trend, state::name(), tire, nw, uw, um, lift, err, rj, up, oj,
+    kmh, tgt, vesc::driving() ? "true" : "false", mo.mot, mo.trend, state::name(), tire, nd, nw, uw, um, lift, bl, sp, sq, STANDSTILL_KMH,
+    MOTOR_TEMP_WARN_C, FET_TEMP_WARN_C, rawlog::active() ? 1 : 0, static_cast<unsigned long>(rawlog::bytesWritten() / 1024), rawlog::manual() ? 1 : 0, err, rj, up, oj,
     static_cast<unsigned long>(videosync::count()), static_cast<unsigned long>(videosync::atMs()),
     static_cast<unsigned long>(VSYNC_FLASH_MS), static_cast<unsigned long>(VSYNC_SHOW_MS), lf);
   if (n <= 0 || static_cast<size_t>(n) >= len) snprintf(buf, len, "{}");

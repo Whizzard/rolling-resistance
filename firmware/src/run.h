@@ -46,6 +46,7 @@
 //
 #include <Arduino.h>
 #include "config.h"
+#include "bleeder.h"
 
 namespace run {
 
@@ -89,6 +90,7 @@ const char* id();                     // run id = session directory under storag
 // Earlier runs of this run's tire at its cold pressure (refruns.h), for /api/refs; web task.
 void refsJson(char* buf, size_t n);
 uint8_t step();                       // 0 off, 1..14, 99 aborted
+const bleeder::Doser* doser();         // the dosing loop while the automatic pressure change runs, else nullptr
 
 // State of the run for /api/run, JSON into the buffer (JSON_MAX is always enough).
 // The steps of the guided run, name and number, in ONE place (2026-12-06): the enum in
