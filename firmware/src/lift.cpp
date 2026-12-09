@@ -15,6 +15,7 @@ namespace lift {
 namespace {
 
 calc::Lift g_l;
+bool g_jog = false;   // Setup test move: allowed without the lift chosen or a travel time (builder 2026-12-09)
 
 void write(uint8_t pin, bool on) { digitalWrite(pin, (on != LIFT_RELAY_ACTIVE_LOW) ? HIGH : LOW); }
 void out() {   // reversed in Setup: the relays swap roles instead of the actuator's wires (builder 2026-12-09)
@@ -24,6 +25,7 @@ void out() {   // reversed in Setup: the relays swap roles instead of the actuat
 
 bool move(calc::Lift::Dir d) {
   if (!settings::liftOn()) { logger::fail(settings::liftChosen() ? "Lift: travel time missing" : "Lift off (Setup)"); return false; }
+  g_jog = false;
   g_l.command(d, millis());
   return true;
 }
@@ -37,15 +39,24 @@ void begin() {
 }
 
 void service() {
-  if (!settings::liftOn() && g_l.moving()) g_l.command(calc::Lift::STOP, millis());   // switched off in Setup
-  const calc::LiftCfg c{settings::liftTravelS(), LIFT_REVERSE_MS};
+  if (!settings::liftOn() && !g_jog && g_l.moving()) g_l.command(calc::Lift::STOP, millis());   // switched off in Setup
+  // A test move without a travel time runs until Stop or LIFT_TRAVEL_MAX_S (the end switches stop the actuator).
+  const float t = settings::liftTravelS();
+  const calc::LiftCfg c{g_jog && !(t > 0.0f) ? LIFT_TRAVEL_MAX_S : t, LIFT_REVERSE_MS};
   const calc::Lift::Pos before = g_l.pos;
   g_l.step(c, millis());
+  if (!g_l.moving()) g_jog = false;
   out();
   if (g_l.pos != before && (g_l.pos == calc::Lift::UP || g_l.pos == calc::Lift::DOWN))
     logger::note(g_l.pos == calc::Lift::UP ? "Wheel lifted" : "Wheel lowered");
 }
 
+bool jog(int8_t dir) {
+  g_jog = true;
+  g_l.command(dir > 0 ? calc::Lift::RAISE : calc::Lift::LOWER, millis());
+  return true;
+}
+float runS() { return g_l.runMs(millis()) / 1000.0f; }
 bool raise() { return move(calc::Lift::RAISE); }
 bool lower() { return move(calc::Lift::LOWER); }
 void stop()  { g_l.command(calc::Lift::STOP, millis()); out(); }

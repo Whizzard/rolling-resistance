@@ -18,10 +18,14 @@ class Lift {
   Pos pos = UNKNOWN;
   bool relUp = false, relDown = false;   // outputs
   uint32_t doneMs = 0;                   // when the last move ended (by time)
+  uint32_t lastRunMs = 0;                // how long the relay of the last move was pulled in
+  // Relay on-time of the move under way, else of the last one (Setup shows it: travel time by stopwatch).
+  uint32_t runMs(uint32_t now) const { return (relUp || relDown) ? now - moveMs_ : lastRunMs; }
 
   void command(Dir d, uint32_t now) {
     if (d == STOP) {
       if (want_ != STOP || relUp || relDown) { if (pos == RAISING || pos == LOWERING) pos = HALTED; }
+      if (relUp || relDown) lastRunMs = now - moveMs_;
       want_ = STOP;
       if (relUp || relDown) offMs_ = now;
       relUp = relDown = false;
@@ -45,7 +49,7 @@ class Lift {
     }
     const float s = c.travelS;
     if (!(s > 0.0f) || now - moveMs_ >= static_cast<uint32_t>(s * 1000.0f)) {
-      on = false; offMs_ = now; doneMs = now;
+      on = false; offMs_ = now; doneMs = now; lastRunMs = now - moveMs_;
       pos = want_ == RAISE ? UP : DOWN;
       want_ = STOP;
     }

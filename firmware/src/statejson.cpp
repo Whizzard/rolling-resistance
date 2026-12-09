@@ -204,7 +204,7 @@ void build(char* buf, size_t len) {
     "\"tfet\":%.1f,\"tmot\":%s,\"tmotOpen\":%s,"
     "\"counts\":%ld,\"raw\":%ld,\"rawNow\":%ld,\"tare\":%ld,\"ripple\":%ld,\"n\":%s,\"pct\":%s,\"kg\":%s,"
     "\"nm\":%s,\"roll\":%s,\"pw\":%s,\"crr\":%s,\"corr\":%s,\"steady\":%s,"
-    "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"jDrive\":%s,\"jDrum\":%s,\"jRuns\":%u,\"dMarks\":%u,\"dLoss\":%s,\"dLearn\":[%d,%d,%d,\"%s\"],\"lift\":[%d,%d,%s,%d,%d,%d],\"loop\":[%.4f,%.2f,%.4f,%.2f,%.3f,%.2f,%.2f],\"spindown\":%s,\"spindownN\":%lu,"
+    "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"jDrive\":%s,\"jDrum\":%s,\"jRuns\":%u,\"dMarks\":%u,\"dLoss\":%s,\"dLearn\":[%d,%d,%d,\"%s\"],\"lift\":[%d,%d,%s,%d,%d,%d,%.1f],\"loop\":[%.4f,%.2f,%.4f,%.2f,%.3f,%.2f,%.2f],\"spindown\":%s,\"spindownN\":%lu,"
     "%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"revSrc\":\"%s\","
     "\"relayBrake\":\"%s\",\"mot\":\"%s\",\"trend\":\"%s\",\"wiz\":%u,\"wizKmh\":%.0f,\"taring\":%s,\"descending\":%s,\"uWheelMem\":%s,"
     "\"err\":%s,"
@@ -232,7 +232,7 @@ void build(char* buf, size_t len) {
     lv.corrected ? "true" : "false", live::steady() ? "true" : "false",
     sA0, sB0, sA1, sB1, sMWheel, sJ, sJMeas, sJDrive, sJDrum, static_cast<unsigned>(settings::drumJRuns()), static_cast<unsigned>(settings::drumMarks()),
     settings::idleLossLearned() ? "true" : "false", dlPh, dlRun, dlRuns, dlWhy, settings::liftChosen() ? 1 : 0, static_cast<int>(lift::pos()), sLiftT, settings::liftReversed() ? 1 : 0,
-    static_cast<int>(lift::contact()), state::liftStaging() ? 1 : 0, li[0], li[1], li[2], li[3], li[4], li[5], li[6], wheel::spindownActive() ? "true" : "false",
+    static_cast<int>(lift::contact()), state::liftStaging() ? 1 : 0, lift::runS(), li[0], li[1], li[2], li[3], li[4], li[5], li[6], wheel::spindownActive() ? "true" : "false",
     static_cast<unsigned long>(wheel::spindownRevs()),
     sTire, tirepressure::connected() ? "true" : "false", sPList, sPPick, tirepressure::ambiguous() ? "true" : "false", revsrc::sourceName(),
     brake::stateName(), mo.mot, mo.trend, static_cast<unsigned>(state::wizardStep()), WIZ_KMH, torque::tareBusy() ? "true" : "false",

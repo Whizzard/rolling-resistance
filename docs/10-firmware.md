@@ -468,7 +468,9 @@ UI's message line.
 ### 7.3 Wheel lift (2026-12-08)
 
 Optional (*Setup → Wheel lift*: on, travel time end to end with margin, *Reverse direction* checkbox, test
-buttons raise / lower / stop; NVS `lift`, survives a settings reset; console `Hs<on>,<travel>[,<reversed>]`,
+buttons raise / lower / stop (`Hj+`, `Hj-`, `H0`; also with the lift off, without a travel time until
+stop or `LIFT_TRAVEL_MAX_S`; the relay's on-time shows as a stopwatch for the travel time, state JSON
+`lift[6]`); NVS `lift`, survives a settings reset; console `Hs<on>,<travel>[,<reversed>]`,
 `Ho`, `Ht`, `Hr` toggles the direction; reversing is refused while it moves: the two relays swap roles,
 instead of swapping the actuator's wires; builder 2026-12-09). Hardware [04-hardware](04-hardware.md) §17,
 relay logic `calc/lift.h` (host test `test_lift`), `lift.cpp`. Position by the clock: a move counts as

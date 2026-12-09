@@ -1150,6 +1150,7 @@ void test_lift() {
   TEST_ASSERT_EQUAL_INT(calc::Lift::RAISING, l.pos);
   run(1500); TEST_ASSERT_TRUE(l.relUp);
   run(5000); TEST_ASSERT_FALSE(l.relUp); TEST_ASSERT_EQUAL_INT(calc::Lift::UP, l.pos);   // 3 s after it pulled in
+  TEST_ASSERT_UINT32_WITHIN(10, 3000, l.runMs(t));
   l.command(calc::Lift::RAISE, t); run(5500); TEST_ASSERT_FALSE(l.relUp);                // already up: nothing
   // Lowering, reversed half-way: the down relay drops, the up relay only after the pause.
   l.command(calc::Lift::LOWER, t); run(6000); TEST_ASSERT_TRUE(l.relDown);

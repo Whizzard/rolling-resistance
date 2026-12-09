@@ -730,6 +730,12 @@ void handleCommand(const String& cmd) {
       const char c = cmd.length() > 1 ? cmd[1] : '?';
       const float v = cmd.length() > 2 ? cmd.substring(2).toFloat() : NAN;
       if (c == '0') { lift::stop(); break; }
+      if (c == 'j') {   // Hj+ / Hj- Setup test move, also with the lift off (lift::jog)
+        if (run::busy()) { fail("Run active"); break; }
+        lift::jog(cmd.length() > 2 && cmd[2] == '-' ? -1 : 1);
+        note("");
+        break;
+      }
       if (c == '+' || c == '-') {
         if (run::busy()) { fail("Run active"); break; }
         if (c == '+' ? lift::raise() : lift::lower()) note(c == '+' ? "Lifting wheel" : "Lowering wheel");

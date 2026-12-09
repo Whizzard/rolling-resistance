@@ -16,6 +16,10 @@ void service();
 bool raise();    // false while the lift is off (Setup)
 bool lower();
 void stop();     // always
+// Setup test (builder 2026-12-09): moves also while the lift is off or has no travel time; without one
+// it runs until stop() or LIFT_TRAVEL_MAX_S. The position afterwards counts as unknown unless timed.
+bool jog(int8_t dir);
+float runS();    // relay on-time of the move under way, else of the last one: the travel time by stopwatch
 
 Pos  pos();
 bool isUp();
