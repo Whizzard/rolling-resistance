@@ -362,7 +362,7 @@ void serviceBleed() {
     } else if (inSubMs() >= SETTLE_GIVEUP_MS) bleedGiveUp("speed not reached");
     return;
   }
-  const int8_t r = g_dose.step(now, wheel::revCount(), bar);
+  const int8_t r = g_dose.step(now, bar);
   const calc::Bleed& b = g_dose.b;
   if (g_dose.judged != calc::BLEED_WAIT) {
     rawNote("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", b.tries, b.turns, bar, b.target, static_cast<unsigned>(g_dose.judged));

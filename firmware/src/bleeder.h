@@ -29,12 +29,19 @@ void zero();                  // any time, also when already there
 bool pressed();
 bool testUs(uint16_t us);     // console V: 0 = off; false = outside BLEED_US_MIN..MAX
 uint16_t atUs();              // last pulse driven (0 = none since boot): Setup shows rest / press
-bool shot();                  // Manual Bleed (console Vo): pushed from one wheel pulse to the next; false = refused
-bool shooting();
+// One valve pass (builder 2026-12-09: one turn at a time is enough): timed from the wheel magnet with the
+// valve angle and the servo latency from Setup (calc::bleedPassWin); without a valve angle one whole turn.
+enum PassRes : uint8_t { PASS_NONE, PASS_DONE, PASS_FAIL };
+bool passStart(bool manual);  // false: positions unknown or busy
+bool shot();                  // Manual Bleed (console Vo): one pass; a failure goes to the log
+bool shooting();              // a pass under way
+PassRes passResult();         // of the last pass
+calc::BleedPassWin lastPassWin();   // pushed from .. to, wheel degrees after the magnet; NAN before the first
+float lastPassLeadDeg();      // the latency in degrees at that pass
 
 // The dosing loop at BLEED_KMH, ONE copy for the run (S_BLEED) and the Setup test (bleedtest.h; builder
 // 2026-12-09: the same method as in the run). ph 1 judge after the AirSpy settles (calc::bleedStep),
-// 2 wait for a wheel pulse, 3 valve pushed for b.turns turns. step() returns 1 done, -1 given up (why),
+// 2 start one valve pass (BLEED_TURNS_MAX = 1), 3 pass under way. step() returns 1 done, -1 given up (why),
 // 0 busy; judged is the outcome of a judgement made in this call (BLEED_WAIT: none), for the logs.
 // The AirSpy silent while the valve is pushed: released and given up at
 // once (nothing would stop an overshoot). Wait after a dose: settings::bleedWaitMs.
@@ -43,12 +50,13 @@ uint32_t lastSettleMs();          // AirSpy lag at the last judgement after a do
 struct Doser {
   calc::Bleed b;
   uint8_t ph = 0;
-  uint32_t rev0 = 0, phMs = 0;
+  uint32_t phMs = 0;
+  float lastDrop = NAN;   // drop the last dose gave, bar (judged after the AirSpy settled)
   calc::BleedOut judged = calc::BLEED_WAIT;
   const char* why = "";
   // c: the valve constant learned so far in this series, NAN = none: probe dose of one turn first.
-  void arm(float target, float win, uint32_t now, float vol, float c) { calc::bleedArm(b, target, win, now, vol, c); ph = 1; phMs = now; }
-  int8_t step(uint32_t now, uint32_t rev, float bar);
+  void arm(float target, float win, uint32_t now, float vol, float c) { calc::bleedArm(b, target, win, now, vol, c); ph = 1; phMs = now; lastDrop = NAN; }
+  int8_t step(uint32_t now, float bar);
 };
 
 }  // namespace bleeder

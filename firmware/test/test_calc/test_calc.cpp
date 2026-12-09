@@ -720,7 +720,15 @@ void test_wheel_loss_delta_run_1709() {
 
 // ---- Tire watch (calc/tirewatch.h, 2026-11-28, before the first 6 bar run)
 // Automatic pressure change (calc/bleed.h): the firmware's settings from config.h.
-static const calc::BleedCfg& BCFG = calc::BLEED_CFG;
+// The dose planner with multi-turn doses (as up to 2026-12-09, BLEED_TURNS_MAX 40): the firmware now gives one
+// valve pass per dose (BLEED_TURNS_MAX 1), the model and its limits are tested at 40 turns.
+static calc::BleedCfg multiTurn() { calc::BleedCfg c = calc::BLEED_CFG; c.turnsMax = 40; return c; }
+static const calc::BleedCfg BCFG = multiTurn();
+void test_bleed_one_pass() {   // the firmware's planner: every dose one pass
+  calc::Bleed b; calc::bleedArm(b, 3.0f, 0.1f, 0, 5e-4f, 1e-6f);
+  for (uint32_t t = 0; t < 60000; t += 500) if (calc::bleedStep(b, calc::BLEED_CFG, t, 4.0f) == calc::BLEED_PRESS) break;
+  TEST_ASSERT_EQUAL(1, b.turns);
+}
 static const calc::BleedLim& BLIM = calc::BLEED_LIM;
 void test_stop_test() {
   const float kt = 0.389f;
@@ -738,6 +746,20 @@ void test_stop_test() {
 }
 // AirSpy lag (2026-12-09): from the dose's end to the start of the steady value; the wait set in Setup
 // moves the give-up alike.
+// Valve pass window (2026-12-09): lead scales with the period, start wraps into [0, 360).
+void test_bleed_pass_win() {
+  calc::BleedPassWin w = calc::bleedPassWin(NAN, 22.0f, 540.0f, 45.0f);
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, w.sDeg); TEST_ASSERT_EQUAL_FLOAT(360.0f, w.eDeg);
+  w = calc::bleedPassWin(90.0f, 0.0f, 540.0f, 45.0f);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 45.0f, w.sDeg); TEST_ASSERT_FLOAT_WITHIN(1e-3f, 135.0f, w.eDeg);
+  w = calc::bleedPassWin(90.0f, 54.0f, 540.0f, 45.0f);   // 54 ms of 540 = 36 deg earlier
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 9.0f, w.sDeg); TEST_ASSERT_FLOAT_WITHIN(1e-3f, 135.0f, w.eDeg);
+  w = calc::bleedPassWin(270.0f, 54.0f, 1080.0f, 45.0f); // larger wheel, same latency: half the angle
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 207.0f, w.sDeg);
+  w = calc::bleedPassWin(10.0f, 0.0f, 540.0f, 45.0f);    // before the magnet: wraps
+  TEST_ASSERT_FLOAT_WITHIN(1e-3f, 325.0f, w.sDeg); TEST_ASSERT_FLOAT_WITHIN(1e-3f, 415.0f, w.eDeg);
+}
+
 void test_bleed_settle() {
   const calc::BleedCfg c = calc::bleedCfgWait(20000);
   TEST_ASSERT_EQUAL_UINT32(20000 + BLEED_WAIT_MAX_MS - BLEED_WAIT_MIN_MS, c.waitMaxMs);
@@ -1493,7 +1515,7 @@ void test_bleed_model_dose() {
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 6.0f));
   // first dose straight from the model: aim 6 - 0.7 = 5.3 bar, n = V/c ln(7.013/6.313) = 45.6 -> capped at turnsMax
   const double n = std::floor(V / c * std::log((6.0 + atm) / (6.0 + atm - BLEED_GAIN * 1.0)));
-  TEST_ASSERT_EQUAL(std::min<double>(n, BLEED_TURNS_MAX), b.turns);
+  TEST_ASSERT_EQUAL(std::min<double>(n, BCFG.turnsMax), b.turns);
   calc::bleedArm(b, 5.0f, 0.1f, t, static_cast<float>(V), static_cast<float>(4 * c));   // a leakier valve: no cap
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 6.0f));
   TEST_ASSERT_EQUAL(static_cast<int>(std::floor(V / (4 * c) * std::log((6.0 + atm) / (6.0 + atm - BLEED_GAIN * 1.0)))), b.turns);
@@ -1765,6 +1787,8 @@ int main(int, char**) {
   RUN_TEST(test_lease);
   RUN_TEST(test_ota_line);
   RUN_TEST(test_stop_test);
+  RUN_TEST(test_bleed_pass_win);
+  RUN_TEST(test_bleed_one_pass);
   RUN_TEST(test_bleed_settle);
   RUN_TEST(test_bleed_plan);
   RUN_TEST(test_bleed_reaches_window);

@@ -852,9 +852,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="hint" id="hBt">—</div>
     </div>
     <div class="field">
+      <label>Valve angle after the wheel magnet</label>
+      <div class="view"><input type="text" id="fBtA" inputmode="decimal" placeholder="not set"><small>°</small></div>
+      <label>Servo latency</label>
+      <div class="view"><input type="text" id="fBtL" inputmode="decimal"><small>ms</small></div>
       <label>Wait for the AirSpy after a dose</label>
       <div class="view"><input type="text" id="fBtW" inputmode="decimal"><small>s</small></div>
       <button type="button" id="bBtW">OK</button>
+      <div class="hint" id="hBtP">—</div>
       <div class="hint" id="hBtC">—</div>
     </div>
 
@@ -1915,8 +1920,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Bleed test (bleedtest.h, builder 2026-12-09): the run's dosing at valve.bt[4] km/h, Vb<bar> / Vx. */
   $("bBtGo").onclick = function () { var d = $("fBtD").value.replace(",", "."); if (d !== "") send("Vb" + d); };
   $("bBtStop").onclick = function () { send("Vx"); };
-  $("bBtW").onclick = function () { var w = $("fBtW").value.replace(",", "."); editing.BtW = false; if (w !== "") send("Vw" + w); };
-  $("fBtW").oninput = function () { editing.BtW = true; };
+  $("bBtW").onclick = function () {
+    function val(k) { return $(k).value.replace(",", ".").trim(); }
+    editing.BtW = false;
+    send("Va" + val("fBtA"));   /* empty: not set, one whole turn per dose */
+    if (val("fBtL") !== "") send("Vl" + val("fBtL"));
+    if (val("fBtW") !== "") send("Vw" + val("fBtW"));
+  };
+  ["fBtA", "fBtL", "fBtW"].forEach(function (k) { $(k).oninput = function () { editing.BtW = true; }; });
 
   ["Z", "P"].forEach(function (k) {
     $("bSv" + k).onclick = function () { if (sv[k] !== null) send("V" + sv[k]); };
@@ -1973,10 +1984,23 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("bBtGo").disabled = bt[0] !== 0 || moving || !(v.zero && v.press);
     $("bBtStop").disabled = bt[0] === 0;
     var tg = bt[2] === null ? "" : ", target <b>" + fm(bt[2], 2) + "</b> bar";
+    var bs = v.bs || [null, 0, null, 0], wt = v.bc ? v.bc[0] : null;
+    var st = bs[0] === null ? "" : "Start <b>" + fm(bs[0], 2) + "</b> bar → target <b>" + fm(bt[2], 2) + "</b>, now <b>" + fm(j.bar, 2)
+      + "</b>, to go <b>" + (j.bar === null ? "—" : fm(Math.max(0, j.bar - bt[2]), 2)) + "</b> bar. ";
+    var ds = bs[1] ? "Doses " + bs[1] + (bs[2] === null ? "" : ", last drop " + fm(bs[2], 3) + " bar") + ". " : "";
     $("hBt").innerHTML = bt[0] === 0
-      ? "Lifts the wheel, runs the drum to " + fm(bt[4], 0) + " km/h, lowers it, lets air out as in a run, then stops."
-      : bt[0] === 1 ? "Drum to " + fm(bt[4], 0) + " km/h, wheel down, waiting for the AirSpy"
-      : (bt[1] === 1 ? "Waiting for the AirSpy to settle" : "Letting air out") + tg;
+      ? (ds ? "Last test: " + ds : "") + "Lifts the wheel, runs the drum to " + fm(bt[4], 0) + " km/h, lowers it, lets air out one valve pass at a time, then stops."
+      : bt[0] === 1 ? "Drum to " + fm(bt[4], 0) + " km/h, wheel down, waiting for the AirSpy, " + bs[3] + " s"
+      : st + ds + (bt[1] === 1 ? (bs[1] ? "Waiting for the AirSpy, " + bs[3] + " of at least " + fm(wt, 0) + " s" : "Waiting for a steady value, " + bs[3] + " s")
+                                : "Valve pass under way");
+    var pa = v.pa;
+    if (pa) {
+      if (!editing.BtW && document.activeElement !== $("fBtA")) $("fBtA").value = pa[0] === null ? "" : de(pa[0], 0);
+      if (!editing.BtW && document.activeElement !== $("fBtL")) $("fBtL").value = de(pa[1], 0);
+      $("hBtP").innerHTML = (pa[0] === null ? "Angle not set: each dose pushes one whole turn from the magnet. Roughly ±90°."
+          : "Pushed from " + fm(pa[3], 0) + "° before the valve, plus the latency, to " + fm(pa[3], 0) + "° after it.")
+        + " Latency 0–" + fm(pa[2], 0) + " ms." + (pa[4] === null ? "" : " Last pass <b>" + fm(pa[4], 0) + "°–" + fm(pa[5], 0) + "°</b> after the magnet, latency " + fm(pa[6], 0) + "°.");
+    }
     var bc = v.bc; if (!bc) return;
     if (!editing.BtW && document.activeElement !== $("fBtW")) $("fBtW").value = de(bc[0], 0);
     $("hBtC").innerHTML = "Range " + fm(bc[2], 0) + "–" + fm(bc[3], 0) + " s. AirSpy steady " + (bc[1] ? "<b>" + fm(bc[1], 0) + " s</b> after the last dose" : "— (no dose yet)")

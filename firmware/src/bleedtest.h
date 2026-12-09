@@ -10,6 +10,8 @@
 // Lift buttons, runs and m0/m1 are refused while it runs (console.cpp).
 #include <stdint.h>
 
+#include "bleeder.h"
+
 namespace bleedtest {
 
 enum Phase : uint8_t { IDLE, SPIN, DOSE };
@@ -19,5 +21,8 @@ void service();
 Phase phase();
 float target();               // NAN until the pressure at the start is known
 uint8_t doserPhase();         // bleeder::Doser ph while dosing (1 judge, 2 pulse, 3 pushed)
+float startBar();             // AirSpy pressure at the start, NAN until known
+const bleeder::Doser& doser();
+uint32_t phaseS();            // s since the last dose ended (dosing) or the phase began
 
 }  // namespace bleedtest

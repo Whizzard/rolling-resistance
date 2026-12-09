@@ -167,6 +167,18 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
 constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
                                 BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR,
                                 ATM_BAR, BLEED_C_MIN_M3, BLEED_C_MAX_M3, BLEED_C_LEARN_W};
+// One valve pass (builder 2026-12-09): the window the servo pushes in, in wheel degrees after the magnet
+// pulse that starts it. offDeg: valve angle after the magnet (NAN = unknown: one whole turn from the
+// pulse, the valve passes once wherever it is); the push starts leadMs earlier (servo latency, turned
+// into degrees with this turn's period, so it scales with wheel size and speed) and halfDeg before the
+// valve, and ends halfDeg after it. Start in [0, 360), end = start + width.
+struct BleedPassWin { float sDeg, eDeg; };
+inline BleedPassWin bleedPassWin(float offDeg, float leadMs, float periodMs, float halfDeg) {
+  if (std::isnan(offDeg) || !(periodMs > 0.0f)) return {0.0f, 360.0f};
+  const float lead = 360.0f * leadMs / periodMs;
+  const float s = std::fmod(std::fmod(offDeg - halfDeg - lead, 360.0f) + 360.0f, 360.0f);
+  return {s, s + std::fmin(2.0f * halfDeg + lead, 359.0f)};
+}
 // The same with the wait after a dose set in Setup (settings::bleedWaitMs): the give-up moves alike.
 inline BleedCfg bleedCfgWait(uint32_t waitMs) {
   BleedCfg c = BLEED_CFG;

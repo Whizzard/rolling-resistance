@@ -114,8 +114,11 @@ void  setLiftReversed(bool r);
 uint16_t bleedZeroUs(); bool setBleedZeroUs(uint16_t us);
 uint16_t bleedPressUs(); bool setBleedPressUs(uint16_t us);
 // Valve bleeding (2026-12-09): the wait after a dose for the AirSpy (BLEED_WAIT_SET_MIN_MS .. MAX_MS;
-// default BLEED_WAIT_MIN_MS; a settings reset restores it). The valve constant is NOT kept (builder
-// 2026-12-09: every valve and set-up differs): each change starts with a probe dose.
+// default BLEED_WAIT_MIN_MS), the valve angle after the wheel magnet [deg, 0..360, NAN = not set: a
+// dose pushes one whole turn] and the servo latency [ms, 0..BLEED_LEAD_MAX_MS]; a settings reset
+// restores the defaults. The valve constant is NOT kept (builder: every valve and set-up differs).
+float bleedOffsetDeg(); bool setBleedOffsetDeg(float deg);
+float bleedLeadMs(); bool setBleedLeadMs(float ms);
 uint32_t bleedWaitMs(); bool setBleedWaitMs(uint32_t ms);
 // Wheel mass with tire [kg]; gives J_wheel = WHEEL_J_FACTOR m r_wheel^2. NAN = unknown.
 float wheelMassKg(); bool setWheelMassKg(float kg);

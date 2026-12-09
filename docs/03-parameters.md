@@ -375,9 +375,9 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_MIN_DROP_BAR` | 0.02 | bar | est | Automatic pressure series (2026-12-03): a smaller drop counts as none; also the smallest window |
 | `BLEED_GAIN` | 0.7 | – | est | Automatic pressure series (2026-12-03): share of the missing drop aimed at per dose |
 | `BLEED_GROW` | 4.0 | – | est | Automatic pressure series (2026-12-03): a dose is at most this many times the last one |
-| `BLEED_TURNS_MAX` | 40 | turns | est | Automatic pressure series (2026-12-03): longest dose, wheel turns with the valve pushed |
+| `BLEED_TURNS_MAX` | 1 | passes | spec | Longest dose: one valve pass (builder 2026-12-09: one turn is enough at 10 km/h; 40 turns until then). The planner and its host tests stay general (`test_bleed_*` at 40). |
 | `BLEED_TRIES_MAX` | 15 | – | est | Automatic pressure series (2026-12-03): doses per pressure, then give up |
-| `BLEED_NO_DROP_MAX` | 4 | – | est | Automatic pressure series (2026-12-03): doses in a row without a drop (1, 4, 16, 40 turns), then give up |
+| `BLEED_NO_DROP_MAX` | 4 | – | est | Automatic pressure series (2026-12-03): doses in a row without a drop, then give up |
 | `BLEED_WAIT_MIN_MS` | 30000 | ms | spec | Automatic pressure series (2026-12-03): wait for the AirSpy after a dose (builder: at least 30 to 60 s). Since 2026-12-09 only the default: set in *Setup → Valve servo* (NVS `bleed`), the bleed test shows the AirSpy lag it saw. |
 | `BLEED_WAIT_MAX_MS` | 120000 | ms | est | Automatic pressure series (2026-12-03): no steady value by then: give up. With a wait set in Setup the give-up moves alike (`calc::bleedCfgWait`). |
 | `BLEED_WAIT_SET_MIN_MS`, `BLEED_WAIT_SET_MAX_MS` | 5000, 180000 | ms | est | Range of the wait after a dose in Setup (builder 2026-12-09: AirSpy lag to be tested) |
@@ -395,6 +395,9 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_US_MAX` | 2200 | µs | est | Automatic pressure series (2026-12-03): upper end of that range |
 | `BLEED_US_STEP` | 10 | µs | spec | Setup → Valve servo: fine step of the buttons (sliders until 2026-12-09); the LEDC resolves 1.2 µs |
 | `BLEED_US_COARSE` | 50 | µs | est | Setup → Valve servo (2026-12-09): coarse step of the buttons |
+| `BLEED_PASS_HALF_DEG` | 45 | ° | est | Valve pass (2026-12-09): pushed from this many wheel degrees before the valve angle (set in Setup, NVS `bleed`) to this many after it (`calc::bleedPassWin`) |
+| `BLEED_LEAD_MS` | 22 | ms | est | Valve pass: default servo latency, the push starts this much earlier; builder 10 to 20° at 10 km/h on a 406 wheel (about 1.5 m, 0.54 s a turn: 15° = 22 ms). Set in Setup; in ms so it scales with wheel size and speed. |
+| `BLEED_LEAD_MAX_MS` | 150 | ms | est | Valve pass: range of the latency in Setup |
 | `BLEED_SERVO_HZ` | 50 | Hz | spec | Automatic pressure series (2026-12-03): analog servo frame rate |
 | `BLEED_SERVO_OFF_MS` | 1000 | ms | est | Automatic pressure series (2026-12-03): at zero the signal goes off after this (longer than the travel) |
 | `BLEED_LEDC_CH` | 0 | – | spec | Automatic pressure series (2026-12-03): only LEDC user |

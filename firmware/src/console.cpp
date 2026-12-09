@@ -594,7 +594,15 @@ void handleCommand(const String& cmd) {
       else fail("Wait implausible");
       return;
     }
-    if (cmd[1] == 'o') {   // Vo: Manual Bleed, one wheel turn pushed
+    if (cmd[1] == 'a') {   // Va<deg>: valve angle after the wheel magnet, Va alone forgets (one whole turn then)
+      if (settings::setBleedOffsetDeg(cmd.length() > 2 ? cmd.substring(2).toFloat() : NAN)) note(""); else fail("Angle implausible");
+      return;
+    }
+    if (cmd[1] == 'l') {   // Vl<ms>: servo latency
+      if (cmd.length() > 2 && settings::setBleedLeadMs(cmd.substring(2).toFloat())) note(""); else fail("Latency implausible");
+      return;
+    }
+    if (cmd[1] == 'o') {   // Vo: Manual Bleed, one valve pass
       if (owned) fail("Bleeding in progress"); else if (bleeder::shot()) note(""); else fail("Servo not taught or busy");
       return;
     }

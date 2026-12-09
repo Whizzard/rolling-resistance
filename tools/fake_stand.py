@@ -264,7 +264,9 @@ class Stand:
             "chg": self.chg, "ota": self.ota(),
             "valve": {"usMin": _cfg("BLEED_US_MIN"), "usMax": _cfg("BLEED_US_MAX"), "usStep": _cfg("BLEED_US_STEP"),
                       "usCoarse": _cfg("BLEED_US_COARSE"), "at": self.sv_us, "bt": [0, 0, None, _cfg("BLEED_STEP_BAR"), _cfg("BLEED_KMH")],
-                      "bc": [_cfg("BLEED_WAIT_MIN_MS") / 1000, 0, _cfg("BLEED_WAIT_SET_MIN_MS") / 1000, _cfg("BLEED_WAIT_SET_MAX_MS") / 1000], "zero": self.sv_zero, "press": self.sv_press, "sh": 0},
+                      "bc": [_cfg("BLEED_WAIT_MIN_MS") / 1000, 0, _cfg("BLEED_WAIT_SET_MIN_MS") / 1000, _cfg("BLEED_WAIT_SET_MAX_MS") / 1000], "zero": self.sv_zero, "press": self.sv_press, "sh": 0,
+                      "pa": [getattr(self, "bl_off", None), getattr(self, "bl_lead", _cfg("BLEED_LEAD_MS")), _cfg("BLEED_LEAD_MAX_MS"), _cfg("BLEED_PASS_HALF_DEG"), None, None, None],
+                      "bs": [None, 0, None, 0]},
             "calV": 1, "calWhy": f"{self.set['npc'] * 1e6:.3f} \u00b5N/count \u00b7 direct (FAKE)",
         })
         c = self.cal_json()
@@ -393,6 +395,10 @@ class Stand:
             except ValueError: return 400, "bad"
             self.ld0 = v if v > 0 else _cfg("LOAD_NO_WHEEL_KG")
             return 200, "ok"
+        if c.startswith("Va"):
+            self.bl_off = float(c[2:]) % 360 if len(c) > 2 else None; return 200, "ok"
+        if c.startswith("Vl"):
+            self.bl_lead = float(c[2:]); return 200, "ok"
         if c.startswith("Vb") or c.startswith("Vw") or c in ("Vx", "Vo"):   # bleed test (bleedtest.h), Manual Bleed: accepted, not simulated
             return 200, "ok"
         if c.startswith("H"):   # wheel lift (console.cpp): Hs<on>,<travel> Setup, Hr reverse, H+/H-/H0

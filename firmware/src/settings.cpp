@@ -54,7 +54,7 @@ constexpr char K_LOSS_A0[] = "loss_a0"; constexpr char K_LOSS_B0[] = "loss_b0"; 
 // motor current the same morning is no longer read (7.5 % lower, kt calculated).
 constexpr char K_JDRUM[] = "j_cell"; constexpr char K_JDRUM_U[] = "j_cell_u"; constexpr char K_JDRUM_N[] = "j_cell_n";
 constexpr char K_BL_ZERO[] = "bl_zero"; constexpr char K_BL_PRESS[] = "bl_press";   // taught servo positions, us (2026-12-07)
-constexpr char K_BLEED[] = "bleed";        // wait after a dose for the AirSpy (2026-12-09)
+constexpr char K_BLEED[] = "bleed";        // wait after a dose for the AirSpy, valve angle, servo latency (2026-12-09)
 constexpr char K_LIFT[] = "lift";          // wheel lift (lift.h): on, reversed, travel s, old buffer s as bytes (2026-12-08); hardware, survives a reset
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
 constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a different layout is ignored
@@ -101,7 +101,7 @@ const char* const ITEM_NAME[I_N] = {"drum circumference", "cell arm", "calibrati
   "measuring speeds", "tare", "load", "no-load model", "wheel model", "wheel mass", "wheel circumference",
   "J_wheel", "lever scale empty", "lever scale weight", "lever scale arm", "load without wheel",
   "stand revision", "AirSpy choice", "network mode", "calibration record", "run timing",
-  "wheel model origin", "run inputs", "servo rest", "servo press", "drum inertia", "coast-down loss", "drum marks", "wheel lift", "AirSpy wait"};
+  "wheel model origin", "run inputs", "servo rest", "servo press", "drum inertia", "coast-down loss", "drum marks", "wheel lift", "valve timing"};
 std::atomic<uint32_t> g_dirty{0};
 std::atomic<bool>     g_clearReq{false};   // reset(): clear the namespace before the next writes
 void mark(Item i) { g_dirty.fetch_or(1UL << i); }
@@ -134,8 +134,8 @@ float   g_ld0 = LOAD_NO_WHEEL_KG;   // load without wheel, measured (loadNoWheel
 // buffer into the travel time (builder 2026-12-09: one time), same size so the record still loads.
 struct LiftCfg { uint8_t on, rev; float travelS, bufferS; };
 LiftCfg g_lift = {0, 0, NAN, 0.0f};   // travel TBD until set in Setup (no datasheet speed)
-struct BleedCfgN { uint32_t waitMs; };
-BleedCfgN g_bleed = {BLEED_WAIT_MIN_MS};
+struct BleedCfgN { uint32_t waitMs; float offDeg, leadMs; };
+BleedCfgN g_bleed = {BLEED_WAIT_MIN_MS, NAN, BLEED_LEAD_MS};
 float g_jDrum = NAN, g_jDrumU = NAN;   // learned drum inertia, the drum circumference it was learned on
 uint16_t g_jDrumN = 0;
 uint8_t g_marksN = 0; float g_marksU = NAN;   // drum marks learned from the motor, the drum they are on
@@ -467,6 +467,16 @@ bool  liftChosen()  { return g_lift.on; }
 float liftTravelS() { return g_lift.travelS; }
 bool  liftReversed() { return g_lift.rev != 0; }
 uint32_t bleedWaitMs() { return g_bleed.waitMs; }
+float bleedOffsetDeg() { return g_bleed.offDeg; }
+bool setBleedOffsetDeg(float d) {
+  if (!isnan(d) && !(d >= -360.0f && d <= 360.0f)) return false;
+  g_bleed.offDeg = isnan(d) ? NAN : fmodf(d + 360.0f, 360.0f); mark(I_BLEED); return true;
+}
+float bleedLeadMs() { return g_bleed.leadMs; }
+bool setBleedLeadMs(float ms) {
+  if (!(ms >= 0.0f && ms <= BLEED_LEAD_MAX_MS)) return false;
+  g_bleed.leadMs = ms; mark(I_BLEED); return true;
+}
 bool setBleedWaitMs(uint32_t ms) {
   if (ms < BLEED_WAIT_SET_MIN_MS || ms > BLEED_WAIT_SET_MAX_MS) return false;
   g_bleed.waitMs = ms; mark(I_BLEED); return true;
@@ -684,7 +694,7 @@ void reset() {
   g_wo = WheelOrigin{};
   g_ldEmpty = LOAD_EMPTY_KG; g_ldWeight = LOAD_WEIGHT_KG; g_ldArm = LOAD_ARM_A_M; g_ld0 = LOAD_NO_WHEEL_KG;
   g_blZero = BLEED_ZERO_US; g_blPress = BLEED_PRESS_US;
-  g_bleed = BleedCfgN{BLEED_WAIT_MIN_MS};
+  g_bleed = BleedCfgN{BLEED_WAIT_MIN_MS, NAN, BLEED_LEAD_MS};
   defaultPlateaus();
   for (size_t i = 0; i < STAMP_N; i++) g_stamp[i] = UINT32_MAX;
   if (g_rev[0]) { touch(K_REV); mark(I_REV); }

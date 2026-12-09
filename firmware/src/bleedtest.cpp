@@ -87,7 +87,7 @@ void service() {
     g_ph = DOSE;
     return;
   }
-  const int8_t r = g_d.step(now, wheel::revCount(), bar);
+  const int8_t r = g_d.step(now, bar);
   const calc::Bleed& b = g_d.b;
   if (g_d.judged != calc::BLEED_WAIT)
     evlog::add("event bleedtest try=%u turns=%u bar=%.3f target=%.2f out=%u vol=%.4g c=%.4g", b.tries, b.turns, bar, b.target,
@@ -101,5 +101,8 @@ void service() {
 Phase phase() { return g_ph; }
 float target() { return g_target; }
 uint8_t doserPhase() { return g_ph == DOSE ? g_d.ph : 0; }
+float startBar() { return g_target + g_delta; }
+const bleeder::Doser& doser() { return g_d; }
+uint32_t phaseS() { return (millis() - (g_ph == DOSE ? g_d.b.waitMs : g_ms)) / 1000; }
 
 }  // namespace bleedtest

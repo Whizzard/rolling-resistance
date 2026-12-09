@@ -108,8 +108,7 @@ float progress(char* ptxt, size_t n) {
     if (g_sub == 0) snprintf(ptxt, n, "Slowing down to %.0f km/h", BLEED_KMH);
     else if (g_sub == 1) { prog = static_cast<float>(inSubMs()) / settings::bleedWaitMs();
       snprintf(ptxt, n, "Waiting for the AirSpy, %lu s of at least %lu s", static_cast<unsigned long>(inSubMs() / 1000), static_cast<unsigned long>(settings::bleedWaitMs() / 1000)); }
-    else { prog = g_sub == 3 ? static_cast<float>(wheel::revCount() - g_dose.rev0) / g_dose.b.turns : 0.0f;
-      snprintf(ptxt, n, "Letting air out: %u wheel turn%s", g_dose.b.turns, g_dose.b.turns == 1 ? "" : "s"); }
+    else snprintf(ptxt, n, "Letting air out: dose %u, one valve pass", g_dose.b.tries + 1);
   }
   else if (seqStep) {
     const uint8_t sn = state::seqLength(), pi = state::plateauIndex(), pp = state::pointsPerPlateau(), k = state::pointIndex();

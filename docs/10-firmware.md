@@ -436,6 +436,13 @@ down at `LIFT_LOWER_KMH`), takes the AirSpy pressure there minus the drop as the
 as the run** (`bleeder::Doser`, shared with `S_BLEED`; air volume from the ETRTO of the last run inputs, valve constant
 learned from this test's doses only), then stops the drum; *Stop* (`Vx`) or the stand's STOP end it. State JSON
 `valve.bt` = [phase 0 idle 1 spin 2 dose, doser phase, target bar, default drop, km/h]; events `bleedtest` in the event log.
+**One valve pass per dose** (builder 2026-12-09, `BLEED_TURNS_MAX` 1): `bleeder::passStart` times the push from the
+wheel magnet: valve angle after the magnet (Setup, `Va<deg>`, empty = not set: one whole turn from a pulse) and servo
+latency (`Vl<ms>`, default `BLEED_LEAD_MS`) give the window from `BLEED_PASS_HALF_DEG` before the valve minus the
+latency to `BLEED_PASS_HALF_DEG` after it (`calc::bleedPassWin`), with the period of the last turn, so it scales with
+wheel size and speed; Manual *Bleed* (`Vo`) gives one pass the same way. `valve.pa` = [angle, latency ms, max, half
+window, last pass from °, to °, latency °]; `valve.bs` = bleed test [start bar, doses, last drop bar, s since the last
+dose]: Setup shows start, target, now, to go, doses and the wait.
 Set (2026-12-09, NVS `bleed`, a settings reset restores the default): the valve constant is NOT kept (builder: every
 valve and set-up differs), every series and test starts with a probe dose of one turn; the wait for the AirSpy after
 a dose is set in Setup (`Vw<s>`, `BLEED_WAIT_SET_MIN_MS` … `MAX_MS`, default `BLEED_WAIT_MIN_MS`; the give-up moves

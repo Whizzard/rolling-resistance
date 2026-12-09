@@ -449,9 +449,9 @@ constexpr float    BLEED_MIN_END_BAR  = 1.5f;    // [est] lowest end pressure ac
 constexpr float    BLEED_MIN_DROP_BAR = 0.02f;   // [est] a smaller drop counts as none; also the smallest window
 constexpr float    BLEED_GAIN         = 0.7f;    // [est] share of the missing drop aimed at per dose
 constexpr float    BLEED_GROW         = 4.0f;    // [est] a dose is at most this many times the last one
-constexpr uint16_t BLEED_TURNS_MAX    = 40;      // [est] longest dose, wheel turns with the valve pushed
+constexpr uint16_t BLEED_TURNS_MAX    = 1;       // [spec] one valve pass per dose (builder 2026-12-09: one turn is enough at 10 km/h; was 40)
 constexpr uint8_t  BLEED_TRIES_MAX    = 15;      // [est] doses per pressure, then give up
-constexpr uint8_t  BLEED_NO_DROP_MAX  = 4;       // [est] doses in a row without a drop (1, 4, 16, 40 turns), then give up
+constexpr uint8_t  BLEED_NO_DROP_MAX  = 4;       // [est] doses in a row without a drop, then give up
 constexpr uint32_t BLEED_WAIT_MIN_MS  = 30000;   // [spec] wait for the AirSpy after a dose (builder: at least 30 to 60 s)
 constexpr uint32_t BLEED_WAIT_MAX_MS  = 120000;  // [est] no steady value by then: give up (with the default wait; a wait set in Setup moves it alike)
 constexpr uint32_t BLEED_WAIT_SET_MIN_MS = 5000;  // [est] range of the wait after a dose set in Setup (builder 2026-12-09: AirSpy lag to be tested)
@@ -474,6 +474,11 @@ constexpr uint16_t BLEED_US_MIN       = 800;     // [est] range of the sliders a
 constexpr uint16_t BLEED_US_MAX       = 2200;    // [est]
 constexpr uint16_t BLEED_US_STEP      = 10;      // [spec] fine step of the Setup buttons (the LEDC resolves 1.2 us)
 constexpr uint16_t BLEED_US_COARSE    = 50;      // [est] coarse step of the Setup buttons (builder 2026-12-09: buttons, not sliders)
+// Valve pass (builder 2026-12-09): the servo pushes while the valve passes the bearing, timed from the
+// wheel magnet. Valve angle after the magnet set in Setup (NAN = not set: pushed one whole turn).
+constexpr float    BLEED_PASS_HALF_DEG = 45.0f;  // [est] pushed from this far before the valve angle to this far after
+constexpr float    BLEED_LEAD_MS      = 22.0f;   // [est] servo latency, default; builder: 10 to 20 deg at 10 km/h on a 406 wheel (about 1.5 m, 0.54 s a turn: 15 deg = 22 ms)
+constexpr float    BLEED_LEAD_MAX_MS  = 150.0f;  // [est] range of the latency in Setup
 constexpr uint32_t BLEED_SERVO_HZ     = 50;      // [spec] analog servo frame rate
 constexpr uint32_t BLEED_SERVO_OFF_MS = 1000;    // [est] at zero the signal goes off after this (longer than the travel)
 constexpr uint8_t  BLEED_LEDC_CH      = 0;       // [spec] only LEDC user
