@@ -7,7 +7,7 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
     Clamp   light stirrup with a FIXED length: a fork under the AirSpy around the Presta stem (snaps on
             from the side), a rail beside the AirSpy, a short sleeve (4 to 5 mm) over the Clik Valve whose roof sits
             on the valve's end. Above the roof a clevis with a short axle (a piece of welding wire).
-    Lever   two-armed, parallel to the wheel axle: the short arm reaches over the valve, an M3 grub screw in
+    Lever   two-armed, parallel to the wheel axle: the short arm reaches over the valve, an M2 screw in
             it is the tip on the pin (adjusted with the hex key, locked by its own thread); the long arm points
             outwards (+x, away from the valve) and a double-conical hole for the spoke (builder 2026-12-09: no slot).
             The spoke runs parallel to the wheel plane (radial, along the valve axis) through it; under the lever
@@ -53,7 +53,7 @@ P = dict(
     cap_fit=0.5, cap_wall=1.6,     # [est] sleeve loose over the Clik Valve on the diameter, its wall
     tear=0.3,                      # [est] holes across the print bed: 45 deg teardrop, cut flat this far above the round
     roof_t=3.0,                    # [est] roof on the valve's end, carries the clevis
-    tip_hole=3.4,                  # [est] the grub screw reaches through the roof onto the pin
+    tip_hole=2.6,                  # [est] the M2 tip reaches through the roof onto the pin
     # axle: welding wire (builder 2026-12-09)
     wire_d=2.0,                    # TBD: diameter of the wire on hand
     wire_fit=0.15,                 # [est] clearance on the diameter
@@ -69,10 +69,11 @@ P = dict(
     # spoke clamp under the lever (builder 2026-12-09): slides on the spoke, an M4 and nut close beside it
     ck_z=9.0,                      # [est] block height along the spoke
     ck_slit=1.0,                   # [est] slit through the spoke bore, the M4 closes it
-    m4_hole=4.3, m4_off=1.2,       # [est] M4 clearance; wall between spoke bore and M4 hole
-    nut_af=7.2, nut_d=3.4,         # [est] hex pocket for the M4 nut (DIN 934, 3.2 thick)
+    m4_hole=4.3, m4_off=0.6,       # [est] M4 clearance; wall between spoke bore and M4 hole: as close as printable (builder 2026-12-09)
+    nut_af=7.2, nut_d=2.4,         # [est] hex pocket for the M4 nut (DIN 934, 3.2 thick): only 2.4 deep, the nut stands 0.8 proud (builder: rather than closer)
+    ck_wall=1.2,                   # [est] between the slit and the nut pocket
     lift=1.5,                      # [est] lever bottom above the roof: room for the tip's stroke
-    m3_tap=2.5,                    # M3 tap drill for the grub screw
+    m2_tap=1.6,                    # M2 tap drill: the tip screw cuts its thread in the lever (builder 2026-12-09: M2)
 )
 p = type('P', (), P)
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
@@ -132,7 +133,7 @@ d0 = p.spoke_d + p.spoke_fit                   # double cone: narrowest in the m
 d1 = d0 + p.lh * math.tan(math.radians(p.cone_deg))
 zm = lz0 + p.lh / 2
 lever = lever.cut(Part.makeCone(d0 / 2, d1 / 2, p.lh / 2 + 0.01, V(xs, 0, zm), Z)).cut(Part.makeCone(d0 / 2, d1 / 2, p.lh / 2 + 0.01, V(xs, 0, zm), -Z))
-lever = lever.cut(cyl(p.m3_tap, p.lh + 2, 0, 0, lz0 - 1))                       # grub screw over the pin
+lever = lever.cut(cyl(p.m2_tap, p.lh + 2, 0, 0, lz0 - 1))                       # M2 tip over the pin
 lever = lever.cut(cyl(p.wire_d + p.wire_fit, p.lw + 2, xa, -p.lw / 2 - 1, za, Y))
 lever = lever.removeSplitter()
 assert not clamp.common(lever).Volume > 1e-6, "lever clear of the clamp"
@@ -141,14 +142,14 @@ assert not clamp.common(lever).Volume > 1e-6, "lever clear of the clamp"
 ck_z1 = lz0 - 1.0                              # [est] 1 mm below the lever at rest
 ck_z0 = ck_z1 - p.ck_z
 xm4 = xs + d0 / 2 + p.m4_off + p.m4_hole / 2   # M4 right beside the spoke (builder: close to it)
-ck_w = p.nut_af + 2 * 1.2                      # block width (y): nut pocket plus walls
-ck_x0, ck_x1 = xs - d0 / 2 - 2.0, xm4 + p.m4_hole / 2 + 2.0
+rn = p.nut_af / math.sqrt(3)
+ck_w = 2 * (p.ck_slit / 2 + p.ck_wall + p.nut_d)   # block width (y): slit, wall, nut pocket on one side; the head side alike
+ck_x0, ck_x1 = min(xs - d0 / 2 - 2.0, xm4 - rn - 1.0), xm4 + rn + 1.0
 ck = box(ck_x0, ck_x1, -ck_w / 2, ck_w / 2, ck_z0, ck_z1)
 ck = ck.cut(cyl(d0, p.ck_z + 2, xs, 0, ck_z0 - 1))                                   # spoke bore
 ck = ck.cut(box(xs, ck_x1 + 1, -p.ck_slit / 2, p.ck_slit / 2, ck_z0 - 1, ck_z1 + 1))   # slit from the bore through the M4 side; the back flexes
 zc = (ck_z0 + ck_z1) / 2
 ck = ck.cut(cyl(p.m4_hole, 30, xm4, -15, zc, Y))
-rn = p.nut_af / math.sqrt(3)
 nut = Part.Face(Part.makePolygon([V(xm4 + rn * math.cos(math.radians(60 * k)), 0, zc + rn * math.sin(math.radians(60 * k))) for k in range(7)]))
 yb = ck.BoundBox.YMin
 ck = ck.cut(nut.extrude(V(0, p.nut_d, 0)).translated(V(0, yb - 0.01, 0)))
@@ -157,7 +158,7 @@ ck = ck.removeSplitter()
 # --- printout
 print("clamp: fork z %.1f to 0, roof on the valve end z %.1f, axle z %.1f at x %.1f (wire %.1f mm, %.1f mm long)"
       % (-p.fork_t, zt, za, xa, p.wire_d, 2 * (ye + p.ear_t)))
-print("lever: tip x 0 (M3 grub, reaches %.1f mm below the lever to the pin %.1f mm deep), spoke hole x %.1f, %.1f to %.1f mm double cone"
+print("lever: tip x 0 (M2, reaches %.1f mm below the lever to the pin %.1f mm deep), spoke hole x %.1f, %.1f to %.1f mm double cone"
       % (p.lift + p.roof_t + p.pin_depth, p.pin_depth, xs, d0, d1))
 print("ratio a/L %.2f: %.1f mm spoke travel gives %.2f mm at the pin (needs %.1f TBD); M4 %.1f mm beside the spoke"
       % (p.a / p.L, p.spoke_travel, p.spoke_travel * p.a / p.L, p.pin_travel, xm4 - xs))

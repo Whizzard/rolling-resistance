@@ -2811,13 +2811,14 @@ sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.
   AirSpy underside to valve end **40 mm, est** (builder). Clevis on the roof with a short axle from welding wire
   (diameter **TBD**). One width throughout, **prints lying on its side** (builder: fibres), holes across the bed as
   teardrops. 21.4 × 10.4 × 53.0 mm, 2.6 cm³.
-- **Lever**, two-armed, parallel to the wheel axle: short arm a = 12 mm [est] over the valve with an M3 grub screw as
-  the tip (set and locked by its thread), long arm outwards with a **double-conical hole** for the spoke at L = 18 mm
+- **Lever**, two-armed, parallel to the wheel axle: short arm a = 12 mm [est] over the valve with an M2 screw as the
+  tip, cutting its own thread in a 1.6 mm hole (builder 2026-12-09), set from the top, long arm outwards with a **double-conical hole** for the spoke at L = 18 mm
   [est] (builder: no slot), 2.2 mm in the middle, opening at 15° to both faces so the spoke may tilt. The spoke runs
   parallel to the wheel plane; the ring **pulls** it towards the hub, so it never bends. Centrifugal force on the
-  longer outer arm turns the tip away from the pin: fails shut (builder). 38.5 × 7.0 × 5.0 mm, 0.9 cm³.
-- **Spoke clamp** under the lever (builder): slides on the spoke to set the length, slit from the bore, M4 and nut
-  4.5 mm beside the spoke. 11.7 × 9.6 × 9.0 mm, 0.7 cm³.
+  longer outer arm turns the tip away from the pin: fails shut (builder). 38.5 × 7.0 × 5.0 mm, 1.0 cm³.
+- **Spoke clamp** under the lever (builder): slides on the spoke to set the length, slit from the bore, M4 3.9 mm
+  beside the spoke (0.6 mm wall, as close as printable, builder); the nut sits only 2.4 mm deep and stands 0.8 mm
+  proud, so it may come that close. 12.1 × 8.2 × 9.0 mm, 0.6 cm³.
 - Ratio a/L 0.67: 1.5 mm of spoke travel [est] gives 1.0 mm at the pin. **TBD** with a caliper: AirSpy diameter
   (22 assumed), pin depth and travel.
 
