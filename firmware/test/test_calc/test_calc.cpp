@@ -1142,7 +1142,7 @@ void test_drum_learn() {
 
 // Wheel lift relays (calc/lift.h): never both, a pause between directions, done by the clock.
 void test_lift() {
-  const calc::LiftCfg c{2.0f, 1.0f, 300};
+  const calc::LiftCfg c{3.0f, 300};
   calc::Lift l;
   uint32_t t = 1000;
   auto run = [&](uint32_t until) { for (; t < until; t += 10) { l.step(c, t); TEST_ASSERT_FALSE(l.relUp && l.relDown); } };

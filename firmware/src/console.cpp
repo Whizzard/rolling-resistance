@@ -584,6 +584,13 @@ void handleCommand(const String& cmd) {
   if (cmd[0] == 'V') {   // servo of the valve bleeder (bleeder.h): move, or store a position (Setup sliders)
     // A pushed valve on a turning wheel lets air out: only V0 while driven, turning or in a run.
     const bool moving = speedctl::driving() || run::busy() || fabsf(revsrc::kmh()) >= STANDSTILL_KMH;
+    if (cmd == "Vt") {   // Setup test (builder 2026-12-09): press for BLEED_TEST_MS, then back to rest
+      if (moving) { fail("Not while turning"); return; }
+      if (!bleeder::positionsKnown()) { fail("Teach rest and press first"); return; }
+      bleeder::press(BLEED_TEST_MS);
+      note("");
+      return;
+    }
     calc::BleedServoCmd v;
     if (const char* e = calc::bleedServoParse(cmd.c_str() + 1, moving, v)) { fail(e); return; }
     const bool ok = v.kind == 'z' ? settings::setBleedZeroUs(v.us)
@@ -719,7 +726,7 @@ void handleCommand(const String& cmd) {
       break;
     // --- Measurement speeds: h25 adds 25 km/h, h-25 removes it.
     //     The list stays sorted, settings.cpp takes care of that.
-    case 'H': {   // wheel lift (lift.h): H+ raise, H- lower, H0 stop; Ho1/Ho0 on/off, Ht<s> travel, Hb<s> buffer, Hs<on>,<travel>,<buffer> all (Setup)
+    case 'H': {   // wheel lift (lift.h): H+ raise, H- lower, H0 stop; Ho1/Ho0 on/off, Ht<s> travel, Hr reverse direction (toggle), Hs<on>,<travel> both (Setup)
       const char c = cmd.length() > 1 ? cmd[1] : '?';
       const float v = cmd.length() > 2 ? cmd.substring(2).toFloat() : NAN;
       if (c == '0') { lift::stop(); break; }
@@ -728,18 +735,22 @@ void handleCommand(const String& cmd) {
         if (c == '+' ? lift::raise() : lift::lower()) note(c == '+' ? "Lifting wheel" : "Lowering wheel");
         break;
       }
+      if (c == 'r') {   // the relays swap roles; refused while it moves (it would turn round under way)
+        if (lift::moving()) { fail("Lift moving"); break; }
+        settings::setLiftReversed(!settings::liftReversed());
+        note(settings::liftReversed() ? "Lift reversed" : "Lift normal");
+        break;
+      }
       bool ok = false;
       if (c == 's') {
-        int on = 0; float t = NAN, b = NAN;
-        if (sscanf(cmd.c_str() + 2, "%d,%f,%f", &on, &t, &b) == 3) {
+        int on = 0; float t = NAN;
+        if (sscanf(cmd.c_str() + 2, "%d,%f", &on, &t) == 2) {
           if (!settings::setLiftTravelS(t)) { fail("Travel time implausible"); break; }
-          if (!settings::setLiftBufferS(b)) { fail("Buffer implausible"); break; }
           ok = settings::setLiftOn(on != 0);
         }
       }
       else if (c == 'o') ok = settings::setLiftOn(v > 0.0f);
       else if (c == 't') ok = settings::setLiftTravelS(v);
-      else if (c == 'b') ok = settings::setLiftBufferS(v);
       if (ok) note("Lift set");
       else fail(c == 'o' ? "Travel time first" : "Lift value implausible");
       break; }

@@ -183,9 +183,10 @@ h2.sec svg.bi { width: 24px; height: 24px; margin: 0 10px -5px 0; stroke: #2f6f9
   padding: 12px 0; width: 35%; margin-left: 2%; float: right; }
 .field button.plain { background: #c3ccd4; color: #16202a; }
 .field:after { content: ""; display: table; clear: both; }
-/* Valve servo sliders (2026-12-07): native range input, not the text-field look above. */
-.field input[type=range] { -webkit-appearance: slider-horizontal; appearance: auto; width: 100%; padding: 0; border: 0;
-  background: none; margin: 14px 0 6px; height: 36px; }
+/* Valve servo step buttons (2026-12-09, instead of sliders): one row of four under the value. */
+.svSteps { display: flex; gap: 6px; clear: both; padding-top: 8px; }
+.field .svSteps button { float: none; width: auto; flex: 1; margin: 0; background: #c3ccd4; color: #16202a; }
+.field .svSteps button:disabled { opacity: .4; }
 /* ---- SD format progress ---- */
 .fmtbar { height: 10px; background: #dde3e8; border-radius: 5px; overflow: hidden; margin: 8px 0 4px; }
 .fmtbar div { height: 100%; width: 0; background: #2f6f99; transition: width .5s; }
@@ -813,13 +814,34 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4.5 6.5L8 3l3.5 3.5M3 14.5h10"/></svg>Wheel lift</h2>
     <div class="field">
       <div class="spdsel"><label><input type="checkbox" id="fLiftOn"><span class="cb"></span>Lift and lower the wheel by actuator</label></div>
-      <label>Travel time end to end</label>
+      <label>Travel time end to end, with margin</label>
       <div class="view"><input type="text" id="fLiftT" inputmode="decimal" placeholder="TBD"><small>s</small></div>
-      <label>Buffer on top</label>
-      <div class="view"><input type="text" id="fLiftB" inputmode="decimal"><small>s</small></div>
       <button type="button" id="bLift">OK</button>
+      <button type="button" class="plain" id="bLiftRev">Reverse</button>
       <div class="hint" id="liftH">Used in every run: lifted for zero, idle loss and spin-down, lowered at speed, lifted after the run.</div>
+      <div class="hint" id="liftRevH">—</div>
     </div>
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h4M10 8h4M6 5h4v6H6zM8 5V2M6.5 2h3"/></svg>Valve servo</h2>
+    <div class="field">
+      <label>Rest</label>
+      <div class="view"><span id="vSvZ">—</span><small>µs</small>
+        <button type="button" id="bSvZ">Set</button></div>
+      <div class="svSteps" id="sSvZ"></div>
+      <div class="hint" id="hSvZ">—</div>
+    </div>
+    <div class="field">
+      <label>Press</label>
+      <div class="view"><span id="vSvP">—</span><small>µs</small>
+        <button type="button" id="bSvP">Set</button></div>
+      <div class="svSteps" id="sSvP"></div>
+      <div class="hint" id="hSvP">—</div>
+    </div>
+    <div class="field">
+      <button type="button" id="bSvTest">Test</button>
+      <button type="button" class="plain" id="bSvOff">Off</button>
+      <div class="hint" id="hSvTest">—</div>
+    </div>
+
 
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h9v7h-9zM10.5 7l4-2.5v7l-4-2.5"/></svg>Video</h2>
     <div class="field">
@@ -896,24 +918,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <button type="button" class="plain" id="bSensReset"
               style="float:none;width:100%;margin:8px 0 0 0">Reset counters</button>
     </div>
-
-    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h4M10 8h4M6 5h4v6H6zM8 5V2M6.5 2h3"/></svg>Valve servo</h2>
-    <div class="field">
-      <label>Rest</label>
-      <div class="view"><span id="vSvZ">—</span><small>µs</small>
-        <button type="button" id="bSvZ">Set</button></div>
-      <input type="range" id="rSvZ">
-      <div class="hint" id="hSvZ">—</div>
-    </div>
-    <div class="field">
-      <label>Press</label>
-      <div class="view"><span id="vSvP">—</span><small>µs</small>
-        <button type="button" id="bSvP">Set</button></div>
-      <input type="range" id="rSvP">
-      <div class="hint" id="hSvP">—</div>
-    </div>
-    <button type="button" class="plain" id="bSvOff"
-            style="float:none;width:100%;margin:0">Off</button>
 
   </div>
 
@@ -1878,41 +1882,31 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
 
   /* ---------- Valve servo (bleeder.h), since 2026-12-07 ----------
-     Two sliders teach the positions on the mounted bleeder: dragging moves the servo live (V<us>,
-     at most one command per valve.slideMs, the final value on release), Set stores the slider's
-     value (Vz / Vp), Off cuts the signal (V0). Range, step and pace come from the stand
-     (j.valve, config.h BLEED_US_*). The stand refuses all but V0 while the drum turns or a run is
-     open; the page greys the sliders then. */
-  var sv = { last: 0, timer: null, pend: null, Z: false, P: false };
-  function svSend(c) {
-    var x = new XMLHttpRequest();
-    x.open("POST", "/api/cmd?c=" + encodeURIComponent(c) + "&t=" + encodeURIComponent(lastUp), true);
-    x.onload = function () {
-      if (x.status >= 400) { localErr = (x.responseText || "").trim() || ("Command rejected (" + x.status + ")"); localErrUntil = Date.now() + U.noteMs; }
-    };
-    x.send();
-  }
-  function svMove(us, now) {
-    sv.pend = us;
-    var wait = lastJ && lastJ.valve ? lastJ.valve.slideMs - (Date.now() - sv.last) : 0;
-    if (now || wait <= 0) {
-      if (sv.timer) { clearTimeout(sv.timer); sv.timer = null; }
-      sv.last = Date.now(); svSend("V" + sv.pend); sv.pend = null;
-    } else if (!sv.timer) sv.timer = setTimeout(function () { sv.timer = null; if (sv.pend !== null) svMove(sv.pend, true); }, wait);
+     Step buttons (builder 2026-12-09: the sliders were jerky) teach the positions on the mounted
+     bleeder: each tap moves the servo live by the fine or coarse step (V<us>), Set stores the shown
+     value (Vz / Vp), Test presses for valve.testMs and returns to rest (Vt), Off cuts the signal
+     (V0). Range and steps come from the stand (j.valve, config.h BLEED_US_*). The stand refuses all
+     but V0 while the drum turns or a run is open; the page greys the buttons then. */
+  var sv = { Z: null, P: null };
+  function svStep(k, d) {
+    var v = lastJ && lastJ.valve; if (!v || sv[k] === null) return;
+    sv[k] = Math.max(v.usMin, Math.min(v.usMax, sv[k] + d));
+    $("vSv" + k).innerHTML = sv[k];
+    send("V" + sv[k]);
   }
   ["Z", "P"].forEach(function (k) {
-    var r = $("rSv" + k);
-    r.oninput = function () { sv[k] = true; $("vSv" + k).innerHTML = r.value; svMove(r.value, false); };
-    r.onchange = function () { sv[k] = true; $("vSv" + k).innerHTML = r.value; svMove(r.value, true); };
-    $("bSv" + k).onclick = function () { send("V" + k.toLowerCase() + r.value); };
+    $("bSv" + k).onclick = function () { if (sv[k] !== null) send("V" + k.toLowerCase() + sv[k]); };
   });
+  $("bSvTest").onclick = function () { send("Vt"); };
   $("bSvOff").onclick = function () { send("V0"); };
-  /* Wheel lift (state JSON lift: [chosen, pos, travel s, buffer s, contact, lowering for a drive]);
+  /* Wheel lift (state JSON lift: [chosen, pos, travel s, reversed, contact, lowering for a drive]);
      pos 0 unknown, 1 up, 2 down, 3 raising, 4 lowering, 5 stopped half-way. */
   var LIFT_SYM = ["?", "&#8593;", "&#8595;", "&#8593;", "&#8595;", "&#8214;"],
       LIFT_TXT = ["position unknown", "up", "down", "raising", "lowering", "stopped half-way"];
   function paintLift(j) {
     var l = j.lift; if (!l) return;
+    $("liftRevH").innerHTML = l[3] ? "Direction <b>reversed</b>" : "Direction as wired";
+    $("bLiftRev").disabled = l[1] === 3 || l[1] === 4;
     var on = l[0] === 1, p = l[1], ic = $("liftIco");
     ic.hidden = !on; $("liftBtns").hidden = !on;
     if (on) {
@@ -1924,23 +1918,32 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (!editing.Lift) {
       $("fLiftOn").checked = on;
       $("fLiftT").value = l[2] === null ? "" : String(l[2]);
-      $("fLiftB").value = String(l[3]);
     }
   }
   function paintValve(j) {
     var v = j.valve; if (!v) return;
     var moving = !!(j.driving || j.rs > 0 || Math.abs(j.kmh) >= j.still);
     ["Z", "P"].forEach(function (k) {
-      var r = $("rSv" + k), st = k === "Z" ? v.zero : v.press;
-      r.min = v.usMin; r.max = v.usMax; r.step = v.usStep;
-      if (!sv[k]) {   /* until touched the slider stands on the stored value, else in the middle */
-        r.value = st || Math.round((v.usMin + v.usMax) / 2 / v.usStep) * v.usStep;
-        $("vSv" + k).innerHTML = r.value;
+      var st = k === "Z" ? v.zero : v.press, box = $("sSv" + k);
+      if (sv[k] === null) {   /* until touched the value is the stored one, else the middle */
+        sv[k] = st || Math.round((v.usMin + v.usMax) / 2 / v.usStep) * v.usStep;
+        $("vSv" + k).innerHTML = sv[k];
       }
-      r.disabled = $("bSv" + k).disabled = moving;
+      if (!box.firstChild)
+        [-v.usCoarse, -v.usStep, v.usStep, v.usCoarse].forEach(function (d) {
+          var b = document.createElement("button"); b.type = "button";
+          b.innerHTML = (d < 0 ? "\u2212" : "+") + Math.abs(d);
+          b.onclick = function () { svStep(k, d); };
+          box.appendChild(b);
+        });
+      Array.prototype.forEach.call(box.children, function (b) { b.disabled = moving; });
+      $("bSv" + k).disabled = moving;
       $("hSv" + k).innerHTML = st ? "Stored <b>" + st + "</b> µs" : "Not taught";
     });
+    $("bSvTest").disabled = moving || !(v.zero && v.press);
+    $("hSvTest").innerHTML = "Test: press " + fm(v.testMs / 1000, 0) + " s, then back to rest";
   }
+
 
   /* ---------- When each setting was last changed (settings::stampsJson) ----------
      j.chg maps the NVS key to the browser's local time in s. Missing key = default
@@ -2034,11 +2037,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   $("bLiftDn").onclick = function () { send("H-"); };
   $("bLiftSt").onclick = function () { send("H0"); };
   $("bLift").onclick = function () {
-    var on = $("fLiftOn").checked, t = $("fLiftT").value.replace(",", "."), b = $("fLiftB").value.replace(",", ".");
+    var on = $("fLiftOn").checked, t = $("fLiftT").value.replace(",", ".");
     editing.Lift = false;
-    send(t === "" && !on ? "Ho0" : "Hs" + (on ? 1 : 0) + "," + t + "," + (b === "" ? 0 : b));
+    send(t === "" && !on ? "Ho0" : "Hs" + (on ? 1 : 0) + "," + t);
   };
-  ["fLiftOn", "fLiftT", "fLiftB"].forEach(function (k) { $(k).oninput = $(k).onchange = function () { editing.Lift = true; }; });
+  $("bLiftRev").onclick = function () { send("Hr"); };
+  ["fLiftOn", "fLiftT"].forEach(function (k) { $(k).oninput = $(k).onchange = function () { editing.Lift = true; }; });
   $("bDrumX").onclick = function () {
     if (confirm("Forget the inertia, marks and coast-down learned on this drum?")) sendFresh("dx");
   };

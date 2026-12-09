@@ -470,8 +470,9 @@ constexpr uint16_t BLEED_ZERO_US      = 0;       // [TBD] default: bearing conce
 constexpr uint16_t BLEED_PRESS_US     = 0;       // [TBD] default: valve pushed once per turn
 constexpr uint16_t BLEED_US_MIN       = 800;     // [est] range of the sliders and of V<us>
 constexpr uint16_t BLEED_US_MAX       = 2200;    // [est]
-constexpr uint16_t BLEED_US_STEP      = 10;      // [spec] slider step in Setup (the LEDC resolves 1.2 us)
-constexpr uint32_t BLEED_SLIDE_MS     = 200;     // [est] Setup slider: at most one move command this often while dragging
+constexpr uint16_t BLEED_US_STEP      = 10;      // [spec] fine step of the Setup buttons (the LEDC resolves 1.2 us)
+constexpr uint16_t BLEED_US_COARSE    = 50;      // [est] coarse step of the Setup buttons (builder 2026-12-09: buttons, not sliders)
+constexpr uint32_t BLEED_TEST_MS      = 2000;    // [spec] Setup test: press this long, then back to rest (builder 2026-12-09)
 constexpr uint32_t BLEED_SERVO_HZ     = 50;      // [spec] analog servo frame rate
 constexpr uint32_t BLEED_SERVO_OFF_MS = 1000;    // [est] at zero the signal goes off after this (longer than the travel)
 constexpr uint8_t  BLEED_LEDC_CH      = 0;       // [spec] only LEDC user
@@ -770,13 +771,11 @@ constexpr float   WIZ_DRUM_MIN_RPS  = 0.5f;     // [est] the same for the drum w
 constexpr uint32_t WIZ_STEADY_MS = 3000;        // [est] this long steady at WIZ_KMH, then lifting is allowed
 constexpr uint32_t WIZ_LIFT_CONFIRM_MS = 500;
 // Wheel lift by actuator (lift.h, calc/lift.h, builder 2026-12-08). The actuator has no position
-// output: a move counts as done after the travel time set in Setup plus its buffer (the end
-// switches stop it before). Whether the wheel touches is told by the wheel against the drum
+// output: a move counts as done after the travel time set in Setup, margin included (builder
+// 2026-12-09: one time, no separate buffer; the end switches stop it before). Whether the wheel touches is told by the wheel against the drum
 // (speedctl::wheelOnDrum) while the drum turns.
-constexpr float    LIFT_BUFFER_S      = 2.0f;    // [spec] builder 2026-12-02: travel time + 1-2 s
 constexpr float    LIFT_TRAVEL_MIN_S  = 1.0f;    // [est] plausible travel time set in Setup
 constexpr float    LIFT_TRAVEL_MAX_S  = 120.0f;  // [est]
-constexpr float    LIFT_BUFFER_MAX_S  = 30.0f;   // [est]
 constexpr uint32_t LIFT_REVERSE_MS    = 300;     // [est] both relays released before the other one pulls in
 // Starting the loaded drum (breakaway, logbook 2026-11-28): the drum runs up to LIFT_LOWER_KMH with
 // the wheel lifted, then the wheel is lowered, then on to the target.

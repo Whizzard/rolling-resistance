@@ -2,13 +2,13 @@
 // Wheel lift by linear actuator, relay logic (lift.h, builder 2026-12-08). Two relays reverse the
 // actuator's polarity; never both pulled in, and between the two directions both stay released for
 // reverseMs. The actuator has no position output and stops on its own end switches: a move counts
-// as done after travelS + bufferS. A move stopped half-way leaves HALTED (position unknown); the next
+// as done after travelS (margin included). A move stopped half-way leaves HALTED (position unknown); the next
 // move then runs the full time again. Arduino-free, host tests in test_calc.
 #include <cstdint>
 
 namespace calc {
 
-struct LiftCfg { float travelS, bufferS; uint32_t reverseMs; };
+struct LiftCfg { float travelS; uint32_t reverseMs; };
 
 class Lift {
  public:
@@ -43,7 +43,7 @@ class Lift {
       if (now - offMs_ >= c.reverseMs) { on = true; moveMs_ = now; }
       return;
     }
-    const float s = c.travelS + c.bufferS;
+    const float s = c.travelS;
     if (!(s > 0.0f) || now - moveMs_ >= static_cast<uint32_t>(s * 1000.0f)) {
       on = false; offMs_ = now; doneMs = now;
       pos = want_ == RAISE ? UP : DOWN;

@@ -99,15 +99,15 @@ void airspyPickCopy(char* out, size_t n);   // consistent copy for another task 
 // Network mode (net.h, 2026-11-30): 0 autark (own access point), 1 home WLAN with fallback.
 // Hardware choice like the AirSpy: survives reset().
 uint8_t netMode(); bool setNetMode(uint8_t m);
-// Wheel lift (lift.h, 2026-12-08): chosen in Setup, travel time of the actuator end to end and a
-// buffer on top (the actuator stops on its own end switches). Survives a reset (hardware).
+// Wheel lift (lift.h, 2026-12-08): chosen in Setup, travel time of the actuator end to end,
+// margin included (the actuator stops on its own end switches), direction reversed or not. Survives a reset (hardware).
 bool  liftOn();                 // chosen AND travel time set
 bool  liftChosen();
 float liftTravelS();            // NAN until set
-float liftBufferS();
+bool  liftReversed();           // relays swapped: raise drives the lower relay (Setup, builder 2026-12-09)
 bool  setLiftOn(bool on);       // false: travel time not set yet
 bool  setLiftTravelS(float s);  // LIFT_TRAVEL_MIN_S .. LIFT_TRAVEL_MAX_S
-bool  setLiftBufferS(float s);  // 0 .. LIFT_BUFFER_MAX_S
+void  setLiftReversed(bool r);
 // Servo positions of the valve bleeder [us] (bleeder.h, 2026-12-07): taught under Setup -> Valve
 // servo or with the console (Vz<us>, Vp<us>). Default config.h BLEED_ZERO_US / BLEED_PRESS_US
 // (0 = not taught); 0 or BLEED_US_MIN..BLEED_US_MAX, else false. reset() clears them.

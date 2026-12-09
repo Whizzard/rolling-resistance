@@ -95,9 +95,7 @@ both parts (e.g. a measured value with an estimated margin). The same tags stand
 | — | `DRUMLEARN_RUNS` | 1 | – | est | Run-ups, relay stop between; the last coasts down freely (idle loss). One since 2026-12-08: every measuring run-up refines J afterwards (EMA `DRUM_J_LEARN_WEIGHT`), the marks and the idle loss are learned in normal runs too; a J error of a few % barely matters on a plateau (dv/dt about 0). |
 | — | `DRUMLEARN_HOLD_S` | 16 | s | est | At speed per run-up, at least: JFit needs 6 s after arrival, the marks two windows of `MARKS_LEARN_REVS` (about 15 s at 28.8 km/h on drum 2.0). |
 | — | `DRUMLEARN_TIMEOUT_S` | 400 | s | est | Per step; the free coast-down from 28.8 km/h took about 200 s on drum 2.0. |
-| — | `LIFT_BUFFER_S` | 2.0 | s | spec | Wheel lift ([10-firmware](10-firmware.md) §7.3): default buffer on top of the travel time (builder 2026-12-02: travel time + 1–2 s). The travel time itself is set in Setup (NVS `lift`), TBD until measured. |
-| — | `LIFT_TRAVEL_MIN_S`, `LIFT_TRAVEL_MAX_S` | 1, 120 | s | est | Plausible travel time in Setup. |
-| — | `LIFT_BUFFER_MAX_S` | 30 | s | est | Plausible buffer in Setup. |
+| — | `LIFT_TRAVEL_MIN_S`, `LIFT_TRAVEL_MAX_S` | 1, 120 | s | est | Plausible travel time in Setup ([10-firmware](10-firmware.md) §7.3), margin included; the time itself is set there (NVS `lift`), TBD until measured. One time since 2026-12-09 (builder): the separate buffer was dropped, an old one is added to the travel time once. |
 | — | `LIFT_REVERSE_MS` | 300 | ms | est | Both relays released before the other one pulls in. |
 | — | `LIFT_LOWER_KMH` | 10 | km/h | spec | The drum runs up to this with the wheel lifted, then the wheel is lowered (breakaway under load, logbook 2026-11-28; builder 2026-12-08). Also the speed at which the wheel is turned for the AirSpy. |
 | — | `LIFT_LOWER_TOL_KMH` | 1.0 | km/h | est | This close to `LIFT_LOWER_KMH`: lower. |
@@ -394,8 +392,9 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_PRESS_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): valve pushed once per turn. **Default only** since 2026-12-07: taught under *Setup → Valve servo* (or console `Vp<us>`), kept in the settings (NVS). [04-hardware](04-hardware.md) §16.1 |
 | `BLEED_US_MIN` | 800 | µs | est | Automatic pressure series (2026-12-03): range of the Setup sliders, of `V<us>` and of a stored position |
 | `BLEED_US_MAX` | 2200 | µs | est | Automatic pressure series (2026-12-03): upper end of that range |
-| `BLEED_US_STEP` | 10 | µs | spec | Setup → Valve servo (2026-12-07): step of the two sliders; the LEDC resolves 1.2 µs |
-| `BLEED_SLIDE_MS` | 200 | ms | est | Setup → Valve servo (2026-12-07): while a slider is dragged at most one move command this often, the final value on release |
+| `BLEED_US_STEP` | 10 | µs | spec | Setup → Valve servo: fine step of the buttons (sliders until 2026-12-09); the LEDC resolves 1.2 µs |
+| `BLEED_US_COARSE` | 50 | µs | est | Setup → Valve servo (2026-12-09): coarse step of the buttons |
+| `BLEED_TEST_MS` | 2000 | ms | spec | Setup → Valve servo → *Test* (builder 2026-12-09): press this long, then back to rest |
 | `BLEED_SERVO_HZ` | 50 | Hz | spec | Automatic pressure series (2026-12-03): analog servo frame rate |
 | `BLEED_SERVO_OFF_MS` | 1000 | ms | est | Automatic pressure series (2026-12-03): at zero the signal goes off after this (longer than the travel) |
 | `BLEED_LEDC_CH` | 0 | – | spec | Automatic pressure series (2026-12-03): only LEDC user |

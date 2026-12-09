@@ -54,7 +54,7 @@ constexpr char K_LOSS_A0[] = "loss_a0"; constexpr char K_LOSS_B0[] = "loss_b0"; 
 // motor current the same morning is no longer read (7.5 % lower, kt calculated).
 constexpr char K_JDRUM[] = "j_cell"; constexpr char K_JDRUM_U[] = "j_cell_u"; constexpr char K_JDRUM_N[] = "j_cell_n";
 constexpr char K_BL_ZERO[] = "bl_zero"; constexpr char K_BL_PRESS[] = "bl_press";   // taught servo positions, us (2026-12-07)
-constexpr char K_LIFT[] = "lift";          // wheel lift (lift.h): on, travel s, buffer s as bytes (2026-12-08); hardware, survives a reset
+constexpr char K_LIFT[] = "lift";          // wheel lift (lift.h): on, reversed, travel s, old buffer s as bytes (2026-12-08); hardware, survives a reset
 constexpr char K_WORG[] = "wm_org";        // origin of the wheel model (WheelOrigin as bytes, 2026-11-26)
 constexpr uint8_t WORG_VER = 2;            // first byte of the blob; a different layout is ignored
 
@@ -129,8 +129,10 @@ RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
 WheelOrigin g_wo = {};
 float   g_ldEmpty = LOAD_EMPTY_KG, g_ldWeight = LOAD_WEIGHT_KG, g_ldArm = LOAD_ARM_A_M;
 float   g_ld0 = LOAD_NO_WHEEL_KG;   // load without wheel, measured (loadNoWheelKg)
-struct LiftCfg { uint8_t on; float travelS, bufferS; };
-LiftCfg g_lift = {0, NAN, LIFT_BUFFER_S};   // travel TBD until set in Setup (no datasheet speed)
+// rev sits in what was padding before 2026-12-09 (zero then); bufferS is only read to fold an old
+// buffer into the travel time (builder 2026-12-09: one time), same size so the record still loads.
+struct LiftCfg { uint8_t on, rev; float travelS, bufferS; };
+LiftCfg g_lift = {0, 0, NAN, 0.0f};   // travel TBD until set in Setup (no datasheet speed)
 float g_jDrum = NAN, g_jDrumU = NAN;   // learned drum inertia, the drum circumference it was learned on
 uint16_t g_jDrumN = 0;
 uint8_t g_marksN = 0; float g_marksU = NAN;   // drum marks learned from the motor, the drum they are on
@@ -223,7 +225,15 @@ void begin() {
       }
     }
     if (g_nvs.isKey(K_BL_ZERO))   g_blZero  = static_cast<uint16_t>(g_nvs.getFloat(K_BL_ZERO, BLEED_ZERO_US));
-    if (g_nvs.isKey(K_LIFT) && g_nvs.getBytesLength(K_LIFT) == sizeof(LiftCfg)) g_nvs.getBytes(K_LIFT, &g_lift, sizeof(LiftCfg));
+    if (g_nvs.isKey(K_LIFT) && g_nvs.getBytesLength(K_LIFT) == sizeof(LiftCfg)) {
+      g_nvs.getBytes(K_LIFT, &g_lift, sizeof(LiftCfg));
+      if (g_lift.rev > 1) g_lift.rev = 0;
+      if (g_lift.bufferS > 0.0f) {   // before 2026-12-09: travel + buffer, now one time
+        if (g_lift.travelS > 0.0f) g_lift.travelS = fminf(g_lift.travelS + g_lift.bufferS, LIFT_TRAVEL_MAX_S);
+        g_lift.bufferS = 0.0f;
+        g_nvs.putBytes(K_LIFT, &g_lift, sizeof(LiftCfg));
+      }
+    }
     if (g_nvs.isKey(K_MARKS_U)) { g_marksN = g_nvs.getUChar(K_MARKS, 0); g_marksU = g_nvs.getFloat(K_MARKS_U, NAN); }
     if (g_nvs.isKey(K_LOSS_U)) { g_lossA0 = g_nvs.getFloat(K_LOSS_A0, NAN); g_lossB0 = g_nvs.getFloat(K_LOSS_B0, NAN); g_lossU = g_nvs.getFloat(K_LOSS_U, NAN); }
     if (g_nvs.isKey(K_JDRUM) && g_nvs.isKey(K_JDRUM_U)) {
@@ -450,7 +460,7 @@ bool setAirspyPick(const char* t) {
 bool  liftOn()      { return g_lift.on && liftTravelS() > 0.0f; }
 bool  liftChosen()  { return g_lift.on; }
 float liftTravelS() { return g_lift.travelS; }
-float liftBufferS() { return g_lift.bufferS; }
+bool  liftReversed() { return g_lift.rev != 0; }
 bool setLiftOn(bool on) {
   if (on && !(g_lift.travelS > 0.0f)) return false;   // travel time first
   g_lift.on = on; mark(I_LIFT); return true;
@@ -459,9 +469,8 @@ bool setLiftTravelS(float s) {
   if (!(s >= LIFT_TRAVEL_MIN_S && s <= LIFT_TRAVEL_MAX_S)) return false;
   g_lift.travelS = s; mark(I_LIFT); return true;
 }
-bool setLiftBufferS(float s) {
-  if (!(s >= 0.0f && s <= LIFT_BUFFER_MAX_S)) return false;
-  g_lift.bufferS = s; mark(I_LIFT); return true;
+void setLiftReversed(bool r) {
+  g_lift.rev = r ? 1 : 0; mark(I_LIFT);
 }
 uint8_t netMode() { return g_net; }
 bool setNetMode(uint8_t m) {

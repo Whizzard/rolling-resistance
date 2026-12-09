@@ -17,7 +17,10 @@ namespace {
 calc::Lift g_l;
 
 void write(uint8_t pin, bool on) { digitalWrite(pin, (on != LIFT_RELAY_ACTIVE_LOW) ? HIGH : LOW); }
-void out() { write(PIN_LIFT_UP, g_l.relUp); write(PIN_LIFT_DOWN, g_l.relDown); }
+void out() {   // reversed in Setup: the relays swap roles instead of the actuator's wires (builder 2026-12-09)
+  const bool r = settings::liftReversed();
+  write(PIN_LIFT_UP, r ? g_l.relDown : g_l.relUp); write(PIN_LIFT_DOWN, r ? g_l.relUp : g_l.relDown);
+}
 
 bool move(calc::Lift::Dir d) {
   if (!settings::liftOn()) { logger::fail(settings::liftChosen() ? "Lift: travel time missing" : "Lift off (Setup)"); return false; }
@@ -35,7 +38,7 @@ void begin() {
 
 void service() {
   if (!settings::liftOn() && g_l.moving()) g_l.command(calc::Lift::STOP, millis());   // switched off in Setup
-  const calc::LiftCfg c{settings::liftTravelS(), settings::liftBufferS(), LIFT_REVERSE_MS};
+  const calc::LiftCfg c{settings::liftTravelS(), LIFT_REVERSE_MS};
   const calc::Lift::Pos before = g_l.pos;
   g_l.step(c, millis());
   out();
