@@ -7,6 +7,9 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
     Clamp   light stirrup with a FIXED length: a fork under the AirSpy around the Presta stem (snaps on
             from the side), a rail beside the AirSpy, a short sleeve (4 to 5 mm) over the Clik Valve whose roof sits
             on the valve's end. Above the roof a clevis with a short axle (a piece of welding wire).
+            Asymmetric (builder 2026-12-09): the sleeve only takes pressure, so it is a clip open to the same side
+            as the fork; the fork carries the pull, so its underside stays flat and open as a clip while its top
+            is padded round into the corner to the rail, following the AirSpy's rounded edge.
     Lever   two-armed, parallel to the wheel axle: the short arm reaches over the valve, an M2 screw in
             it is the tip on the pin (adjusted with the hex key, locked by its own thread); the long arm points
             outwards (+x, away from the valve) and a double-conical hole for the spoke (builder 2026-12-09: no slot).
@@ -40,6 +43,7 @@ P = dict(
     stem_d=6.0,                    # Presta stem in the tube, M6 thread [spec]
     scv_d=5.5,                     # Schwalbe Clik Valve head (builder 2026-12-03)
     as_d=22.0,                     # TBD: AirSpy body diameter, caliper; the rail clears it
+    as_edge_r=2.0,                 # TBD: radius of the AirSpy's lower edge, caliper; the fork's pad follows it
     scv_l=4.5,                     # sleeve over the Clik Valve: 4 to 5 mm are enough (builder 2026-12-09)
     pin_depth=1.0,                 # TBD: pin below the valve's end; the grub screw reaches it, set on the stand
     pin_travel=1.0,                # TBD: pin travel to open, for the ratio printout
@@ -48,9 +52,12 @@ P = dict(
     fork_t=3.0,                    # [est] fork plate under the AirSpy
     fork_r=7.0,                    # [est] fork outline around the stem
     slot_w=6.3, mouth_w=5.6,       # [est] fork slot for the stem; mouth narrower: snaps on (PETG)
+    pad_h=3.0,                     # [est] fork's top padded round into the corner to the rail, this high (builder 2026-12-09: takes the pull)
+    pad_fit=0.2,                   # [est] pad to the AirSpy's edge and side wall: bears on it
     rail_gap=1.0, rail_t=3.0,      # [est] rail beside the AirSpy, its thickness (x)
 
     cap_fit=0.5, cap_wall=1.6,     # [est] sleeve loose over the Clik Valve on the diameter, its wall
+    cap_mouth=5.0,                 # [est] sleeve open to the side like the fork, mouth narrower than the Clik Valve: snaps on (builder 2026-12-09: only pressure there)
     tear=0.3,                      # [est] holes across the print bed: 45 deg teardrop, cut flat this far above the round
     roof_t=3.0,                    # [est] roof on the valve's end, carries the clevis
     tip_hole=2.6,                  # [est] the M2 tip reaches through the roof onto the pin
@@ -111,7 +118,11 @@ cap_od = cap_d + 2 * p.cap_wall
 fork = cyl(2 * p.fork_r, p.fork_t, z=-p.fork_t).fuse(box(0, rx1, -hw, hw, -p.fork_t, 0))
 fork = fork.cut(tear(p.slot_w, 0, -p.fork_t - 1, 0, p.fork_t + 2)).cut(box(-p.fork_r - 1, 0, -p.mouth_w / 2, p.mouth_w / 2, -p.fork_t - 1, 1))
 rail = box(rx0, rx1, -hw, hw, -p.fork_t, z_roof)
+ec = V(p.as_d / 2 - p.as_edge_r, 0, p.as_edge_r)  # centre of the AirSpy's edge rounding (in the xz plane)
+pad = box(ec.x, rx0, -hw, hw, 0, p.pad_h).cut(cyl(2 * (p.as_edge_r + p.pad_fit), 2 * hw + 2, ec.x, -hw - 1, ec.z, Y))
+pad = pad.cut(box(ec.x - 1, p.as_d / 2 + p.pad_fit, -hw - 1, hw + 1, ec.z, p.pad_h + 1))   # above the rounding: the AirSpy's side wall
 sleeve = cyl(cap_od, p.scv_l + p.roof_t, z=zt - p.scv_l).cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
+sleeve = sleeve.cut(box(-cap_od, 0, -p.cap_mouth / 2, p.cap_mouth / 2, zt - p.scv_l - 1, zt))   # clip: open to -x like the fork, roof stays whole
 roof = box(0, rx1, -hw, hw, zt, z_roof).fuse(cyl(cap_od, p.roof_t, z=zt))
 xa = p.a                                       # axle
 assert rx1 >= xa + p.eye_r, "the rail carries the clevis"
@@ -122,7 +133,7 @@ zw1 = zw0 + p.web_t
 ears = box(xa - p.eye_r, xa + p.eye_r, ye, ye + p.ear_t, zt, zw1)
 ears = ears.fuse(ears.mirror(V(0, 0, 0), Y)).fuse(box(xa - p.eye_r, xa + p.eye_r, -hw, hw, zw0, zw1))
 assert zw0 - (lz0 + p.lh) >= p.eye_r * math.tan(math.atan(p.pin_travel / p.a) * 1.5), "lever clears the web" 
-clamp = fork.fuse(rail).fuse(sleeve).fuse(roof).fuse(ears)
+clamp = fork.fuse(pad).fuse(rail).fuse(sleeve).fuse(roof).fuse(ears)
 clamp = clamp.common(box(-50, 50, -hw, hw, -50, 100))   # flat on both sides
 clamp = clamp.cut(tear(p.tip_hole, 0, zt - 1, 0, p.roof_t + 2))
 clamp = clamp.cut(cyl(p.wire_d + p.wire_fit, 2 * (ye + p.ear_t) + 2, xa, -ye - p.ear_t - 1, za, Y))
