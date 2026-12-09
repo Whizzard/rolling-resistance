@@ -1318,6 +1318,27 @@ As of 2026-12-03: 1.5 mm shorter, 2 mm more reach swung out, ramp without a step
 | Print | on its back, top on the bed; no support |
 | `hardware/drum_pawl.py` | builds the part, checks both stop angles, exports `.step` |
 
+### 7.16 Enclosure for the 12 V converter and the relay module (as of 2026-12-08)
+
+`hardware/psu_relay_box.py` builds `psu-relay-box.step` (box), `psu-relay-lid.step`
+(lid, plate down as printed) and `psu-relay-box.FCStd`. Spec by the builder 2026-12-08.
+
+- **Box** 129.0 x 68.0 x 39.0 mm, inner 126 x 65 x 35 mm, walls 1.5 mm (builder). Floor
+  4.0 mm like the tabs of the ESP clip (§7.5), protruding 16 mm at both short ends,
+  corners rounded with r 16 mm into the wall, one M6 hole (Ø 6.5) each, 145.0 mm apart. Screwed flat onto the rail, so both
+  boards stand on edge.
+- **Converter** room 80 x 65 x 30 mm (air included; 80 x 60 x 40 in the first draft, builder
+  2026-12-08), M4 at 70 x 54. **Relay module** 52 x 42 mm, about 20 mm high, M4 at 45 x 35,
+  2 mm air around it [est]; upright beside the converter, the 52 mm side across the box.
+  Both on Ø 9 bosses 5 mm high with a modelled M4 thread printed in, 7 mm deep.
+- **Cable hole** Ø 10 in one long side, in the middle of the gap between the boards
+  (81 mm from the inner end wall), centre 10 mm above the floor
+  (bottom at the boss top: a converter boss reaches into the wall below it);
+  teardrop.
+- **Lid** 1.5 mm, skirt 1.5 x 8 mm slips over the walls with 0.2 mm play; two nubs per long
+  side (0.5 mm, 45° flanks) snap into 0.6 mm grooves in the walls.
+- Prints without supports: box on its floor, lid on its plate.
+
 ## 8 Mark mounting on the drum
 
 Co-rotating side, counterpart to §7. Not a printed part.
@@ -2706,28 +2727,79 @@ the firmware waits for the AirSpy reading and repeats. Parts and parameters:
 [valve_bleeder.py](../hardware/valve_bleeder.py).
 
 A plain eccentric on the standing axle would push the pin once per wheel turn in **every** position,
-also during the measurement. Hence a slider that takes the bearing from concentric (no push) to
-off-centre.
+also during the measurement. Hence a slide that takes the bearing from concentric (no push) to
+off-centre; slide, base and servo: §16.0. The earlier parts (plate slider with sleeve, two-part clip, V variant
+with clip ring and joint, servo bracket) were dropped on 2026-12-09 (builder); they are in the git history.
 
 | Part | Content |
 |---|---|
-| Slider | 7.9 mm (sleeve length minus 0.1 mm air, no recess), directly on the plate that clamps the thru-axle. Slot for the 15 mm shaft out to the bore edge of the bearing; on the same side the 8 mm guide slot, M6 hole in the plate **29 mm** from the shaft centre (34 until 2026-12-03), slot 1 mm longer at both ends for its position; past it the M3 hole for the servo rod. Mounted with this side and the servo **below** the axle: the servo pushes up to press, weight and valve push back to zero. Travel 1.5 mm, set by the servo, hard stop on the shaft at about 1.85 mm. Bearing seat 19.15 mm (18.95 was too loose on the print, 19.10 still a touch), shoulder 5.2 mm high under the bearing, so that the ring passes 0.8 mm above the M6 head; snap lip 0.6 mm larger than the seat on the diameter, its underside a 45° flank that prints without support and starts 0.1 mm before the bearing face, so it meets the rounded bore edge (builder 2026-12-03: less axial play, snap better; the open U gives the spring travel) |
-| Sleeve (on hand, not printed) | 8 mm outside, 8.0 mm long, for a flat-head M6 that also holds the slider on. 0.1 mm longer than the slider is thick, so the slider moves with the screw tight |
 | Bearing | MR19285, 19 × 28 × 5 mm (builder 2026-12-03, replaces the 6805); wall of the boss 1.8 mm, open at the bottom |
-| Ring | on the outer ring, 38 mm outside (wall 5 mm for the M3 [est]), lip on the plate side, bearing put in from the wheel side (builder 2026-12-03). Three 2.5 mm holes for M3 screws, through so they can be drilled and tapped (builder 2026-12-07; 1.6 mm blind M2 pilots before), 1.8 mm outside the bearing edge [est], on both ring versions: their heads hold the outer ring by 1.0 mm (pan head 5.6 mm), 0.6 mm wall to the seat, 1.95 mm to the outside. Bottom outer edge chamfered 1.5 mm at 45° except under the ears (builder 2026-12-07). As of 2026-12-07: instead of the fixed spoke boss a clevis at the top (builder 2026-12-07), hinge axis tangential, 24.0 mm from the shaft axis and 16.9 mm above the plate (ring 12.1 to 18.1 mm), 4.3 mm holes [est], 0.2 mm play per side to the tongue [est]. Head-side ear 3.0 mm, eye radius 4.5 mm [est]; nut-side ear 3.4 mm with a hex pocket 7.2 mm across flats, 2.2 mm deep [est]: the nut sits about 2/3 deep and stands 1.0 mm proud (builder 2026-12-07: one tool, thinner ear), flats top and bottom (4.2 mm bridge), eye radius 5.4 mm [est]: 1.2 mm floor, at least 1.2 mm wall round and to the bed. Ears up to 22.3 mm. 45° gussets [est] from the ears' outer faces and backs down to the ring wall, the ring top and the bed, 9 mm wide on the bed, 3 mm on the ring top, and between the ears up to the ring's outer radius (builder 2026-12-07: one flowing part; they replace the 1.5 mm fillets). They stop short of head and nut and stay outside 14.5 mm radius, so the bearing still goes in from the top. Prints lying on the lip side, ears standing, the eyes end on the bed. Checked clear of slider, M6 head and sleeve, shaft and plate over the whole travel, 360° and the whole swing, screw and nut included |
+| Ring | on the outer ring, 38 mm outside (wall 5 mm for the M3 [est]), lip on the plate side, bearing put in from the wheel side (builder 2026-12-03). Four 2.5 mm holes for M3 screws at 30°, 150°, 210° and 330° (three until 2026-12-08; 270° is the magnet's, §16.0), through so they can be drilled and tapped (builder 2026-12-07; 1.6 mm blind M2 pilots before), 1.8 mm outside the bearing edge [est]: their heads hold the outer ring by 1.0 mm (pan head 5.6 mm), 0.6 mm wall to the seat, 1.95 mm to the outside. Bottom outer edge chamfered 1.5 mm at 45° except under the ears (builder 2026-12-07). As of 2026-12-07: instead of the fixed spoke boss a clevis at the top (builder 2026-12-07), hinge axis tangential, 24.0 mm from the shaft axis and 16.9 mm above the reference plane z = 0 of `valve_bleeder.py` (ring 12.1 to 18.1 mm), 4.3 mm holes [est], 0.2 mm play per side to the tongue [est]. Head-side ear 3.0 mm, eye radius 4.5 mm [est]; nut-side ear 3.4 mm with a hex pocket 7.2 mm across flats, 2.2 mm deep [est]: the nut sits about 2/3 deep and stands 1.0 mm proud (builder 2026-12-07: one tool, thinner ear), flats top and bottom (4.2 mm bridge), eye radius 5.4 mm [est]: 1.2 mm floor, at least 1.2 mm wall round and to the bed. Ears up to 22.3 mm. 45° gussets [est] from the ears' outer faces and backs down to the ring wall, the ring top and the bed, 9 mm wide on the bed, 3 mm on the ring top, and between the ears up to the ring's outer radius (builder 2026-12-07: one flowing part; they replace the 1.5 mm fillets). They stop short of head and nut and stay outside 14.5 mm radius, so the bearing still goes in from the top. Prints lying on the lip side, ears standing, the eyes end on the bed. Checked clear of the shaft over 360° and the whole swing, screw and nut included; against slide, base and Hall in §16.0 |
 | Swivel | `valve-bleeder-swivel.step`, as of 2026-12-07: tongue 5.0 mm [est] between the ears, M4 × 16 through both ears (needs 12.8 mm), nut in the pocket, 1.0 mm proud; tightening it locks the angle. Boss 8 mm with the 2.0 mm pilot for the normal spoke thread (trial value, **TBD**), 11 mm thread; the spoke line runs through the hinge axis. Swing checked from 15° to 70° from the radial direction (20° to 75° from the axle; 15° since 2026-12-07, builder: acute angles at the valve): about 45° for the builder's wheels, and the old aim (circle of 120 mm diameter in 80 mm distance, builder 2026-12-03) is 64.8° from this hinge. One ring for every wheel size. Prints lying on a tongue face (builder 2026-12-07): the boss is a prism along the spoke, flat on the bed, flat sides, 2 mm 45° chamfers [est] to a flat top, flaring out of the tongue at 45°; the pilot runs horizontally, layers along the spoke. Stack height at 70° 36.6 mm |
 | Cap | as of 2026-12-07: loose sleeve over the Schwalbe Clik Valve (SCV) of the AirSpy (builder): valve 5.5 mm, bore 6.0 mm, slides 14 mm over it plus 2 mm room, coaxial with the valve; the spoke does not go into it. The skirt centres the tip on the spring-loaded pin: a threaded spoke stub in a 2.0 mm pilot above the skirt (7 mm deep, from inside), stub length **TBD** on the stand. Slimmed (builder 2026-12-07): round body 10 mm, 1.2 mm roof over the pilot [est], above it a clevis like the top joint, x from -4.4 to 4.4 mm: nut cheek 3.4 mm with a hex pocket 2.2 mm deep (nut 1.0 mm proud), clamp 3.0 mm, 0.1 mm play [est], head cheek 2.0 mm [est]. Hinge 9.0 mm above the slot floor [est]; cheeks 10.8 mm wide, ending 9 mm beyond the hinge with 2.5 mm 45° corners, no round outline (builder 2026-12-07). M4 × 12 (needs 9.8 mm). 10.0 × 10.8 × 42.2 mm, 2.0 cm³. **Prints lying** on a flat 5.4 mm from the valve axis [est], so the cheeks bend along the layers (builder 2026-12-07): the outline is round on top and runs at 45° down to the flat, the cheeks have flat tops and 45° corners, the bore is a teardrop cut flat 0.3 mm above the round [est] (1.9 mm bridge, 1.7 mm wall to the top), the hinge hole and the 2 mm pilot are small horizontal holes, the hex pocket has a vertex up, and the two windows (4 × 5 mm) run through vertically, so they need no support. Opening and depth of the pin, free space around the valve: **TBD**, caliper |
 | Clamp | `valve-bleeder-clamp.step`, as of 2026-12-07: the tongue of the cap clevis, 3.0 × 16.0 × 10.1 mm [est], hinge axis tangential as at the top, same 15° to 70° range; the slot floor between the cheeks is a 45° gable along the hinge (ridge over the tip pilot), so the spoke clears the round body by 0.42 mm at 15°. The spoke lies in a 2.1 mm groove [est] in its face to the nut cheek, 4.0 mm from the hinge axis, 1.0 mm past the M4 shank, as close to the screw as printable (builder 2026-12-07): 0.8 mm web to the hole (two 0.4 mm perimeters), 1.2 mm to the outside [est], and **on the valve axis** (0.0 mm off it; before 6.6 mm, builder 2026-12-07). It stands 0.3 mm proud of the face [est]: tightening the one M4 pulls the head cheek in, which presses clamp and spoke against the nut cheek, over at least 11.0 mm at every angle (builder 2026-12-07: 5.9 mm was too little; assert 10.0 mm checked [est]), and holds the hinge at once. Only the head cheek flexes: cantilever 9.0 mm from the slot floor, 2.0 mm thick; closing 0.1 mm takes about 10 N, root stress about 13 MPa, along the layers since the cap prints lying (E = 3.5 GPa for PLA [est]). One screw for both is enough: the bottom angle follows from the spoke (angle set at the swivel) and the cap seated on the valve. Loosen, seat the cap, slide the spoke to set the distance to the pin, tighten. For small wheels the spoke runs on past the cap: checked with 60 mm [est] at 20°, 45° and 70°, at least 0.7 mm from the round body, 1.0 mm from the shank, clear of head and nut. Prints lying on its back, groove up |
-| Two-part slider (variant, 2026-12-03, not printed) | `valve-bleeder-slider2.step` and `valve-bleeder-clip.step`, builder's idea: a C clip holds the bearing between its shoulder and a square rim (both 21 mm, inner ring only [est]), seat 19.15 mm as above, 0.05 mm axial play [est]. The clip is squeezed through the bearing from the wheel side, goes down to 0.2 mm above the plate and is held by two M2 × 6 from the sides, 2.6 mm thread in the clip. The builder asked for 23 mm at the bottom: to pass the 19 mm bore it would be strained by about 8.7 %, with 21 mm 2.9 % (calculated, elastic, strip model). A tongue in the slider keeps the hard stop and stops the clip from turning |
-| Clip ring (V variant, trial) | `valve-bleeder-ringv.step`: ring as above, instead of the thread a clip for a spoke nipple, open towards the axle and the wheel, so centrifugal force seats the nipple (builder 2026-12-03); round neck, tangent to the ring and full down to the print bed, prints lying on the lip side; head near the bearing, 63.7° from the radial direction. For a normal nipple 2.0 × 12 mm (builder 2026-12-03: "normal nipple"; 2.0 × 12 mm assumed). Drawn for shank 4.0 mm, head 6.3 × 3.5 mm, snap opening 3.5 mm: estimates, no drawing found, **TBD** with a caliper. Stack height 30.1 mm |
-| Joint (V variant, trial) | `valve-bleeder-joint.step`: bottom of the V, a flat star 4.8 mm thick with 0.6 mm chamfers, as light as possible against centrifugal force (builder 2026-12-03). Two arms with a 2.0 mm pilot, 10 mm thread each, for the legs; through the middle a channel 25 mm long (2.1 mm, opening 1.9 mm, estimates) into which the long rolled thread of the spoke to the valve snaps, no spring slots; turning it adjusts |
-| Servo bracket | two M6, servo lying flat, body of a Hitec HS-225MG as a stand-in, screw slots 36 to 43 mm [est]. Real servo: **TBD** |
 
-Hardware (as of 2026-12-07): M4 × 16 (ring) and M4 × 12 (cap), heads of at most 7 mm [est], 2 M4 nuts ISO 4032 / DIN 934, 2/3 sunk in hex pockets, no washers, 3 M3 pan head for the outer ring (length TBD: ring 6 mm + engagement). The spoke is a normal one with its thread in the swivel; swivel and clamp make one set fit every wheel size (builder 2026-12-07; until then the spoke was bent to suit, with a second rolled thread in the cap, and two spokes in a sliding clamp were planned). V variant (builder 2026-12-03, trial): slider and
-clip ring on both sides of the wheel, the V passes between the wheel spokes and is clipped in at each
-wheel change. Both sliders must move; with one alone the joint moves about half as far and tilts. Rings about
-160 mm apart (builder 2026-12-03, exact value **TBD**: caliper or rule, ring to ring with the wheel
-mounted); the 15 mm shaft and the space are there on the second side too. Bearing, spokes, clamp and cap turn with the wheel: they have to be mounted when the wheel is weighed, swung and spun down.
+Hardware (as of 2026-12-07): M4 × 16 (ring) and M4 × 12 (cap), heads of at most 7 mm [est], 2 M4 nuts ISO 4032 / DIN 934, 2/3 sunk in hex pockets, no washers, 3 M3 pan head for the outer ring (length TBD: ring 6 mm + engagement). The spoke is a normal one with its thread in the swivel; swivel and clamp make one set fit every wheel size (builder 2026-12-07; until then the spoke was bent to suit, with a second rolled thread in the cap, and two spokes in a sliding clamp were planned). Bearing, spokes, clamp and cap turn with the wheel: they have to be mounted when the wheel is weighed, swung and spun down.
+
+### 16.0 Self-contained mount (concept 2026-12-08)
+
+As of 2026-12-08, concept only, rendered, nothing printed. Builder's wish: the whole bleeder on its own, not on the
+clamp plate, simple and printable. [valve_bleeder_mount.py](../hardware/valve_bleeder_mount.py) draws it with the
+stand around it (bearing stack and magnet read from `valve_bleeder.py`),
+[valve_bleeder_render.py](../hardware/valve_bleeder_render.py) makes `valve-bleeder-mount-{iso,back,front,side}.png`.
+
+- **Space:** 40 × 40 item profile above, 15 mm thru-axle across below it, clamp plate outside as the limit; base,
+  servo and slide fill the 40 mm bay, the ring runs 1.0 mm beyond the profile's inner face [est]. Axle axis to the
+  profile's underside **25 mm, TBD** (builder: half the height of the item hinge 40x40, "about 25"; item24 shows
+  that height only in a drawing, not as text).
+- **Base** (`valve-bleeder-base.step`, 70.0 × 43.6 × 33.5 mm, 32.0 cm³, as of 2026-12-09: shorter, not symmetric, slimmer,
+  builder): one prism along the profile, cross-section a U: flange under the profile, 4.0 mm like the plate of the
+  ESP bracket (§7.5), so the M6 reach the T-slot nuts, with two M6 into
+  T-slot nuts at x −20 and +33 mm beside the servo; under each a 7 mm hole [est] through the foot for the hex key.
+  Web across the axle (9.0 mm, set by the servo's tabs), foot 4.0 mm like the flange at the bottom for the Hall (builder
+  2026-12-09); the Hall housing's M6 goes from below straight into the foot and a 12 mm boss 6.5 mm high on its top
+  (5.0 mm pilot, 5.0 mm deep, 1.5 mm left [est]), no nut
+  (builder 2026-12-09). Prints on its end face; all holes round (builder 2026-12-09: no teardrop noses).
+- **Servo** (builder's 12 g hobbyfans digital servo, measured 2026-12-09: case 24 × 12 × 20.7 mm, 29.4 mm to the
+  top of the horn, tabs 32.2 mm end to end and 1.6 mm thick with 2 mm holes 27 mm apart, their underside 15.3 mm
+  above the bottom, shaft 5.8 mm from one end): **upright** (builder 2026-12-09), shaft at the top end, x 16.5 mm
+  beside the axle, centred between foot and flange, 1.7 mm air at each tab end; the flange runs through
+  above it (builder 2026-12-09: no overhang when printing). It hangs behind the web, the tabs bear on the web's
+  back face, case top and gear dome reach through a cut-out.
+  Two M2 × 8 from below through the tabs straight into the web, 1.6 mm pilot [est], no nuts; the holes are 1.5 mm
+  off the case, so heads up to about 3 mm. The tab position makes the web 9.0 mm thick; the servo's bottom stays
+  8.1 mm off the clamp plate. Servo and base go together on the bench, then onto the profile.
+- **Slide** (`valve-bleeder-slide.step`, 70.0 × 36.1 mm, as of 2026-12-09): moves **along the profile** (builder
+  2026-12-08). A 6 mm thick middle (x −12 to +27 mm) carries bearing seat and horn pocket; thin side bands 2.7 mm
+  thick and 20.3 mm high, 6 mm walls round the guide slots [est] (builder 2026-12-09: flatter, wider), carry the guide slots. The guides lie at x −20.5 and +33.5 mm (54 mm apart, the
+  short side opposite the servo), flats top and bottom 8 mm long, 8 mm flat to flat [est], ends pointed at 45°.
+  Held by two M4 × 10 button heads [est] with body washers (12 × 1 assumed, **TBD** what is on hand), screwed
+  straight into guide and web (3.3 mm blind pilot [est], no nuts, builder 2026-12-09); the guides are 0.1 mm longer
+  than the band is thick, so the screws clamp the guides and the slide moves. On the thin bands washers and heads
+  end 1.0 mm under the ring's plate-side face with ISO 7380 heads (2.2 mm [est]; a pan head ISO 7045, 2.6 mm, leaves 0.6 mm; 15 mm washers would sit on the thick middle on the servo side), so the turning ring passes over them. **No pin** (builder
+  2026-12-09): the single-arm horn (1.8 mm thick, 6 mm wide at the pivot, 4 mm at the rounded tip 15 mm out,
+  measured) lies in a pocket through the middle, open to the front (builder 2026-12-09), and points **down** into a slot
+  that is 4.8 mm wide (arm 4.6 mm plus 0.2 mm play, arm width there **TBD**, caliper) where it leaves a 9 mm circle
+  round the shaft, edges rounded 0.5 mm [est], and opens at 15° [est] past the tip. So the arm drives the slide
+  only at 9 mm radius [est], both ways: 6.4° of horn per mm, the 1.5 mm stroke is 9.5°. Checked from −2° to 13°
+  of horn (past the hard stop): arm clear of slide, base and profile. Shoulder 2 mm [est] under the bearing's inner
+  ring, seat and snap lip as before; axle slot along the profile as the hard stop at about 1.85 mm, boss open on
+  that side. Prints on its sliding face.
+- **Wheel magnet** (in `valve_bleeder.py`): 4 mm (builder 2026-12-09) × 10 mm (length **TBD**, caliper), diametrically magnetised, lying radially in a lug exactly
+  opposite the top hinge, 18 to 28 mm from the axis [est], 0.4 mm skin to the plate-side face (builder 2026-12-08).
+  Since 2026-12-09 clipped in from the wheel-side face (builder: pushed in radially, centrifugal force would draw it
+  out): channel closed at both ends (0.2 mm play [est], outer end wall 1.2 mm to r 29.3 mm takes the centrifugal
+  force), mouth 3.6 mm for the 4 mm magnet with a 0.6 mm 45° lead-in [est], lips 1.0 mm above its axis; the round up
+  to the lips overhangs 29° and prints without support. Lug 6.6 mm wide, 4.1 mm high. A 2 mm hole [est] through the skin under the magnet's middle
+  pushes it out again (builder 2026-12-09). Mouth: **TBD** on a test print. The M3 for the outer ring moved to 30°, 150°, 210° and 330° (four). It replaces the
+  spoke magnet; which pole faces the sensor: turn it on the bench until the Hall switches.
+- **Hall:** the existing `hall-housing.step` hangs under the foot on its M6 (straight into the foot and its boss),
+  sensor end looking inwards at the ring's plate-side face, 1.0 mm behind the magnet, 0.5 mm to the turning ring;
+  sensor height in the housing 4.4 mm below its open side [est].
+- **Cap:** printed nub 2.0 mm [est], 1.5 mm from the roof into the window zone (builder: 1 to 2 mm) instead of the
+  spoke stub; ends 0.5 mm above the valve head at zero. The 7 mm above the roof are solid now and could be shortened.
+- Checked in the script: slide clear of base, axle, profile, Hall and screws over the stroke; ring with magnet
+  clear of base, profile, Hall, slide and washers over 360° and the stroke; servo and Hall clear of the clamp plate.
 
 ### 16.1 Servo and firmware
 
@@ -2741,10 +2813,10 @@ As of 2026-12-07, firmware on the stand (teaching in Setup not flashed yet), ble
 - **Positions** (as of 2026-12-07): taught on the stand and kept in the settings (NVS, with their
   time; a settings reset clears them); `BLEED_ZERO_US` and `BLEED_PRESS_US` in config.h are only the
   defaults, both **TBD** (0). Until both are taught the firmware refuses the automatic series.
-  Slider mounted, drum standing: *Setup → Valve servo* has a slider each for **Rest** and **Press**
-  (`BLEED_US_MIN` to `BLEED_US_MAX` in steps of `BLEED_US_STEP`); dragging moves the servo live, at
-  most one command per `BLEED_SLIDE_MS`; *Set* stores the slider's value, *Off* switches the signal
-  off. Rest = bearing concentric, the spoke tip clear of the pin over a whole turn (turn the wheel by
+  Slide mounted, drum standing: *Setup → Valve servo* has buttons for **Rest** and **Press**
+  (`BLEED_US_MIN` to `BLEED_US_MAX`, steps `BLEED_US_STEP` and `BLEED_US_COARSE`; sliders until
+  2026-12-09); each tap moves the servo live; *Set* stores the shown value, *Test* presses for
+  `BLEED_TEST_MS` and returns to rest, *Off* switches the signal off. Rest = bearing concentric, the spoke tip clear of the pin over a whole turn (turn the wheel by
   hand); press = the pin is pushed. The same on the console: `V1500` moves, `V0` signal off,
   `Vz<us>` / `Vp<us>` store rest / press (`Vz0` forgets). Refused, except `V0`, while the drum turns
   or a run is open ([07-safety](07-safety.md) §4.x).
@@ -2768,12 +2840,14 @@ As of 2026-12-08, not fitted yet. Lifts and lowers the test wheel instead of the
   GND of the board from the 5 V of the stand.
 - **Bridge:** per relay COM to one actuator wire, NO to +12 V, NC to GND. Relay 1 (raise) on wire A,
   relay 2 (lower) on wire B; released, both wires are on GND, so the actuator stands and brakes.
-  Which wire raises: try once, swap the wires or the pins if wrong. The firmware never pulls both in
+  Which wire raises: try once; if wrong, *Setup → Wheel lift → Reverse* (since 2026-12-09). The firmware never pulls both in
   and releases both for `LIFT_REVERSE_MS` before a reversal (`calc/lift.h`); the NC/NO bridge also
   short-circuits nothing if both did (both wires on +12 V).
 - **Supply:** 12 V of its own [TBD: power supply or converter, fuse by the actuator current]; GND in
   common with the ESP32 only through the relay board's inputs.
-- **Position:** no sensor. A move counts as done after the travel time plus a buffer (Setup); whether
+- **Wiring** wire by wire, with the valve servo: `hardware/lift-servo-wiring.pdf` (from `hardware/lift_servo_wiring.py`,
+  proposal 2026-12-09).
+- **Position:** no sensor. A move counts as done after the travel time set in Setup, margin included; whether
   the wheel rolls on the drum is told by the wheel against the drum while it turns
   ([10-firmware](10-firmware.md) §7.3).
 
