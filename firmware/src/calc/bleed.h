@@ -114,6 +114,7 @@ struct Bleed {
   float    vol = NAN;                 // air volume [m³], NAN = unknown (no model)
   float    c = NAN;                   // the series' valve constant the next dose is planned with [m³ per turn]
   float    cDose = NAN;               // measured from the last dose, NAN = not measurable
+  uint32_t settleMs = 0;              // at the last judgement: from the dose's end to the start of the steady value (AirSpy lag)
 };
 // vol, c: air volume and the series' valve constant so far, NAN = unknown.
 inline void bleedArm(Bleed& b, float target, float win, uint32_t now, float vol = NAN, float c = NAN) {
@@ -135,6 +136,7 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
   if (std::isnan(b.ref) || now - b.refMs < c.stableMs)
     return el < c.waitMaxMs ? BLEED_WAIT : std::isnan(b.ref) ? BLEED_NO_SENSOR : BLEED_UNSTEADY;
 
+  b.settleMs = b.refMs - b.waitMs;
   const float drop = b.tries ? b.before - bar : 0.0f;
   const bool dry = b.tries && drop < c.minDropBar;
   b.dry = dry ? b.dry + 1 : 0;
@@ -165,6 +167,12 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
 constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
                                 BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR,
                                 ATM_BAR, BLEED_C_MIN_M3, BLEED_C_MAX_M3, BLEED_C_LEARN_W};
+// The same with the wait after a dose set in Setup (settings::bleedWaitMs): the give-up moves alike.
+inline BleedCfg bleedCfgWait(uint32_t waitMs) {
+  BleedCfg c = BLEED_CFG;
+  c.waitMinMs = waitMs; c.waitMaxMs = waitMs + (BLEED_WAIT_MAX_MS - BLEED_WAIT_MIN_MS);
+  return c;
+}
 // Window at most half the floor: "too much" must be told from the floor.
 constexpr BleedLim BLEED_LIM = {BLEED_MIN_END_BAR, BLEED_MIN_DROP_BAR, TIRE_DROP_BAR / 2.0f, RUN_SERIES_MAX};
 

@@ -111,7 +111,7 @@ struct Record {
   float    nomBar = NAN;                  // nominal pressure of this stage: start pressure, then the targets
   bool     byServo = false;               // this stage was set by the servo
   float    blVolM3 = NAN, blCM3 = NAN;    // byServo: air volume and valve constant of the dose model (calc/bleed.h), NAN = none
-  float    seriesCM3 = NAN;               // valve constant learned in THIS series [m³ per turn], kept from stage to stage; never from an earlier series (calc/bleed.h)
+  float    seriesCM3 = NAN;               // valve constant of THIS series [m³ per turn], kept from stage to stage; never from an earlier series or test: the first stage starts with a probe dose (builder 2026-12-07, again 2026-12-09)
   char     bleedWhy[64] = "";             // why the automatic gave up; the rest of the series is by hand
 };
 // Finished pressures of the series, waiting for the idle loss after the last one (PSRAM).
@@ -149,6 +149,7 @@ void originText(const settings::WheelOrigin& o, char* out, size_t n);
 settings::WheelOrigin profileOrigin(const profiles::Profile& p);
 bool storedBaselineUsable();
 bool storedWheelUsable();
+bool autoStarts();          // steps 4 and 5 start by themselves with the lift (run.cpp)
 bool wheelCompare(float& mNew, float& mOld);
 bool checksBlock();
 bool checksHard();

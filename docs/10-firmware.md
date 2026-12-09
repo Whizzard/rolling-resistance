@@ -435,6 +435,15 @@ down at `LIFT_LOWER_KMH`), takes the AirSpy pressure there minus the drop as the
 as the run** (`bleeder::Doser`, shared with `S_BLEED`; air volume from the ETRTO of the last run inputs, valve constant
 learned from this test's doses only), then stops the drum; *Stop* (`Vx`) or the stand's STOP end it. State JSON
 `valve.bt` = [phase 0 idle 1 spin 2 dose, doser phase, target bar, default drop, km/h]; events `bleedtest` in the event log.
+Set (2026-12-09, NVS `bleed`, a settings reset restores the default): the valve constant is NOT kept (builder: every
+valve and set-up differs), every series and test starts with a probe dose of one turn; the wait for the AirSpy after
+a dose is set in Setup (`Vw<s>`, `BLEED_WAIT_SET_MIN_MS` … `MAX_MS`, default `BLEED_WAIT_MIN_MS`; the give-up moves
+alike), and the AirSpy lag of the last dose (dose end to steady value, `calc::Bleed::settleMs`) is shown next to it;
+`valve.bc` = [wait s, lag s, range s]. **Failures**, run and test alike (`bleeder::Doser`): no AirSpy value or no
+steady one within the wait + 90 s, no drop after `BLEED_NO_DROP_MAX` doses, `BLEED_TRIES_MAX` doses, overshoot below the
+window or the floor (also while pushed), the AirSpy silent while the valve is pushed (released at once), no wheel pulse,
+speed not reached, the drum stopped (STOP, fault, lift): valve to rest, drum stopped, URGENT push. The test pushes its
+result too.
 
 *Dose model* (2026-12-07, `calc/bleed.h`, host tests `test_bleed_etrto_volume`, `_model_dose`,
 `_learns_c`, `_fallback`, `_model_run`). The end pressure is at least `BLEED_MIN_END_BAR` gauge, so

@@ -106,8 +106,8 @@ float progress(char* ptxt, size_t n) {
   else if (g_step == S_BASE && g_sub == 2 && state::wizardStep() < state::WS_COAST) { snprintf(ptxt, n, state::wizardStep() == state::WS_SPINUP ? "Drum running up to %.0f km/h with wheel" : "Lift wheel now (%.0f km/h)", WIZ_KMH); }
   else if (g_step == S_BLEED) {
     if (g_sub == 0) snprintf(ptxt, n, "Slowing down to %.0f km/h", BLEED_KMH);
-    else if (g_sub == 1) { prog = static_cast<float>(inSubMs()) / BLEED_WAIT_MIN_MS;
-      snprintf(ptxt, n, "Waiting for the AirSpy, %lu s of at least %lu s", static_cast<unsigned long>(inSubMs() / 1000), static_cast<unsigned long>(BLEED_WAIT_MIN_MS / 1000)); }
+    else if (g_sub == 1) { prog = static_cast<float>(inSubMs()) / settings::bleedWaitMs();
+      snprintf(ptxt, n, "Waiting for the AirSpy, %lu s of at least %lu s", static_cast<unsigned long>(inSubMs() / 1000), static_cast<unsigned long>(settings::bleedWaitMs() / 1000)); }
     else { prog = g_sub == 3 ? static_cast<float>(wheel::revCount() - g_dose.rev0) / g_dose.b.turns : 0.0f;
       snprintf(ptxt, n, "Letting air out: %u wheel turn%s", g_dose.b.turns, g_dose.b.turns == 1 ? "" : "s"); }
   }
@@ -242,10 +242,11 @@ void json(char* buf, size_t len) {
     else if ((g_step == S_TARE || g_step == S_POST) && g_sub == 0) { txt = lift::isUp() ? "Wheel up: starts once the drum stands." : "Lifting wheel."; ok = ""; }
     else if (g_step == S_BASE && g_sub == 0) {
       txt = "The drum runs up with the wheel lowered, the lift takes it up at speed: idle loss and wheel model in one.";
-      if (!alt[0]) { txt = "Starts by itself once the drum stands: the drum runs up with the wheel lowered, the lift takes it up at speed."; ok = ""; act = "Keep clear"; }
+      if (autoStarts()) { txt = "Starts by itself once the drum stands: the drum runs up with the wheel lowered, the lift takes it up at speed."; ok = ""; act = "Keep clear"; }
     }
     else if (g_step == S_BASE && g_sub == 2 && state::wizardStep() == state::WS_LIFT) { title = "Lifting wheel"; txt = "The spin-down begins once the lift is up and the wheel runs free."; }
-    else if (g_step == S_READY) { txt = "Starts by itself once the drum stands; the wheel is lowered at speed."; ok = ""; act = "Keep clear"; }
+    else if (g_step == S_READY && autoStarts()) { txt = "Starts by itself once the drum stands; the wheel is lowered at speed."; ok = ""; act = "Keep clear"; }
+    else if (g_step == S_READY) txt = "Sliding weight in position, beam level, wheel centred. The wheel is lowered at speed.";
     else if (g_step == S_PRESSURE) txt = "Set the next pressure or end the series. The wheel is lowered at speed.";
     if (state::liftStaging() && !g_r.stopped) { snprintf(tl, sizeof(tl), "Wheel is lowered at %.0f km/h.", LIFT_LOWER_KMH); if (!txt[0]) txt = tl; }
   }

@@ -115,6 +115,7 @@ void go(Step s, uint8_t sub = 0) {
 // With the lift the stand lifts and waits by itself where the operator would lift and press OK:
 // up, settled, drum still.
 bool g_airSpun = false;   // the wheel was turned for the AirSpy in this run (step 1)
+bool g_wentBack = false;  // Back pressed: the next auto-start waits for one OK (review 2026-12-09: no drum start after STOP + Back)
 bool liftReady() {
   return settings::liftOn() && lift::isUp() && lift::sinceDoneMs() >= RUN_TARE_SETTLE_MS && state::phase() == state::IDLE && revsrc::standing();
 }
@@ -641,7 +642,7 @@ void selectPlateaus(uint32_t mask) {
 }
 
 void startRun() {
-  g_airSpun = false;
+  g_airSpun = false; g_wentBack = false;
   {
     Lock l;
     g_r.~Record();
@@ -843,9 +844,17 @@ bool stillOrSay() {
   return false;
 }
 
+// With the lift steps 4 and 5 start by themselves (builder 2026-12-09), not after Back or a STOP and not
+// where there is a choice (step 4 with a usable stored model). run_json.cpp shows the page alike.
+bool autoStarts() {
+  if (!settings::liftOn() || g_r.stopped || g_wentBack) return false;
+  if (g_step == S_BASE) return g_sub == 0 && !(storedBaselineUsable() && storedWheelUsable());
+  return g_step == S_READY;
+}
 void onOk() {
   if (g_r.stopped) return;   // only Repeat, Back or Cancel
   if (!stillOrSay()) return;
+  g_wentBack = false;
   switch (g_step) {
     case S_META:
       // Temperature from the AirSpy (sits in the room at the valve); there has been no
@@ -988,6 +997,7 @@ bool canBack() {
 }
 void onBack() {
   if (!canBack()) return;
+  g_wentBack = true;
   torque::sampleStop();
   if (g_r.stopped) {   // back to the page before the step: preparation as usual, the drive to "wheel placed"
     g_r.stopped = false; g_r.stopWhy[0] = '\0';
@@ -1122,7 +1132,7 @@ void service() {
     case S_BASE:
       // With the lift and nothing to choose (no stored model usable) no confirmation (builder
       // 2026-12-09): the spin-up starts once the wheel is up and settled and the drum stands.
-      if (g_sub == 0 && !g_r.stopped && liftReady() && !(storedBaselineUsable() && storedWheelUsable())) { onOk(); break; }
+      if (g_sub == 0 && autoStarts() && liftReady()) { onOk(); break; }
       // STOP or a refused sequence start during the wizard spin-up or the lift wait: no
       // sequence callback exists yet, so seqDone never comes (review 2026-11-29).
       { static bool lift = false;   // the lift moment: once per entry (notify.h)
@@ -1146,7 +1156,7 @@ void service() {
       }
       break;
     case S_READY:   // with the lift no confirmation (builder 2026-12-09): starts once up, settled, drum still
-      if (!g_r.stopped && liftReady()) startWarmup();
+      if (autoStarts() && liftReady()) startWarmup();
       break;
     case S_WARMUP:
       // The warm-up begins when the wheel rolls: not while the lift still brings it down.

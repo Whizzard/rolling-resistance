@@ -5,8 +5,9 @@
 // (state::startHold: with the lift the wheel is lifted first and lowered at LIFT_LOWER_KMH), then
 // the shared dosing loop (bleeder::Doser) lets air out down to the AirSpy pressure at the start minus
 // the delta, within BLEED_WIN_BAR, and the drum stops. Air volume from the ETRTO of the last run
-// inputs (settings::runMeta), valve constant learned from the doses of this test only.
-// Console Vb<bar> starts, Vx stops (also STOP of the stand).
+// inputs (settings::runMeta); probe dose first, valve constant learned from this test's doses only.
+// Console Vb<bar> starts, Vx or the stand's STOP stop it quietly; any failure stops it with an URGENT push.
+// Lift buttons, runs and m0/m1 are refused while it runs (console.cpp).
 #include <stdint.h>
 
 namespace bleedtest {

@@ -849,6 +849,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <button type="button" class="plain" id="bBtStop">Stop</button>
       <div class="hint" id="hBt">—</div>
     </div>
+    <div class="field">
+      <label>Wait for the AirSpy after a dose</label>
+      <div class="view"><input type="text" id="fBtW" inputmode="decimal"><small>s</small></div>
+      <button type="button" id="bBtW">OK</button>
+      <div class="hint" id="hBtC">—</div>
+    </div>
 
 
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h9v7h-9zM10.5 7l4-2.5v7l-4-2.5"/></svg>Video</h2>
@@ -1907,6 +1913,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Bleed test (bleedtest.h, builder 2026-12-09): the run's dosing at valve.bt[4] km/h, Vb<bar> / Vx. */
   $("bBtGo").onclick = function () { var d = $("fBtD").value.replace(",", "."); if (d !== "") send("Vb" + d); };
   $("bBtStop").onclick = function () { send("Vx"); };
+  $("bBtW").onclick = function () { var w = $("fBtW").value.replace(",", "."); editing.BtW = false; if (w !== "") send("Vw" + w); };
+  $("fBtW").oninput = function () { editing.BtW = true; };
+
   ["Z", "P"].forEach(function (k) {
     $("bSv" + k).onclick = function () { if (sv[k] !== null) send("V" + sv[k]); };
   });
@@ -1964,6 +1973,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       ? "Lifts the wheel, runs the drum to " + fm(bt[4], 0) + " km/h, lowers it, lets air out as in a run, then stops."
       : bt[0] === 1 ? "Drum to " + fm(bt[4], 0) + " km/h, wheel down, waiting for the AirSpy"
       : (bt[1] === 1 ? "Waiting for the AirSpy to settle" : "Letting air out") + tg;
+    var bc = v.bc; if (!bc) return;
+    if (!editing.BtW && document.activeElement !== $("fBtW")) $("fBtW").value = de(bc[0], 0);
+    $("hBtC").innerHTML = "Range " + fm(bc[2], 0) + "–" + fm(bc[3], 0) + " s. AirSpy steady " + (bc[1] ? "<b>" + fm(bc[1], 0) + " s</b> after the last dose" : "— (no dose yet)")
+      + ". Every change starts with a probe dose of one turn, then feels its way to the target.";
   }
 
 
@@ -2062,7 +2075,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   $("bLift").onclick = function () {
     var on = $("fLiftOn").checked, t = $("fLiftT").value.replace(",", ".");
     editing.Lift = false;
-    send(t === "" && !on ? "Ho0" : "Hs" + (on ? 1 : 0) + "," + t + "," + ($("fLiftRev").checked ? 1 : 0));
+    var rev = $("fLiftRev").checked ? 1 : 0;
+    if (t === "" && !on) {   /* no travel time yet: off, and the direction on its own (Hr toggles) */
+      send("Ho0");
+      if (lastJ && lastJ.lift && rev !== lastJ.lift[3]) send("Hr");
+    } else send("Hs" + (on ? 1 : 0) + "," + t + "," + rev);
   };
   $("bLiftTU").onclick = function () { send("Hj+"); };   /* test: also with the lift off, no travel time needed */
   $("bLiftTD").onclick = function () { send("Hj-"); };

@@ -488,6 +488,17 @@ Valve servo sliders) are refused while the drum is driven (`speedctl::driving()`
 `STANDSTILL_KMH` or more, or a run is open (`run::busy()`); only `V0` (signal off) is taken then.
 The rule is `calc::bleedServoParse` (host test `test_bleed_servo_cmd`); they also need the control
 lease (not in `calc::settingsCmd`).
+Since 2026-12-09 the Setup buttons store and move live, so the servo may be left at the press
+position: as soon as the drum is driven or turns, `bleeder::service` takes it back to rest unless a
+dose is under way (review 2026-12-09). The same failures as in the series end the **Setup bleed test**
+(`bleedtest.cpp`, same dosing loop `bleeder::Doser`), plus the AirSpy silent while the valve is pushed
+(released at once) in both; then valve to rest, drum stopped, URGENT push. Lift buttons, runs and
+`m0`/`m1` are refused while the test runs.
+
+**Auto-starts with the lift (2026-12-09).** With the lift on, run steps 4 (spin-up, when there is no
+choice) and 5 (warm-up) start the drum by themselves once the wheel is up and the drum stands; hands
+off the stand while a run is open. Not after Back (STOP, then Back): then one OK is needed
+(`run.cpp` `autoStarts`).
 
 ### 4.y STOP and FAULT in the guided run end the step, not the run (2026-11-29)
 

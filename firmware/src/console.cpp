@@ -588,6 +588,12 @@ void handleCommand(const String& cmd) {
     // Setup bleed test (bleedtest.h, builder 2026-12-09): Vb<bar> lets that much out at BLEED_KMH, Vx stops.
     if (cmd[1] == 'b') { if (bleedtest::start(cmd.substring(2).toFloat())) note(""); return; }
     if (cmd[1] == 'x') { bleedtest::stop(); note(""); return; }
+    if (cmd[1] == 'w') {   // Vw<s>: wait after a dose for the AirSpy (settings::bleedWaitMs)
+      const float s = cmd.substring(2).toFloat();
+      if (s >= BLEED_WAIT_SET_MIN_MS / 1000.0f && s <= BLEED_WAIT_SET_MAX_MS / 1000.0f && settings::setBleedWaitMs(static_cast<uint32_t>(s * 1000.0f))) note("");
+      else fail("Wait implausible");
+      return;
+    }
     calc::BleedServoCmd v;
     if (const char* e = calc::bleedServoParse(cmd.c_str() + 1, moving, v)) { fail(e); return; }
     // Storing also moves there (builder 2026-12-09: the Setup buttons act live, no separate Set).
@@ -657,6 +663,7 @@ void handleCommand(const String& cmd) {
     return;
   }
   if (cmd[0] == 'R') {
+    if (cmd.length() == 1 && bleedtest::phase() != bleedtest::IDLE) { fail("Bleed test running"); return; }
     if (cmd.length() == 1) webui::setWebOperator(webui::inWebCommand());
     if (!run::command(cmd.c_str() + 1)) fail(logger::lastNote()[0] ? logger::lastNote() : "Run refused");
     return;
@@ -709,6 +716,7 @@ void handleCommand(const String& cmd) {
     //     be a baseline run. See docs/05-test-procedure.md B4/B6.
     case 'm':
       if (cmd.length() < 2) { fail("m0 = baseline, m1 = measure"); break; }
+      if (bleedtest::phase() != bleedtest::IDLE) { fail("Bleed test running"); break; }
       webui::setWebOperator(webui::inWebCommand());
       if (cmd[1] == '0')      state::startBaseline();
       else if (cmd[1] == '1') state::startMeasure();
@@ -728,6 +736,7 @@ void handleCommand(const String& cmd) {
       const char c = cmd.length() > 1 ? cmd[1] : '?';
       const float v = cmd.length() > 2 ? cmd.substring(2).toFloat() : NAN;
       if (c == '0') { lift::stop(); break; }
+      if ((c == '+' || c == '-' || c == 'j') && bleedtest::phase() != bleedtest::IDLE) { fail("Bleed test running"); break; }
       if (c == 'j') {   // Hj+ / Hj- Setup test move, also with the lift off (lift::jog)
         if (run::busy()) { fail("Run active"); break; }
         lift::jog(cmd.length() > 2 && cmd[2] == '-' ? -1 : 1);
@@ -749,11 +758,10 @@ void handleCommand(const String& cmd) {
       if (c == 's') {
         int on = 0, rev = -1; float t = NAN;
         if (sscanf(cmd.c_str() + 2, "%d,%f,%d", &on, &t, &rev) >= 2) {
+          const bool turn = rev >= 0 && (rev != 0) != settings::liftReversed();
+          if (turn && lift::moving()) { fail("Lift moving"); break; }   // before anything is applied
           if (!settings::setLiftTravelS(t)) { fail("Travel time implausible"); break; }
-          if (rev >= 0 && (rev != 0) != settings::liftReversed()) {
-            if (lift::moving()) { fail("Lift moving"); break; }
-            settings::setLiftReversed(rev != 0);
-          }
+          if (turn) settings::setLiftReversed(rev != 0);
           ok = settings::setLiftOn(on != 0);
         }
       }

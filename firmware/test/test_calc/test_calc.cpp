@@ -736,6 +736,21 @@ void test_stop_test() {
   for (uint32_t ms = 0; ms < 24000; ms += 25) t.step(ms, 0.1f, 3.0f, kt, 4.0f, 3000, 0.95f, 2);
   TEST_ASSERT_TRUE(t.blocks == 0 && std::isnan(t.worst) && !t.bad);
 }
+// AirSpy lag (2026-12-09): from the dose's end to the start of the steady value; the wait set in Setup
+// moves the give-up alike.
+void test_bleed_settle() {
+  const calc::BleedCfg c = calc::bleedCfgWait(20000);
+  TEST_ASSERT_EQUAL_UINT32(20000 + BLEED_WAIT_MAX_MS - BLEED_WAIT_MIN_MS, c.waitMaxMs);
+  calc::Bleed b; calc::bleedArm(b, 3.0f, 0.1f, 0);
+  calc::bleedReleased(b, 1000);                    // a dose ended at 1 s
+  b.before = 4.0f; b.turns = 1;
+  calc::BleedOut o = calc::BLEED_WAIT;
+  for (uint32_t t = 1000; t < 60000 && o == calc::BLEED_WAIT; t += 500)
+    o = calc::bleedStep(b, c, t, t < 9000 ? 4.0f - (t - 1000) * 1e-4f : 3.2f);   // sinks slowly, steady from 9 s
+  TEST_ASSERT_NOT_EQUAL(calc::BLEED_WAIT, o);
+  TEST_ASSERT_UINT32_WITHIN(500, 8000, b.settleMs);
+}
+
 void test_bleed_plan() {
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 5.0f, calc::bleedNext(6.0f, 3.0f, 1.0f, 0.1f));
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 3.0f, calc::bleedNext(4.15f, 3.0f, 1.0f, 0.1f));   // remainder 0.15: no stage of its own
@@ -1753,6 +1768,7 @@ int main(int, char**) {
   RUN_TEST(test_lease);
   RUN_TEST(test_ota_line);
   RUN_TEST(test_stop_test);
+  RUN_TEST(test_bleed_settle);
   RUN_TEST(test_bleed_plan);
   RUN_TEST(test_bleed_reaches_window);
   RUN_TEST(test_bleed_gives_up);
