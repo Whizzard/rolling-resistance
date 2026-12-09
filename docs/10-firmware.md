@@ -481,6 +481,8 @@ plausible wheel of it (`WHEEL_CIRC_MIN_M` … `WHEEL_CIRC_MAX_M`).
 
 When it is on, it is used everywhere:
 
+- **No confirmation before the warm-up** (step 5 *Wheel down, load*, builder 2026-12-09): it starts by
+  itself once the wheel is up and settled and the drum stands (`run.cpp` `liftReady`).
 - **Starting with the wheel on the drum** (warm-up, plateaus, wizard spin-up, valve; `state.cpp`
   `liftGate`): never from rest under load. Wheel up, drum to `LIFT_LOWER_KMH`, wheel down, on to the
   target once it rolls. Until then SPINUP and WIZ_SPINUP hold, the tire watch rests, the warm-up

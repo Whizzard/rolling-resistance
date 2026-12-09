@@ -1155,6 +1155,9 @@ void service() {
         notify::send(notify::HIGH_PRIO, "arrow_down", "Lower wheel", "Idle-loss model done. Drum and wheel still.");
       }
       break;
+    case S_READY:   // with the lift no confirmation (builder 2026-12-09): starts once up, settled, drum still
+      if (!g_r.stopped && liftReady()) startWarmup();
+      break;
     case S_WARMUP:
       // The warm-up begins when the wheel rolls: not while the lift still brings it down.
       if (g_sub == 0 && state::liftStaging()) { g_subMs = g_r.warmStartMs = millis(); if (state::phase() == state::HOLD) break; }

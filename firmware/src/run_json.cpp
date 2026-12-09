@@ -242,7 +242,7 @@ void json(char* buf, size_t len) {
     else if ((g_step == S_TARE || g_step == S_POST) && g_sub == 0) { txt = lift::isUp() ? "Wheel up: starts once the drum stands." : "Lifting wheel."; ok = ""; }
     else if (g_step == S_BASE && g_sub == 0) txt = "The drum runs up with the wheel lowered, the lift takes it up at speed: idle loss and wheel model in one.";
     else if (g_step == S_BASE && g_sub == 2 && state::wizardStep() == state::WS_LIFT) { title = "Lifting wheel"; txt = "The spin-down begins once the lift is up and the wheel runs free."; }
-    else if (g_step == S_READY) txt = "Sliding weight in position, beam level, wheel centred. The wheel is lowered at speed.";
+    else if (g_step == S_READY) { txt = "Starts by itself once the drum stands; the wheel is lowered at speed."; ok = ""; act = "Keep clear"; }
     else if (g_step == S_PRESSURE) txt = "Set the next pressure or end the series. The wheel is lowered at speed.";
     if (state::liftStaging() && !g_r.stopped) { snprintf(tl, sizeof(tl), "Wheel is lowered at %.0f km/h.", LIFT_LOWER_KMH); if (!txt[0]) txt = tl; }
   }
