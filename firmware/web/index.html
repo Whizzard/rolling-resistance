@@ -3809,7 +3809,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("offline").hidden = !off;
     /* The browser knows whether it has a network at all, not which one: without one the WLAN is gone,
        with one the stand does not answer (or this device is in another WLAN). */
-    if (off) $("offWhy").innerHTML = navigator.onLine === false ? "No WLAN on this device" : "Stand not answering";
+    if (off) $("offWhy").innerHTML = navigator.onLine === false ? "No network connection" : "Stand not answering";
   }, BOOT_MS);
 
   layoutPin();
