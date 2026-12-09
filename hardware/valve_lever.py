@@ -7,10 +7,10 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
     Clamp   light stirrup with a FIXED length: a fork under the AirSpy around the Presta stem (snaps on
             from the side), a rail beside the AirSpy, a short sleeve (4 to 5 mm) over the Clik Valve whose roof sits
             on the valve's end. Above the roof a clevis with a short axle (a piece of welding wire).
-            Asymmetric (builder 2026-12-09): the sleeve only takes pressure, so it is a clip open to the same side
-            as the fork; the fork carries the pull, so its underside stays flat and open as a clip while its top
-            is padded round into the corner to the rail, following the AirSpy's rounded edge. A tangential hole
-            low in the rail takes a thin spring steel wire resting on the spokes just above the nipples: the
+            Both clips open sideways, to -y (builder 2026-12-09): the fork's mouth and the sleeve's slot lie on the
+            print bed, flat; the fork's closed side (+y) stands proud in an arc round the stem, so it is not too
+            thin, and comes on top in the print. A tangential hole
+            through the fork plate takes a thin spring steel wire resting on the spokes just above the nipples: the
             clamp cannot turn about the valve.
     Lever   two-armed, parallel to the wheel axle: the short arm reaches over the valve, an M2 screw in
             it is the tip on the pin (adjusted with the hex key, locked by its own thread); the long arm points
@@ -45,23 +45,20 @@ P = dict(
     stem_d=6.0,                    # Presta stem in the tube, M6 thread [spec]
     scv_d=5.5,                     # Schwalbe Clik Valve head (builder 2026-12-03)
     as_d=22.0,                     # TBD: AirSpy body diameter, caliper; the rail clears it
-    as_edge_r=2.0,                 # TBD: radius of the AirSpy's lower edge, caliper; the fork's pad follows it
     scv_l=4.5,                     # sleeve over the Clik Valve: 4 to 5 mm are enough (builder 2026-12-09)
     pin_depth=1.0,                 # TBD: pin below the valve's end; the grub screw reaches it, set on the stand
     pin_travel=1.0,                # TBD: pin travel to open, for the ratio printout
     spoke_travel=1.5,              # [est] the ring's pull on the spoke per push (slide stroke, valve_bleeder_mount.py)
     # clamp
     fork_t=3.0,                    # [est] fork plate under the AirSpy
-    fork_r=7.0,                    # [est] fork outline around the stem
+    fork_r=7.0,                    # [est] fork outline around the stem; on the closed side (+y) an arc proud of the clamp's width (builder 2026-12-09)
     slot_w=6.3, mouth_w=5.6,       # [est] fork slot for the stem; mouth narrower: snaps on (PETG)
-    pad_h=3.0,                     # [est] fork's top padded round into the corner to the rail, this high (builder 2026-12-09: takes the pull)
     wire_s_d=1.0,                  # TBD: spring steel wire across the fork, rests on the spokes just above the nipples, keeps the clamp from turning (builder 2026-12-09)
     wire_s_fit=0.2,                # [est] clearance on the diameter
-    pad_fit=0.2,                   # [est] pad to the AirSpy's edge and side wall: bears on it
     rail_gap=1.0, rail_t=3.0,      # [est] rail beside the AirSpy, its thickness (x)
 
     cap_fit=0.5, cap_wall=1.6,     # [est] sleeve loose over the Clik Valve on the diameter, its wall
-    cap_mouth=5.0,                 # [est] sleeve open to the side like the fork, mouth narrower than the Clik Valve: snaps on (builder 2026-12-09: only pressure there)
+    cap_mouth=5.0,                 # [est] sleeve open to -y like the fork, mouth narrower than the Clik Valve: snaps on (builder 2026-12-09: only pressure there)
     tear=0.3,                      # [est] holes across the print bed: 45 deg teardrop, cut flat this far above the round
     roof_t=3.0,                    # [est] roof on the valve's end, carries the clevis
     tip_hole=2.6,                  # [est] the M2 tip reaches through the roof onto the pin
@@ -77,7 +74,10 @@ P = dict(
     lw=5.0, lh=5.0,                # [est] lever width (y) and height (z)
     lw_hole=7.0,                   # [est] wider round the spoke hole
     spoke_d=2.0, spoke_fit=0.2,    # spoke; the hole is double-conical (builder 2026-12-09): narrow in the middle,
-    cone_deg=15.0,                 # [est] opening to both faces by this half angle, so the spoke may tilt
+    cone_deg=15.0,                 # [est] opening to both faces across the lever (y) by this half angle
+    sl_waist=1.0,                  # [est] hourglass slot (builder 2026-12-09): waist this much longer than round, along the lever (x)
+    sl_deg=30.0,                   # [est] opening along the lever by this half angle: the spoke tilts as the lever swings
+    sl_wall=1.6,                   # [est] boss wall round the slot at the faces
     # spoke clamp under the lever (builder 2026-12-09): slides on the spoke, an M4 and nut close beside it
     ck_z=9.0,                      # [est] block height along the spoke
     ck_slit=1.0,                   # [est] slit through the spoke bore, the M4 closes it
@@ -119,14 +119,11 @@ rx1 = rx0 + p.rail_t
 cap_d = p.scv_d + p.cap_fit
 cap_od = cap_d + 2 * p.cap_wall
 
-fork = cyl(2 * p.fork_r, p.fork_t, z=-p.fork_t).fuse(box(0, rx1, -hw, hw, -p.fork_t, 0))
-fork = fork.cut(tear(p.slot_w, 0, -p.fork_t - 1, 0, p.fork_t + 2)).cut(box(-p.fork_r - 1, 0, -p.mouth_w / 2, p.mouth_w / 2, -p.fork_t - 1, 1))
+fork = box(0, rx1, -hw, hw, -p.fork_t, 0)       # joins the rail; the round part is added after the width cut
+arc = cyl(2 * p.fork_r, p.fork_t, z=-p.fork_t).common(box(-50, 50, -hw, 50, -p.fork_t, 0))   # flat at -y (bed), arc at +y
 rail = box(rx0, rx1, -hw, hw, -p.fork_t, z_roof)
-ec = V(p.as_d / 2 - p.as_edge_r, 0, p.as_edge_r)  # centre of the AirSpy's edge rounding (in the xz plane)
-pad = box(ec.x, rx0, -hw, hw, 0, p.pad_h).cut(cyl(2 * (p.as_edge_r + p.pad_fit), 2 * hw + 2, ec.x, -hw - 1, ec.z, Y))
-pad = pad.cut(box(ec.x - 1, p.as_d / 2 + p.pad_fit, -hw - 1, hw + 1, ec.z, p.pad_h + 1))   # above the rounding: the AirSpy's side wall
 sleeve = cyl(cap_od, p.scv_l + p.roof_t, z=zt - p.scv_l).cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
-sleeve = sleeve.cut(box(-cap_od, 0, -p.cap_mouth / 2, p.cap_mouth / 2, zt - p.scv_l - 1, zt))   # clip: open to -x like the fork, roof stays whole
+sleeve = sleeve.cut(box(-p.cap_mouth / 2, p.cap_mouth / 2, -cap_od, 0, zt - p.scv_l - 1, zt))   # clip: open to -y like the fork, roof stays whole
 roof = box(0, rx1, -hw, hw, zt, z_roof).fuse(cyl(cap_od, p.roof_t, z=zt))
 xa = p.a                                       # axle
 assert rx1 >= xa + p.eye_r, "the rail carries the clevis"
@@ -137,22 +134,37 @@ zw1 = zw0 + p.web_t
 ears = box(xa - p.eye_r, xa + p.eye_r, ye, ye + p.ear_t, zt, zw1)
 ears = ears.fuse(ears.mirror(V(0, 0, 0), Y)).fuse(box(xa - p.eye_r, xa + p.eye_r, -hw, hw, zw0, zw1))
 assert zw0 - (lz0 + p.lh) >= p.eye_r * math.tan(math.atan(p.pin_travel / p.a) * 1.5), "lever clears the web" 
-clamp = fork.fuse(pad).fuse(rail).fuse(sleeve).fuse(roof).fuse(ears)
+clamp = fork.fuse(rail).fuse(sleeve).fuse(roof).fuse(ears)
 clamp = clamp.common(box(-50, 50, -hw, hw, -50, 100))   # flat on both sides
-clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (rx0 + rx1) / 2, -hw - 1, -p.fork_t / 2, Y))   # spring wire, tangential; vertical in the lying print
+clamp = clamp.fuse(arc)
+clamp = clamp.cut(tear(p.slot_w, 0, -p.fork_t - 1, 0, p.fork_t + 2)).cut(box(-p.mouth_w / 2, p.mouth_w / 2, -50, 0, -p.fork_t - 1, 0))   # stem slot, mouth to -y
+clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (p.slot_w / 2 + rx0) / 2, -hw - 1, -p.fork_t / 2, Y))   # spring wire, tangential, mid-plate between stem and rail (neutral axis); vertical in the lying print
 clamp = clamp.cut(tear(p.tip_hole, 0, zt - 1, 0, p.roof_t + 2))
 clamp = clamp.cut(cyl(p.wire_d + p.wire_fit, 2 * (ye + p.ear_t) + 2, xa, -ye - p.ear_t - 1, za, Y))
 clamp = clamp.removeSplitter()
 
 # --- lever
 xs = xa + p.L                                  # spoke hole
-x_end = xs + p.lw_hole / 2
-lever = box(-p.lw, xs, -p.lw / 2, p.lw / 2, lz0, lz0 + p.lh).fuse(cyl(p.lw_hole, p.lh, xs, 0, lz0))
-lever = lever.fuse(box(xs - p.lw_hole / 2, xs, -p.lw_hole / 2, p.lw_hole / 2, lz0, lz0 + p.lh))
-d0 = p.spoke_d + p.spoke_fit                   # double cone: narrowest in the middle
-d1 = d0 + p.lh * math.tan(math.radians(p.cone_deg))
+d0 = p.spoke_d + p.spoke_fit                   # hourglass slot: narrowest in the middle
+d1 = d0 + p.lh * math.tan(math.radians(p.cone_deg))                 # width (y) at the faces
+l0 = d0 + p.sl_waist                                                 # length (x) at the waist
+l1 = l0 + p.lh * math.tan(math.radians(p.sl_deg))                    # length (x) at the faces
 zm = lz0 + p.lh / 2
-lever = lever.cut(Part.makeCone(d0 / 2, d1 / 2, p.lh / 2 + 0.01, V(xs, 0, zm), Z)).cut(Part.makeCone(d0 / 2, d1 / 2, p.lh / 2 + 0.01, V(xs, 0, zm), -Z))
+
+
+def stadium(l, w, z):   # slot outline along x round xs, as a wire at height z
+    r_ = w / 2; e = (l - w) / 2
+    a1 = Part.Arc(V(xs + e, -r_, z), V(xs + e + r_, 0, z), V(xs + e, r_, z)).toShape()
+    a2 = Part.Arc(V(xs - e, r_, z), V(xs - e - r_, 0, z), V(xs - e, -r_, z)).toShape()
+    return Part.Wire([a1, Part.makeLine(V(xs + e, r_, z), V(xs - e, r_, z)), a2, Part.makeLine(V(xs - e, -r_, z), V(xs + e, -r_, z))])
+
+
+hb = l1 + 2 * p.sl_wall                        # boss round the slot: a stadium too
+boss = Part.Face(stadium(max(hb, p.lw_hole), p.lw_hole, lz0)).extrude(V(0, 0, p.lh))
+lever = box(-p.lw, xs, -p.lw / 2, p.lw / 2, lz0, lz0 + p.lh).fuse(boss)
+x_end = boss.BoundBox.XMax
+for zf in (lz0 - 0.01, lz0 + p.lh + 0.01):
+    lever = lever.cut(Part.makeLoft([stadium(l0, d0, zm), stadium(l1, d1, zf)], True, True))
 lever = lever.cut(cyl(p.m2_tap, p.lh + 2, 0, 0, lz0 - 1))                       # M2 tip over the pin
 lever = lever.cut(cyl(p.wire_d + p.wire_fit, p.lw + 2, xa, -p.lw / 2 - 1, za, Y))
 lever = lever.removeSplitter()
@@ -178,8 +190,8 @@ ck = ck.removeSplitter()
 # --- printout
 print("clamp: fork z %.1f to 0, roof on the valve end z %.1f, axle z %.1f at x %.1f (wire %.1f mm, %.1f mm long)"
       % (-p.fork_t, zt, za, xa, p.wire_d, 2 * (ye + p.ear_t)))
-print("lever: tip x 0 (M2, reaches %.1f mm below the lever to the pin %.1f mm deep), spoke hole x %.1f, %.1f to %.1f mm double cone"
-      % (p.lift + p.roof_t + p.pin_depth, p.pin_depth, xs, d0, d1))
+print("lever: tip x 0 (M2, reaches %.1f mm below the lever to the pin %.1f mm deep), spoke hole x %.1f, hourglass %.1f x %.1f waist to %.1f x %.1f at the faces"
+      % (p.lift + p.roof_t + p.pin_depth, p.pin_depth, xs, l0, d0, l1, d1))
 print("ratio a/L %.2f: %.1f mm spoke travel gives %.2f mm at the pin (needs %.1f TBD); M4 %.1f mm beside the spoke"
       % (p.a / p.L, p.spoke_travel, p.spoke_travel * p.a / p.L, p.pin_travel, xm4 - xs))
 for n, s in (("clamp", clamp), ("lever", lever), ("spoke-clamp", ck)):

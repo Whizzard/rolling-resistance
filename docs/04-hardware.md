@@ -2811,18 +2811,19 @@ sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.
   AirSpy underside to valve end **40 mm, est** (builder). Clevis on the roof with a short axle from welding wire
   (diameter **TBD**). One width throughout, **prints lying on its side** (builder: fibres), holes across the bed as
   teardrops. A 1.6 mm web over the lever (0.8 mm clear) joins the cheeks, so lying the upper cheek bridges from
-  the roof to it instead of hanging out (builder 2026-12-09). Asymmetric (builder 2026-12-09): the sleeve only
-  takes pressure, so it is a clip open to the same side as the fork (5.0 mm mouth over the 5.5 mm Clik Valve, roof
-  whole); the fork takes the pull, so its underside stays flat and open as a clip, its top is padded round into the
-  corner to the rail, 3 mm high, bearing on the AirSpy's lower edge (edge radius **TBD**, 2 mm assumed). Low in the rail a tangential hole
+  the roof to it instead of hanging out (builder 2026-12-09). Both clips open sideways (−y, builder 2026-12-09):
+  fork mouth 5.6 mm over the M6 stem and sleeve slot 5.0 mm over the 5.5 mm Clik Valve (roof whole), both on the
+  flat face that lies on the print bed; the fork's closed side stands proud in an arc (R 7 mm round the stem) so it
+  is not too thin, and comes on top in the print. Through the fork plate, between stem and rail at mid-thickness, a tangential hole
   (1.2 mm) for a thin spring steel wire (diameter **TBD**, 1.0 mm assumed) resting on the spokes just above the
   nipples, so the clamp cannot turn about the valve (builder 2026-12-09).
-  21.4 × 10.4 × 54.9 mm, 2.8 cm³.
+  22.0 × 12.2 × 54.9 mm, 2.8 cm³.
 - **Lever**, two-armed, parallel to the wheel axle: short arm a = 12 mm [est] over the valve with an M2 screw as the
-  tip, cutting its own thread in a 1.6 mm hole (builder 2026-12-09), set from the top, long arm outwards with a **double-conical hole** for the spoke at L = 18 mm
-  [est] (builder: no slot), 2.2 mm in the middle, opening at 15° to both faces so the spoke may tilt. The spoke runs
+  tip, cutting its own thread in a 1.6 mm hole (builder 2026-12-09), set from the top, long arm outwards with an **hourglass slot** for the spoke at L = 18 mm
+  [est] (builder 2026-12-09: more angle), 3.2 × 2.2 mm at the waist, opening to both faces at 30° along the lever
+  and 15° across to 6.1 × 3.5 mm, so the spoke may tilt as the lever swings. The spoke runs
   parallel to the wheel plane; the ring **pulls** it towards the hub, so it never bends. Centrifugal force on the
-  longer outer arm turns the tip away from the pin: fails shut (builder). 38.5 × 7.0 × 5.0 mm, 1.0 cm³.
+  longer outer arm turns the tip away from the pin: fails shut (builder). 39.6 × 7.0 × 5.0 mm, 1.0 cm³.
 - **Spoke clamp** under the lever (builder): slides on the spoke to set the length, slit from the bore, M4 3.9 mm
   beside the spoke (0.6 mm wall, as close as printable, builder); the nut sits only 2.4 mm deep and stands 0.8 mm
   proud, so it may come that close. 12.1 × 8.2 × 9.0 mm, 0.6 cm³.
