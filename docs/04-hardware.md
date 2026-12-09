@@ -2804,18 +2804,22 @@ stand around it (bearing stack and magnet read from `valve_bleeder.py`),
 ### 16.0b Valve lever, second variant (draft 2026-12-09)
 
 Adjusting cap and clamp on the spoke was fiddly (builder 2026-12-09: the spoke bends, the joints shift, it
-sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.py` (`valve-lever-{clamp,lever}.step`):
+sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.py` (`valve-lever-{clamp,lever,spoke-clamp}.step`):
 
 - **Clamp** with a fixed length: fork under the AirSpy around the Presta stem (snaps on from the side), rail beside
-  the AirSpy, sleeve over the Clik Valve, roof on the valve's end; AirSpy underside to valve end **40 mm, est**
-  (builder). Clevis on the roof with a short axle from welding wire (diameter **TBD**). 21.4 × 14.0 × 53.0 mm, 2.6 cm³.
+  the AirSpy, a short sleeve (4.5 mm, builder: 4 to 5 mm are enough) over the Clik Valve, roof on the valve's end;
+  AirSpy underside to valve end **40 mm, est** (builder). Clevis on the roof with a short axle from welding wire
+  (diameter **TBD**). One width throughout, **prints lying on its side** (builder: fibres), holes across the bed as
+  teardrops. 21.4 × 10.4 × 53.0 mm, 2.6 cm³.
 - **Lever**, two-armed, parallel to the wheel axle: short arm a = 12 mm [est] over the valve with an M3 grub screw as
-  the tip (set and locked by its thread), long arm outwards with a slot 12 to 30 mm from the axle [est]. The spoke runs
-  parallel to the wheel plane through the slot, its head under the lever; the ring **pulls** it towards the hub, so it
-  never bends. Centrifugal force on the longer outer arm turns the tip away from the pin: fails shut (builder).
-  51.0 × 8.0 × 5.0 mm, 1.4 cm³.
-- Ratio a/L 0.40 to 1.00: 1.5 mm of spoke travel [est] gives 0.6 to 1.5 mm at the pin. **TBD** with a caliper:
-  AirSpy diameter (22 assumed), free Clik Valve length (12 assumed), pin depth and travel.
+  the tip (set and locked by its thread), long arm outwards with a **double-conical hole** for the spoke at L = 18 mm
+  [est] (builder: no slot), 2.2 mm in the middle, opening at 15° to both faces so the spoke may tilt. The spoke runs
+  parallel to the wheel plane; the ring **pulls** it towards the hub, so it never bends. Centrifugal force on the
+  longer outer arm turns the tip away from the pin: fails shut (builder). 38.5 × 7.0 × 5.0 mm, 0.9 cm³.
+- **Spoke clamp** under the lever (builder): slides on the spoke to set the length, slit from the bore, M4 and nut
+  4.5 mm beside the spoke. 11.7 × 9.6 × 9.0 mm, 0.7 cm³.
+- Ratio a/L 0.67: 1.5 mm of spoke travel [est] gives 1.0 mm at the pin. **TBD** with a caliper: AirSpy diameter
+  (22 assumed), pin depth and travel.
 
 ### 16.1 Servo and firmware
 
