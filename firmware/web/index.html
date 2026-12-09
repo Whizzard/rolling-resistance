@@ -429,6 +429,11 @@ svg.bi { width: 15px; height: 15px; margin: 0 6px -2px 0; fill: none; stroke: cu
             box-shadow: 0 4px 24px rgba(22,32,42,.35); }
 /* Clients without control (2026-12-02): status only, covers everything but the update box. */
 #view { z-index: 65; }
+/* No answer from the stand for the link limit (builder 2026-12-09): grey over everything, nothing works anyway. */
+#offline { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 90; background: rgba(120,130,140,.45);
+  display: flex; align-items: center; justify-content: center; color: #fff; font-size: 34px; font-weight: 700; text-shadow: 0 1px 6px rgba(22,32,42,.6);
+  letter-spacing: .04em; }
+#offline[hidden] { display: none; }
 #view .in { max-width: 980px; margin: 0 auto; }
 /* One page: the button follows the content and scrolls with it (builder 2026-12-02). */
 #view .stopbar { position: static; border: 0; padding: 10px 0 0; }
@@ -3793,10 +3798,19 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     x.send();
   }
 
+  /* Offline overlay: the last answer, state or status, older than the link limit the firmware releases the
+     drive at (LINK_TIMEOUT_MS); not during an update, which shows its own. */
+  var pageAt = Date.now();
+  setInterval(function () {
+    var last = Math.max(lastOk, vOk, pageAt), lim = lastJ && lastJ.ui ? lastJ.ui.linkMs : vLink;
+    $("offline").hidden = otaOn || Date.now() - last < lim;
+  }, BOOT_MS);
+
   layoutPin();
   poll();
 })();
 </script>
 <div id="vsync" hidden></div>
+<div id="offline" hidden>Offline</div>
 </body>
 </html>
