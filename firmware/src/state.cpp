@@ -1,4 +1,6 @@
 #include "state.h"
+#include "bleedtest.h"
+#include "run.h"
 #include "calc/linfit.h"
 #include "calc/settle.h"
 #include "calc/tirewatch.h"
@@ -268,7 +270,7 @@ void checkFaults() {
                                     reason = "FAULT: speed limit";
   // Operator gone FIRST: loop() has then already released the drive, and the
   // dropout criterion below would otherwise name the wrong cause.
-  else if (!webui::linkAlive())     reason = "FAULT: operator gone";
+  else if (operatorGone())          reason = "FAULT: operator gone";
   else if (!vesc::connected())      reason = "FAULT: no controller";
   else if (vesc::values().fault != 0) {
     static char rbuf[64];
@@ -304,7 +306,7 @@ void checkFaults() {
   // Debounce: short outliers should not shut down.
   const uint32_t now = millis();
   if (g_faultSinceMs == 0) { g_faultSinceMs = now; return; }
-  if (now - g_faultSinceMs >= FAULT_SETTLE_MS) enterFault(reason, !webui::linkAlive());
+  if (now - g_faultSinceMs >= FAULT_SETTLE_MS) enterFault(reason, operatorGone());
 }
 
 // Supply lost (config.h SUPPLY_LOST_V, docs/07-safety.md §4): the bus is gone and the turning motor
@@ -855,6 +857,10 @@ void startTare() {
   g_phase = TARE;
 }
 
+bool unattended() {
+  return run::busy() || bleedtest::phase() != bleedtest::IDLE || g_phase == SPINUP || g_phase == SETTLE || g_phase == POINT;
+}
+bool operatorGone() { return !webui::linkAlive() && !unattended(); }
 const char* stopWhy() { const char* w = g_stopWhy; g_stopWhy = nullptr; return w; }
 
 void stopRun() {

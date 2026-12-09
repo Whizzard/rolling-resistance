@@ -82,6 +82,11 @@ void begin();
 void service();
 
 Phase phase();
+// Dead-man (builder 2026-12-09): only manual driving needs the operator's page. A guided run, the bleed test
+// and a measuring sequence (m0/m1) go on without it; the emergency stop stays. operatorGone() = page silent
+// past LINK_TIMEOUT_MS while driving by hand.
+bool unattended();
+bool operatorGone();
 const char* name();
 RunMode runMode();
 

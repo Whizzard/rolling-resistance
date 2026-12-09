@@ -13,7 +13,8 @@
 //
 // THREE DEAD-MAN SWITCHES, independent of each other:
 //   1. Here: if the operator computer stays away longer than LINK_TIMEOUT_MS, the
-//      drive is released (drum coasts) -- every drive mode, speedctl::driving().
+//      drive is released (drum coasts) -- when driving by hand; a guided run, the bleed
+//      test and a measuring sequence go on without the page (builder 2026-12-09, state::unattended).
 //   2. In the controller: if no setpoint arrives for longer than timeout_msec, it shuts
 //      off by itself. Also works when THIS firmware hangs.
 //   3. In hardware: the short-circuit relays on the emergency stop. The only one that
@@ -169,7 +170,7 @@ void loop() {
   // Dead-man switch: if the operator connection breaks, the drive is released -- any drive
   // mode (speedctl::driving(): also breakaway, direction detection, crawl; until 2026-12-06
   // only the speed control). Evaluate only the EDGE, otherwise every pass would send release().
-  const bool alive = webui::linkAlive();
+  const bool alive = !state::operatorGone();   // a run, the bleed test or a sequence goes on (builder 2026-12-09)
   if (g_linkWasAlive && !alive && speedctl::driving()) {
     speedctl::coast();
     console::note("Link lost, drive released");
