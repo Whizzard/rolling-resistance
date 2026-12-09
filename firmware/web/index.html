@@ -434,6 +434,8 @@ svg.bi { width: 15px; height: 15px; margin: 0 6px -2px 0; fill: none; stroke: cu
   display: flex; align-items: center; justify-content: center; color: #fff; font-size: 34px; font-weight: 700; text-shadow: 0 1px 6px rgba(22,32,42,.6);
   letter-spacing: .04em; }
 #offline[hidden] { display: none; }
+#offline div { text-align: center; }
+#offline small { display: block; font-size: 17px; font-weight: 600; margin-top: 6px; }
 #view .in { max-width: 980px; margin: 0 auto; }
 /* One page: the button follows the content and scrolls with it (builder 2026-12-02). */
 #view .stopbar { position: static; border: 0; padding: 10px 0 0; }
@@ -3803,7 +3805,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   var pageAt = Date.now();
   setInterval(function () {
     var last = Math.max(lastOk, vOk, pageAt), lim = lastJ && lastJ.ui ? lastJ.ui.linkMs : vLink;
-    $("offline").hidden = otaOn || Date.now() - last < lim;
+    var off = !otaOn && Date.now() - last >= lim;
+    $("offline").hidden = !off;
+    /* The browser knows whether it has a network at all, not which one: without one the WLAN is gone,
+       with one the stand does not answer (or this device is in another WLAN). */
+    if (off) $("offWhy").innerHTML = navigator.onLine === false ? "No WLAN on this device" : "Stand not answering";
   }, BOOT_MS);
 
   layoutPin();
@@ -3811,6 +3817,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 })();
 </script>
 <div id="vsync" hidden></div>
-<div id="offline" hidden>Offline</div>
+<div id="offline" hidden><div>Offline<small id="offWhy"></small></div></div>
 </body>
 </html>
