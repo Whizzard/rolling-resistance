@@ -70,6 +70,14 @@ void num(char* out, size_t n, float v, uint8_t nk) {
 
 // Tire pressure and temperature (tirepressure.h), for state and status alike: the viewer page
 // shows a silent sensor as such too (paintTire). BLE before manual entry, age in ms.
+// Wheel lift as the state JSON's "lift" array, for the operator and the viewer alike (lift.h):
+// [chosen, position, travel s, reversed, contact, lowering for a drive, relay on-time s].
+static void liftFields(char* buf, size_t len) {
+  char t[12]; num(t, sizeof(t), settings::liftTravelS(), 1);
+  snprintf(buf, len, "[%d,%d,%s,%d,%d,%d,%.1f]", settings::liftChosen() ? 1 : 0, static_cast<int>(lift::pos()), t,
+           settings::liftReversed() ? 1 : 0, static_cast<int>(lift::contact()), state::liftStaging() ? 1 : 0, lift::runS());
+}
+
 static void tireFields(char* buf, size_t len) {
   char bar[16], tt[16], batt[16], age[16], name[80];
   num(bar, sizeof(bar), tirepressure::bar(), 2);
@@ -158,7 +166,7 @@ void build(char* buf, size_t len) {
   num(sJDrive, sizeof(sJDrive), speedctl::driveJKgm2(), 3);
   int dlPh, dlRun, dlRuns; const char* dlWhy; drumlearn::status(dlPh, dlRun, dlRuns, dlWhy);
   char sJDrum[16];
-  char sLiftT[12]; num(sLiftT, sizeof(sLiftT), settings::liftTravelS(), 1);
+  char sLift[48]; liftFields(sLift, sizeof(sLift));
   num(sJDrum, sizeof(sJDrum), settings::drumJLearned() ? settings::drumJKgm2() : NAN, 3);
   char sLd[128], sLd0[16];
   num(sLd0, sizeof(sLd0), settings::loadNoWheelKg(), 2);
@@ -206,7 +214,7 @@ void build(char* buf, size_t len) {
     "\"tfet\":%.1f,\"tmot\":%s,\"tmotOpen\":%s,"
     "\"counts\":%ld,\"raw\":%ld,\"rawNow\":%ld,\"tare\":%ld,\"ripple\":%ld,\"n\":%s,\"pct\":%s,\"kg\":%s,"
     "\"nm\":%s,\"roll\":%s,\"pw\":%s,\"crr\":%s,\"corr\":%s,\"steady\":%s,"
-    "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"jDrive\":%s,\"jDrum\":%s,\"jRuns\":%u,\"dMarks\":%u,\"dLoss\":%s,\"dLearn\":[%d,%d,%d,\"%s\"],\"lift\":[%d,%d,%s,%d,%d,%d,%.1f],\"loop\":[%.4f,%.2f,%.4f,%.2f,%.3f,%.2f,%.2f],\"spindown\":%s,\"spindownN\":%lu,"
+    "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"jDrive\":%s,\"jDrum\":%s,\"jRuns\":%u,\"dMarks\":%u,\"dLoss\":%s,\"dLearn\":[%d,%d,%d,\"%s\"],\"lift\":%s,\"loop\":[%.4f,%.2f,%.4f,%.2f,%.3f,%.2f,%.2f],\"spindown\":%s,\"spindownN\":%lu,"
     "%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"revSrc\":\"%s\","
     "\"relayBrake\":\"%s\",\"mot\":\"%s\",\"trend\":\"%s\",\"wiz\":%u,\"wizKmh\":%.0f,\"taring\":%s,\"descending\":%s,\"uWheelMem\":%s,"
     "\"err\":%s,"
@@ -233,8 +241,8 @@ void build(char* buf, size_t len) {
     counts, mean, torque::lastRaw(), torque::tareOffset(), ripple, sN, sPct, sKg, sM, sRoll, sPW, sCrr,
     lv.corrected ? "true" : "false", live::steady() ? "true" : "false",
     sA0, sB0, sA1, sB1, sMWheel, sJ, sJMeas, sJDrive, sJDrum, static_cast<unsigned>(settings::drumJRuns()), static_cast<unsigned>(settings::drumMarks()),
-    settings::idleLossLearned() ? "true" : "false", dlPh, dlRun, dlRuns, dlWhy, settings::liftChosen() ? 1 : 0, static_cast<int>(lift::pos()), sLiftT, settings::liftReversed() ? 1 : 0,
-    static_cast<int>(lift::contact()), state::liftStaging() ? 1 : 0, lift::runS(), li[0], li[1], li[2], li[3], li[4], li[5], li[6], wheel::spindownActive() ? "true" : "false",
+    settings::idleLossLearned() ? "true" : "false", dlPh, dlRun, dlRuns, dlWhy, sLift,
+    li[0], li[1], li[2], li[3], li[4], li[5], li[6], wheel::spindownActive() ? "true" : "false",
     static_cast<unsigned long>(wheel::spindownRevs()),
     sTire, tirepressure::connected() ? "true" : "false", sPList, sPPick, tirepressure::ambiguous() ? "true" : "false", revsrc::sourceName(),
     brake::stateName(), mo.mot, mo.trend, static_cast<unsigned>(state::wizardStep()), WIZ_KMH, torque::tareBusy() ? "true" : "false",
@@ -414,7 +422,7 @@ static void liveFields(char* buf, size_t len) {
 }
 
 void status(char* buf, size_t len) {
-  char kmh[16], tgt[16], tire[200], nw[16], uw[16], um[16], oj[40];
+  char kmh[16], tgt[16], tire[200], nw[16], uw[16], um[16], oj[40], lift[48];
   static auto& err = psram<char[200]>();   // web task only, its stack and the internal RAM are tight
   static auto& rj  = psram<char[560]>();
   static auto& up  = psram<char[240]>();
@@ -425,6 +433,7 @@ void status(char* buf, size_t len) {
   const Motion mo = motion();
   num(tgt, sizeof(tgt), speedctl::targetKmh(), 1);
   tireFields(tire, sizeof(tire));
+  liftFields(lift, sizeof(lift));
   num(nw,  sizeof(nw),  speed::wheelRevPerSec() * 60.0f, 1);
   num(uw,  sizeof(uw),  wheel::circumferenceM() * 1000.0f, 0);
   num(um,  sizeof(um),  settings::wheelCircM() * 1000.0f, 0);
@@ -434,14 +443,14 @@ void status(char* buf, size_t len) {
   if (!ota::json(oj, sizeof(oj))) snprintf(oj, sizeof(oj), "null");
   const int n = snprintf(buf, len,
     "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"reqMs\":%lu,\"steps\":%s,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"ws\":{\"port\":%u,\"aliveMs\":%lu,\"staleMs\":%lu,\"retryMs\":%lu},\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"mot\":\"%s\",\"trend\":\"%s\",\"phase\":\"%s\","
-    "%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,\"vsync\":[%lu,%lu],\"vsyncMs\":[%lu,%lu],%s}",
+    "%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"lift\":%s,\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,\"vsync\":[%lu,%lu],\"vsyncMs\":[%lu,%lu],%s}",
     FW_BUILD, FW_COMMIT, static_cast<unsigned long>(WEBUI_VIEW_POLL_MS), static_cast<unsigned long>(LINK_TIMEOUT_MS),
     static_cast<unsigned long>(WEBUI_REQ_TIMEOUT_MS), steps, WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S,
     static_cast<unsigned>(WEBUI_WS_PORT), static_cast<unsigned long>(WEBUI_WS_ALIVE_MS), static_cast<unsigned long>(WEBUI_WS_STALE_MS),
     static_cast<unsigned long>(WEBUI_WS_RETRY_MS),
     static_cast<unsigned long>(millis()), static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS),
     static_cast<unsigned long>(OTA_CONFIRM_MS),
-    kmh, tgt, vesc::driving() ? "true" : "false", mo.mot, mo.trend, state::name(), tire, nw, uw, um, err, rj, up, oj,
+    kmh, tgt, vesc::driving() ? "true" : "false", mo.mot, mo.trend, state::name(), tire, nw, uw, um, lift, err, rj, up, oj,
     static_cast<unsigned long>(videosync::count()), static_cast<unsigned long>(videosync::atMs()),
     static_cast<unsigned long>(VSYNC_FLASH_MS), static_cast<unsigned long>(VSYNC_SHOW_MS), lf);
   if (n <= 0 || static_cast<size_t>(n) >= len) snprintf(buf, len, "{}");
