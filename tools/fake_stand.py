@@ -398,9 +398,11 @@ class Stand:
             return (200, "ok") if self.sv_zero and self.sv_press else (400, "Teach rest and press first")
         if c.startswith("H"):   # wheel lift (console.cpp): Hs<on>,<travel> Setup, Hr reverse, H+/H-/H0
             self.lift = getattr(self, "lift", [1, 1, 20.0, 0, -1, 0])
-            m2 = re.match(r"^Hs([01]),([0-9.]+)$", c)
+            m2 = re.match(r"^Hs([01]),([0-9.]+)(?:,([01]))?$", c)
             if m2:
-                self.lift[0], self.lift[2] = int(m2.group(1)), float(m2.group(2)); return 200, "ok"
+                self.lift[0], self.lift[2] = int(m2.group(1)), float(m2.group(2))
+                if m2.group(3): self.lift[3] = int(m2.group(3))
+                return 200, "ok"
             if c == "Hr":
                 self.lift[3] = 1 - self.lift[3]; return 200, "ok"
             return 200, "ok"

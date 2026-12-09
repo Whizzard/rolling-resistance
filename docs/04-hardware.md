@@ -2840,7 +2840,7 @@ As of 2026-12-08, not fitted yet. Lifts and lowers the test wheel instead of the
   GND of the board from the 5 V of the stand.
 - **Bridge:** per relay COM to one actuator wire, NO to +12 V, NC to GND. Relay 1 (raise) on wire A,
   relay 2 (lower) on wire B; released, both wires are on GND, so the actuator stands and brakes.
-  Which wire raises: try once; if wrong, *Setup → Wheel lift → Reverse* (since 2026-12-09). The firmware never pulls both in
+  Which wire raises: try once; if wrong, tick *Setup → Wheel lift → Reverse direction* (since 2026-12-09). The firmware never pulls both in
   and releases both for `LIFT_REVERSE_MS` before a reversal (`calc/lift.h`); the NC/NO bridge also
   short-circuits nothing if both did (both wires on +12 V).
 - **Supply:** 12 V of its own [TBD: power supply or converter, fuse by the actuator current]; GND in

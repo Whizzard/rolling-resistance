@@ -726,7 +726,7 @@ void handleCommand(const String& cmd) {
       break;
     // --- Measurement speeds: h25 adds 25 km/h, h-25 removes it.
     //     The list stays sorted, settings.cpp takes care of that.
-    case 'H': {   // wheel lift (lift.h): H+ raise, H- lower, H0 stop; Ho1/Ho0 on/off, Ht<s> travel, Hr reverse direction (toggle), Hs<on>,<travel> both (Setup)
+    case 'H': {   // wheel lift (lift.h): H+ raise, H- lower, H0 stop; Ho1/Ho0 on/off, Ht<s> travel, Hr toggles the direction, Hs<on>,<travel>[,<reversed>] (Setup)
       const char c = cmd.length() > 1 ? cmd[1] : '?';
       const float v = cmd.length() > 2 ? cmd.substring(2).toFloat() : NAN;
       if (c == '0') { lift::stop(); break; }
@@ -743,9 +743,13 @@ void handleCommand(const String& cmd) {
       }
       bool ok = false;
       if (c == 's') {
-        int on = 0; float t = NAN;
-        if (sscanf(cmd.c_str() + 2, "%d,%f", &on, &t) == 2) {
+        int on = 0, rev = -1; float t = NAN;
+        if (sscanf(cmd.c_str() + 2, "%d,%f,%d", &on, &t, &rev) >= 2) {
           if (!settings::setLiftTravelS(t)) { fail("Travel time implausible"); break; }
+          if (rev >= 0 && (rev != 0) != settings::liftReversed()) {
+            if (lift::moving()) { fail("Lift moving"); break; }
+            settings::setLiftReversed(rev != 0);
+          }
           ok = settings::setLiftOn(on != 0);
         }
       }

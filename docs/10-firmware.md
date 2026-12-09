@@ -426,7 +426,7 @@ taught). Commands, parsed by `calc::bleedServoParse`: `V<us>` moves (`V0` signal
 `Vp<us>` store rest / press (0 forgets), range `BLEED_US_MIN` … `BLEED_US_MAX`; all but `V0` refused
 while the drum is driven or turns or a run is open ([07-safety](07-safety.md) §4.x); they need the
 control lease. `/api/state` `valve`: `usMin`, `usMax`, `usStep`, `usCoarse`, `testMs`, `zero`, `press`; stamps `bl_zero`, `bl_press` in `chg`. *Setup → Valve servo*
-(right under *Wheel lift*): buttons −50 −10 +10 +50 µs for **Rest** and **Press** move the servo live (`V<us>`; sliders until
+(right under *Wheel lift*): buttons −50 −10 Mid +10 +50 µs for **Rest** and **Press** move the servo live (Mid = middle of the range) (`V<us>`; sliders until
 2026-12-09, builder: jerky), *Set* stores, *Test* sends `Vt` (press for `BLEED_TEST_MS`, then rest; needs both positions),
 *Off* sends `V0`; greyed while the drum turns or a run is open.
 
@@ -467,9 +467,10 @@ UI's message line.
 
 ### 7.3 Wheel lift (2026-12-08)
 
-Optional (*Setup → Wheel lift*: on, travel time end to end with margin, *Reverse*; NVS `lift`, survives
-a settings reset; console `Hs<on>,<travel>`, `Ho`, `Ht`, `Hr` toggles the direction, refused while it
-moves: the two relays swap roles, instead of swapping the actuator's wires; builder 2026-12-09). Hardware [04-hardware](04-hardware.md) §17,
+Optional (*Setup → Wheel lift*: on, travel time end to end with margin, *Reverse direction* checkbox, test
+buttons raise / lower / stop; NVS `lift`, survives a settings reset; console `Hs<on>,<travel>[,<reversed>]`,
+`Ho`, `Ht`, `Hr` toggles the direction; reversing is refused while it moves: the two relays swap roles,
+instead of swapping the actuator's wires; builder 2026-12-09). Hardware [04-hardware](04-hardware.md) §17,
 relay logic `calc/lift.h` (host test `test_lift`), `lift.cpp`. Position by the clock: a move counts as
 done after the travel time (one time since 2026-12-09, an old buffer is added to it once); a move stopped half-way leaves the position unknown. Contact:
 with the drum at `LIFT_SEE_KMH` or more, the wheel rolls when it turns at a speed that makes a

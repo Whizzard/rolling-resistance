@@ -161,7 +161,7 @@ bundle([(kc["K1 COM"], act["wire A"], "A", PWR), (kc["K2 COM"], act["wire B"], "
 y -= max(h1, h2, h3) + 0.35
 y = footnote(y, "Proposal, at the actuator terminals: D1 wire A → +12 V, D2 GND → wire A, D3 wire B → +12 V, D4 GND → wire B (anode → cathode),\n"
                 "Schottky e.g. 1N5822 (3 A 40 V) if the actuator current allows (TBD): they clamp the spike while a changeover contact is in\n"
-                "transit. C2 100 nF ceramic across A–B for EMC (drum Hall crosstalk). Raises the wrong way: Setup → Wheel lift → Reverse.", MUT)
+                "transit. C2 100 nF ceramic across A–B for EMC (drum Hall crosstalk). Raises the wrong way: tick Setup → Wheel lift → Reverse direction.", MUT)
 
 ax.text(0.4, y, "IN1 IN2   wire A  wire B   result\n"
                 " 0   0     GND     GND     stands, braked (reset, idle)\n"
