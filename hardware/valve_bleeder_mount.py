@@ -57,16 +57,17 @@ P = dict(
     sh_h=2.0,                      # shoulder under the bearing's inner ring: ring lip 1 mm off the slide [est]
     # slide
     t=6.0, sl_bot=-14.0, sl_top=22.0,   # plate in the middle (horn pocket, bearing), outline [est]
-    t_side=2.7, side_wall=6.0,     # thin side bands: flatter for 1 mm under the ring, wider for stiffness (builder 2026-12-09) that carry the guides (builder 2026-12-09: slimmer, shorter) [est]:
+    t_side=2.35, side_wall=6.0,     # thin side bands: flatter for 1 mm under the ring, wider for stiffness (builder 2026-12-09) that carry the guides (builder 2026-12-09: slimmer, shorter) [est]:
                                    # washers and heads stay under the ring's plate-side face, so the guides may come in close
     c_x0=-12.0,                    # thick middle from here to the horn pocket + wall (bearing shoulder r 10.5 inside) [est]
     # guides: prisms along z, flats top and bottom carry the slide, ends pointed at 45 deg (the base prints with x up)
-    g_xn=-20.5, g_xp=33.5, g_y=-4.0,   # guides, not symmetric: short side opposite the servo (builder 2026-12-09) [est]
-    g_a=4.0, g_flat=4.0, g_fit=0.15,   # half height (flat to flat 8), half flat length, play [est]
+    g_xn=-21.5, g_xp=37.5, g_y=-4.0,   # guides, not symmetric: short side opposite the servo (builder 2026-12-09); the 15 mm washers clear the thick middle [est]
+    g_a=5.0, g_flat=4.0, g_fit=0.15,   # half height (flat to flat 10, M5 through), half flat length, play [est]
+    g_slot_air=1.5,                # [est] guide slot longer than guide + travel on both sides (builder 2026-12-09: more room to slide)
     g_air=0.1,                     # guide longer than the slide is thick: the washer clamps the guide, the slide moves
-    m4_pilot=3.3, m4_head_d=7.6, m4_head_h=2.2, m4_left=2.0,   # M4 button head straight into guide and web, no nut (builder 2026-12-09) [est]
-    washer_d=12.0, washer_t=1.0,   # TBD: body washer M4 (DIN 9021 12 x 1 assumed), size of the one on hand
-    head_air=1.0,                  # screw head (ISO 7380, 2.2 high) to the ring's plate-side face; a pan head 2.6 leaves 0.6 [est]
+    m5_head_d=9.5, m5_head_h=3.0,  # M5 button head (builder 2026-12-09: about 3 mm high; dk ISO 7380 [est]) through a threaded hole in guide and web (builder 2026-12-09)
+    washer_d=15.0, washer_t=1.1,   # body washer M5: 1.1 thick (builder 2026-12-09), 15 outside [est]
+    head_air=0.4,                  # [est] screw head to the ring's plate-side face
     # servo: 12 g hobbyfans digital servo, measured by the builder 2026-12-09
     srv_l=24.0, srv_w=12.0, srv_h=20.7, srv_top=29.4,   # case; bottom to the horn's top face
     srv_shaft=5.8,                 # shaft from the near end (tabs not counted), that end up: the servo stands upright
@@ -80,17 +81,17 @@ P = dict(
     m2_pilot=1.6, m2_l=8.0, m2_left=2.0,   # tab screws M2 from below straight into the web, no nut (builder 2026-12-09) [est]
     m2_head_d=3.0, m2_head_h=1.5,  # [est] the hole is 1.5 mm off the case: a larger head rubs the case
     corner_r=0.5,                  # [est] rounded slot edges where the arm bears
-    m4_l=10.0,                     # [est] guide screws: washer, guide, about 6 mm into the web
+    m5_l=12.0,                     # [est] guide screws M5 x 12: washer, guide and web, tip 1 mm short of the back
     stroke=1.5, slot_l=1.7,        # as in valve_bleeder.py
     # base
     fl_t=4.0, fl_z=(13.0, 34.0),   # flange under the profile 4.0 like the ESP bracket's plate (esp_bracket.py plate_t), so the M6 reach (builder 2026-12-09); along z [est]
     foot_t=4.0,                    # foot 4.0 like the flange (builder 2026-12-09: inner U as thin as the outer)
-    hb_d=12.0, hb_t=6.5,           # [est] boss round the Hall M6 on the foot's top, so the screw still bites 5.0 mm
+    hb_d=12.0, hb_t=6.5,           # [est] boss round the Hall M6 on the foot's top: 6.5 mm of thread
     fl_air=1.0,                    # flange beside the servo, which reaches up to the profile
     axle_air=1.0, foot_air=1.5,    # around the axle in the web and above the foot [est]
     m6=6.6, m6_x=(-20.0, 33.0),    # flange: M6 from below into T-slot nuts, beside the servo [est]
     key_d=7.0,                     # [est] hole through the foot under each flange M6 for the hex key (builder 2026-12-09)
-    m6_pilot=5.0, m6_left=1.5,     # foot: Hall M6 from below straight into the foot, no nut (builder 2026-12-09) [est]
+                                   # foot: Hall M6 from below through a threaded hole in foot and boss (builder 2026-12-09)
     # Hall housing (hall_housing.py: 37.2 x 20 x 12, sensor end x = 0, M6 at x 30.2, y -4.5, open underside z = 0)
     hh_l=37.2, hh_w=20.0, hh_h=12.0, hh_m6_x=30.2, hh_m6_y=-4.5,
     hh_sens=4.4,                   # sensor centre below the open underside: board 2.0 + 1.6, package half [est]
@@ -111,6 +112,30 @@ def cyl(d, h, x=0, y=0, z=0, ax=Z):
 
 def prism(pts, vec):
     return Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(vec)
+
+
+def threaded(shape, holes):
+    """modelled ISO threads (PartDesign hole, as esp_bracket.py): holes = [(entry centre, drill direction, 'M5', depth)]"""
+    td = App.newDocument('threads')
+    bf = td.addObject('Part::Feature', 'Raw'); bf.Shape = shape
+    body = td.addObject('PartDesign::Body', 'Body'); body.BaseFeature = bf
+    for i, (c, d, size, depth) in enumerate(holes):
+        sk = body.newObject('Sketcher::SketchObject', 'Sk%d' % i)
+        sk.MapMode = 'Deactivated'
+        sk.Placement = App.Placement(c, App.Rotation(V(0, 0, 1), -d))   # the hole goes against the sketch normal
+        sk.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 2.0), False)
+        td.recompute()
+        h = body.newObject('PartDesign::Hole', 'H%d' % i)
+        h.Profile = sk; h.DepthType = 'Dimension'; h.Depth = depth
+        h.Threaded = True; h.ThreadType = 'ISOMetricProfile'
+        h.ThreadSize = [s for s in h.getEnumerationsOfProperty('ThreadSize') if s.startswith(size + 'x')][0]
+        h.ModelThread = True
+        td.recompute()
+        q = c + d * (depth / 2)
+        assert not body.Shape.isInside(q, 1e-6, True), (size, 'hole went the wrong way')
+    out = body.Shape.copy()
+    App.closeDocument(td.Name)
+    return out
 
 
 def hole(d, h, c, ax):
@@ -206,12 +231,12 @@ for y in tab_y:
     base = base.cut(hole(p.m2_pilot, m2_in + 0.5 + 1, V(sx, y, zw0 - 1), Z))
 for x in p.m6_x:                                                                          # flange M6, hex key through the foot
     base = base.cut(hole(p.m6, 40, V(x, fy0 - 5, p.slot_z), Y)).cut(hole(p.key_d, foot_y1 - hy1 + 2, V(x, hy1 - 1, p.slot_z), Y))
-m4_tip = z_gt + p.washer_t - p.m4_l                                                       # guides: M4 from the front, blind pilot
-for x in gxs:
-    base = base.cut(hole(p.m4_pilot, z_gt - m4_tip + 0.5 + 1, V(x, p.g_y, m4_tip - 0.5), Z))
-m6_in = p.hb_t - p.m6_left                                                                # Hall M6 from below into the foot and its boss
-base = base.cut(hole(p.m6_pilot, m6_in + 1, V(hm6_x, hy1 - 1, hm6_z), Y))
+m5_tip = z_gt + p.washer_t - p.m5_l                                                       # guides: M5 from the front
 base = base.removeSplitter()
+# Threads modelled and printed in (PartDesign hole, ISO metric, as in esp_bracket.py), through (builder 2026-12-09):
+# M5 through guide and web, M6 from below through foot and boss.
+base = threaded(base, [(V(x, p.g_y, z_gt), -Z, 'M5', z_gt - zw0 + 1) for x in gxs]
+                + [(V(hm6_x, hy1, hm6_z), Y, 'M6', p.hb_t + 1)])
 
 # --- slide (zero position = bearing concentric)
 bd = B.boss_d - B.boss_fit
@@ -229,7 +254,7 @@ sl = sl.cut(cyl(sd, 60, 0, 0, zs0 - 5)).cut(cyl(sd, 60, -p.slot_l, 0, zs0 - 5)).
 sl = sl.cut(box(-40, 0, -sd / 2, sd / 2, zs1, zs0 + 55))
 for x in gxs:                                                                                     # guide slots along x
     a = p.g_a + p.g_fit
-    sl = sl.cut(box(x - g_l - p.g_fit - p.stroke - 0.5, x + g_l + p.g_fit + 0.5, p.g_y - a, p.g_y + a, zs0 - 1, zs1 + 1))
+    sl = sl.cut(box(x - g_l - p.g_fit - p.stroke - p.g_slot_air, x + g_l + p.g_fit + p.g_slot_air, p.g_y - a, p.g_y + a, zs0 - 1, zs1 + 1))
 # horn pocket from the back: a circle of horn_re round the shaft (hub, dome) and a V slot down past the arm's tip; the
 # slot is arm width + play wide at horn_re and opens at v_deg, so the arm drives it only there
 hw = (arm_w(p.horn_re) + p.horn_fit) / 2
@@ -250,8 +275,8 @@ sl = sl.makeFillet(p.corner_r, ce)
 # --- hardware and context
 scr = []
 for x in gxs:
-    w = cyl(p.washer_d, p.washer_t, x, p.g_y, z_gt).cut(cyl(4.3, 5, x, p.g_y, z_gt - 1))
-    scr += [w, cyl(p.m4_head_d, p.m4_head_h, x, p.g_y, z_gt + p.washer_t), cyl(4.0, p.m4_l, x, p.g_y, m4_tip)]
+    w = cyl(p.washer_d, p.washer_t, x, p.g_y, z_gt).cut(cyl(5.3, 5, x, p.g_y, z_gt - 1))
+    scr += [w, cyl(p.m5_head_d, p.m5_head_h, x, p.g_y, z_gt + p.washer_t)]   # the shank sits in the thread: not drawn
 for y in tab_y:                                                          # M2 from below, head under the tab
     scr += [cyl(p.m2_head_d, p.m2_head_h, sx, y, z_sb + p.tab_z - p.m2_head_h), cyl(2.0, p.m2_l, sx, y, z_sb + p.tab_z)]
 screws = scr[0].fuse(scr[1:])
@@ -298,11 +323,15 @@ for n, o in (('servo', srv), ('hall', hall), ('axle', axle), ('profile', prof), 
 assert srv.common(clamp).Volume < 1e-3 and hall.common(axle).Volume < 1e-3 and hall.common(clamp).Volume < 1e-3
 assert web_t >= 6.0 and web_t - m2_in - 0.5 >= p.m2_left, web_t
 assert screws.common(srv.cut(tabs)).Volume < 1e-3                 # M2 heads clear of the case
-assert z0 - (z_gt + p.washer_t + p.m4_head_h) >= p.head_air - 1e-9      # heads under the turning ring
+assert z0 - (z_gt + p.washer_t + p.m5_head_h) >= p.head_air - 1e-9      # heads under the turning ring
 for x in p.m6_x:                                                   # hex key path through the foot clear of the Hall housing and the axle
     assert cyl(p.key_d, 60, x, hy1 - 40, p.slot_z, Y).common(hall).Volume < 1e-3 and abs(x) - p.key_d / 2 > sd / 2 + p.axle_air
     assert not (xf0 < x < xf1) and xb0 + 6 <= x <= xb1 - 6
-assert m4_tip - 0.5 - zw0 >= p.m4_left and m4_tip < zs0 - 3.0   # pilot stays blind, at least 3 mm of the screw in the web
+assert zw0 <= m5_tip < zs0 - 3.0                                   # tip inside, at least 3 mm of the screw in the web
+for x in gxs:                                                      # the washers clear the slide over its whole travel
+    for u in (-0.5, p.slot_l + 0.5):
+        m = sl.copy(); m.translate(V(u, 0, 0))
+        assert m.common(cyl(p.washer_d, p.washer_t, x, p.g_y, z_gt)).Volume < 1e-3, (x, u)
 for deg in [d * 0.5 for d in range(-4, 27)]:                       # horn drives the slide over the stroke and past the hard stop
     u = yc * math.tan(math.radians(deg))                          # slot centred on the arm at the contact height
     m = sl.copy(); m.translate(V(u, 0, 0))
@@ -328,7 +357,7 @@ print("servo bottom z %.1f (clamp plate at 0), tabs on the web's back at z %.1f,
 print("horn z %.1f to %.1f in the slide (open to the front, face %.1f mm ahead); arm drives at r %.1f, V slot %.2f wide there: %.1f deg of horn per mm, stroke %.1f mm = %.1f deg" % (z_hb, z_ht, zs1 - z_ht, p.horn_re, 2 * hw, math.degrees(1 / p.horn_re), p.stroke, math.degrees(math.atan(p.stroke / p.horn_re))))
 print("slide along x: x %.1f to %.1f (%.1f long), thick middle x %.1f to %.1f, side bands %.1f thick, %.1f high; guides at x %.1f and %.1f (%.0f apart), flats %.0f mm long, %.0f mm flat to flat; axle stop at %.1f mm" % (xb0, xb1, xb1 - xb0, p.c_x0, c_x1, p.t_side, 2 * gb, p.g_xn, p.g_xp, p.g_xp - p.g_xn, 2 * p.g_flat, 2 * p.g_a, p.slot_l + B.shaft_fit / 2))
 print("Hall: sensor end z %.2f, magnet passes %.2f mm in front, ring %.2f mm; housing top y %.1f, foot %.1f to %.1f (axle %.1f); M6 at x %.1f z %.1f" % (hz1, mag_hall, ring_hall, hy1, hy1, foot_y1, -B.shaft_d / 2, hm6_x, hm6_z))
-print("guide M4 x %.0f %.1f mm into the web, %.1f left at the back; heads end %.1f mm under the ring's plate-side face; Hall M6 %.1f mm into the foot, %.1f left on top" % (p.m4_l, zs0 - m4_tip, m4_tip - 0.5 - zw0, z0 - (z_gt + p.washer_t + p.m4_head_h), m6_in, p.m6_left))
+print("guide M5 x %.0f threaded through guide and web (%.1f mm), tip %.1f mm short of the back; heads end %.1f mm under the ring's plate-side face; Hall M6 threaded through foot and boss (%.1f mm)" % (p.m5_l, z_gt - zw0, m5_tip - zw0, z0 - (z_gt + p.washer_t + p.m5_head_h), p.hb_t))
 print("flange y %.1f to %.1f, M6 at x %s z %.0f" % (fy0, yp, ', '.join('%.0f' % x for x in p.m6_x), p.slot_z))
 
 # --- outputs
