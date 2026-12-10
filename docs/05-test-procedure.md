@@ -293,16 +293,19 @@ targets are counted down from the start pressure of step 1, the last one is the 
 2. The AirSpy is read: at least `BLEED_WAIT_MIN_MS`, until the value has stood still for
    `BLEED_STABLE_MS`, at most `BLEED_WAIT_MAX_MS`.
 3. Dose: the slider is pressed for a whole number of wheel turns, from wheel pulse to wheel pulse.
-   The servo's travel time delays both ends alike and cancels out. First one turn, then step 2 again;
-   the next dose follows from the measured drop per turn: `BLEED_GAIN_FIRST` (80 %) of what is missing
-   in one go, then the rest (`BLEED_GAIN`). The AirSpy tile shows start, now and target on a scale.
+   The servo's travel time delays both ends alike and cancels out. First a probe of `BLEED_PROBE_TURNS`
+   (3) turns, then step 2 again; the next dose follows from the measured drop per turn: `BLEED_GAIN_FIRST`
+   (50 %) of what is missing in one go, then 80 % of the rest (`BLEED_GAIN_SECOND`), then the rest
+   (`BLEED_GAIN`). Later pressures of the series start at 80 % from the valve constant learned so far.
+   Landing below the window by at most half a step (`BLEED_UNDER_STEP`) counts as reached: the
+   pressure is measured where it is (air cannot be put back). The AirSpy tile shows start, now and target on a scale.
 4. In the window: next pressure. No new full warm-up, but at least `WARMUP_SERIES_MIN_MS` at 28.8 km/h
    and the usual settle test: the tire has cooled at low speed and works harder at the lower
    pressure ([09-measurement-theory](09-measurement-theory.md) §7.1). *Skip rest* cuts it short (W11).
 5. At the end pressure the drum stops; post-run once for all. The zero is checked there, not
    between the pressures (the wheel is not lifted); W14 then goes into every report it applies to.
 
-**Given up (W28, push message)** when too much air went out, none after `BLEED_NO_DROP_MAX` doses,
+**Given up (W28, push message)** when too much air went out (more than half a step below the target, or the floor), none after `BLEED_NO_DROP_MAX` doses,
 the target is not reached after `BLEED_TRIES_MAX`, the value does not settle, no AirSpy value or no
 wheel pulse comes, or on *By hand*. The drum stops, the finished pressures stay, and the series goes on
 by hand on the page *Next pressure* (B9a).

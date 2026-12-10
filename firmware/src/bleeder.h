@@ -57,8 +57,9 @@ struct Doser {
   uint16_t passes = 0;    // passes of the current dose done
   calc::BleedOut judged = calc::BLEED_WAIT;
   const char* why = "";
-  // c: the valve constant learned so far in this series, NAN = none: probe dose of one turn first.
-  void arm(float target, float win, uint32_t now, float vol, float c) { calc::bleedArm(b, target, win, now, vol, c); ph = 1; phMs = now; lastDrop = NAN; start = NAN; passes = 0; }
+  // c: the valve constant learned so far in this series, NAN = none: probe dose (BLEED_PROBE_TURNS) first.
+  // under: below the window by at most this still counts as reached (calc::bleedStep).
+  void arm(float target, float win, uint32_t now, float vol, float c, float under) { calc::bleedArm(b, target, win, now, vol, c, under); ph = 1; phMs = now; lastDrop = NAN; start = NAN; passes = 0; }
   int8_t step(uint32_t now, float bar);
 };
 

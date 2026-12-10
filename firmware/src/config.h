@@ -457,8 +457,13 @@ constexpr float    BLEED_STEP_BAR     = 1.0f;    // [spec] default pressure step
 constexpr float    BLEED_WIN_BAR      = 0.1f;    // [spec] default window around the target, +- (builder)
 constexpr float    BLEED_MIN_END_BAR  = 1.5f;    // [est] lowest end pressure accepted
 constexpr float    BLEED_MIN_DROP_BAR = 0.02f;   // [est] a smaller drop counts as none; also the smallest window
-constexpr float    BLEED_GAIN_FIRST   = 0.8f;    // [spec] builder 2026-12-10: after the probe pass the turns for 80 % of the missing drop in one go ...
+constexpr uint16_t BLEED_PROBE_TURNS  = 3;       // [spec] builder 2026-12-10: the probe dose, passes (1 until then: single passes scattered by 2x, c 4.6 to 9.3e-6 m³)
+constexpr float    BLEED_GAIN_FIRST   = 0.5f;    // [spec] builder 2026-12-10: after the probe the turns for 50 % of the missing drop in one go (0.8 the same day:
+                                                 // 23 passes let out 1.65 x the probe's rate, 5.74 instead of 6.15 bar, 2026-12-10 20:36) ...
+constexpr float    BLEED_GAIN_SECOND  = 0.8f;    // [spec] ... then 80 % of what is left ...
 constexpr float    BLEED_GAIN         = 1.0f;    // [spec] ... then the rest aimed at the target (rounded down to whole turns)
+constexpr float    BLEED_UNDER_STEP   = 0.5f;    // [spec] builder 2026-12-10: below the window by at most this part of the step: taken as reached, measured
+                                                 // at the AirSpy's pressure; further below (or below TIRE_DROP_BAR under the target): given up
 constexpr float    BLEED_GROW         = 4.0f;    // [est] a dose is at most this many times the last one
 constexpr uint16_t BLEED_TURNS_MAX    = 30;      // [est] passes in one dose, one after the other without waiting (builder 2026-12-10; 1 from 2026-12-09, 40 before); 2026-12-10: 0.05 to 0.1 bar per pass at 8 bar on a 28-406
 constexpr uint8_t  BLEED_TRIES_MAX    = 15;      // [est] doses per pressure, then give up

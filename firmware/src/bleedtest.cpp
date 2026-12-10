@@ -83,7 +83,7 @@ void service() {
     }
     g_target = bar - g_delta;
     if (g_target < BLEED_MIN_END_BAR) { giveUp("target below the lowest end pressure"); return; }
-    g_d.arm(g_target, BLEED_WIN_BAR, now, calc::bleedVolumeM3(settings::runMeta().etrto), NAN);
+    g_d.arm(g_target, BLEED_WIN_BAR, now, calc::bleedVolumeM3(settings::runMeta().etrto), NAN, g_delta * BLEED_UNDER_STEP);
     g_ph = DOSE;
     return;
   }

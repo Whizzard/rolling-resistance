@@ -377,8 +377,11 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_WIN_BAR` | 0.1 | bar | spec | Automatic pressure series (2026-12-03): default window around the target, +- (builder) |
 | `BLEED_MIN_END_BAR` | 1.5 | bar | est | Automatic pressure series (2026-12-03): lowest end pressure accepted |
 | `BLEED_MIN_DROP_BAR` | 0.02 | bar | est | Automatic pressure series (2026-12-03): a smaller drop counts as none; also the smallest window |
-| `BLEED_GAIN_FIRST` | 0.8 | – | spec | Pressure change: the first planned dose (after the probe pass) aims at this share of the missing drop, all its passes in one go (builder 2026-12-10) |
+| `BLEED_PROBE_TURNS` | 3 | passes | spec | Pressure change: the probe dose that measures the valve constant (builder 2026-12-10; 1 until then: single passes scattered by a factor 2, c 4.6 to 9.3e-6 m³ in run -1352) |
+| `BLEED_GAIN_FIRST` | 0.5 | – | spec | Pressure change: the first planned dose (after the probe) aims at this share of the missing drop, all its passes in one go (builder 2026-12-10; 0.8 the same day: 23 passes let out 1.65 × the probe's rate, 5.74 instead of 6.15 bar at 20:36). A later stage of a series, planned from the series' c, starts with `BLEED_GAIN_SECOND` |
+| `BLEED_GAIN_SECOND` | 0.8 | – | spec | Pressure change: the second planned dose, share of what is left (builder 2026-12-10) |
 | `BLEED_GAIN` | 1.0 | – | spec | Pressure change: every later dose aims at the rest, rounded down to whole turns (0.7 for all doses until 2026-12-10) |
+| `BLEED_UNDER_STEP` | 0.5 | – (of the step) | spec | Pressure change: below the window by at most this part of the step counts as reached, the run measures at the AirSpy's pressure; further below, or more than `TIRE_DROP_BAR` under the target, given up (builder 2026-12-10) |
 | `BLEED_GROW` | 4.0 | – | est | Automatic pressure series (2026-12-03): a dose is at most this many times the last one |
 | `BLEED_TURNS_MAX` | 30 | passes | est | Longest dose, its passes one after the other without waiting for the AirSpy (2026-12-10; 1 from 2026-12-09, 40 before). 2026-12-10, run -1352: 0.05 to 0.1 bar per pass at 8 bar on a 28-406. |
 | `BLEED_TRIES_MAX` | 15 | – | est | Automatic pressure series (2026-12-03): doses per pressure, then give up |

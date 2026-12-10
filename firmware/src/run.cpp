@@ -358,9 +358,9 @@ void serviceBleed() {
   if (g_sub == 0) {
     if (fabsf(revsrc::kmh() - BLEED_KMH) < SPEED_TOLERANCE_KMH) {
       // Dose model (calc/bleed.h): air volume from the ETRTO size, the valve constant of this series
-      // (none at the first stage: probe dose of one turn).
+      // (none at the first stage: probe dose of BLEED_PROBE_TURNS).
       g_dose.arm(calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar), g_r.winBar, now,
-                 calc::bleedVolumeM3(g_r.meta.etrto), g_r.seriesCM3);
+                 calc::bleedVolumeM3(g_r.meta.etrto), g_r.seriesCM3, g_r.stepBar * BLEED_UNDER_STEP);
       sub(1);
     } else if (inSubMs() >= SETTLE_GIVEUP_MS) bleedGiveUp("speed not reached");
     return;
