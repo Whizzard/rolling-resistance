@@ -991,6 +991,7 @@ before; `up` = s since boot).
 | What | Lines |
 |---|---|
 | Start | `boot reset=<power-on / panic / brownout / task watchdog …> fw=<commit>` |
+| Crash | after a crash, once (2026-12-10): `crash task= pc= cause= vaddr= elf=` and `crash bt <addresses>` from the core dump the SDK writes to the `coredump` partition; the image is erased afterwards. Decode with `tools/crash_decode.py <elf of the fw= before it> "<lines>"` |
 | WLAN | `wlan joining`, `wlan home ip= rssi=`, `wlan lost` / `wlan join failed reason=<wifi_err_reason_t> rssi=`, `wlan home not found` / `home gone, access point`, `wlan access point … ok/FAILED` |
 | Internet | `ntp wall clock set`, `upload start / published / connect failed / …`, `push no connection / <HTTP status>` |
 | SD | `sd mounted`, `sd removed`, `sd formatted` |

@@ -6,6 +6,7 @@
 #include "storage.h"
 #include "wallclock.h"
 #include <esp_system.h>
+#include <esp_core_dump.h>
 #include <stdarg.h>
 #include <time.h>
 
@@ -104,8 +105,26 @@ void add(const char* fmt, ...) {
   push(line, len);
 }
 
+// The last crash (2026-12-10): the SDK writes a core dump to the "coredump" partition on a panic;
+// its summary goes into the log once (task, PC, cause, backtrace), then the image is erased.
+// Decode with tools/crash_decode.py and the ELF of the fw= named in the boot line before it.
+static void crashSummary() {
+  if (esp_core_dump_image_check() != ESP_OK) return;
+  static esp_core_dump_summary_t s;   // about 300 bytes: not on the setup stack
+  if (esp_core_dump_get_summary(&s) == ESP_OK) {
+    add("crash task=%s pc=0x%08lx cause=%lu vaddr=0x%08lx elf=%.8s", s.exc_task, static_cast<unsigned long>(s.exc_pc),
+        static_cast<unsigned long>(s.ex_info.exc_cause), static_cast<unsigned long>(s.ex_info.exc_vaddr), s.app_elf_sha256);
+    char bt[EVLOG_LINE_BYTES]; int n = snprintf(bt, sizeof(bt), "crash bt%s", s.exc_bt_info.corrupted ? "(corrupt)" : "");
+    for (uint32_t i = 0; i < s.exc_bt_info.depth && i < 16 && n < static_cast<int>(sizeof(bt)) - 12; i++)
+      n += snprintf(bt + n, sizeof(bt) - n, " 0x%08lx", static_cast<unsigned long>(s.exc_bt_info.bt[i]));
+    add("%s", bt);
+  } else add("crash core dump present, no summary");
+  esp_core_dump_image_erase();
+}
+
 void begin() {
   add("boot reset=%s fw=%s", resetName(esp_reset_reason()), FW_COMMIT);
+  crashSummary();
 }
 
 void service() {
