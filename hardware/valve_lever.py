@@ -89,8 +89,9 @@ P = dict(
                                    # spoke travel gives the pin travel (a / L = pin_travel / spoke_travel)
     lever_k=0.5,                   # [spec] builder 2026-12-10: the lever only half as long, front arm too (too wobbly);
                                    # the spoke then runs inwards at a slant from the slide to the eye
-    front_h=2.0 / 3.0,             # [spec] builder 2026-12-10: the front arm falls from the pivot to this part of lh at the tip
-    thin_w=2.0 / 3.0,              # [spec] builder 2026-12-10: between tip, pivot and spoke eye this part of lw (2/3 or 1/2)
+    front_h=0.5,                   # [spec] builder 2026-12-10: the front arm falls from the pivot to this part of lh at the tip (2/3 at first)
+    thin_w=2.0 / 3.0,              # [spec] builder 2026-12-10: between tip, pivot and spoke eye this part of lw (2/3 or 1/2), 45 deg chamfers to the thick parts
+    clip_w=1.6,                    # [est] slit at the outer end of the spoke slot (builder 2026-12-10): narrower than the spoke, it snaps in
     lw=5.0, lh=8.0,                # [est] lever width (y) and height (z); 8 high: the long lever (2026-12-10) bends about 0.2 mm under
                                    # an assumed 2 N at the pin (PETG, E 2 GPa), at 5 high about 0.8 mm, near the whole pin travel
     lw_hole=7.0,                   # [est] wider round the spoke hole
@@ -192,13 +193,20 @@ prof = Part.Face(Part.makePolygon([V(-p.lw, 0, lz0), V(xb, 0, lz0), V(xb, 0, lz0
                                    V(-p.lw / 2, 0, lz0 + p.front_h * p.lh), V(-p.lw, 0, lz0 + p.front_h * p.lh), V(-p.lw, 0, lz0)]))
 prof = prof.extrude(V(0, p.lw + 2, 0)).translated(V(0, -p.lw / 2 - 1, 0))
 tw = p.lw * p.thin_w / 2
-plan = box(-p.lw / 2, xs, -tw, tw, lz0, lz0 + p.lh)                              # slim between the thick parts
-plan = plan.fuse(box(-p.lw / 2, p.lw / 2, -p.lw / 2, p.lw / 2, lz0, lz0 + p.lh))  # tip screw
-plan = plan.fuse(box(xa - p.eye_r, xa + p.eye_r, -p.lw / 2, p.lw / 2, lz0, lz0 + p.lh))   # pivot
+# plan (x-y): full width at the tip screw and the pivot, slim between, 45 deg chamfers; on to the eye's straight
+hw2, he = p.lw / 2, max(hb, p.lw_hole) / 2 - p.lw_hole / 2       # he: half the straight of the eye's stadium
+xe = xs - he                                                     # where the eye's straight begins
+ch, che = hw2 - tw, p.lw_hole / 2 - tw                           # chamfer lengths (45 deg)
+half = [(-hw2, hw2), (hw2, hw2), (hw2 + ch, tw), (xa - p.eye_r - ch, tw), (xa - p.eye_r, hw2), (xa + p.eye_r, hw2),
+        (xa + p.eye_r + ch, tw), (xe - che, tw), (xe, p.lw_hole / 2), (xs, p.lw_hole / 2), (xs, 0)]
+pts = [V(x, y, lz0) for x, y in half] + [V(x, -y, lz0) for x, y in reversed(half[:-1])] + [V(-hw2, 0, lz0)]
+pts = [V(-hw2, 0, lz0)] + pts[:-1]
+plan = Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 0, p.lh))
 lever = plan.common(prof).fuse(boss)
 x_end = boss.BoundBox.XMax
 for zf in (lz0 - 0.01, lz0 + p.lh + 0.01):
     lever = lever.cut(Part.makeLoft([stadium(l0, d0, zm), stadium(l1, d0, zf)], True, True))
+lever = lever.cut(box(xs, x_end + 1, -p.clip_w / 2, p.clip_w / 2, lz0 - 1, lz0 + p.lh + 1))   # clip-in slit at the eye's outer end
 lever = lever.cut(cyl(p.m2_tap, p.lh + 2, 0, 0, lz0 - 1))                       # M2 tip over the pin
 lever = lever.cut(cyl(p.axle_lever, p.lw + 2, xa, -p.lw / 2 - 1, za, Y))
 lever = lever.removeSplitter()
