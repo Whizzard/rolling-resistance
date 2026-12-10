@@ -3173,8 +3173,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* Wheel spin-down (2026-11-29): wheel km/h from the state, kept in the browser; the fit
      dv/dt = -(a + b v^2) over the trace gives the time to the end of the fit and to rest. */
   var spinTr = [], spinOn = false;
+  /* The live circumference first (wheel rolling on the drum, wheel.h window, slip-checked): with
+     another wheel mounted the stored one is wrong until it is measured again (406 wheel with the
+     584's 2015 mm showed 14 instead of 10 km/h, 2026-12-10). The stored one while lifted. */
   function wheelKmh(j) {
-    var u = j.uWheelMem || j.uWheel;
+    var u = j.uWheel || j.uWheelMem;
     return (j.nWheel === null || j.nWheel === undefined || !u) ? null : j.nWheel / 60 * u / 1000 * 3.6;
   }
   function spinTrack(j) {
