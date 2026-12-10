@@ -46,6 +46,10 @@ P = dict(
     scv_d=5.4,                     # [measured] Schwalbe Clik Valve head
     scv_h=13.5,                    # [measured] Clik Valve height, only for the reference body
     as_d=21.0,                     # [measured] AirSpy width; the rail clears it
+    # AirSpy outline, only for the reference body (builder 2026-12-10): round about the valve on one side, on the
+    # other tapering and a little thinner towards the next spoke (tangential, +y here)
+    as_len=25.0,                   # [est] builder: 2 to 3 cm from the valve towards the next spoke
+    as_tip_d=13.0, as_h=15.0, as_tip_h=10.0,   # [est] width at the tip, height at the valve and at the tip; display only
     scv_l=4.5,                     # sleeve over the Clik Valve: 4 to 5 mm are enough (builder 2026-12-09)
     pin_depth=1.0,                 # TBD: pin below the valve's end; the grub screw reaches it, set on the stand
     pin_travel=1.0,                # TBD: pin travel to open, for the ratio printout
@@ -210,7 +214,15 @@ for n, s in (("clamp", clamp), ("lever", lever), ("spoke-clamp", ck)):
     o = doc.addObject('Part::Feature', n.capitalize()); o.Shape = s
     s.exportStep(os.path.join(out, 'valve-lever-%s.step' % n))
 ghost = doc.addObject('Part::Feature', 'AirSpyValve_reference')   # not printed: AirSpy body and Clik Valve, for the eye
-ghost.Shape = cyl(p.as_d, zt - p.scv_h).fuse(cyl(p.scv_d, p.scv_h, z=zt - p.scv_h)).fuse(cyl(p.stem_d, 15, z=-15))   # AirSpy height unknown: up to the Clik Valve
+def airspy():   # round about the valve, tapering towards +y, its top sloping down to the tip
+    r1, r2, d = p.as_d / 2, p.as_tip_d / 2, p.as_len
+    sa = (r1 - r2) / d; ca = math.sqrt(1 - sa * sa)
+    pts = [V(sx * r * ca, c + r * sa, 0) for sx, (r, c) in ((1, (r1, 0)), (1, (r2, d)), (-1, (r2, d)), (-1, (r1, 0)))]
+    body = Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 0, p.as_h)).fuse(cyl(p.as_d, p.as_h)).fuse(cyl(p.as_tip_d, p.as_h, 0, d))
+    top = box(-50, 50, -50, 100, 0, 50).translated(V(0, 0, p.as_h))
+    top.rotate(V(0, 0, p.as_h), V(1, 0, 0), -math.degrees(math.atan((p.as_h - p.as_tip_h) / (d + r2))))
+    return body.cut(top)
+ghost.Shape = airspy().fuse(cyl(p.stem_d, zt - p.scv_h - p.as_h, z=p.as_h)).fuse(cyl(p.scv_d, p.scv_h, z=zt - p.scv_h)).fuse(cyl(p.stem_d, 15, z=-15))
 # not printed either, for the eye and the build-log render: the spoke (runs on towards the hub, +z), the
 # welding-wire axle and the M2 tip screw (head on the lever, its end on the pin)
 for n, sh in (("Spoke_reference", cyl(p.spoke_d, (lz0 + p.lh + 25) - (ck_z0 - 3), xs, 0, ck_z0 - 3)),
