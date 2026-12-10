@@ -40,11 +40,12 @@ import Part
 from FreeCAD import Vector as V
 
 P = dict(
-    # the valve (builder 2026-12-09)
-    span=40.0,                     # [est] AirSpy underside to the valve's end (builder: "about 40")
-    stem_d=6.0,                    # Presta stem in the tube, M6 thread [spec]
-    scv_d=5.5,                     # Schwalbe Clik Valve head (builder 2026-12-03)
-    as_d=22.0,                     # TBD: AirSpy body diameter, caliper; the rail clears it
+    # the valve (measured by the builder 2026-12-10, caliper)
+    span=53.0,                     # [measured] AirSpy underside to the valve's end
+    stem_d=5.8,                    # [measured] valve stem, lower part (under the AirSpy)
+    scv_d=5.4,                     # [measured] Schwalbe Clik Valve head
+    scv_h=13.5,                    # [measured] Clik Valve height, only for the reference body
+    as_d=21.0,                     # [measured] AirSpy width; the rail clears it
     scv_l=4.5,                     # sleeve over the Clik Valve: 4 to 5 mm are enough (builder 2026-12-09)
     pin_depth=1.0,                 # TBD: pin below the valve's end; the grub screw reaches it, set on the stand
     pin_travel=1.0,                # TBD: pin travel to open, for the ratio printout
@@ -52,15 +53,16 @@ P = dict(
     # clamp
     fork_t=3.0,                    # [est] fork plate under the AirSpy
     fork_r=7.0,                    # [est] fork outline around the stem; on the closed side (+y) an arc proud of the clamp's width (builder 2026-12-09)
-    slot_w=6.3, mouth_w=5.6,       # [est] fork slot for the stem; mouth narrower: snaps on (PETG)
+    slot_fit=0.5, mouth_snap=0.2,  # [est] fork slot this much wider than the stem; its mouth this much narrower: snaps on (PETG)
     wire_s_d=1.0,                  # TBD: spring steel wire across the fork, rests on the spokes just above the nipples, keeps the clamp from turning (builder 2026-12-09)
     wire_s_fit=0.2,                # [est] clearance on the diameter
     rail_gap=1.0, rail_t=3.0,      # [est] rail beside the AirSpy, its thickness (x)
 
     cap_fit=0.5, cap_wall=1.6,     # [est] sleeve loose over the Clik Valve on the diameter, its wall
-    cap_mouth=5.0,                 # [est] sleeve open to -y like the fork, mouth narrower than the Clik Valve: snaps on (builder 2026-12-09: only pressure there)
+    cap_snap=0.4,                  # [est] sleeve open to -y like the fork, mouth this much narrower than the Clik Valve: snaps on (builder 2026-12-09: only pressure there)
     tear=0.3,                      # [est] holes across the print bed: 45 deg teardrop, cut flat this far above the round
-    roof_t=3.0,                    # [est] roof on the valve's end, carries the clevis
+    roof_t=5.0,                    # [est] roof on the valve's end, carries the clevis; 5 thick: it reaches out to the axle beyond the
+                                   # rail (2026-12-10), about 0.1 mm under an assumed 4 N at the axle (3 thick: about 0.35)
     tip_hole=2.6,                  # [est] the M2 tip reaches through the roof onto the pin
     # axle: welding wire (builder 2026-12-09)
     wire_d=2.0,                    # TBD: diameter of the wire on hand
@@ -69,9 +71,11 @@ P = dict(
     eye_r=3.0,                     # [est] material around the axle
     web_gap=0.8, web_t=1.6,        # [est] web over the lever joining the cheeks: lying, the upper cheek bridges from the roof to it (builder 2026-12-09)
     # lever
-    a=12.0,                        # [est] axle to the tip (short arm); not too small (builder 2026-12-09)
-    L=18.0,                        # [est] axle to the spoke hole: 1.5 mm spoke travel gives 1.0 mm at the pin
-    lw=5.0, lh=5.0,                # [est] lever width (y) and height (z)
+    spoke_x=88.0,                  # [measured] the spoke beside the valve = bearing of the slide to the wheel's centre plane (builder
+                                   # 2026-12-10); up to 10 or 20 mm less will do, never more. The axle splits it so that the
+                                   # spoke travel gives the pin travel (a / L = pin_travel / spoke_travel)
+    lw=5.0, lh=8.0,                # [est] lever width (y) and height (z); 8 high: the long lever (2026-12-10) bends about 0.2 mm under
+                                   # an assumed 2 N at the pin (PETG, E 2 GPa), at 5 high about 0.8 mm, near the whole pin travel
     lw_hole=7.0,                   # [est] wider round the spoke hole
     spoke_d=2.0, spoke_fit=0.2,    # spoke; the hole is an hourglass slot (builder 2026-12-09), straight across (y), no cone there
     sl_waist=1.0,                  # [est] hourglass slot (builder 2026-12-09): waist this much longer than round, along the lever (x)
@@ -87,6 +91,10 @@ P = dict(
     m2_tap=1.6,                    # M2 tap drill: the tip screw cuts its thread in the lever (builder 2026-12-09: M2)
 )
 p = type('P', (), P)
+p.a = p.spoke_x * p.pin_travel / (p.pin_travel + p.spoke_travel)   # axle to the tip (short arm)
+p.L = p.spoke_x - p.a                                               # axle to the spoke
+p.slot_w, p.mouth_w = p.stem_d + p.slot_fit, p.stem_d - p.mouth_snap
+p.cap_mouth = p.scv_d - p.cap_snap
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
 
 
@@ -124,9 +132,8 @@ rail = box(rx0, rx1, -hw, hw, -p.fork_t, z_roof)
 sleeve = box(-cap_od / 2, cap_od / 2, -hw, hw, zt - p.scv_l, z_roof)   # full width, flush with the roof on both faces: no overhang, no step in the lying print (builder 2026-12-09)
 sleeve = sleeve.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
 sleeve = sleeve.cut(box(-p.cap_mouth / 2, p.cap_mouth / 2, -cap_od, 0, zt - p.scv_l - 1, zt))   # clip: open to -y like the fork, roof stays whole
-roof = box(0, rx1, -hw, hw, zt, z_roof)
 xa = p.a                                       # axle
-assert rx1 >= xa + p.eye_r, "the rail carries the clevis"
+roof = box(0, max(rx1, xa + p.eye_r), -hw, hw, zt, z_roof)   # on to the clevis beyond the rail (builder 2026-12-10: long lever)
 lz0 = z_roof + p.lift                          # lever bottom
 za = lz0 + p.lh / 2                            # axle height
 zw0 = lz0 + p.lh + p.web_gap                   # web over the lever
@@ -203,7 +210,7 @@ for n, s in (("clamp", clamp), ("lever", lever), ("spoke-clamp", ck)):
     o = doc.addObject('Part::Feature', n.capitalize()); o.Shape = s
     s.exportStep(os.path.join(out, 'valve-lever-%s.step' % n))
 ghost = doc.addObject('Part::Feature', 'AirSpyValve_reference')   # not printed: AirSpy body and Clik Valve, for the eye
-ghost.Shape = cyl(p.as_d, zt - p.scv_l).fuse(cyl(p.scv_d, p.scv_l, z=zt - p.scv_l)).fuse(cyl(p.stem_d, 15, z=-15))
+ghost.Shape = cyl(p.as_d, zt - p.scv_h).fuse(cyl(p.scv_d, p.scv_h, z=zt - p.scv_h)).fuse(cyl(p.stem_d, 15, z=-15))   # AirSpy height unknown: up to the Clik Valve
 # not printed either, for the eye and the build-log render: the spoke (runs on towards the hub, +z), the
 # welding-wire axle and the M2 tip screw (head on the lever, its end on the pin)
 for n, sh in (("Spoke_reference", cyl(p.spoke_d, (lz0 + p.lh + 25) - (ck_z0 - 3), xs, 0, ck_z0 - 3)),
