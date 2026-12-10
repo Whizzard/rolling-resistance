@@ -12,7 +12,10 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
     under the roof's top: the Clik Valve reaches up into the 5 mm roof, the lever sits lower, the screw is short.
     Then: lever 2 cm longer again (64 mm), narrower clip-in slit, a closed cap over the valve; the axle as low as
     possible in the flat-bottomed lever (a lug down to the tip's plane could not be printed): the tip moves about
-    0.17 mm sideways over the full stroke (printout).
+    0.17 mm sideways over the full stroke (printout). Then (builder, the tip missed the valve's centre): the tip
+    screw slants so that it is tangential to its arc about the axle and its end lies on the valve axis at the pin;
+    however far it is screwed in, it meets the pin in the same spot (a vertical screw met it off-centre unless the
+    axle sat at the tip's height).
 
     Clamp   light stirrup with a FIXED length: a fork under the AirSpy around the Presta stem (snaps on
             from the side), a rail beside the AirSpy, a short sleeve (4 to 5 mm) over the Clik Valve whose roof sits
@@ -173,7 +176,16 @@ clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (p.slot_w / 2 + rx0
 # Clik Valve bore AFTER the roof: the valve reaches up into it (2026-12-10: the roof had filled it)
 clamp = clamp.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
 # a closed cap over the Clik Valve, no side mouth: it centres the clamp (builder 2026-12-10)
-clamp = clamp.cut(tear(p.tip_hole, 0, zt - 1, 0, p.pass_t + 2))
+# the tip screw slants: tangential to its arc about the axle at the pin, its end on the valve axis (builder 2026-12-10)
+z_pin = zt - p.pin_depth                       # the pin, with the valve end on its seat
+tilt = math.degrees(math.atan2(za - z_pin, xa))   # the axis leans this far from the valve axis, its head away from the axle
+
+
+def slant(s):   # turn a shape built along +z on the valve axis into the tip screw's axis, about the pin
+    return s.rotated(V(0, 0, z_pin), Y, -tilt)
+
+
+clamp = clamp.cut(slant(tear(p.tip_hole, 0, z_pin - 0.5, 0, zt + p.pass_t + 2 - z_pin)))
 clamp = clamp.cut(cyl(p.axle_tap, 2 * (ye + p.ear_t) + 2, xa, -ye - p.ear_t - 1, za, Y))   # M2 thread in the cheeks
 clamp = clamp.removeSplitter()
 
@@ -214,7 +226,7 @@ x_end = boss.BoundBox.XMax
 for zf in (lz0 - 0.01, lz0 + p.lh + 0.01):
     lever = lever.cut(Part.makeLoft([stadium(l0, d0, zm), stadium(l1, d0, zf)], True, True))
 lever = lever.cut(box(xs, x_end + 1, -p.clip_w / 2, p.clip_w / 2, lz0 - 1, lz0 + p.lh + 1))   # clip-in slit at the eye's outer end
-lever = lever.cut(cyl(p.m2_tap, p.lh + 2, 0, 0, lz0 - 1))                       # M2 tip over the pin
+lever = lever.cut(slant(cyl(p.m2_tap, lz0 + p.lh + 3 - z_pin, 0, 0, z_pin)))       # M2 tip over the pin, slanted
 lever = lever.cut(cyl(p.axle_lever, p.lw + 2, xa, -p.lw / 2 - 1, za, Y))
 lever = lever.removeSplitter()
 assert not clamp.common(lever).Volume > 1e-6, "lever clear of the clamp"
@@ -239,10 +251,11 @@ ck = ck.removeSplitter()
 # --- printout
 print("clamp: fork z %.1f to 0, valve seat z %.1f (valve end %.1f), roof top %.1f over it, axle z %.1f at x %.1f (M2, cheeks %.1f mm outside)"
       % (-p.fork_t, zt, p.span, p.pass_t, za, xa, 2 * (ye + p.ear_t)))
-print("lever: tip x 0 (M2, reaches %.1f mm below the lever to the pin %.1f mm deep), spoke hole x %.1f, hourglass %.1f to %.1f mm long (x), %.1f wide straight"
-      % (p.lift + p.pass_t - p.preload + p.pin_depth, p.pin_depth, xs, l0, l1, d0))
-tip_end = p.span - p.pin_depth
-print("tip: axle %.1f mm above its end, sideways %.2f mm over the %.1f mm stroke" % (za - tip_end, (za - tip_end) * p.pin_travel / p.a, p.pin_travel))
+sl = math.radians(tilt)
+print("lever: tip end x 0 on the pin %.1f mm deep, the screw reaches %.1f mm below the lever (along its axis), spoke hole x %.1f, hourglass %.1f to %.1f mm long (x), %.1f wide straight"
+      % (p.pin_depth, (lz0 - z_pin) / math.cos(sl), xs, l0, l1, d0))
+print("tip: axle %.1f mm above its end, screw slanted %.1f deg (head %.2f mm off the axis at the lever's top, towards -x); its end slides %.2f mm on the pin over the %.1f mm stroke"
+      % (za - z_pin, tilt, (lz0 + p.front_h * p.lh - z_pin) * math.tan(sl), p.pin_travel * math.tan(sl), p.pin_travel))
 print("ratio a/L %.2f: %.1f mm spoke travel gives %.2f mm at the pin (needs %.1f TBD); M4 %.1f mm beside the spoke"
       % (p.a / p.L, p.spoke_travel, p.spoke_travel * p.a / p.L, p.pin_travel, xm4 - xs))
 for n, s in (("clamp", clamp), ("lever", lever), ("spoke-clamp", ck)):
@@ -268,7 +281,7 @@ ghost.Shape = airspy().fuse(cyl(p.stem_d, zt - p.scv_h - p.as_h, z=p.as_h)).fuse
 # welding-wire axle and the M2 tip screw (head on the lever, its end on the pin)
 for n, sh in (("Spoke_reference", cyl(p.spoke_d, (lz0 + p.lh + 25) - (ck_z0 - 3), xs, 0, ck_z0 - 3)),
               ("Axle_reference", cyl(p.wire_d, 2 * hw + 1, xa, -hw - 0.5, za, Y)),
-              ("TipScrew_reference", cyl(2.0, lz0 + p.lh - (p.span - p.pin_depth), 0, 0, p.span - p.pin_depth).fuse(cyl(3.8, 1.3, 0, 0, lz0 + p.lh)))):
+              ("TipScrew_reference", slant(cyl(2.0, lz0 + p.front_h * p.lh - z_pin, 0, 0, z_pin).fuse(cyl(3.8, 1.3, 0, 0, lz0 + p.front_h * p.lh))))):
     o = doc.addObject('Part::Feature', n); o.Shape = sh
 doc.recompute()
 doc.saveAs(os.path.join(out, 'valve-lever.FCStd'))

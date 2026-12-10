@@ -2827,7 +2827,7 @@ sticks when it tilts). Same base at the hub; at the valve `hardware/valve_lever.
 - **Lever**, two-armed, parallel to the wheel axle: spoke 88 mm beside the valve (measured,
   builder 2026-12-10: the slide's bearing to the wheel's centre plane; up to 10 or 20 mm less will do, never more); the
   axle splits that so that a/L = pin travel / spoke travel: short arm a = 35.2 mm over the valve with an M2 screw as the
-  tip, cutting its own thread in a 1.6 mm hole (builder 2026-12-09), set from the top, long arm outwards with an **hourglass slot** for the spoke at L = 52.8 mm
+  tip, cutting its own thread in a 1.6 mm hole (builder 2026-12-09), set from the top, **slanted** (builder 2026-12-10, the tip missed the valve's centre): tangential to its arc about the axle, its end on the valve axis at the pin, so it meets the pin in the same spot however far it is screwed in (11.7° with the axle 5.3 mm above the pin, the head 1.6 mm off the axis; its end slides 0.21 mm on the pin over a 1 mm stroke, printout), long arm outwards with an **hourglass slot** for the spoke at L = 52.8 mm
   (builder 2026-12-09: more angle), 2.2 mm wide straight across (no cone sideways, builder 2026-12-09), along the
   lever 3.2 mm at the waist opening at 30° to 7.8 mm at both faces, so the spoke may tilt as the lever swings. The spoke runs
   parallel to the wheel plane; the ring **pulls** it towards the hub, so it never bends. Centrifugal force on the
