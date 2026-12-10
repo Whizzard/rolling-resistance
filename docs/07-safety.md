@@ -651,9 +651,12 @@ therefore drops. The browser repeated the last command — seconds later, as `v2
 
 1. Commands go only as **POST** now. A repeated GET lands in `onNotFound` and shows the
    UI instead of driving.
-2. Every command carries the **timestamp** the UI last saw from `/api/state`. Anything
-   older than `CMD_MAX_AGE_MS` = 2000 ms is rejected with **409** and noted on the
-   console as `VERWORFEN`.
+2. Every command carries a **timestamp** in the stand's clock: since 2026-12-10 the page's
+   estimate of it at the moment of the click (offset to local time from the states it hears,
+   `WEBUI_CLOCK_KEEP_MS`), before that the raw uptime of the last state, which made clicks
+   stale whenever the pushes paused. Anything older than `CMD_MAX_AGE_MS` = 2000 ms, or that far
+   ahead (from before a reboot), is rejected with **409** and noted in `events.log` as
+   `cmd '…' discarded`. A request resent by the browser keeps its old timestamp and is still caught.
 
 > **STOP and coast are exempt from the age check.** A late STOP is harmless; a rejected
 > one would be a lock against stopping, and that is exactly the wrong direction.

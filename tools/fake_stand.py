@@ -92,7 +92,7 @@ UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battL
                "half": _cfg("SPIN_ETA_HALF_S"), "loc": _cfg("SPIN_ETA_LOCAL_N"), "fit": _cfg("SPIN_ETA_FIT_N")},
       "steps": STEPS, "reqMs": _cfg("WEBUI_REQ_TIMEOUT_MS"), "slowMs": _cfg("WEBUI_SLOW_TIMEOUT_MS"), "stateMs": _cfg("WEBUI_STATE_TIMEOUT_MS"),
       "runPollMs": _cfg("WEBUI_RUN_POLL_MS"), "runMs": _cfg("WEBUI_RUN_TIMEOUT_MS"), "runStuckMs": _cfg("WEBUI_RUN_POLL_STUCK_MS"),
-      "cmdRepollMs": _cfg("WEBUI_CMD_REPOLL_MS"), "busyMs": _cfg("WEBUI_BTN_BUSY_MAX_MS"), "stopStaleMs": _cfg("WEBUI_STOP_STALE_MS"),
+      "cmdRepollMs": _cfg("WEBUI_CMD_REPOLL_MS"), "busyMs": _cfg("WEBUI_BTN_BUSY_MAX_MS"), "clockKeepMs": _cfg("WEBUI_CLOCK_KEEP_MS"), "stopStaleMs": _cfg("WEBUI_STOP_STALE_MS"),
       "stopTickMs": _cfg("WEBUI_STOP_TICK_MS"), "reopenMs": _cfg("WEBUI_RUN_REOPEN_MS"), "filesMs": _cfg("WEBUI_FILES_REFRESH_MS"),
       "fmtMs": _cfg("WEBUI_FORMAT_START_MS"), "noteMs": _cfg("NOTE_SHOW_MS"), "vsyncFlashMs": _cfg("VSYNC_FLASH_MS"), "vsyncShowMs": _cfg("VSYNC_SHOW_MS"), "atTgt": _cfg("RAMP_AT_TARGET_KMH"),
       "settleTol": _cfg("SETTLE_TOL_KMH"), "kmhMin": _cfg("WEBUI_KMH_SHOW_MIN"), "minEpoch": _cfg("WALLCLOCK_MIN_EPOCH")}

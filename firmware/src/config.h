@@ -1273,6 +1273,7 @@ constexpr uint32_t WEBUI_RUN_TIMEOUT_MS = 1500;  // [est] page: a run poll count
 constexpr uint32_t WEBUI_RUN_POLL_STUCK_MS = 5000; // [est] page: a run poll without any end is replaced after this (iOS 12 lost one, 2026-11-30)
 constexpr uint32_t WEBUI_CMD_REPOLL_MS  = 300;   // [est] page: asks the run again this long after a run command
 constexpr uint32_t WEBUI_BTN_BUSY_MAX_MS = 10000; // [est] page: a pressed button shows busy at most this long without the step changing
+constexpr uint32_t WEBUI_CLOCK_KEEP_MS  = 30000; // [est] page: the stand's clock offset is the largest seen within this; late states do not age the command timestamp (2026-12-10)
 constexpr uint32_t WEBUI_STOP_STALE_MS  = 1500;  // [est] page: STOP is hidden only while a state younger than this says the drum stands
 constexpr uint32_t WEBUI_STOP_TICK_MS   = 500;   // [est] page: STOP visibility is checked this often
 constexpr float    WEBUI_KMH_SHOW_MIN   = 1.0f;  // [spec] page shows 0 below this drum speed (builder 2026-12-08: the marks jitter there)

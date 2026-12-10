@@ -332,7 +332,7 @@ void build(char* buf, size_t len) {
       "\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"calMasses\":[%s],\"calMax\":%u,\"calWaitMs\":%lu,\"uncK\":%g,"
       "\"spin\":{\"dt\":%g,\"n\":%u,\"s\":%g,\"half\":%g,\"loc\":%u,\"fit\":%u},"
       "\"reqMs\":%lu,\"slowMs\":%lu,\"stateMs\":%lu,\"runPollMs\":%lu,\"runMs\":%lu,\"runStuckMs\":%lu,\"cmdRepollMs\":%lu,"
-      "\"busyMs\":%lu,\"stopStaleMs\":%lu,\"stopTickMs\":%lu,\"reopenMs\":%lu,\"filesMs\":%lu,\"fmtMs\":%lu,\"noteMs\":%lu,\"vsyncFlashMs\":%lu,\"vsyncShowMs\":%lu,"
+      "\"busyMs\":%lu,\"clockKeepMs\":%lu,\"stopStaleMs\":%lu,\"stopTickMs\":%lu,\"reopenMs\":%lu,\"filesMs\":%lu,\"fmtMs\":%lu,\"noteMs\":%lu,\"vsyncFlashMs\":%lu,\"vsyncShowMs\":%lu,"
       "\"atTgt\":%g,\"settleTol\":%g,\"kmhMin\":%g,\"minEpoch\":%lu,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"steps\":%s}}",
       static_cast<unsigned long>(LINK_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_POLL_MS), AIRSPY_BATT_LOW_PCT, MOTOR_TEMP_WARN_C, FET_TEMP_WARN_C,
       static_cast<unsigned long>(SENSOR_ACTIVE_MS), static_cast<unsigned long>(RAWLOG_PEND_WARN_KB), static_cast<unsigned>(BIFILAR_N_DEFAULT),
@@ -344,6 +344,7 @@ void build(char* buf, size_t len) {
       static_cast<unsigned long>(WEBUI_STATE_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_RUN_POLL_MS),
       static_cast<unsigned long>(WEBUI_RUN_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_RUN_POLL_STUCK_MS),
       static_cast<unsigned long>(WEBUI_CMD_REPOLL_MS), static_cast<unsigned long>(WEBUI_BTN_BUSY_MAX_MS),
+      static_cast<unsigned long>(WEBUI_CLOCK_KEEP_MS),
       static_cast<unsigned long>(WEBUI_STOP_STALE_MS), static_cast<unsigned long>(WEBUI_STOP_TICK_MS),
       static_cast<unsigned long>(WEBUI_RUN_REOPEN_MS), static_cast<unsigned long>(WEBUI_FILES_REFRESH_MS),
       static_cast<unsigned long>(WEBUI_FORMAT_START_MS), static_cast<unsigned long>(NOTE_SHOW_MS),

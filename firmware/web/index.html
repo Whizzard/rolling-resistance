@@ -1077,10 +1077,17 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* The stand's uptime as of now: the last one heard (state "up", status "ms") plus the local time
      since. Commands carry it as t; the stand discards one older than CMD_MAX_AGE_MS (a request iOS
      resends after a drop). Until 2026-12-10 the raw last uptime went out, and any gap in the pushes
-     over 2 s (WebSocket stalling, control just taken from the viewer) made a click "stale". */
-  var lastUp = 0, lastUpAt = 0;
-  function heardUp(ms) { if (typeof ms === "number") { lastUp = ms; lastUpAt = Date.now(); } }
-  function standNow() { return lastUpAt ? Math.round(lastUp + Date.now() - lastUpAt) : 0; }
+     over 2 s (WebSocket stalling, control just taken from the viewer) made a click "stale".
+     The offset stand minus local time is taken as the largest seen within U.clockKeepMs
+     (WEBUI_CLOCK_KEEP_MS): a state that arrives late (pushes queued on a slow link) gives a smaller
+     one and is not believed. A drop by more than that (the stand rebooted) starts afresh. */
+  var ofs = null, ofsAt = 0;
+  function heardUp(ms) {
+    if (typeof ms !== "number") return;
+    var now = Date.now(), o = ms - now, keep = U ? U.clockKeepMs : 0;
+    if (ofs === null || o >= ofs || now - ofsAt > keep || o < ofs - keep) { ofs = o; ofsAt = now; }
+  }
+  function standNow() { return ofs === null ? 0 : Math.round(Date.now() + ofs); }
   var gridKey = ""; /* list the grid was last built from */
   var PHASE_TXT = { IDLE: "ready", TARE: "tare", SPINUP: "spin-up",
                     SETTLE: "settling", POINT: "measuring",

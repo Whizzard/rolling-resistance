@@ -2186,6 +2186,7 @@ cannot go stale. No LittleFS, no second flash operation.
 | `WEBUI_RUN_POLL_STUCK_MS` | 5000 ms | est. Page: a run poll without any end is replaced (iOS 12, 2026-11-30) |
 | `WEBUI_CMD_REPOLL_MS` | 300 ms | est. Page: asks the run again this long after a run command |
 | `WEBUI_BTN_BUSY_MAX_MS` | 10000 ms | est. Page: a pressed button shows busy at most this long without the step changing |
+| `WEBUI_CLOCK_KEEP_MS` | 30000 ms | est. Page: the stand's clock (offset to local time) is the largest seen within this, so a state delivered late does not age the command timestamp (2026-12-10) |
 | `WEBUI_STOP_STALE_MS` | 1500 ms | est. Page: STOP is hidden only while a state younger than this says the drum stands |
 | `WEBUI_KMH_SHOW_MIN` | 1.0 km/h | spec. Page: the drum speed is shown as 0 below this (builder, 2026-12-08) |
 | `WEBUI_STOP_TICK_MS` | 500 ms | est. Page: STOP visibility is checked this often |

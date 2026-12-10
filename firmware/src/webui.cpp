@@ -972,14 +972,14 @@ void handleCmd() {
 
   if (!stopping) {
     const String t = g_server.arg("t");
-    const uint32_t ageMs = t.length()
-        ? (millis() - static_cast<uint32_t>(strtoul(t.c_str(), nullptr, 10)))
-        : 0xFFFFFFFFu;
-    if (ageMs > CMD_MAX_AGE_MS) {
-      Serial.print("# CMD '"); Serial.print(c);
-      Serial.print("' DISCARDED, ");
-      if (t.length()) { Serial.print(ageMs); Serial.println(" ms old"); }
-      else            Serial.println("without timestamp");
+    // Signed: the page's estimate of the stand's clock may run a few ms ahead (2026-12-10); a t from
+    // before a reboot lies far ahead and is refused like an old one.
+    const int32_t ageMs = t.length()
+        ? static_cast<int32_t>(millis() - static_cast<uint32_t>(strtoul(t.c_str(), nullptr, 10)))
+        : INT32_MAX;
+    if (ageMs > static_cast<int32_t>(CMD_MAX_AGE_MS) || ageMs < -static_cast<int32_t>(CMD_MAX_AGE_MS)) {
+      if (t.length()) evlog::add("cmd '%s' discarded, %ld ms old, from %s", c.c_str(), static_cast<long>(ageMs), g_server.client().remoteIP().toString().c_str());
+      else            evlog::add("cmd '%s' discarded, no timestamp, from %s", c.c_str(), g_server.client().remoteIP().toString().c_str());
       g_server.sendHeader("Cache-Control", "no-store");
       g_server.send(409, "text/plain", "stale");
       return;
