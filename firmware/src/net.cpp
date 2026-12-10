@@ -54,6 +54,11 @@ void startJoin() {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(WEBUI_HOSTNAME);
   WiFi.setAutoReconnect(true);
+  // Two access points carry the home SSID: the default fast scan takes the first one heard, and the
+  // stand sat on the far one at -80 dBm (iPad could not connect, heap down to 5 kB; 2026-12-10).
+  // Scan every channel and join the strongest, also on every reconnect.
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   // Modem sleep stays ON: with BLE (AirSpy) running the WLAN driver aborts without it
   // ("Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled", boot loop
   // 2026-11-30). It costs latency at home: the station wakes at the router's DTIM beacons.
