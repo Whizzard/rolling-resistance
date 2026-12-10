@@ -84,7 +84,7 @@ P = dict(
     wire_d=2.0,                    # [spec] M2
     axle_tap=1.6,                  # [spec] M2 tap drill in the cheeks
     axle_lever=2.0,                # [spec] builder 2026-12-10: 2 mm in the lever
-    ear_t=2.5, ear_gap=0.2,        # [est] clevis cheeks, play per side to the lever
+    ear_t=2.5, ear_gap=0.25,       # [est] clevis cheeks, play per side to the lever (0.2 too tight, builder 2026-12-10: 0.1 more in all)
     eye_r=3.0,                     # [est] material around the axle
     web_gap=0.8, web_t=1.6,        # [est] web over the lever joining the cheeks: lying, the upper cheek bridges from the roof to it (builder 2026-12-09)
     # lever
