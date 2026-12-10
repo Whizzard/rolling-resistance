@@ -10,6 +10,12 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-10
 
+**Wheel lift by linear actuator in use** (DCHOUSE 12 V, two relays; firmware f165f58, Setup a1716c1,
+[04-hardware](04-hardware.md) §17): the stand lifts the wheel for zero, idle loss and coast-down, runs
+the drum up alone and lowers the wheel at 10 km/h. It brought back an old problem in a new form: the
+actuator's DC motor, like the brake relays before (2026-11-26), couples through the wiring into the drum
+and wheel Hall inputs; the false edges give wrong speeds and abort warm-up or coast-down.
+
 **4.7 nF at the drum and wheel Hall did not cure the interference; the counter's glitch filter does.**
 With the capacitors fitted (builder), tested by remote over the web API, wheel on the drum: brake
 relays clicking at standstill and the motor running up to 28.8 km/h were clean; the relay brake's
@@ -20,7 +26,19 @@ with motor" (raw logs `data/sd/vmrr/2026-12-10-001553`, `-001739`, `-001904`). W
 on the pulse counters (12 µs, commit a3670eb, switched on in Setup) the same sequence was clean: no
 edge during any lift move at standstill, lowering at 10 km/h without a fault, 959 drum and 222 wheel
 edges with no echo, no crosstalk withdrawal and no split interval (`data/sd/vmrr/2026-12-10-072803`,
-`-072856`). Next: suppression at the actuator (100 nF and a bidirectional TVS across the motor).
+`-072856`). The other way, suppression at the source (TVS diode, capacitors, RC filters, shielding), is
+more work at once; first step planned: 100 nF and a bidirectional TVS across the actuator motor. The
+filter stays on meanwhile.
+
+## 2026-12-09
+
+**Valve bleeder, first version, tried; second version designed.** The servo module for a pressure
+series (servo on a slide at the hub, ring on a bearing round the axle, a spoke out to a cap on the
+valve; `hardware/valve_bleeder_mount.py`, commits 5e755e7 to 80b0ca8, [04-hardware](04-hardware.md) §16)
+worked in principle, but adjusting and setting it up was fiddly (builder: the spoke bends, the joints
+shift, it sticks when it tilts). Version 2 keeps the hub end and replaces the valve end by a fixed-length
+clamp and a two-armed lever that the spoke only pulls (`hardware/valve_lever.py`, commits 6448243 on,
+§16.0b); to be printed and tested on 2026-12-10.
 
 ## 2026-12-08
 
