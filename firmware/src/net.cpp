@@ -27,6 +27,36 @@ volatile bool g_joinFailed = false;
 volatile bool g_apFailed = false;
 volatile bool g_netBad = false;    // in the home WLAN, but the last connection to the internet failed
 
+// Idle on a weak access point: scan for the home SSID now and then and move to a clearly stronger one
+// (2026-12-10: after a drop the stand stayed on the far one at -79 dBm).
+void roam(uint32_t now) {
+  static uint32_t lastMs = 0;
+  static bool scanning = false;
+  if (scanning) {
+    const int16_t n = WiFi.scanComplete();
+    if (n == WIFI_SCAN_RUNNING) return;
+    scanning = false;
+    const int32_t cur = WiFi.RSSI();
+    int best = -1;
+    for (int16_t i = 0; i < n; i++)
+      if (WiFi.SSID(i) == HOME_SSID && memcmp(WiFi.BSSID(i), WiFi.BSSID(), 6) != 0 && (best < 0 || WiFi.RSSI(i) > WiFi.RSSI(best))) best = i;
+    if (best >= 0 && WiFi.RSSI(best) >= cur + NET_ROAM_GAIN_DB && state::phase() == state::IDLE) {
+      evlog::add("wlan roam %d -> %d dBm (%s, channel %ld)", static_cast<int>(cur), static_cast<int>(WiFi.RSSI(best)),
+                 WiFi.BSSIDstr(best).c_str(), static_cast<long>(WiFi.channel(best)));
+      uint8_t bssid[6]; memcpy(bssid, WiFi.BSSID(best), 6);
+      const int32_t ch = WiFi.channel(best);
+      WiFi.scanDelete();
+      WiFi.begin(HOME_SSID, HOME_PASSWORD[0] ? HOME_PASSWORD : nullptr, ch, bssid);
+      return;
+    }
+    WiFi.scanDelete();
+    return;
+  }
+  if (state::phase() != state::IDLE || WiFi.RSSI() >= NET_ROAM_RSSI_DBM || (lastMs && now - lastMs < NET_ROAM_CHECK_MS)) return;
+  lastMs = now ? now : 1;
+  scanning = WiFi.scanNetworks(true, false, false, NET_ROAM_SCAN_CH_MS, 0, HOME_SSID) == WIFI_SCAN_RUNNING;
+}
+
 void announce() {
   MDNS.end();
   if (MDNS.begin(WEBUI_HOSTNAME)) {
@@ -145,7 +175,7 @@ void service() {
       }
       break;
     case STA:
-      if (up) { g_since = 0; ntp(); }
+      if (up) { g_since = 0; ntp(); roam(now); }
       // Lost: stay in the home WLAN, the driver reconnects by itself (setAutoReconnect); no
       // access point, which would only cut the stand off from home (builder, 2026-11-30).
       // A long gap is logged once; the disconnect reasons come from onEvent().

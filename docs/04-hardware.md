@@ -2221,6 +2221,10 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `NET_MODE_DEFAULT` | 1 | spec. 0 autark (access point as above), 1 home WLAN, falling back to the access point when the home WLAN is not found (since 2026-12-04 the default; no switch in the page any more, builder). Console `N0`/`N1`, kept in NVS. `HOME_SSID`, `HOME_PASSWORD` and `UPLOAD_TOKEN` are in `secrets.h` (git-ignored) |
 | `NET_STA_CONNECT_MS` | 15000 ms | est. Home WLAN not joined within this: access point |
 | `NET_STA_LOST_MS` | 30000 ms | est. Home WLAN lost this long: logged and reconnect forced; since 2026-11-30 no access point, the stand stays in the home WLAN, also during a run |
+| `NET_ROAM_RSSI_DBM` | −70 dBm | est. Home WLAN weaker than this with the stand idle: look for another access point of the same SSID (two at home; after a drop the stand stayed on the far one at −79, 2026-12-10) |
+| `NET_ROAM_GAIN_DB` | 10 dB | est. Switch only to an access point this much stronger |
+| `NET_ROAM_CHECK_MS` | 60000 ms | est. Look this often while weak and idle |
+| `NET_ROAM_SCAN_CH_MS` | 120 ms | est. Active scan time per channel |
 | `NET_STA_RETRY_MS` | 300000 ms | est. From the fallback the home WLAN is tried again, only with nobody on the access point and the stand idle (trying takes the access point down) |
 | `NET_TZ` | `CET-1CEST,M3.5.0,M10.5.0/3` | spec. POSIX time zone for the NTP time; the browser's time still wins |
 | `NET_NTP_SERVER` | `pool.ntp.org` | spec. |
