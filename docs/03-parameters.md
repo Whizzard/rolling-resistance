@@ -729,8 +729,8 @@ controller every 150 ms).
 | `AIRSPY_STACK` | 6144 | est | BLE task stack, bytes. |
 | `AIRSPY_KPA_MIN` | −50 | est | Plausible pressure in the sensor's unit (kPa, gauge); outside it the value is dropped. |
 | `AIRSPY_KPA_MAX` | 1500 | est | Upper end. |
-| `AIRSPY_SCAN_ITVL_MS` | 100 | est | Active scan interval, ms. |
-| `AIRSPY_SCAN_WIN_MS` | 30 | est | Active scan window, ms. |
+| `AIRSPY_SCAN_ITVL_MS` | 400 | est | Active scan interval, ms. 100 until 2026-12-10: the WLAN lost the web page while scanning (30 % of the radio). |
+| `AIRSPY_SCAN_WIN_MS` | 50 | est | Active scan window, ms (12.5 % of the radio with the interval). |
 | `AIRSPY_CONN_LATENCY` | 4 | est | Connection events the sensor may skip. |
 | `AIRSPY_CONN_SUP_10MS` | 600 | est | Supervision timeout in 10-ms units (6 s). |
 | `AIRSPY_TX_POWER_DBM` | 3 | est | BLE transmit power, dBm. |

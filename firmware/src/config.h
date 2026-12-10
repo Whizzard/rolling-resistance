@@ -1657,8 +1657,10 @@ constexpr uint32_t AIRSPY_TASK_MS       = 200;    // [est] cycle of the BLE task
 constexpr uint32_t AIRSPY_STACK         = 6144;   // [est] BLE task stack
 constexpr float    AIRSPY_KPA_MIN       = -50.0f; // [est] plausible pressure in the sensor's unit (kPa, gauge); outside: dropped
 constexpr float    AIRSPY_KPA_MAX       = 1500.0f;   // [est]
-constexpr uint16_t AIRSPY_SCAN_ITVL_MS  = 100;    // [est] active scan: interval and window
-constexpr uint16_t AIRSPY_SCAN_WIN_MS   = 30;   // [est]
+// The scan runs all the time and shares the radio with the WLAN: 30 of 100 ms broke the web page
+// off half-way, with the BLE paused it came at once (builder 2026-12-10). 50 of 400 ms = 12.5 %.
+constexpr uint16_t AIRSPY_SCAN_ITVL_MS  = 400;    // [est] active scan: interval and window
+constexpr uint16_t AIRSPY_SCAN_WIN_MS   = 50;   // [est]
 constexpr uint16_t AIRSPY_CONN_LATENCY  = 4;      // [est] connection events the sensor may skip
 constexpr uint16_t AIRSPY_CONN_SUP_10MS = 600;    // [est] supervision timeout in 10-ms units (6 s)
 constexpr int8_t   AIRSPY_TX_POWER_DBM  = 3;      // [est] BLE transmit power
