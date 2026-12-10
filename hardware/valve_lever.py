@@ -8,7 +8,8 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
     falls from the pivot to 2/3 height at the tip; between tip screw, pivot and spoke eye 2/3 of the width; the
     axle is an M2 screw (thread in the clamp's cheeks, 2 mm in the lever); the clamp 1 mm shorter than the valve
     so it sits tight between AirSpy and valve; tip hole 0.2 larger; over the valve the roof is sunk from above
-    to 1 mm, so the tip screw reaches the pin with less length.
+    to 1 mm, so the tip screw reaches the pin with less length; then (builder) the valve end itself only 1 mm
+    under the roof's top: the Clik Valve reaches up into the 5 mm roof, the lever sits lower, the screw is short.
 
     Clamp   light stirrup with a FIXED length: a fork under the AirSpy around the Presta stem (snaps on
             from the side), a rail beside the AirSpy, a short sleeve (4 to 5 mm) over the Clik Valve whose roof sits
@@ -75,7 +76,8 @@ P = dict(
     roof_t=5.0,                    # [est] roof on the valve's end, carries the clevis; 5 thick: it reaches out to the axle beyond the
                                    # rail (2026-12-10), about 0.1 mm under an assumed 4 N at the axle (3 thick: about 0.35)
     tip_hole=2.8,                  # [spec] the M2 tip reaches through the roof onto the pin (2.6 until 2026-12-10, builder: 0.2 larger)
-    pass_t=1.0,                    # [spec] roof over the valve sunk from above to this (builder 2026-12-10): less depth to the pin
+    pass_t=1.0,                    # [spec] builder 2026-12-10: the valve end lies this far under the roof's top (the lever side): the
+                                   # Clik Valve reaches up into the roof, the tip screw stays short
     # axle: an M2 screw (builder 2026-12-10; a welding wire until then): thread in the clamp's cheeks, 2 mm in the lever
     wire_d=2.0,                    # [spec] M2
     axle_tap=1.6,                  # [spec] M2 tap drill in the cheeks
@@ -138,8 +140,9 @@ def tear(d, x0, z0, zc, h, x=0):   # hole along z through the lying print: round
 
 
 # --- clamp
-zt = p.span - p.preload                        # roof underside: short of the valve end, the clamp sits tight
-z_roof = zt + p.roof_t
+zt = p.span - p.preload                        # the valve end's seat: short of the span, the clamp sits tight
+z_roof = zt + p.pass_t                         # roof top, pass_t over the valve end
+zr0 = z_roof - p.roof_t                        # roof underside: the Clik Valve reaches up into the roof
 rx0 = p.as_d / 2 + p.rail_gap                  # rail inner face
 rx1 = rx0 + p.rail_t
 cap_d = p.scv_d + p.cap_fit
@@ -150,14 +153,14 @@ arc = cyl(2 * p.fork_r, p.fork_t, z=-p.fork_t).common(box(-50, 50, -hw, 50, -p.f
 rail = box(rx0, rx1, -hw, hw, -p.fork_t, z_roof)
 sleeve = box(-cap_od / 2, cap_od / 2, -hw, hw, zt - p.scv_l, z_roof)   # full width, flush with the roof on both faces: no overhang, no step in the lying print (builder 2026-12-09)
 sleeve = sleeve.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
-sleeve = sleeve.cut(box(-p.cap_mouth / 2, p.cap_mouth / 2, -cap_od, 0, zt - p.scv_l - 1, zt))   # clip: open to -y like the fork, roof stays whole
+sleeve = sleeve.cut(box(-p.cap_mouth / 2, p.cap_mouth / 2, -cap_od, 0, zt - p.scv_l - 1, zt))   # clip: open to -y like the fork up to the seat; pass_t closes it on top
 xa = p.a                                       # axle
-roof = box(0, max(rx1, xa + p.eye_r), -hw, hw, zt, z_roof)   # on to the clevis beyond the rail (builder 2026-12-10: long lever)
+roof = box(0, max(rx1, xa + p.eye_r), -hw, hw, zr0, z_roof)   # on to the clevis beyond the rail (builder 2026-12-10: long lever)
 lz0 = z_roof + p.lift                          # lever bottom
 za = lz0 + p.lh / 2                            # axle height
 zw0 = lz0 + p.lh + p.web_gap                   # web over the lever
 zw1 = zw0 + p.web_t
-ears = box(xa - p.eye_r, xa + p.eye_r, ye, ye + p.ear_t, zt, zw1)
+ears = box(xa - p.eye_r, xa + p.eye_r, ye, ye + p.ear_t, zr0, zw1)
 ears = ears.fuse(ears.mirror(V(0, 0, 0), Y)).fuse(box(xa - p.eye_r, xa + p.eye_r, -hw, hw, zw0, zw1))
 assert zw0 - (lz0 + p.lh) >= p.eye_r * math.tan(math.atan(p.pin_travel / p.a) * 1.5), "lever clears the web" 
 clamp = fork.fuse(rail).fuse(sleeve).fuse(roof).fuse(ears)
@@ -165,8 +168,7 @@ clamp = clamp.common(box(-50, 50, -hw, hw, -50, 100))   # flat on both sides
 clamp = clamp.fuse(arc)
 clamp = clamp.cut(tear(p.slot_w, 0, -p.fork_t - 1, 0, p.fork_t + 2)).cut(box(-p.mouth_w / 2, p.mouth_w / 2, -50, 0, -p.fork_t - 1, 0))   # stem slot, mouth to -y
 clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (p.slot_w / 2 + rx0) / 2, -hw - 1, -p.fork_t / 2, Y))   # spring wire, tangential, mid-plate between stem and rail (neutral axis); vertical in the lying print
-clamp = clamp.cut(tear(p.tip_hole, 0, zt - 1, 0, p.roof_t + 2))
-clamp = clamp.cut(cyl(cap_d, p.roof_t, 0, 0, zt + p.pass_t))   # sunk from above over the valve: pass_t left
+clamp = clamp.cut(tear(p.tip_hole, 0, zt - 1, 0, p.pass_t + 2))
 clamp = clamp.cut(cyl(p.axle_tap, 2 * (ye + p.ear_t) + 2, xa, -ye - p.ear_t - 1, za, Y))   # M2 thread in the cheeks
 clamp = clamp.removeSplitter()
 
@@ -230,10 +232,10 @@ ck = ck.cut(nut.extrude(V(0, p.nut_d, 0)).translated(V(0, yb - 0.01, 0)))
 ck = ck.removeSplitter()
 
 # --- printout
-print("clamp: fork z %.1f to 0, roof underside z %.1f (valve end %.1f), %.1f over the valve, axle z %.1f at x %.1f (M2, cheeks %.1f mm outside)"
+print("clamp: fork z %.1f to 0, valve seat z %.1f (valve end %.1f), roof top %.1f over it, axle z %.1f at x %.1f (M2, cheeks %.1f mm outside)"
       % (-p.fork_t, zt, p.span, p.pass_t, za, xa, 2 * (ye + p.ear_t)))
 print("lever: tip x 0 (M2, reaches %.1f mm below the lever to the pin %.1f mm deep), spoke hole x %.1f, hourglass %.1f to %.1f mm long (x), %.1f wide straight"
-      % (p.lift + p.roof_t - p.preload + p.pin_depth, p.pin_depth, xs, l0, l1, d0))
+      % (p.lift + p.pass_t - p.preload + p.pin_depth, p.pin_depth, xs, l0, l1, d0))
 print("ratio a/L %.2f: %.1f mm spoke travel gives %.2f mm at the pin (needs %.1f TBD); M4 %.1f mm beside the spoke"
       % (p.a / p.L, p.spoke_travel, p.spoke_travel * p.a / p.L, p.pin_travel, xm4 - xs))
 for n, s in (("clamp", clamp), ("lever", lever), ("spoke-clamp", ck)):
