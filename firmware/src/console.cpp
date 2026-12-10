@@ -942,7 +942,15 @@ void handleCommand(const String& cmd) {
       else fail(why);
       break;
     }
-    case 'g': speed::resetCounters(); note("Sensor counters reset"); break;
+    case 'g':
+      if (cmd.length() > 1 && cmd[1] == 'f') {   // gf1 / gf0: Hall glitch filter on the pulse counters (speed.h)
+        const bool on = cmd.length() > 2 && cmd[2] == '1';
+        settings::setHallPcnt(on); speed::setGlitchFilter(on);
+        note(on ? "Glitch filter on" : "Glitch filter off");
+        rawlog::text(on ? "event hall_glitch_filter on" : "event hall_glitch_filter off");
+        break;
+      }
+      speed::resetCounters(); note("Sensor counters reset"); break;
     case 'j':
       g_liveUntil = millis() + static_cast<uint32_t>((arg > 0.0f ? arg : CONSOLE_LIVE_DEFAULT_S) * 1000.0f);
       g_liveLast = 0;

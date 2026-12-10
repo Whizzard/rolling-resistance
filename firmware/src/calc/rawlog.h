@@ -407,6 +407,7 @@ struct HeaderInfo {
   const char* startLocal = ""; uint32_t unixStartLocal = 0;
   const char* runId = "";                                  // "" -> null
   unsigned marksPerRev = 0, wheelMarksPerRev = 0, motorPolePairs = 0;
+  float hallGlitchUs = 0.0f;   // Hall glitch filter on the pulse counters, 0 = off (GPIO interrupt)
   float drumCircM = NAN, torqueArmM = NAN, wheelCircM = NAN;   // calib_arm_m dropped 2026-11-28
   int directionSign = 0;
   unsigned vescPollMs = 0, hx711RateSps = 0, hx711GainPulses = 0, syncMs = 0;
@@ -460,7 +461,7 @@ inline size_t header(char* o, size_t cap, const HeaderInfo& h) {
   l.s("]");
   l.keyTop("setup"); l.s("{");
   l.key("marks_per_rev"); l.u(h.marksPerRev); l.key("wheel_marks_per_rev"); l.u(h.wheelMarksPerRev);
-  l.key("motor_pole_pairs"); l.u(h.motorPolePairs);
+  l.key("motor_pole_pairs"); l.u(h.motorPolePairs); l.key("hall_glitch_filter_us"); l.fl(h.hallGlitchUs, 4);
   l.key("drum_circumference_m"); l.fl(h.drumCircM, 7); l.key("torque_arm_m"); l.fl(h.torqueArmM, 7);
   l.key("direction_sign"); l.i(h.directionSign); l.key("vesc_poll_ms"); l.u(h.vescPollMs);
   l.key("hx711_rate_sps"); l.u(h.hx711RateSps); l.key("hx711_gain_pulses"); l.u(h.hx711GainPulses);

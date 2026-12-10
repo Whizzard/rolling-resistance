@@ -304,6 +304,13 @@ Admissible because ω changes by at most 0.15 % within one revolution
 ([09-measurement-theory](09-measurement-theory.md) §1.7). The same φ_i form the correction table from
 [04-hardware](04-hardware.md) §8.5, measured instead of drilled.
 
+
+**Glitch filter** (builder 2026-12-10, while the lift actuator is not suppressed): Setup → Sensors,
+checkbox *Glitch filter 12 µs* (console `gf1` / `gf0`, NVS `hall_pcnt`). Drum and wheel edges then come
+from the pulse counters (PCNT units 0 and 1 on the same pins, falling edge, filter
+`HALL_PCNT_FILTER_US`) instead of the GPIO interrupt; the evaluation after the edge (echo and crosstalk
+checks) is the same. Takes effect at once; the raw log notes `event hall_glitch_filter on|off` and its
+metadata `setup.hall_glitch_filter_us` (0 = off).
 ### 5.3 Further Sensor Pages
 
 | | P | Requirement |
@@ -866,7 +873,7 @@ the file browser (§11.6).
 | `layout`, `time` | the line layout and the meaning of `t_us` in words |
 | `columns` | per letter the columns in file order after the type, each `[name, unit]`, `t_us` first |
 | `types`, `echo`, `ctrl_phases` | per letter `name` and `description` (with the reserved `L`), the echo flag of the edges, names of the `C` phase numbers (`state.h`) |
-| `setup` | `marks_per_rev`, `wheel_marks_per_rev`, `motor_pole_pairs`, `drum_circumference_m`, `torque_arm_m`, `direction_sign`, `vesc_poll_ms`, `hx711_rate_sps`, `hx711_gain_pulses`, `loadcell_capacity_n`, `load_empty_kg`, `load_weight_kg`, `load_arm_m`, `wheel_circumference_m`, `sync_ms` |
+| `setup` | `marks_per_rev`, `wheel_marks_per_rev`, `motor_pole_pairs`, `hall_glitch_filter_us` (since 2026-12-10, 0 = off), `drum_circumference_m`, `torque_arm_m`, `direction_sign`, `vesc_poll_ms`, `hx711_rate_sps`, `hx711_gain_pulses`, `loadcell_capacity_n`, `load_empty_kg`, `load_weight_kg`, `load_arm_m`, `wheel_circumference_m`, `sync_ms` |
 | `calibration` | `loadcell_n_per_count` (`null` while TBD), `tare_offset_counts`, `validity` (1 valid, 0 conditions unknown, −1 not valid; `calib::validity`) and `validity_text`, `record` = the stored calibration record (`ver`, `gain_pulses`, `sps`, `epoch_local`, `npc`, `arm_m`, `lcal_m` (ver 1 only), `sps_meas`, `lin_pct_fs`, `lin_pct_load` (since 2026-11-28), `hyst_pct_fs`, `zero_pct_fs`, `n_loads`, `n_points`, `method`) or `null`. `calib_arm_m` in `setup` was dropped on 2026-11-28 with the direct calibration; older files still carry it. |
 
 A value that is not known (NaN in the firmware) is written as `null`, never as a number.

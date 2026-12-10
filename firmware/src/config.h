@@ -217,6 +217,16 @@ constexpr uint32_t MARK_ECHO_GROWTH_PCT = 150;
 // whole interval and stays. Raw log: echo = 2.
 constexpr uint32_t MARK_WHEEL_COUPLE_US = 50;
 constexpr uint32_t MARK_WHEEL_COUPLE_PCT = 85;   // [est] a real interval is 100 % within a few % of pitch error
+// Hardware glitch filter for the drum and wheel Hall (builder 2026-12-10, while the lift actuator is not
+// suppressed yet): the two inputs also run through a pulse counter (PCNT) each, whose filter ignores
+// every low pulse shorter than HALL_PCNT_FILTER_US; switched in Setup (settings hallPcnt, console gf1 / gf0).
+// The spikes of the actuator are a few us wide (raw logs 2026-12-10); a real mark keeps the line low
+// for milliseconds. The PCNT filter counts APB cycles, at most HALL_PCNT_FILTER_MAX_CYC.
+constexpr bool     HALL_PCNT_DEFAULT       = false;   // [spec] off until the test on the stand shows it helps
+constexpr float    HALL_PCNT_FILTER_US     = 12.0f;   // [est] just below the PCNT's longest filter
+constexpr uint32_t HALL_PCNT_APB_HZ        = 80000000;   // [datasheet] APB clock of the ESP32-S3, the filter's time base
+constexpr uint32_t HALL_PCNT_FILTER_MAX_CYC = 1023;   // [datasheet] 10-bit filter threshold of the ESP32-S3 PCNT
+static_assert(HALL_PCNT_FILTER_US * (HALL_PCNT_APB_HZ / 1000000) <= HALL_PCNT_FILTER_MAX_CYC, "PCNT filter too long");
 // [est] Idle-loss pre-run at one speed (calc/loss.h idleOneSpeed, 2026-11-29): points within this
 // span count as one speed; their mean is the idle loss there (A0, B0 = 0). Before, a one-plateau
 // run had no idle loss subtracted at all (W12; runs on drum 0.2, 0.09-0.14 Nm missing).

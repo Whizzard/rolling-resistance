@@ -4,6 +4,8 @@
 #include "settings.h"
 #include "calc/tachoslip.h"
 #include "vesc/vesc.h"
+#include "driver/pcnt.h"
+#include "soc/pcnt_struct.h"
 
 namespace speed {
 namespace {
@@ -116,8 +118,12 @@ inline void IRAM_ATTR withdrawCoupledMark(uint32_t nowUs) {
   else edge(CH_MARK | 0x40, t);
 }
 
-void IRAM_ATTR onMark() {
-  const uint32_t now = micros();
+// Edges come from the GPIO interrupt, or with the glitch filter on (config.h HALL_PCNT_FILTER_US)
+// from the pulse counter's interrupt: the same evaluation either way.
+volatile bool g_pcntOn = false;
+constexpr pcnt_unit_t PCNT_MARK = PCNT_UNIT_0, PCNT_WHEEL = PCNT_UNIT_1;
+
+void IRAM_ATTR markEdge(uint32_t now) {
   // Filter out glitches and bounce. The shortest real interval is at the
   // intermediate magnet (22.5°): 10.6 ms at 60 km/h, 6.4 ms at 100 km/h.
   const uint32_t dt = now - g_lastMarkUs;
@@ -162,8 +168,7 @@ void IRAM_ATTR onMotorHall() {
   portEXIT_CRITICAL_ISR(&g_mux);
 }
 
-void IRAM_ATTR onWheel() {
-  const uint32_t now = micros();
+void IRAM_ATTR wheelEdge(uint32_t now) {
   // Every wheel edge counts for the crosstalk check, the phantom ones too: the same spike hits both
   // inputs (run -1219: the coupled drum edges sit at wheel echoes as well as at real wheel edges).
   portENTER_CRITICAL_ISR(&g_mux);
@@ -190,6 +195,35 @@ void IRAM_ATTR onWheel() {
   g_wheelCount++;
   tick(CH_WHEEL, now);
   portEXIT_CRITICAL_ISR(&g_mux);
+}
+
+void IRAM_ATTR onMark()  { if (!g_pcntOn) markEdge(micros()); }
+void IRAM_ATTR onWheel() { if (!g_pcntOn) wheelEdge(micros()); }
+
+// One interrupt for all counter units: each counts falling edges up to 1 and fires (high limit,
+// the unit resets itself to 0). Drum before wheel, as the crosstalk check expects.
+void IRAM_ATTR onPcnt(void*) {
+  const uint32_t now = micros();
+  const uint32_t st = PCNT.int_st.val;
+  PCNT.int_clr.val = st;
+  if (!g_pcntOn) return;
+  if (st & BIT(PCNT_MARK))  markEdge(now);
+  if (st & BIT(PCNT_WHEEL)) wheelEdge(now);
+}
+
+void pcntUnit(pcnt_unit_t u, int pin) {
+  pcnt_config_t c = {};
+  c.pulse_gpio_num = pin; c.ctrl_gpio_num = PCNT_PIN_NOT_USED; c.channel = PCNT_CHANNEL_0; c.unit = u;
+  c.pos_mode = PCNT_COUNT_DIS; c.neg_mode = PCNT_COUNT_INC;        // FALLING, as the GPIO interrupt
+  c.lctrl_mode = PCNT_MODE_KEEP; c.hctrl_mode = PCNT_MODE_KEEP;
+  c.counter_h_lim = 1; c.counter_l_lim = -1;
+  pcnt_unit_config(&c);
+  pcnt_set_filter_value(u, static_cast<uint16_t>(HALL_PCNT_FILTER_US * (HALL_PCNT_APB_HZ / 1000000)));
+  pcnt_filter_enable(u);
+  pcnt_event_enable(u, PCNT_EVT_H_LIM);
+  pcnt_counter_pause(u); pcnt_counter_clear(u);
+  pcnt_intr_enable(u);
+  pcnt_counter_resume(u);
 }
 
 void resetPattern() {
@@ -221,7 +255,18 @@ void begin() {
   attachInterrupt(digitalPinToInterrupt(PIN_MARK), onMark, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_WHEEL), onWheel, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_MOTOR_HALL), onMotorHall, FALLING);
+  // The pulse counters listen on the same pins through the GPIO matrix; which path delivers is g_pcntOn.
+  pcntUnit(PCNT_MARK, PIN_MARK);
+  pcntUnit(PCNT_WHEEL, PIN_WHEEL);
+  pcnt_isr_register(onPcnt, nullptr, ESP_INTR_FLAG_IRAM, nullptr);
+  setGlitchFilter(settings::hallPcnt());
 }
+
+void setGlitchFilter(bool on) {
+  if (on) { pcnt_counter_clear(PCNT_MARK); pcnt_counter_clear(PCNT_WHEEL); }
+  g_pcntOn = on;
+}
+bool glitchFilter() { return g_pcntOn; }
 
 // Revolutions and mark number from the timestamps. Two cases:
 //   intermediate magnet     two short intervals (~22.5° each) -- the pulse in between

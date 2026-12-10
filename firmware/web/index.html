@@ -947,6 +947,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         pulses is not wired or sees no magnet.</div>
       <table class="stattab" id="sensTbl"></table>
       <div class="hint" id="markHint">—</div>
+      <!-- Glitch filter (speed.h, builder 2026-12-10): drum and wheel edges through the pulse counters -->
+      <div class="spdsel"><label><input type="checkbox" id="fHallF"><span class="cb"></span><span id="fHallFTxt">Glitch filter</span></label></div>
       <button type="button" class="plain" id="bSensReset"
               style="float:none;width:100%;margin:8px 0 0 0">Reset counters</button>
     </div>
@@ -2130,6 +2132,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         : (s.sd !== 1 ? "no SD card" : "");
   }
   $("bDrumL").onclick = function () { send("b"); };
+  var hallFAt = 0;
+  $("fHallF").onchange = function () { hallFAt = Date.now(); send(this.checked ? "gf1" : "gf0"); };
   $("bVsync").onclick = function () { send("k"); };
   /* Video sync (videosync.h): a new mark flashes the whole page white, then shows its number and
      the stand time, so the camera frame of the flash and the recorded state line up. */
@@ -3598,6 +3602,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
          : j.dLearn && j.dLearn[0] === 3 ? '<br><span style="color:#c0392b">Learning ended: ' + j.dLearn[3] + "</span>" : "");
     paintLift(j);
     paintVsync(j);
+    if (j.hallF) {   /* glitch filter: the stand's state, unless just tapped (the answer is on its way) */
+      if (Date.now() - hallFAt > U.reqMs) $("fHallF").checked = j.hallF[0] === 1;
+      $("fHallFTxt").textContent = "Glitch filter " + de(j.hallF[1], 0) + " \u00b5s (drum and wheel)";
+    }
     /* Learning a drum (drumlearn.h): not while it turns or learns; STOP ends it. */
     $("bDrumL").disabled = !!(j.dLearn && j.dLearn[0] === 1) || j.driving || !(j.kmh < j.still);
     $("bDrumX").disabled = !!(j.dLearn && j.dLearn[0] === 1) || j.driving;

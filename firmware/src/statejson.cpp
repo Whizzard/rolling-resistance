@@ -198,12 +198,12 @@ void build(char* buf, size_t len) {
   num(sLd0, sizeof(sLd0), settings::loadNoWheelKg(), 2);
   snprintf(sLd, sizeof(sLd), "\"ldEmpty\":%.3f,\"ldWeight\":%.3f,\"ldArm\":%.4f,\"ld0\":%s", settings::loadEmptyKg(), settings::loadWeightKg(), settings::loadArmM(), sLd0);
   // Drum marks: where the revolution comes from (speed.h RevSource) and counters of the evaluation.
-  char sMark[120];
-  snprintf(sMark, sizeof(sMark), "\"vsync\":[%lu,%lu],\"mSrc\":%u,\"mPpr\":%u,\"mRes\":%lu,\"mMiss\":%lu,\"mGl\":%lu",
+  char sMark[160];
+  snprintf(sMark, sizeof(sMark), "\"vsync\":[%lu,%lu],\"mSrc\":%u,\"mPpr\":%u,\"mRes\":%lu,\"mMiss\":%lu,\"mGl\":%lu,\"hallF\":[%d,%g]",
            static_cast<unsigned long>(videosync::count()), static_cast<unsigned long>(videosync::atMs()),
            static_cast<unsigned>(speed::revSource()), static_cast<unsigned>(speed::pulsesPerRev()),
            static_cast<unsigned long>(speed::patternResyncs()), static_cast<unsigned long>(speed::missedPulses()),
-           static_cast<unsigned long>(speed::glitchPulses()));
+           static_cast<unsigned long>(speed::glitchPulses()), speed::glitchFilter() ? 1 : 0, HALL_PCNT_FILTER_US);
 
   char sN[16], sPct[16], sKg[16], sM[16], sRoll[16];
   num(sN,   sizeof(sN),   fN,   2);

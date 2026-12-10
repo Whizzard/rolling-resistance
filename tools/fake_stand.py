@@ -53,6 +53,12 @@ def _cfg(name):
     return float(eval(expr, {"__builtins__": {}}))
 
 
+def _cfg_bool(name):
+    """A bool from config.h (constexpr bool NAME = true;)."""
+    src = (pathlib.Path(__file__).resolve().parent.parent / "firmware" / "src" / "config.h").read_text()
+    return re.search(r"\b" + name + r"\s*=\s*(true|false)", src).group(1) == "true"
+
+
 def _cfg_text(name):
     """A string or brace list from config.h, as written there (WEBUI_HOSTNAME, WEBUI_AP_IP)."""
     src = (pathlib.Path(__file__).resolve().parent.parent / "firmware" / "src" / "config.h").read_text()
@@ -245,7 +251,7 @@ class Stand:
             "brk": time.time() < getattr(self, "jog_until", 0), "brkDuty": (0.042 if getattr(self, "jog_until", 0) and time.time() >= self.jog_until else 0),
             "brkAmps": 0, **self.dir_json(), "up": self.up_ms(),
             "sensors": [[1200 + int(v * 40), 12, False]] * 3, "mSrc": "hall", "mPpr": 90, "mRes": 0.1, "mMiss": 0,
-            "mGl": 0, "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "ld0": getattr(self, "ld0", _cfg("LOAD_NO_WHEEL_KG")), "nDrum": 8, "uWheel": 2105,
+            "mGl": 0, "hallF": [getattr(self, "hallF", 1 if _cfg_bool("HALL_PCNT_DEFAULT") else 0), _cfg("HALL_PCNT_FILTER_US")], "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "ld0": getattr(self, "ld0", _cfg("LOAD_NO_WHEEL_KG")), "nDrum": 8, "uWheel": 2105,
             "uWheelN": 10, "uWheelMin": 10, "plateaus": self.set["plateaus"], "phase": "SETTLE" if v > 0.5 and not steady else ("POINT" if steady else "IDLE"),
             "run": 0, "plateau": 0, "seq": [0, 0, len(self.set.get("plateaus", [])), 0.0], "bleed": getattr(self, "bleed", [0, None]), "sfault": "", "load": self.set["load_n"], "motorOpen": False,
             "drumU": self.set["drum_u"], "arm": self.set["arm"], "npc": self.set["npc"],
@@ -401,6 +407,8 @@ class Stand:
             self.bl_lead = float(c[2:]); return 200, "ok"
         if c.startswith("Vb") or c.startswith("Vw") or c in ("Vx", "Vo"):   # bleed test (bleedtest.h), Manual Bleed: accepted, not simulated
             return 200, "ok"
+        if c in ("gf1", "gf0"):   # Hall glitch filter (console.cpp)
+            self.hallF = int(c[2]); return 200, "ok"
         if c.startswith("H"):   # wheel lift (console.cpp): Hs<on>,<travel> Setup, Hr reverse, H+/H-/H0
             self.lift = getattr(self, "lift", [1, 1, 20.0, 0, -1, 0, 0.0])
             m2 = re.match(r"^Hs([01]),([0-9.]+)(?:,([01]))?$", c)

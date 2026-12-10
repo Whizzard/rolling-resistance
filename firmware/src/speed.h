@@ -12,6 +12,10 @@
 namespace speed {
 
 void begin();
+// Hardware glitch filter (config.h HALL_PCNT_FILTER_US): drum and wheel edges from the pulse counters
+// instead of the GPIO interrupt. Applied at once; begin() takes settings::hallPcnt().
+void setGlitchFilter(bool on);
+bool glitchFilter();
 // Cyclically from the main loop (revsrc::service): evaluates the timestamps of the
 // drum marks -- revolutions, mark number, pattern of the intermediate magnet.
 void service();

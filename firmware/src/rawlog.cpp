@@ -121,6 +121,7 @@ void buildHeader() {
   h.startLocal = t; h.unixStartLocal = wallclock::now();
   h.runId = run::active() ? run::id() : "";
   h.marksPerRev = speed::marksPerRev(); h.wheelMarksPerRev = WHEEL_MARKS_PER_REV; h.motorPolePairs = MOTOR_POLE_PAIRS;
+  h.hallGlitchUs = speed::glitchFilter() ? HALL_PCNT_FILTER_US : 0.0f;
   h.drumCircM = settings::drumCircumferenceM(); h.torqueArmM = settings::torqueArmM();
   h.wheelCircM = settings::wheelCircM();
   h.directionSign = settings::directionSign(); h.vescPollMs = VESC_POLL_MS;
