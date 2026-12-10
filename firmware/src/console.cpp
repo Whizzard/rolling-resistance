@@ -130,7 +130,7 @@ void telemetry() {
 
 void printHelp() {
   Serial.println("# Commands:");
-  Serial.println("#   R / Rk / Rs / Rn / Rx / Rm<k>=<v>  guided run (run.h)");
+  Serial.println("#   R / Rk / Rs / Rn / Rw / Rx / Rm<k>=<v>  guided run (run.h)");
   Serial.println("#   k       video sync mark: raw-log note, every UI flashes (videosync.h)");
   Serial.println("#   v<kmh>  target speed             s  STOP (relay brake)");
   Serial.println("#   c       let it coast down        q  acknowledge fault");

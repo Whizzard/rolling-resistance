@@ -780,6 +780,8 @@ class Run:
                 self.id = time.strftime("%Y-%m-%d-%H%M%S")
                 self.go(ST.META)
             return 200, "ok"
+        if c == "Rw":   # Wake the AirSpy (run.cpp startAirTurn): accepted, not simulated
+            return 200, "ok"
         if c.startswith("Rm"):
             k, _, v = c[2:].partition("=")
             if k in self.ser:   # pressure series, as run.cpp setMeta

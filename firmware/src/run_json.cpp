@@ -272,6 +272,8 @@ void json(char* buf, size_t len) {
   J(",\"ok\":"); JS(ok); J(",\"alt\":"); JS(alt); J(",\"redo\":"); JS(redo); J(",\"back\":%s", canBack() ? "true" : "false");
   J(",\"stopped\":%s,\"eta\":", g_r.stopped ? "true" : "false"); { const float e = etaS(); JN(e, 0); }
   J(",\"subMs\":%lu,\"warmMs\":%lu", static_cast<unsigned long>(inSubMs()), static_cast<unsigned long>(WARMUP_MS));
+  // Step 1, wheel turned for the AirSpy: seconds rolling on the drum and the limit (Wake button, 2026-12-10).
+  J(",\"aw\":[%lu,%lu]", static_cast<unsigned long>(airRollMs() / 1000), static_cast<unsigned long>(LIFT_AIRSPY_TIMEOUT_MS / 1000));
   // settle test of the warm-up for the graph (2026-11-29)
   J(",\"wMinMs\":%lu,\"wStMin\":%u,\"wStNm\":", static_cast<unsigned long>(warmMinMs()), static_cast<unsigned>(WARMUP_STABLE_MIN)); JN(WARMUP_STABLE_NM, 3); J(",\"wTtK\":"); JN(WARMUP_TTIRE_K_PER_MIN, 2);
   J(",\"spEndKmh\":"); JN(SPINDOWN_MIN_KMH, 1);   // wheel spin-down ends below this (graph, ETA)

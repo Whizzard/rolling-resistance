@@ -538,7 +538,10 @@ When it is on, it is used everywhere:
 - **Zero and post-run zero:** lifted, then started by themselves once settled (`RUN_TARE_SETTLE_MS`)
   and the drum stands.
 - **AirSpy before the run:** with no fresh AirSpy value, *Next* in step 1 turns the wheel on the drum
-  at `LIFT_LOWER_KMH` until one comes (at most `LIFT_AIRSPY_TIMEOUT_MS`, once per run), then lifts.
+  at `LIFT_LOWER_KMH` until one comes (at most `LIFT_AIRSPY_TIMEOUT_MS` counted from wheel contact,
+  once per run), then lifts. The *Wake* button beside the AirSpy line (`Rw`) does the same any time
+  in step 1 and returns to the form; meanwhile the line shows lift, wheel speed and seconds rolling.
+  `events.log` gets `airspy wake ok|timeout|drive ended` with the seconds.
 - **After the plateaus, at the end and on every stop of a step:** lifted.
 - **Learn drum:** lifts first, the first run-up waits for it.
 

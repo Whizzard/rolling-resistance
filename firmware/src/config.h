@@ -802,7 +802,7 @@ constexpr uint32_t LIFT_CONTACT_MS    = 5000;    // [est] lowered but not rollin
 constexpr uint32_t LIFT_FREE_TIMEOUT_MS = 30000; // [est] lifted, but the wheel still not slower than the drum (WIZ_SLIP_RATIO): fault
 // Before the run the AirSpy reports only once the wheel turns (2026-11-29): with the lift the
 // stand turns it itself (wheel lowered onto the drum at LIFT_LOWER_KMH) until a value comes.
-constexpr uint32_t LIFT_AIRSPY_TIMEOUT_MS = 90000;   // [est] then give up: pressure by hand   // [est] this long below WIZ_SLIP_RATIO, then the wheel counts as lifted
+constexpr uint32_t LIFT_AIRSPY_TIMEOUT_MS = 90000;   // [est] rolling on the drum this long without a value: give up, pressure by hand (counts from contact since 2026-12-10)
 constexpr uint8_t SPINDOWN_MIN_REVS = 30;       // [est] fewer is not a fit
 constexpr uint8_t SPINDOWN_MIN_FIT_N = 4;       // [spec] points of the fit at least: three unknowns plus one
 constexpr float   SPINDOWN_MIN_DT_S  = 1e-3f;   // [est] a shorter wheel interval is not a point (glitch)

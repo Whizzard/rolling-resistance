@@ -36,6 +36,7 @@
 //   Rs         secondary button (Skip, Adopt)
 //   Rn         Again (end stop, zero, system check)
 //   Rb         Back, one preparation step (only while nothing is driving)
+//   Rw         Wake the AirSpy: step 1 with the lift, the wheel turns on the drum until it reports
 //   Rx         abort and close
 //   Rm<k>=<v>  metadata: t tire, w wheel, b pressure bar, c room °C (start),
 //              e room °C (end), p position of the sliding weight mm (-> wheel load from

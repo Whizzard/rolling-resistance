@@ -120,6 +120,7 @@ struct SeriesStore { Record r[RUN_SERIES_MAX]; uint8_t n = 0; };
 extern Step     g_step;
 extern uint8_t  g_sub;
 extern uint32_t g_subMs;
+uint32_t airRollMs();     // step 1: the wheel rolls on the drum for the AirSpy since this long, 0 = not yet
 extern LiveFn   g_live;
 extern SeriesStore& g_ser;
 extern Record&  g_r;          // the run the UI shows

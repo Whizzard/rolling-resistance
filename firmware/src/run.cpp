@@ -115,6 +115,9 @@ void go(Step s, uint8_t sub = 0) {
 // With the lift the stand lifts and waits by itself where the operator would lift and press OK:
 // up, settled, drum still.
 bool g_airSpun = false;   // the wheel was turned for the AirSpy in this run (step 1)
+bool g_airWake = false;   // turning started by the Wake button: back to the form afterwards, no Next
+bool g_airGot = false;    // the AirSpy reported while the wheel turned or was lifted
+uint32_t g_airRollMs = 0; // the wheel rolls on the drum since (0 = not yet: run-up and lowering do not count)
 bool g_wentBack = false;  // Back pressed: the next auto-start waits for one OK (review 2026-12-09: no drum start after STOP + Back)
 bool liftReady() {
   return settings::liftOn() && lift::isUp() && lift::sinceDoneMs() >= RUN_TARE_SETTLE_MS && state::phase() == state::IDLE && revsrc::standing();
@@ -641,8 +644,19 @@ void selectPlateaus(uint32_t mask) {
   buildSeq();
 }
 
+// Step 1 with the lift: wheel onto the drum at LIFT_LOWER_KMH until the AirSpy reports (sub 1),
+// then up again (sub 2). By Next once per run, or by the Wake button (builder 2026-12-10).
+bool startAirTurn(bool wakeOnly) {
+  if (!state::startHold(LIFT_LOWER_KMH)) return false;
+  g_airWake = wakeOnly; g_airGot = false; g_airRollMs = 0;
+  sub(1);
+  evlog::add("airspy wake start%s", wakeOnly ? " (button)" : "");
+  return true;
+}
+uint32_t airRollMs() { return g_airRollMs ? millis() - g_airRollMs : 0; }
+
 void startRun() {
-  g_airSpun = false; g_wentBack = false;
+  g_airSpun = false; g_wentBack = false; g_airWake = false;
   bleeder::zero();   // left pressed from Setup or Manual: rest before anything turns
   {
     Lock l;
@@ -871,7 +885,7 @@ void onOk() {
       // lowered onto the drum at LIFT_LOWER_KMH) until a value comes (builder 2026-12-08).
       if (g_sub == 0 && settings::liftOn() && !g_airSpun && isnan(tirepressure::liveBar()) && state::phase() == state::IDLE) {
         g_airSpun = true;   // once per run: a silent AirSpy then takes the pressure by hand
-        if (state::startHold(LIFT_LOWER_KMH)) { sub(1); logger::note("Turning the wheel for the AirSpy"); }
+        startAirTurn(false);
         break;
       }
       if (g_sub != 0) break;
@@ -1092,16 +1106,29 @@ void service() {
 
   switch (g_step) {
     case S_META:
+      if (g_sub >= 1) {   // a value while the wheel turns or is lifted counts (stale again by the time it is up)
+        const float b = tirepressure::liveBar();
+        if (!isnan(b)) { g_r.meta.bar = b; g_airGot = true; }
+      }
       if (g_sub == 1) {   // turning the wheel for the AirSpy
-        const bool got = !isnan(tirepressure::liveBar());
-        if (got) g_r.meta.bar = tirepressure::liveBar();   // stale again by the time the wheel is up
-        if (got || inSubMs() > LIFT_AIRSPY_TIMEOUT_MS || state::phase() != state::HOLD) {
-          if (state::phase() == state::HOLD) state::stopRun();
+        const bool hold = state::phase() == state::HOLD;
+        // The timeout counts from the wheel rolling on the drum: run-up, lift travel and the
+        // contact check ate into it before (2026-12-10: gave up, the AirSpy was there right after).
+        if (!g_airRollMs && hold && !state::liftStaging()) g_airRollMs = millis() | 1;
+        const bool late = airRollMs() > LIFT_AIRSPY_TIMEOUT_MS;
+        if (g_airGot || late || !hold) {
+          evlog::add("airspy wake %s after %lu s rolling, %lu s in all", g_airGot ? "ok" : late ? "timeout" : "drive ended",
+                     static_cast<unsigned long>(airRollMs() / 1000), static_cast<unsigned long>(inSubMs() / 1000));
+          if (hold) state::stopRun();
           lift::raise();
           sub(2);   // OK again once the drum stands and the wheel is up
-          if (!got) logger::fail("AirSpy silent: enter the pressure");
         }
-      } else if (g_sub == 2 && liftReady()) { sub(0); onOk(); }
+      } else if (g_sub == 2 && liftReady()) {
+        sub(0);
+        if (!g_airGot) logger::fail("AirSpy silent: enter the pressure");
+        else if (!g_airWake) onOk();
+        g_airWake = false;
+      }
       break;
     case S_TARE:
       if (g_sub == 0 && liftReady()) { state::startTare(); sub(1); break; }
@@ -1246,6 +1273,10 @@ bool command(const char* t) {
     case 'k': onOk(); return true;
     case 's': onAlt(); return true;
     case 'n': onRedo(); return true;
+    case 'w':   // Wake the AirSpy (step 1, lift on): the wheel turns on the drum until it reports
+      if (g_step != S_META || g_sub != 0 || !settings::liftOn()) { logger::fail("Wake: only in step 1 with the lift"); return false; }
+      if (state::phase() != state::IDLE) { logger::fail("Drum still turning: wait until it stands"); return false; }
+      return startAirTurn(true);
     case 'b': onBack(); return true;
     case 'x':
       if (g_step == S_OFF) return true;

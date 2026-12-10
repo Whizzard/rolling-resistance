@@ -102,7 +102,7 @@ both parts (e.g. a measured value with an estimated margin). The same tags stand
 | — | `LIFT_SEE_KMH` | 3.0 | km/h | est | Drum at least this fast: the wheel against the drum tells contact. |
 | — | `LIFT_CONTACT_MS` | 5000 | ms | est | Lowered but not rolling this long after the move: the drive stops, "Wheel not on drum". |
 | — | `LIFT_FREE_TIMEOUT_MS` | 30000 | ms | est | Lifted in the wizard, but the wheel still not slower than the drum (`WIZ_SLIP_RATIO`): stop, "Wheel not lifted". |
-| — | `LIFT_AIRSPY_TIMEOUT_MS` | 90000 | ms | est | Turning the wheel for the AirSpy before the run: then give up, pressure by hand. |
+| — | `LIFT_AIRSPY_TIMEOUT_MS` | 90000 | ms | est | Turning the wheel for the AirSpy before the run, counted from wheel contact (since 2026-12-10): then give up, pressure by hand. |
 | — | `MIN_PULSE_US` | 800 | µs | calc | Shortest spacing at 8 marks and U = 2.842 m: 60 km/h → 21.3 ms, 103 km/h (`MAX_DRUM_RPM`) → 12.8 ms. 800 µs safely filters only interference. |
 | — | `MARK_ECHO_GROWTH_PCT` | 150 | % | est | The echo reference (last accepted mark spacing) grows by at most this per spacing (calc/markspeed.h, 2026-11-29). Run 2026-11-29-1857: the Hall missed two pulses per revolution, the 132 ms gap became the reference and the next real mark (45 ms) was discarded as an echo (116 echoes). |
 | — | `MARK_WHEEL_COUPLE_US` | 50 | µs | measured | Crosstalk: a drum edge this close to any wheel edge (phantom ones included) that also splits a mark interval (below `MARK_WHEEL_COUPLE_PCT`) is withdrawn. Run schwalbe-pro-one-sr-28-406-2026-12-08-1219: about 85 extra drum edges in 10 min of warm-up, 2 to 3 µs (once 38 µs) before a real or phantom wheel edge, none with the wheel lifted; the 4.7 nF at the sensors are missing. |

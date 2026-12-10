@@ -1823,6 +1823,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     else if (a === "yes") { send("Q" + airAsk); airAsk = null; }
     else if (a === "rel") send("Qx");
     else if (a === "scan") send("Qr");
+    else if (a === "wake") send("Rw");
     else if (a === "ok") { airOk = n; airNeed = false; }
     if (lastJ) paintAir(lastJ);
   }
@@ -1853,6 +1854,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (run) {
       if (con && L.length > 1) row = airOk === con ? '<div class="txt good">' + mark("good") + esc(serial(con)) + ' confirmed</div>'
         : (airNeed ? '<div class="txt bad">' + mark("bad") + 'confirm the sensor first</div>' : '') + '<div class="row">' + airBt("Right sensor: " + esc(serial(con)), "ok", con, "go") + '</div>';
+      /* Wake (builder 2026-12-10): with the lift the stand turns the wheel on the drum until the AirSpy reports */
+      if (j.lift && j.lift[0] === 1) {
+        if (runStep === ST.META && runSub >= 1) {
+          var wk = wheelKmh(j), aw = runAw || [0, 0];
+          row += '<div class="sub">Lift ' + (LIFT_SYM[j.lift[1]] || "?") + ' ' + (LIFT_TXT[j.lift[1]] || "") + ' · wheel ' + (wk === null ? "—" : de(wk, 1)) + ' km/h · '
+            + (aw[0] ? aw[0] + ' / ' + aw[1] + ' s' : 'not on drum yet') + '</div>';
+        } else if (!j.pFresh) row += '<div class="row">' + airBt("Wake", "wake") + '</div>';
+      }
       return h + row;
     }
     return h + '<div class="row">' + airBt("Rescan", "scan") + '</div>';
@@ -3459,9 +3468,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       var trs = $("runBody").getElementsByTagName("tr");
       setTimeout(function () { fitIn(trs[trs.length - 1], $("run"), true); }, 0);
     } else runRows = nRows;
-    runStep = s; runSub = r.sub;
+    runStep = s; runSub = r.sub; runAw = r.aw || null;
   }
-  var runAbortStep = 0, runFitKey = "", runRows = 0;
+  var runAbortStep = 0, runFitKey = "", runRows = 0, runAw = null;
   function pollRun() {
     if (viewer) return;
     if (!runOpen) return;
