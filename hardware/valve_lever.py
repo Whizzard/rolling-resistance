@@ -152,8 +152,6 @@ fork = box(0, rx1, -hw, hw, -p.fork_t, 0)       # joins the rail; the round part
 arc = cyl(2 * p.fork_r, p.fork_t, z=-p.fork_t).common(box(-50, 50, -hw, 50, -p.fork_t, 0))   # flat at -y (bed), arc at +y
 rail = box(rx0, rx1, -hw, hw, -p.fork_t, z_roof)
 sleeve = box(-cap_od / 2, cap_od / 2, -hw, hw, zt - p.scv_l, z_roof)   # full width, flush with the roof on both faces: no overhang, no step in the lying print (builder 2026-12-09)
-sleeve = sleeve.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
-sleeve = sleeve.cut(box(-p.cap_mouth / 2, p.cap_mouth / 2, -cap_od, 0, zt - p.scv_l - 1, zt))   # clip: open to -y like the fork up to the seat; pass_t closes it on top
 xa = p.a                                       # axle
 roof = box(0, max(rx1, xa + p.eye_r), -hw, hw, zr0, z_roof)   # on to the clevis beyond the rail (builder 2026-12-10: long lever)
 lz0 = z_roof + p.lift                          # lever bottom
@@ -168,6 +166,9 @@ clamp = clamp.common(box(-50, 50, -hw, hw, -50, 100))   # flat on both sides
 clamp = clamp.fuse(arc)
 clamp = clamp.cut(tear(p.slot_w, 0, -p.fork_t - 1, 0, p.fork_t + 2)).cut(box(-p.mouth_w / 2, p.mouth_w / 2, -50, 0, -p.fork_t - 1, 0))   # stem slot, mouth to -y
 clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (p.slot_w / 2 + rx0) / 2, -hw - 1, -p.fork_t / 2, Y))   # spring wire, tangential, mid-plate between stem and rail (neutral axis); vertical in the lying print
+# Clik Valve bore and its clip mouth AFTER the roof: the valve reaches up into it (2026-12-10: the roof had filled them)
+clamp = clamp.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
+clamp = clamp.cut(box(-p.cap_mouth / 2, p.cap_mouth / 2, -cap_od, 0, zt - p.scv_l - 1, zt))   # clip: open to -y like the fork up to the seat; pass_t closes it on top
 clamp = clamp.cut(tear(p.tip_hole, 0, zt - 1, 0, p.pass_t + 2))
 clamp = clamp.cut(cyl(p.axle_tap, 2 * (ye + p.ear_t) + 2, xa, -ye - p.ear_t - 1, za, Y))   # M2 thread in the cheeks
 clamp = clamp.removeSplitter()
