@@ -20,7 +20,7 @@ with motor" (raw logs `data/sd/vmrr/2026-12-10-001553`, `-001739`, `-001904`). W
 on the pulse counters (12 µs, commit a3670eb, switched on in Setup) the same sequence was clean: no
 edge during any lift move at standstill, lowering at 10 km/h without a fault, 959 drum and 222 wheel
 edges with no echo, no crosstalk withdrawal and no split interval (`data/sd/vmrr/2026-12-10-072803`,
-`-072856`). Suppression at the actuator (100 nF and a bidirectional TVS across the motor) is ordered.
+`-072856`). Next: suppression at the actuator (100 nF and a bidirectional TVS across the motor).
 
 ## 2026-12-08
 
