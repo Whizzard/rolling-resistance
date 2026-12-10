@@ -1,3 +1,4 @@
+#include <esp_timer.h>
 #include "speed.h"
 #include "config.h"
 #include "calc/markspeed.h"
@@ -202,8 +203,13 @@ void IRAM_ATTR onWheel() { if (!g_pcntOn) wheelEdge(micros()); }
 
 // One interrupt for all counter units: each counts falling edges up to 1 and fires (high limit,
 // the unit resets itself to 0). Drum before wheel, as the crosstalk check expects.
+// Registered with ESP_INTR_FLAG_IRAM, so it also runs while the flash is being written (cache off):
+// everything it calls must be in IRAM. Arduino's micros() is NOT (in flash, as CONFIG_ARDUINO_ISR_IRAM
+// is off); calling it here crashed the stand whenever a pulse came during an NVS write, e.g. the learned
+// drum inertia at a run-up (four panics on 2026-12-10, core dump: task ipc1). esp_timer_get_time is IRAM.
+// The GPIO path (onMark/onWheel) is not IRAM-flagged and is held off during flash writes, so micros() is fine there.
 void IRAM_ATTR onPcnt(void*) {
-  const uint32_t now = micros();
+  const uint32_t now = static_cast<uint32_t>(esp_timer_get_time());
   const uint32_t st = PCNT.int_st.val;
   PCNT.int_clr.val = st;
   if (!g_pcntOn) return;

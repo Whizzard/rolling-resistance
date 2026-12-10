@@ -311,6 +311,8 @@ from the pulse counters (PCNT units 0 and 1 on the same pins, falling edge, filt
 `HALL_PCNT_FILTER_US`) instead of the GPIO interrupt; the evaluation after the edge (echo and crosstalk
 checks) is the same. Takes effect at once; the raw log notes `event hall_glitch_filter on|off` and its
 metadata `setup.hall_glitch_filter_us` (0 = off).
+The counters' interrupt is IRAM-flagged and runs during flash writes too: everything it calls must be
+in IRAM (`esp_timer_get_time`, not Arduino's `micros()`, which is in flash and crashed the stand on 2026-12-10).
 ### 5.3 Further Sensor Pages
 
 | | P | Requirement |

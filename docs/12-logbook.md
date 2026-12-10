@@ -10,6 +10,12 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-10
 
+**Four crashes at speed, cause found.** From 08:10 the stand rebooted four times with `reset=panic`
+(`events.log`), twice in the end-stop test on the way to 40 km/h; none in the whole log before the
+glitch-filter firmware a3670eb. A crash report now goes into `events.log` (core dump summary,
+a562ab9): task ipc1, i.e. during a flash write. The pulse-counter interrupt runs even then, but called
+Arduino's `micros()`, which lives in flash; fixed with `esp_timer_get_time` ([10-firmware](10-firmware.md) §5.2).
+
 **Wheel lift by linear actuator in use** (DCHOUSE 12 V, two relays; firmware f165f58, Setup a1716c1,
 [04-hardware](04-hardware.md) §17): the stand lifts the wheel for zero, idle loss and coast-down, runs
 the drum up alone and lowers the wheel at 10 km/h. It brought back an old problem in a new form: the
