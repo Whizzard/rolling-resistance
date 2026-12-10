@@ -457,16 +457,18 @@ constexpr float    BLEED_STEP_BAR     = 1.0f;    // [spec] default pressure step
 constexpr float    BLEED_WIN_BAR      = 0.1f;    // [spec] default window around the target, +- (builder)
 constexpr float    BLEED_MIN_END_BAR  = 1.5f;    // [est] lowest end pressure accepted
 constexpr float    BLEED_MIN_DROP_BAR = 0.02f;   // [est] a smaller drop counts as none; also the smallest window
-constexpr float    BLEED_GAIN         = 0.7f;    // [est] share of the missing drop aimed at per dose
+constexpr float    BLEED_GAIN_FIRST   = 0.8f;    // [spec] builder 2026-12-10: after the probe pass the turns for 80 % of the missing drop in one go ...
+constexpr float    BLEED_GAIN         = 1.0f;    // [spec] ... then the rest aimed at the target (rounded down to whole turns)
 constexpr float    BLEED_GROW         = 4.0f;    // [est] a dose is at most this many times the last one
-constexpr uint16_t BLEED_TURNS_MAX    = 1;       // [spec] one valve pass per dose (builder 2026-12-09: one turn is enough at 10 km/h; was 40)
+constexpr uint16_t BLEED_TURNS_MAX    = 30;      // [est] passes in one dose, one after the other without waiting (builder 2026-12-10; 1 from 2026-12-09, 40 before); 2026-12-10: 0.05 to 0.1 bar per pass at 8 bar on a 28-406
 constexpr uint8_t  BLEED_TRIES_MAX    = 15;      // [est] doses per pressure, then give up
 constexpr uint8_t  BLEED_NO_DROP_MAX  = 4;       // [est] doses in a row without a drop, then give up
-constexpr uint32_t BLEED_WAIT_MIN_MS  = 30000;   // [spec] wait for the AirSpy after a dose (builder: at least 30 to 60 s)
-constexpr uint32_t BLEED_WAIT_MAX_MS  = 120000;  // [est] no steady value by then: give up (with the default wait; a wait set in Setup moves it alike)
+constexpr uint32_t BLEED_WAIT_MIN_MS  = 13000;   // [meas] wait for the AirSpy after a dose: 2026-12-10 (run -1352) it sends once a second, shows the drop 1 to 5 s
+                                                 // after the pass and climbs back 0.02 to 0.03 bar at +10.7 to +14.6 s (the let-out air cooled the rest); 30 s until then
+constexpr uint32_t BLEED_WAIT_MAX_MS  = 103000;  // [est] no steady value by then: give up (with the default wait; a wait set in Setup moves it alike)
 constexpr uint32_t BLEED_WAIT_SET_MIN_MS = 5000;  // [est] range of the wait after a dose set in Setup (builder 2026-12-09: AirSpy lag to be tested)
 constexpr uint32_t BLEED_WAIT_SET_MAX_MS = 180000; // [est]
-constexpr uint32_t BLEED_STABLE_MS    = 10000;   // [est] the value stands still this long ...
+constexpr uint32_t BLEED_STABLE_MS    = 3000;    // [meas] the value stands still this long (three AirSpy values; 10 s until 2026-12-10) ...
 constexpr float    BLEED_STABLE_BAR   = 0.02f;   // [est] ... within this
 constexpr float    BLEED_EST_S        = 240.0f;  // [est] one pressure change, for the remaining time only
 // Pressure model of the dose (calc/bleed.h, 2026-12-07): p_abs falls by exp(-c/V) per turn.
@@ -478,8 +480,8 @@ constexpr float    BLEED_VOL_MAX_M3   = 3e-2f;   // [est] (100-559 fat bike abou
 // Servo. [TBD] pulse widths of the two positions: taught on the mounted slider under Setup -> Valve
 // servo (or console Vz<us> / Vp<us>) and held in the settings (NVS) since 2026-12-07; these are the
 // defaults (docs/04-hardware.md §16.1). While one is 0 the automatic series refuses.
-constexpr uint16_t BLEED_ZERO_US      = 0;       // [TBD] default: bearing concentric, valve not touched
-constexpr uint16_t BLEED_PRESS_US     = 0;       // [TBD] default: valve pushed once per turn
+constexpr uint16_t BLEED_ZERO_US      = 1620;    // [meas] default: bearing concentric, valve not touched (builder 2026-12-10, taught at the stand)
+constexpr uint16_t BLEED_PRESS_US     = 1930;    // [meas] default: valve pushed once per turn (builder 2026-12-10, taught at the stand)
 constexpr uint16_t BLEED_US_MIN       = 800;     // [est] range of the sliders and of V<us>
 constexpr uint16_t BLEED_US_MAX       = 2200;    // [est]
 constexpr uint16_t BLEED_US_STEP      = 10;      // [spec] fine step of the Setup buttons (the LEDC resolves 1.2 us)
@@ -490,7 +492,8 @@ constexpr float    BLEED_PASS_HALF_DEG = 45.0f;  // [est] pushed from this far b
 constexpr float    BLEED_LEAD_MS      = 22.0f;   // [est] servo latency, default; builder: 10 to 20 deg at 10 km/h on a 406 wheel (about 1.5 m, 0.54 s a turn: 15 deg = 22 ms)
 constexpr float    BLEED_LEAD_MAX_MS  = 150.0f;  // [est] range of the latency in Setup
 constexpr uint32_t BLEED_SERVO_HZ     = 50;      // [spec] analog servo frame rate
-constexpr uint32_t BLEED_SERVO_OFF_MS = 1000;    // [est] at zero the signal goes off after this (longer than the travel)
+constexpr uint32_t BLEED_SERVO_OFF_MS = 3000;    // [est] at zero the signal goes off this long after the last pass or bleed activity (1000 until 2026-12-10:
+                                                 // the servo had not got back, the unpowered slider kept the valve open, 7.96 to 6.42 bar in 7 s)
 constexpr uint8_t  BLEED_LEDC_CH      = 0;       // [spec] only LEDC user
 constexpr uint8_t  BLEED_LEDC_BITS    = 14;      // [spec] highest resolution of the S3: 1.2 us at 50 Hz
 // Remaining-time estimate of the guided run (calc/runtime.h, 2026-11-29): start values until

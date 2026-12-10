@@ -86,8 +86,8 @@ static void bleedFields(char* buf, size_t len) {
   const bleeder::Doser* d = bleedtest::phase() == bleedtest::DOSE ? &bleedtest::doser() : run::doser();
   if (d && !d->ph) d = nullptr;
   const int mode = bleeder::shooting() || bleeder::pressed() ? 3 : d ? d->ph : 0;
-  char t[12]; num(t, sizeof(t), d ? d->b.target : NAN, 2);
-  snprintf(buf, len, "[%d,%s]", mode, t);
+  char t[12], s0[12]; num(t, sizeof(t), d ? d->b.target : NAN, 2); num(s0, sizeof(s0), d ? d->start : NAN, 2);
+  snprintf(buf, len, "[%d,%s,%s]", mode, t, s0);   // mode, target, start (the scale in the AirSpy tile, 2026-12-10)
 }
 
 // End-stop test of the last spin-up (live.h): [state, lowest cell/motor, highest cell load %].

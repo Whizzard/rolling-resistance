@@ -6,8 +6,9 @@
 // Dose = whole wheel turns with the slider pressed (one push of the valve per turn), starting and
 // ending on a wheel pulse: the servo's travel time is the same at both ends and cancels out.
 // After every dose wait for the AirSpy (at least waitMinMs, until the value stands still), then plan
-// the next dose so that it removes only `gain` of what is missing. A dose without effect is followed
-// by a `grow` times longer one, until noDropMax of them in a row.
+// the next dose: the first planned one removes `gainFirst` of what is missing (builder 2026-12-10: 80 % in
+// one go, its passes one after the other), every later one `gain` (the rest), rounded down to whole
+// turns. A dose without effect is followed by a `grow` times longer one, until noDropMax of them in a row.
 //
 // PRESSURE MODEL (2026-12-07, docs/10-firmware.md §16). The end pressure is at least
 // BLEED_MIN_END_BAR gauge, so the flow through the pushed valve is always choked: the mass let out
@@ -93,7 +94,8 @@ inline const char* bleedPlanError(float bar, float endBar, float stepBar, float 
 struct BleedCfg {
   float    floorBar;    // stop at once this far below the target, whatever the reading does
   float    minDropBar;  // a smaller drop counts as none
-  float    gain, grow;  // share of the missing drop per dose; largest growth of the dose
+  float    gainFirst;   // share of the missing drop for the first planned dose
+  float    gain, grow;  // share for the later ones; largest growth of a dose after one without effect
   uint16_t turnsMax;    // longest dose
   uint8_t  triesMax, noDropMax;
   uint32_t waitMinMs, waitMaxMs, stableMs;
@@ -111,6 +113,7 @@ struct Bleed {
   uint32_t refMs = 0, waitMs = 0;
   uint16_t turns = 0;                 // last dose, after BLEED_PRESS the one to give
   uint8_t  tries = 0, dry = 0;        // doses given; without effect in a row
+  uint8_t  planned = 0;               // doses planned from a measured drop or the model (the probe is not)
   float    vol = NAN;                 // air volume [m³], NAN = unknown (no model)
   float    c = NAN;                   // the series' valve constant the next dose is planned with [m³ per turn]
   float    cDose = NAN;               // measured from the last dose, NAN = not measurable
@@ -150,21 +153,25 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
   if (bar <= b.target + b.win) return BLEED_DONE;
   if (b.dry >= c.noDropMax)    return BLEED_NO_AIR;
   if (b.tries >= c.triesMax)   return BLEED_TRIES;
-  const float most = b.tries ? b.turns * c.grow : static_cast<float>(c.turnsMax);
+  const float most = static_cast<float>(c.turnsMax);
+  const float g = b.planned ? c.gain : c.gainFirst;
   float n = 1.0f;
-  if (dry) n = most;
+  if (dry) n = std::fmin(most, b.turns * c.grow);
   else if (!std::isnan(b.vol) && !std::isnan(b.c)) {         // model
-    const float aim = pa - c.gain * (bar - b.target);
+    const float aim = pa - g * (bar - b.target);
     n = std::fmin(most, aim > 0.0f ? std::floor(b.vol / b.c * std::log(pa / aim)) : most);
-  } else if (b.tries)                                         // drop per turn, at today's pressure
-    n = std::fmin(most, std::floor(c.gain * (bar - b.target) / (drop / b.turns * pa / paBefore)));
+    b.planned++;
+  } else if (b.tries) {                                       // drop per turn, at today's pressure
+    n = std::fmin(most, std::floor(g * (bar - b.target) / (drop / b.turns * pa / paBefore)));
+    b.planned++;
+  }
   b.turns = static_cast<uint16_t>(std::fmax(1.0f, std::fmin(n, c.turnsMax)));
   b.before = bar;
   return BLEED_PRESS;
 }
 
 // The firmware's settings (config.h BLEED_*), for run.cpp and the host tests alike.
-constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
+constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_GAIN_FIRST, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
                                 BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR,
                                 ATM_BAR, BLEED_C_MIN_M3, BLEED_C_MAX_M3, BLEED_C_LEARN_W};
 // One valve pass (builder 2026-12-09): the window the servo pushes in, in wheel degrees after the magnet

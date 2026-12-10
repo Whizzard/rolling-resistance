@@ -41,7 +41,8 @@ float lastPassLeadDeg();      // the latency in degrees at that pass
 
 // The dosing loop at BLEED_KMH, ONE copy for the run (S_BLEED) and the Setup test (bleedtest.h; builder
 // 2026-12-09: the same method as in the run). ph 1 judge after the AirSpy settles (calc::bleedStep),
-// 2 start one valve pass (BLEED_TURNS_MAX = 1), 3 pass under way. step() returns 1 done, -1 given up (why),
+// 2 start one valve pass, 3 pass under way; a dose of n turns is n passes one after the other (2026-12-10).
+// While a loop is armed the servo holds its rest position (signal on, BLEED_SERVO_OFF_MS after the last step). step() returns 1 done, -1 given up (why),
 // 0 busy; judged is the outcome of a judgement made in this call (BLEED_WAIT: none), for the logs.
 // The AirSpy silent while the valve is pushed: released and given up at
 // once (nothing would stop an overshoot). Wait after a dose: settings::bleedWaitMs.
@@ -52,10 +53,12 @@ struct Doser {
   uint8_t ph = 0;
   uint32_t phMs = 0;
   float lastDrop = NAN;   // drop the last dose gave, bar (judged after the AirSpy settled)
+  float start = NAN;      // first AirSpy value of this change, for the scale (start, now, target)
+  uint16_t passes = 0;    // passes of the current dose done
   calc::BleedOut judged = calc::BLEED_WAIT;
   const char* why = "";
   // c: the valve constant learned so far in this series, NAN = none: probe dose of one turn first.
-  void arm(float target, float win, uint32_t now, float vol, float c) { calc::bleedArm(b, target, win, now, vol, c); ph = 1; phMs = now; lastDrop = NAN; }
+  void arm(float target, float win, uint32_t now, float vol, float c) { calc::bleedArm(b, target, win, now, vol, c); ph = 1; phMs = now; lastDrop = NAN; start = NAN; passes = 0; }
   int8_t step(uint32_t now, float bar);
 };
 

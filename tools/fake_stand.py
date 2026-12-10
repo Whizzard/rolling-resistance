@@ -253,7 +253,7 @@ class Stand:
             "sensors": [[1200 + int(v * 40), 12, False]] * 3, "mSrc": "hall", "mPpr": 90, "mRes": 0.1, "mMiss": 0,
             "mGl": 0, "hallF": [getattr(self, "hallF", 1 if _cfg_bool("HALL_PCNT_DEFAULT") else 0), _cfg("HALL_PCNT_FILTER_US")], "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "ld0": getattr(self, "ld0", _cfg("LOAD_NO_WHEEL_KG")), "nDrum": 8, "uWheel": 2105,
             "uWheelN": 10, "uWheelMin": 10, "plateaus": self.set["plateaus"], "phase": "SETTLE" if v > 0.5 and not steady else ("POINT" if steady else "IDLE"),
-            "run": 0, "plateau": 0, "seq": [0, 0, len(self.set.get("plateaus", [])), 0.0], "bleed": getattr(self, "bleed", [0, None]), "sfault": "", "load": self.set["load_n"], "motorOpen": False,
+            "run": 0, "plateau": 0, "seq": [0, 0, len(self.set.get("plateaus", [])), 0.0], "bleed": getattr(self, "bleed", [0, None, None]), "sfault": "", "load": self.set["load_n"], "motorOpen": False,
             "drumU": self.set["drum_u"], "arm": self.set["arm"], "npc": self.set["npc"],
             "vmax": _cfg("V_MAX_KMH"), "vmin": _cfg("V_MIN_KMH"), "still": STANDSTILL_KMH, "step": _cfg("SPEED_STEP_KMH"), "fsN": FS_N, "preN": _cfg("CELL_PRELOAD_N"), "g": G, "jMin": _cfg("WHEEL_J_MIN_KGM2"), "jMax": _cfg("WHEEL_J_MAX_KGM2"),
             "bifTMin": _cfg("BIFILAR_T_MIN_S"), "bifTMax": _cfg("BIFILAR_T_MAX_S"), "uncWEst": _cfg("UNC_WHEEL_EST_REL"), "tared": True, "maxN": _cfg("MAX_FORCE_N"), "mMin": _cfg("MEAS_TORQUE_MIN_NM"), "mMax": _cfg("MEAS_TORQUE_MAX_NM"),

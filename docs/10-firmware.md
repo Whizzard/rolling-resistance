@@ -454,7 +454,8 @@ down at `LIFT_LOWER_KMH`), takes the AirSpy pressure there minus the drop as the
 as the run** (`bleeder::Doser`, shared with `S_BLEED`; air volume from the ETRTO of the last run inputs, valve constant
 learned from this test's doses only), then stops the drum; *Stop* (`Vx`) or the stand's STOP end it. State JSON
 `valve.bt` = [phase 0 idle 1 spin 2 dose, doser phase, target bar, default drop, km/h]; events `bleedtest` in the event log.
-**One valve pass per dose** (builder 2026-12-09, `BLEED_TURNS_MAX` 1): `bleeder::passStart` times the push from the
+**A dose of n turns is n valve passes one after the other** (2026-12-10; one pass per dose from 2026-12-09): each
+`bleeder::passStart` times the push from the
 wheel magnet: valve angle after the magnet (Setup, `Va<deg>`, empty = not set: one whole turn from a pulse) and servo
 latency (`Vl<ms>`, default `BLEED_LEAD_MS`) give the window from `BLEED_PASS_HALF_DEG` before the valve minus the
 latency to `BLEED_PASS_HALF_DEG` after it (`calc::bleedPassWin`), with the period of the last turn, so it scales with
@@ -482,9 +483,10 @@ the absolute pressure p = p_gauge + `ATM_BAR`. With the air volume V and a valve
   (40-622: 2.61 l); NAN for anything that does not parse or lies outside `BLEED_VOL_MIN_M3` …
   `BLEED_VOL_MAX_M3`. The torus is too large (the rim takes the inner part); only V/c enters a dose,
   so the error cancels within one tire and only carries over between tire sizes.
-- Dose: aim at `BLEED_GAIN` of the missing drop, n = ⌊(V / c) ln(p_now / p_aim)⌋ with
-  p_aim = p_now − gain (bar − target), at least 1, at most `BLEED_TURNS_MAX`, and for doses after the
-  first in a stage at most `BLEED_GROW` × the last one.
+- Dose: n = ⌊(V / c) ln(p_now / p_aim)⌋ with p_aim = p_now − gain (bar − target), at least 1, at most
+  `BLEED_TURNS_MAX`. The first planned dose of a change uses `BLEED_GAIN_FIRST` (80 % in one go, builder
+  2026-12-10), every later one `BLEED_GAIN` (the rest, rounded down); after a dose without effect
+  `BLEED_GROW` × the last one.
 - Learning: after every dose with a drop ≥ `BLEED_MIN_DROP_BAR`, c_dose = (V / turns) ln(p_before /
   p_after); within `BLEED_C_MIN_M3` … `BLEED_C_MAX_M3` it is blended into the series' c with weight
   `BLEED_C_LEARN_W` (the first one is taken as it is), and the next dose uses that.
@@ -493,8 +495,8 @@ the absolute pressure p = p_gauge + `ATM_BAR`. With the air volume V and a valve
   earlier series would plan a wrong first dose, so every series starts with a probe dose of one turn
   and learns from its own doses. Within the series (set-up untouched) c goes on from stage to stage
   in the run record (`seriesCM3`): the first dose of stage 2, 3, … comes from the model with
-  `BLEED_GAIN`, capped only by `BLEED_TURNS_MAX`. A drop much smaller than planned is followed by a
-  dose capped at `BLEED_GROW` × the last one, one much larger ends at the floor check as before.
+  `BLEED_GAIN_FIRST`, capped only by `BLEED_TURNS_MAX`. A drop too small to count is followed by a
+  dose of `BLEED_GROW` × the last one, one much larger ends at the floor check as before.
 - Fallback without V or without any c: first dose one turn, then the drop per turn of the last dose,
   scaled to today's pressure by p_now / p_before (the earlier code took it unscaled).
 - Event `bleed_model vol= c= cdose=` after every decision (raw log and event log); the protocol's

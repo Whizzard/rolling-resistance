@@ -294,8 +294,8 @@ targets are counted down from the start pressure of step 1, the last one is the 
    `BLEED_STABLE_MS`, at most `BLEED_WAIT_MAX_MS`.
 3. Dose: the slider is pressed for a whole number of wheel turns, from wheel pulse to wheel pulse.
    The servo's travel time delays both ends alike and cancels out. First one turn, then step 2 again;
-   the next dose follows from the measured drop per turn (`BLEED_GAIN` of what is missing, at most
-   `BLEED_GROW` times the last dose).
+   the next dose follows from the measured drop per turn: `BLEED_GAIN_FIRST` (80 %) of what is missing
+   in one go, then the rest (`BLEED_GAIN`). The AirSpy tile shows start, now and target on a scale.
 4. In the window: next pressure. No new full warm-up, but at least `WARMUP_SERIES_MIN_MS` at 28.8 km/h
    and the usual settle test: the tire has cooled at low speed and works harder at the lower
    pressure ([09-measurement-theory](09-measurement-theory.md) §7.1). *Skip rest* cuts it short (W11).

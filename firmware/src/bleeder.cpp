@@ -104,6 +104,11 @@ int8_t Doser::step(uint32_t now, float bar) {
   auto fail = [&](const char* w) { zero(); why = w; ph = 0; return static_cast<int8_t>(-1); };
   auto to = [&](uint8_t p) { ph = p; phMs = now; };
   const calc::BleedCfg cfg = calc::bleedCfgWait(settings::bleedWaitMs());
+  if (ph) {   // armed: the rest position is held, not left unpowered (2026-12-10: the slider stayed on the valve)
+    g_zeroMs = now;
+    if (!g_on && !g_pressed && !g_pass && positionsKnown()) out(settings::bleedZeroUs());
+  }
+  if (isnan(start) && !isnan(bar)) start = bar;
   if (ph >= 2 && isnan(bar)) return fail("AirSpy lost while letting air out");
   if (ph >= 2 && calc::bleedFloor(b, cfg, bar)) return fail(calc::bleedWhy(calc::BLEED_TOO_MUCH));
   switch (ph) {
@@ -113,7 +118,7 @@ int8_t Doser::step(uint32_t now, float bar) {
       if (o == calc::BLEED_WAIT) return 0;
       judged = o;
       if (b.tries) { g_settleMs = b.settleMs; lastDrop = bef - bar; }
-      if (o == calc::BLEED_PRESS) { to(2); return 0; }
+      if (o == calc::BLEED_PRESS) { passes = 0; to(2); return 0; }
       if (o == calc::BLEED_DONE) { ph = 0; return 1; }
       return fail(calc::bleedWhy(o)); }
     case 2:   // one valve pass, timed from the wheel magnet
@@ -122,6 +127,7 @@ int8_t Doser::step(uint32_t now, float bar) {
     case 3:
       if (g_pass) return 0;
       if (g_passRes != PASS_DONE) return fail("no wheel pulse");
+      if (++passes < b.turns) { to(2); return 0; }   // the dose's next pass right away
       calc::bleedReleased(b, now); to(1);
       return 0;
     default: return 0;

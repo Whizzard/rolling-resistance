@@ -377,15 +377,16 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_WIN_BAR` | 0.1 | bar | spec | Automatic pressure series (2026-12-03): default window around the target, +- (builder) |
 | `BLEED_MIN_END_BAR` | 1.5 | bar | est | Automatic pressure series (2026-12-03): lowest end pressure accepted |
 | `BLEED_MIN_DROP_BAR` | 0.02 | bar | est | Automatic pressure series (2026-12-03): a smaller drop counts as none; also the smallest window |
-| `BLEED_GAIN` | 0.7 | – | est | Automatic pressure series (2026-12-03): share of the missing drop aimed at per dose |
+| `BLEED_GAIN_FIRST` | 0.8 | – | spec | Pressure change: the first planned dose (after the probe pass) aims at this share of the missing drop, all its passes in one go (builder 2026-12-10) |
+| `BLEED_GAIN` | 1.0 | – | spec | Pressure change: every later dose aims at the rest, rounded down to whole turns (0.7 for all doses until 2026-12-10) |
 | `BLEED_GROW` | 4.0 | – | est | Automatic pressure series (2026-12-03): a dose is at most this many times the last one |
-| `BLEED_TURNS_MAX` | 1 | passes | spec | Longest dose: one valve pass (builder 2026-12-09: one turn is enough at 10 km/h; 40 turns until then). The planner and its host tests stay general (`test_bleed_*` at 40). |
+| `BLEED_TURNS_MAX` | 30 | passes | est | Longest dose, its passes one after the other without waiting for the AirSpy (2026-12-10; 1 from 2026-12-09, 40 before). 2026-12-10, run -1352: 0.05 to 0.1 bar per pass at 8 bar on a 28-406. |
 | `BLEED_TRIES_MAX` | 15 | – | est | Automatic pressure series (2026-12-03): doses per pressure, then give up |
 | `BLEED_NO_DROP_MAX` | 4 | – | est | Automatic pressure series (2026-12-03): doses in a row without a drop, then give up |
-| `BLEED_WAIT_MIN_MS` | 30000 | ms | spec | Automatic pressure series (2026-12-03): wait for the AirSpy after a dose (builder: at least 30 to 60 s). Since 2026-12-09 only the default: set in *Setup → Valve servo* (NVS `bleed`), the bleed test shows the AirSpy lag it saw. |
-| `BLEED_WAIT_MAX_MS` | 120000 | ms | est | Automatic pressure series (2026-12-03): no steady value by then: give up. With a wait set in Setup the give-up moves alike (`calc::bleedCfgWait`). |
+| `BLEED_WAIT_MIN_MS` | 13000 | ms | meas | Wait for the AirSpy after a dose. Run -1352 (2026-12-10): one value a second, the drop shows 1 to 5 s after the pass, the value climbs back 0.02 to 0.03 bar at +10.7 to +14.6 s (the let-out air cooled the rest). 30000 until then. Only the default: set in *Setup → Valve servo* (NVS `bleed`). |
+| `BLEED_WAIT_MAX_MS` | 103000 | ms | est | No steady value by then: give up (90 s after the default wait, as before). With a wait set in Setup the give-up moves alike (`calc::bleedCfgWait`). |
 | `BLEED_WAIT_SET_MIN_MS`, `BLEED_WAIT_SET_MAX_MS` | 5000, 180000 | ms | est | Range of the wait after a dose in Setup (builder 2026-12-09: AirSpy lag to be tested) |
-| `BLEED_STABLE_MS` | 10000 | ms | est | Automatic pressure series (2026-12-03): the value stands still this long ... |
+| `BLEED_STABLE_MS` | 3000 | ms | meas | The value stands still this long (three AirSpy values; 10000 until 2026-12-10) ... |
 | `BLEED_STABLE_BAR` | 0.02 | bar | est | Automatic pressure series (2026-12-03): ... within this |
 | `BLEED_EST_S` | 240.0 | s | est | Automatic pressure series (2026-12-03): one pressure change, for the remaining time only |
 | `BLEED_C_LEARN_W` | 0.5 | – | est | Dose model (2026-12-07): weight of the valve constant measured from one dose in the series' c, `c ← c + w (c_dose − c)`; the first dose of a series is taken as it is. c is learned **per series only** and never stored: valve, set-up and the slider adjustment differ at every attempt (builder 2026-12-07, confirmed 2026-12-09): every series and every bleed test starts with a probe dose of one turn, then feels its way to the target. An underestimated c overshoots the first dose of a stage (host test `test_bleed_model_run`: 1.4× too small still fine, 3× too small too much). |
@@ -393,8 +394,8 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_C_MAX_M3` | 2e-4 | m³/turn | est | Dose model: largest plausible valve constant, choked flow through 3 mm² open for 0.3 s at about 200 m/s. A dose giving more (sensor jump, tire off the rim) is not learned. |
 | `BLEED_VOL_MIN_M3` | 2e-4 | m³ | est | Dose model: smallest plausible air volume from the ETRTO size (torus `2π² R r²`; 18-622 gives 5.1e-4). Outside: no volume, the dose falls back to the drop per turn. |
 | `BLEED_VOL_MAX_M3` | 3e-2 | m³ | est | Dose model: largest plausible air volume (100-559 gives 1.6e-2). |
-| `BLEED_ZERO_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): bearing concentric, valve not touched. **Default only** since 2026-12-07: the position is taught on the mounted slider under *Setup → Valve servo* (or console `Vz<us>`) and kept in the settings (NVS); 0 = not taught, the series refuses. [04-hardware](04-hardware.md) §16.1 |
-| `BLEED_PRESS_US` | **TBD** (0) | µs | TBD | Automatic pressure series (2026-12-03): valve pushed once per turn. **Default only** since 2026-12-07: taught under *Setup → Valve servo* (or console `Vp<us>`), kept in the settings (NVS). [04-hardware](04-hardware.md) §16.1 |
+| `BLEED_ZERO_US` | 1620 | µs | meas | Rest: bearing concentric, valve not touched; taught at the stand by the builder, good (2026-12-10). Default only: kept in the settings (NVS), *Setup → Valve servo* or `Vz<us>`. [04-hardware](04-hardware.md) §16.1 |
+| `BLEED_PRESS_US` | 1930 | µs | meas | Press: valve pushed once per turn; taught at the stand by the builder, good (2026-12-10). Default only: NVS, *Setup → Valve servo* or `Vp<us>`. [04-hardware](04-hardware.md) §16.1 |
 | `BLEED_US_MIN` | 800 | µs | est | Automatic pressure series (2026-12-03): range of the Setup sliders, of `V<us>` and of a stored position |
 | `BLEED_US_MAX` | 2200 | µs | est | Automatic pressure series (2026-12-03): upper end of that range |
 | `BLEED_US_STEP` | 10 | µs | spec | Setup → Valve servo: fine step of the buttons (sliders until 2026-12-09); the LEDC resolves 1.2 µs |
@@ -403,7 +404,7 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_LEAD_MS` | 22 | ms | est | Valve pass: default servo latency, the push starts this much earlier; builder 10 to 20° at 10 km/h on a 406 wheel (about 1.5 m, 0.54 s a turn: 15° = 22 ms). Set in Setup; in ms so it scales with wheel size and speed. |
 | `BLEED_LEAD_MAX_MS` | 150 | ms | est | Valve pass: range of the latency in Setup |
 | `BLEED_SERVO_HZ` | 50 | Hz | spec | Automatic pressure series (2026-12-03): analog servo frame rate |
-| `BLEED_SERVO_OFF_MS` | 1000 | ms | est | Automatic pressure series (2026-12-03): at zero the signal goes off after this (longer than the travel) |
+| `BLEED_SERVO_OFF_MS` | 3000 | ms | est | At rest the signal goes off this long after the last move or pressure-change step; held during a change (1000 until 2026-12-10: the servo had not got back, the unpowered slider kept the valve open, 7.96 to 6.42 bar in 7 s) |
 | `BLEED_LEDC_CH` | 0 | – | spec | Automatic pressure series (2026-12-03): only LEDC user |
 | `BLEED_LEDC_BITS` | 14 | bit | spec | Automatic pressure series (2026-12-03): highest resolution of the S3: 1.2 us at 50 Hz |
 | `RUN_REF_MATCH_KMH` | 0.5 | km/h | spec | A plateau this close to the reference speed counts as the reference: no extra reference point beside it (2026-11-28, named 2026-11-29). |

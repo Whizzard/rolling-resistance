@@ -2861,7 +2861,8 @@ As of 2026-12-07, firmware on the stand (teaching in Setup not flashed yet), ble
   hand); press = the pin is pushed. The same on the console: `V1500` moves, `V0` signal off,
   `Vz<us>` / `Vp<us>` store rest / press and move there (`Vz0` forgets). Refused, except `V0`, while the drum turns
   or a run is open ([07-safety](07-safety.md) §4.x).
-- **At zero the signal is off** (`BLEED_SERVO_OFF_MS` after the move): no hum next to the load cell.
+- **At zero the signal is off** (`BLEED_SERVO_OFF_MS` after the move, and while a pressure change is under
+  way it stays on: 2026-12-10 the unpowered slider had stayed on the valve): no hum next to the load cell.
   Every press ends by itself after the longest time the dose can take.
 - **Procedure:** [05-test-procedure](05-test-procedure.md) §B9b.
 
