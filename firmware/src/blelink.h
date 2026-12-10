@@ -16,11 +16,16 @@
 #include <NimBLEDevice.h>
 #include "config.h"
 #include "evlog.h"
+#include <esp_coexist.h>
 
 namespace blelink {
 
 inline void up(NimBLEScanCallbacks* cb) {
   NimBLEDevice::init("");
+  // The radio is shared: the WLAN first (2026-12-10: the page broke off while the scan ran, with
+  // the BLE paused it loaded at once). The AirSpy sends again a second later anyway.
+  const esp_err_t ce = esp_coex_preference_set(ESP_COEX_PREFER_WIFI);
+  if (ce != ESP_OK) evlog::add("ble coex prefer wifi: %s", esp_err_to_name(ce));
   NimBLEDevice::setPower(AIRSPY_TX_POWER_DBM);
   NimBLEScan* scan = NimBLEDevice::getScan();
   scan->setScanCallbacks(cb, false);
