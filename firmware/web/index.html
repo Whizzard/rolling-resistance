@@ -1074,7 +1074,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   "use strict";
   /* Poll period, link timeout and the other limits come from the stand (/api/state "ui", config.h). */
   var lastOk = 0, busy = false, tgt = 0, pollTimer = null;
-  var lastUp = 0;   /* device uptime from the last poll */
+  /* The stand's uptime as of now: the last one heard (state "up", status "ms") plus the local time
+     since. Commands carry it as t; the stand discards one older than CMD_MAX_AGE_MS (a request iOS
+     resends after a drop). Until 2026-12-10 the raw last uptime went out, and any gap in the pushes
+     over 2 s (WebSocket stalling, control just taken from the viewer) made a click "stale". */
+  var lastUp = 0, lastUpAt = 0;
+  function heardUp(ms) { if (typeof ms === "number") { lastUp = ms; lastUpAt = Date.now(); } }
+  function standNow() { return lastUpAt ? Math.round(lastUp + Date.now() - lastUpAt) : 0; }
   var gridKey = ""; /* list the grid was last built from */
   var PHASE_TXT = { IDLE: "ready", TARE: "tare", SPINUP: "spin-up",
                     SETTLE: "settling", POINT: "measuring",
@@ -1147,21 +1153,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      during page load and started the drive. Plus the timestamp: the device
      discards commands older than CMD_MAX_AGE_MS. STOP is exempt. */
   var localErr = "", localErrUntil = 0;   /* device reply to a rejected command */
-  /* After a confirm() dialog: it blocks the page, polls stop, and the command would go out
-     with the uptime of the last poll -- older than CMD_MAX_AGE_MS, "stale" (2026-11-26,
-     formatting). So read the uptime fresh first, then send. */
-  function sendFresh(cmd) {
-    var x = new XMLHttpRequest();
-    x.open("GET", "/api/state", true);
-    x.timeout = U.reqMs;
-    x.onload = function () { try { var j = JSON.parse(x.responseText); if (typeof j.up === "number") lastUp = j.up; } catch (e) {} send(cmd); };
-    x.onerror = x.ontimeout = function () { send(cmd); };
-    x.send();
-  }
   function send(cmd) {
     var x = new XMLHttpRequest();
     x.open("POST", "/api/cmd?c=" + encodeURIComponent(cmd)
-                 + "&t=" + encodeURIComponent(lastUp), true);
+                 + "&t=" + encodeURIComponent(standNow()), true);
     x.onload = function () {
       /* 409 (command too old, also before the first poll) and 503 (queue full)
          were silent until 2026-11-25 -- the button simply did nothing. */
@@ -1363,7 +1358,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   };
   function cmpSend(c) {
     var x = new XMLHttpRequest();
-    x.open("POST", "/api/cmd?c=" + encodeURIComponent(c) + "&t=" + encodeURIComponent(lastUp) + "&cmp=" + encodeURIComponent(cmpM + (cmpM === "B" ? cmpSide : "")), true);
+    x.open("POST", "/api/cmd?c=" + encodeURIComponent(c) + "&t=" + encodeURIComponent(standNow()) + "&cmp=" + encodeURIComponent(cmpM + (cmpM === "B" ? cmpSide : "")), true);
     x.onload = function () { if (x.status >= 400 && cmpBusy) { cmpBusy = null; cmpMsg = "Rejected"; cmpPaint(true); } };
     x.onerror = function () { if (cmpBusy) { cmpBusy = null; cmpMsg = "Send failed"; cmpPaint(true); } };
     x.send();
@@ -2172,13 +2167,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   $("bLiftTS").onclick = function () { send("H0"); };
   ["fLiftOn", "fLiftT", "fLiftRev"].forEach(function (k) { $(k).oninput = $(k).onchange = function () { editing.Lift = true; }; });
   $("bDrumX").onclick = function () {
-    if (confirm("Forget the inertia, marks and coast-down learned on this drum?")) sendFresh("dx");
+    if (confirm("Forget the inertia, marks and coast-down learned on this drum?")) send("dx");
   };
   $("sto").onclick = function (ev) {
     var k = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-fmt");
     if (!k) return;
     if (confirm("Format " + (k === "s" ? "SD card" : "flash") + "?\n\nEverything on it will be erased."))
-      sendFresh("F" + k);
+      send("F" + k);
   };
   $("bRec").onclick = function () { send(stoRec ? "L0" : "L1"); };
 
@@ -2384,7 +2379,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if ($("fbFmt")) $("fbFmt").onclick = function () {
       if (!confirm("Format the SD card?\n\nEverything on it is erased: all runs and raw logs.")) return;
       fbFmt = { t0: Date.now(), n0: stoState ? stoState.sdFmtN : null, res: null };
-      sendFresh("Fs");
+      send("Fs");
       fmtPaint();
     };
     if ($("fbBack")) $("fbBack").onclick = function () { fbBackFn(); return false; };
@@ -2688,7 +2683,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     function next() {
       if (i >= list.length) { if (done) done(); return; }
       var x = new XMLHttpRequest();
-      x.open("POST", "/api/cmd?c=" + encodeURIComponent(list[i++]) + "&t=" + encodeURIComponent(lastUp), true);
+      x.open("POST", "/api/cmd?c=" + encodeURIComponent(list[i++]) + "&t=" + encodeURIComponent(standNow()), true);
       x.onload = function () { if (x.status === 200) next(); else stop((x.responseText || "").trim() || "Command rejected (" + x.status + ")"); };
       x.onerror = function () { stop("No answer from the stand"); };
       x.send();
@@ -3563,7 +3558,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     paintLive(j, "");
     tempWarn(j, "tileMot", "tileFet", j.ui.tmotWarn, j.ui.tfetWarn);
 
-    if (typeof j.up === "number") lastUp = j.up;
+    heardUp(j.up);
     paintSensors(j.sensors, j.ui.sensMs);
     paintSto(j.sto, j.ui);
     paintChg(j.chg);
@@ -3743,7 +3738,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (otaOn) { if (Date.now() - vOk > otaUi.otaConfirmMs) otaPaint(null); else otaBar(); }
   }
   function gotView(j) {
-    try { if (!j) throw "no JSON"; setSteps(j.steps); paintView(j); vOk = Date.now(); } catch (e) { vText("vErr", "Display error: " + e); }
+    try { if (!j) throw "no JSON"; heardUp(j.ms); setSteps(j.steps); paintView(j); vOk = Date.now(); } catch (e) { vText("vErr", "Display error: " + e); }
     viewTick();
   }
   /* The page's timers, once the stand's times are known. */
