@@ -49,7 +49,7 @@ P = dict(
     # AirSpy outline, only for the reference body (builder 2026-12-10): round about the valve on one side, on the
     # other tapering and a little thinner towards the next spoke (tangential, +y here)
     as_len=25.0,                   # [est] builder: 2 to 3 cm from the valve towards the next spoke
-    as_tip_d=13.0, as_h=15.0, as_tip_h=10.0,   # [est] width at the tip, height at the valve and at the tip; display only
+    as_tip_d=13.0, as_h=30.0, as_tip_h=20.0,   # [est] width at the tip, height at the valve and at the tip (builder 2026-12-10: about twice 15); display only
     scv_l=4.5,                     # sleeve over the Clik Valve: 4 to 5 mm are enough (builder 2026-12-09)
     pin_depth=1.0,                 # TBD: pin below the valve's end; the grub screw reaches it, set on the stand
     pin_travel=1.0,                # TBD: pin travel to open, for the ratio printout
