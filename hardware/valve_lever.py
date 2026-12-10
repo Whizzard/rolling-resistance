@@ -10,11 +10,13 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
     so it sits tight between AirSpy and valve; tip hole 0.2 larger; over the valve the roof is sunk from above
     to 1 mm, so the tip screw reaches the pin with less length; then (builder) the valve end itself only 1 mm
     under the roof's top: the Clik Valve reaches up into the 5 mm roof, the lever sits lower, the screw is short.
+    Then: lever 2 cm longer again (64 mm), narrower clip-in slit, the axle in the plane of the tip's end (a lug on
+    the lever hangs down to it, the roof is open between the cheeks for it), a closed cap over the valve.
 
     Clamp   light stirrup with a FIXED length: a fork under the AirSpy around the Presta stem (snaps on
             from the side), a rail beside the AirSpy, a short sleeve (4 to 5 mm) over the Clik Valve whose roof sits
             on the valve's end. Above the roof a clevis with a short axle (a piece of welding wire).
-            Both clips open sideways, to -y (builder 2026-12-09): the fork's mouth and the sleeve's slot lie on the
+            The fork opens sideways, to -y (builder 2026-12-09; the sleeve did too until 2026-12-10, now a closed cap): its mouth lies on the
             print bed, flat; the fork's closed side (+y) stands proud in an arc round the stem, so it is not too
             thin, and comes on top in the print. A tangential hole
             through the fork plate takes a thin spring steel wire resting on the spokes just above the nipples: the
@@ -71,7 +73,6 @@ P = dict(
     rail_gap=1.0, rail_t=3.0,      # [est] rail beside the AirSpy, its thickness (x)
 
     cap_fit=0.5, cap_wall=1.6,     # [est] sleeve loose over the Clik Valve on the diameter, its wall
-    cap_snap=0.4,                  # [est] sleeve open to -y like the fork, mouth this much narrower than the Clik Valve: snaps on (builder 2026-12-09: only pressure there)
     tear=0.3,                      # [est] holes across the print bed: 45 deg teardrop, cut flat this far above the round
     roof_t=5.0,                    # [est] roof on the valve's end, carries the clevis; 5 thick: it reaches out to the axle beyond the
                                    # rail (2026-12-10), about 0.1 mm under an assumed 4 N at the axle (3 thick: about 0.35)
@@ -89,11 +90,14 @@ P = dict(
     spoke_x=88.0,                  # [measured] the spoke beside the valve = bearing of the slide to the wheel's centre plane (builder
                                    # 2026-12-10); up to 10 or 20 mm less will do, never more. The axle splits it so that the
                                    # spoke travel gives the pin travel (a / L = pin_travel / spoke_travel)
-    lever_k=0.5,                   # [spec] builder 2026-12-10: the lever only half as long, front arm too (too wobbly);
-                                   # the spoke then runs inwards at a slant from the slide to the eye
+    lever_lx=64.0,                 # [spec] tip to spoke eye: builder 2026-12-10 half of spoke_x (44, too wobbly at 88), then
+                                   # 2 cm longer again; the spoke runs inwards at a slant from the slide to the eye
+    tip_out=2.0,                   # [spec] builder 2026-12-10: the M2 tip stands about 2 mm out under the lever; the axle lies
+                                   # at that height, so the tip moves tangentially (straight down onto the pin)
+    lug_gap=0.5,                   # [est] room round the lever's pivot lug in the roof
     front_h=0.5,                   # [spec] builder 2026-12-10: the front arm falls from the pivot to this part of lh at the tip (2/3 at first)
     thin_w=2.0 / 3.0,              # [spec] builder 2026-12-10: between tip, pivot and spoke eye this part of lw (2/3 or 1/2), 45 deg chamfers to the thick parts
-    clip_w=1.6,                    # [est] slit at the outer end of the spoke slot (builder 2026-12-10): narrower than the spoke, it snaps in
+    clip_w=1.2,                    # [est] slit at the outer end of the spoke slot (builder 2026-12-10): narrower than the spoke, it snaps in (1.6 too wide)
     lw=5.0, lh=8.0,                # [est] lever width (y) and height (z); 8 high: the long lever (2026-12-10) bends about 0.2 mm under
                                    # an assumed 2 N at the pin (PETG, E 2 GPa), at 5 high about 0.8 mm, near the whole pin travel
     lw_hole=7.0,                   # [est] wider round the spoke hole
@@ -111,11 +115,10 @@ P = dict(
     m2_tap=1.6,                    # M2 tap drill: the tip screw cuts its thread in the lever (builder 2026-12-09: M2)
 )
 p = type('P', (), P)
-p.lx = p.spoke_x * p.lever_k                                         # tip to spoke eye
+p.lx = p.lever_lx                                                    # tip to spoke eye
 p.a = p.lx * p.pin_travel / (p.pin_travel + p.spoke_travel)       # axle to the tip (short arm)
 p.L = p.lx - p.a                                               # axle to the spoke
 p.slot_w, p.mouth_w = p.stem_d + p.slot_fit, p.stem_d - p.mouth_snap
-p.cap_mouth = p.scv_d - p.cap_snap
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
 
 
@@ -155,7 +158,7 @@ sleeve = box(-cap_od / 2, cap_od / 2, -hw, hw, zt - p.scv_l, z_roof)   # full wi
 xa = p.a                                       # axle
 roof = box(0, max(rx1, xa + p.eye_r), -hw, hw, zr0, z_roof)   # on to the clevis beyond the rail (builder 2026-12-10: long lever)
 lz0 = z_roof + p.lift                          # lever bottom
-za = lz0 + p.lh / 2                            # axle height
+za = lz0 - p.tip_out                           # axle in the plane of the tip's end: the tip moves tangentially (builder 2026-12-10)
 zw0 = lz0 + p.lh + p.web_gap                   # web over the lever
 zw1 = zw0 + p.web_t
 ears = box(xa - p.eye_r, xa + p.eye_r, ye, ye + p.ear_t, zr0, zw1)
@@ -166,9 +169,10 @@ clamp = clamp.common(box(-50, 50, -hw, hw, -50, 100))   # flat on both sides
 clamp = clamp.fuse(arc)
 clamp = clamp.cut(tear(p.slot_w, 0, -p.fork_t - 1, 0, p.fork_t + 2)).cut(box(-p.mouth_w / 2, p.mouth_w / 2, -50, 0, -p.fork_t - 1, 0))   # stem slot, mouth to -y
 clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (p.slot_w / 2 + rx0) / 2, -hw - 1, -p.fork_t / 2, Y))   # spring wire, tangential, mid-plate between stem and rail (neutral axis); vertical in the lying print
-# Clik Valve bore and its clip mouth AFTER the roof: the valve reaches up into it (2026-12-10: the roof had filled them)
+# Clik Valve bore AFTER the roof: the valve reaches up into it (2026-12-10: the roof had filled it)
 clamp = clamp.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
-clamp = clamp.cut(box(-p.cap_mouth / 2, p.cap_mouth / 2, -cap_od, 0, zt - p.scv_l - 1, zt))   # clip: open to -y like the fork up to the seat; pass_t closes it on top
+# a closed cap over the Clik Valve, no side mouth: it centres the clamp (builder 2026-12-10)
+clamp = clamp.cut(box(xa - p.eye_r - p.lug_gap, xa + p.eye_r + p.lug_gap, -ye, ye, za - p.eye_r - p.lug_gap, z_roof + 1))   # room for the lever's pivot lug between the cheeks
 clamp = clamp.cut(tear(p.tip_hole, 0, zt - 1, 0, p.pass_t + 2))
 clamp = clamp.cut(cyl(p.axle_tap, 2 * (ye + p.ear_t) + 2, xa, -ye - p.ear_t - 1, za, Y))   # M2 thread in the cheeks
 clamp = clamp.removeSplitter()
@@ -206,6 +210,7 @@ pts = [V(x, y, lz0) for x, y in half] + [V(x, -y, lz0) for x, y in reversed(half
 pts = [V(-hw2, 0, lz0)] + pts[:-1]
 plan = Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 0, p.lh))
 lever = plan.common(prof).fuse(boss)
+lever = lever.fuse(box(xa - p.eye_r, xa + p.eye_r, -p.lw / 2, p.lw / 2, za, lz0 + 0.01)).fuse(cyl(2 * p.eye_r, p.lw, xa, -p.lw / 2, za, Y))   # pivot lug down to the axle
 x_end = boss.BoundBox.XMax
 for zf in (lz0 - 0.01, lz0 + p.lh + 0.01):
     lever = lever.cut(Part.makeLoft([stadium(l0, d0, zm), stadium(l1, d0, zf)], True, True))
