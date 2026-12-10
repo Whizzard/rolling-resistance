@@ -204,5 +204,11 @@ for n, s in (("clamp", clamp), ("lever", lever), ("spoke-clamp", ck)):
     s.exportStep(os.path.join(out, 'valve-lever-%s.step' % n))
 ghost = doc.addObject('Part::Feature', 'AirSpyValve_reference')   # not printed: AirSpy body and Clik Valve, for the eye
 ghost.Shape = cyl(p.as_d, zt - p.scv_l).fuse(cyl(p.scv_d, p.scv_l, z=zt - p.scv_l)).fuse(cyl(p.stem_d, 15, z=-15))
+# not printed either, for the eye and the build-log render: the spoke (runs on towards the hub, +z), the
+# welding-wire axle and the M2 tip screw (head on the lever, its end on the pin)
+for n, sh in (("Spoke_reference", cyl(p.spoke_d, (lz0 + p.lh + 25) - (ck_z0 - 3), xs, 0, ck_z0 - 3)),
+              ("Axle_reference", cyl(p.wire_d, 2 * hw + 1, xa, -hw - 0.5, za, Y)),
+              ("TipScrew_reference", cyl(2.0, lz0 + p.lh - (zt - p.pin_depth), 0, 0, zt - p.pin_depth).fuse(cyl(3.8, 1.3, 0, 0, lz0 + p.lh)))):
+    o = doc.addObject('Part::Feature', n); o.Shape = sh
 doc.recompute()
 doc.saveAs(os.path.join(out, 'valve-lever.FCStd'))

@@ -6,6 +6,9 @@
 
 Runs inside FreeCAD (Part reads and tessellates the STEP; numpy and PIL of FreeCAD's Python draw it).
 Optional per part: VIEW_<name>="elev,azim" (degrees), default 24,-58. Writes <OUT>/<name>.png.
+
+An assembly in colour (2026-12-10): ASSEMBLY="valve-lever" renders every object of hardware/<name>.FCStd,
+one colour each in the order of the document (printed parts first, *_reference objects grey/steel).
 """
 import os
 import numpy as np
@@ -20,12 +23,39 @@ BASE = np.array([47, 111, 153.0])     # --acc of vmrr.de, the printed part
 SIZE, SS = 900, 3                     # output pixels, supersampling
 
 
+PALETTE = [np.array(c, float) for c in ((47, 111, 153), (46, 150, 90), (230, 150, 40), (190, 70, 150), (200, 60, 60))]
+REF = {"AirSpyValve": (120, 124, 130), "Spoke": (70, 72, 76), "Axle": (175, 178, 182), "TipScrew": (175, 178, 182)}
+
+
 def render(name):
+    """One STEP part in the site's colour."""
+    draw(name, [(Part.read(os.path.join(HW, name + ".step")), BASE)])
+
+
+def render_assembly(name):
+    """Every object of an FCStd, coloured: printed parts from PALETTE, references from REF."""
+    import FreeCAD as App
+    doc = App.openDocument(os.path.join(HW, name + ".FCStd"))
+    parts, k = [], 0
+    for o in doc.Objects:
+        if not hasattr(o, "Shape") or o.Shape.isNull():
+            continue
+        ref = o.Name.split("_")[0] if o.Name.endswith("_reference") else None
+        if ref: parts.append((o.Shape, np.array(REF.get(ref, (150, 150, 150)), float)))
+        else: parts.append((o.Shape, PALETTE[k % len(PALETTE)])); k += 1
+    draw(name, parts)
+
+
+def draw(name, parts):
     """Orthographic z-buffer render, flat shading, dark silhouette and crease lines."""
-    shape = Part.read(os.path.join(HW, name + ".step"))
-    pts, tris = shape.tessellate(0.02)
-    v = np.array([[p.x, p.y, p.z] for p in pts])
-    f = np.array(tris)
+    vs, fs, cs, off = [], [], [], 0
+    for shape, col in parts:
+        pts, tris = shape.tessellate(0.02)
+        vs += [[p.x, p.y, p.z] for p in pts]; fs += [[a + off, b + off, c + off] for a, b, c in tris]
+        cs += [col] * len(tris); off += len(pts)
+    v = np.array(vs)
+    f = np.array(fs)
+    col = np.array(cs)
     elev, azim = (np.radians(float(x)) for x in os.environ.get("VIEW_" + name.replace("-", "_"), "24,-58").split(","))
     view = np.array([np.cos(elev) * np.cos(azim), np.cos(elev) * np.sin(azim), np.sin(elev)])   # towards the viewer
     up = np.array([0, 0, 1.0]) - view * view[2]; up /= np.linalg.norm(up)
@@ -66,7 +96,7 @@ def render(name):
         ibuf[y0:y1 + 1, x0:x1 + 1][upd] = k
     img = np.empty((N, N, 3)); img[:] = BG
     hit = ibuf >= 0
-    img[hit] = BASE * shade[ibuf[hit]][:, None]
+    img[hit] = col[ibuf[hit]] * shade[ibuf[hit]][:, None]
     # lines: silhouette and creases where the face normal jumps
     nb = np.zeros((N, N, 3)); nb[hit] = n[ibuf[hit]]
     edge = np.zeros((N, N), bool)
@@ -76,7 +106,8 @@ def render(name):
         edge |= (hit != h2) | ((hit & h2) & ((np.sum(nb * n2, 2) < 0.85) | (dz > 6 / sc)))
     for _ in range(SS - 1):   # about one output pixel wide after the downscale
         edge = edge | np.roll(edge, 1, 0) | np.roll(edge, 1, 1)
-    img[edge] = BASE * 0.18
+    img[edge & hit] = col[ibuf[edge & hit]] * 0.18
+    img[edge & ~hit] = np.array([40, 40, 40.0])
     im = Image.fromarray(img.astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS)
     os.makedirs(OUT, exist_ok=True)
     p = os.path.join(OUT, name + ".png")
@@ -86,3 +117,5 @@ def render(name):
 
 for name in os.environ.get("PARTS", "").split():
     render(name)
+for name in os.environ.get("ASSEMBLY", "").split():
+    render_assembly(name)
