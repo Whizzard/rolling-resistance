@@ -1,5 +1,6 @@
 #include "notify.h"
 #include "evlog.h"
+#include "netread.h"
 
 #include <WiFiClient.h>
 #include <freertos/FreeRTOS.h>
@@ -28,12 +29,11 @@ void post(const Msg& m) {
                          topic, title, text, static_cast<unsigned>(m.prio), m.tag[0] ? tag : "");
   if (n <= 0 || static_cast<size_t>(n) >= sizeof(body)) return;
   WiFiClient c;
-  c.setTimeout(NOTIFY_TIMEOUT_MS / 1000);
   if (!c.connect(NTFY_HOST, NTFY_PORT)) { evlog::add("push no connection"); net::internet(false); return; }
   net::internet(true);
   c.printf("POST / HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n", NTFY_HOST, n);
   c.write(reinterpret_cast<const uint8_t*>(body), n);
-  const String line = c.readStringUntil('\n');
+  const String line = netread::line(c, NOTIFY_TIMEOUT_MS);
   c.stop();
   if (line.substring(9, 12).toInt() / 100 != 2) evlog::add("push %s", line.c_str());
 }

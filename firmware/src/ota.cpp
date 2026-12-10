@@ -13,6 +13,7 @@
 #include "build_id.h"
 #include "calc/otaline.h"
 #include "calc/otapull.h"
+#include "netread.h"
 #include "calib.h"
 #include "config.h"
 #include "evlog.h"
@@ -233,14 +234,13 @@ void nvsPut(const char* key, uint32_t v) {
 // GET path on UPLOAD_HOST:OTA_PULL_PORT. Content length, or -1 (logged as why).
 long httpGet(WiFiClient& c, const char* path, const char** why) {
   if (!c.connect(UPLOAD_HOST, OTA_PULL_PORT, OTA_PULL_TIMEOUT_MS)) { *why = "no connection"; return -1; }
-  c.setTimeout(OTA_PULL_TIMEOUT_MS / 1000);
   c.printf("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", path, UPLOAD_HOST);
-  String line = c.readStringUntil('\n');
+  String line = netread::line(c, OTA_PULL_TIMEOUT_MS);
   if (!line.startsWith("HTTP/1.")) { *why = "no answer"; return -1; }
   const int code = line.substring(9, 12).toInt();
   long len = -1;
   for (;;) {
-    String h = c.readStringUntil('\n'); h.trim();
+    String h = netread::line(c, OTA_PULL_TIMEOUT_MS); h.trim();
     if (!h.length()) break;
     if (h.substring(0, 15).equalsIgnoreCase("Content-Length:")) len = h.substring(15).toInt();
   }
@@ -280,7 +280,7 @@ void pullOnce() {
     WiFiClient c; const char* why = "";
     const long len = httpGet(c, OTA_PULL_LATEST, &why);
     if (len < 0 || len >= static_cast<long>(sizeof(js))) { c.stop(); note("check: %s", len < 0 ? why : "too long"); net::internet(false); return; }
-    const size_t got = c.readBytes(js, len);
+    const size_t got = netread::bytes(c, js, len, OTA_PULL_TIMEOUT_MS);
     js[got] = '\0';
     c.stop();
     net::internet(true);
