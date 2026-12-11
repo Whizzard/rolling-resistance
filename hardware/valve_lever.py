@@ -44,7 +44,7 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
             outwards (+x, away from the valve) with an hourglass hole for the spoke. The outer spoke is put
             through it from the rim side, its head (bent straight) under the lever. Coupler: two identical jaws
             with two grooves, the outer spoke in one, the inner spoke (threaded into the swivel) in the other,
-            one M3 between them; it slides to set the length.
+            one M4 between them; it slides to set the length.
             The ring PULLS the spoke towards the hub: the outer end goes up, the tip goes down onto the pin.
             The spoke only pulls, so nothing bends; its thread in the swivel sets the length.
             Centrifugal force acts on the longer, heavier outer arm: it turns the tip away from the pin, the
@@ -121,16 +121,16 @@ P = dict(
     head_d=4.5,                    # TBD: spoke head diameter (bent straight), measure; only for the clearance check and the reference
     lift=2.0,                      # [est] lever bottom above the roof: the tip end goes down about 1.3 mm over the stroke
     # coupler (builder 2026-12-11): one piece, two halves joined by a thin hinge at one end, a groove for each spoke, one
-    # before and one behind the M3; prints standing (spokes vertical), so the hinge bends along its layers
+    # before and one behind the M4; prints standing (spokes vertical), so the hinge bends along its layers
     cp_l=12.0,                     # [est] length along the spokes
-    cp_t=3.0,                      # [est] half thickness
-    cp_gap=0.6,                    # [est] slit between the halves on the spokes: the M3 closes it
+    cp_t=3.6,                      # [est] half thickness: the nut pocket plus 1.2 wall (as the M4 clamp before)
+    cp_gap=0.6,                    # [est] slit between the halves on the spokes: the M4 closes it
     cp_groove=2.1,                 # [est] groove diameter for the 2.0 spoke
-    cp_wall=1.0,                   # [est] between groove and M3 hole
+    cp_wall=1.0,                   # [est] between groove and M4 hole
     cp_rim=1.6,                    # [est] wall outside the grooves
     hinge_t=0.8,                   # [est] hinge as thin as printable (two lines of a 0.4 nozzle): it opens easily (builder 2026-12-11)
-    m3_hole=3.3,                   # [spec] M3 clearance
-    m3_af=5.6, m3_pocket=1.8,      # [est] tight hex pocket for the M3 nut (DIN 934 af 5.5, 2.4 thick) in one half, as the M4 clamp before (af +0.2)
+    m4_hole=4.3,                   # [spec] M4 clearance (builder 2026-12-11: M4; it hangs on the hub side, its centrifugal force pulls the valve shut)
+    m4_af=7.2, m4_pocket=2.4,      # [est] tight hex pocket for the M4 nut (DIN 934 af 7, 3.2 thick) in one half, as the M4 clamp before
     m2_tap=1.6,                    # M2 tap drill: the tip screw cuts its thread in the lever (builder 2026-12-09: M2)
 )
 p = type('P', (), P)
@@ -228,18 +228,18 @@ for deg in (-turn, turn):
     assert not clamp.common(lever.rotated(V(xa, 0, za), Y, deg)).Volume > 1e-6, "lever clear of the clamp over the stroke"
 assert xs - p.head_d / 2 > rx1, "the spoke head clears the rail"
 
-# --- coupler: one piece (builder 2026-12-11), slit in y = 0 through both grooves and the M3, a thin hinge at -x
-gx = p.m3_hole / 2 + p.cp_wall + p.cp_groove / 2   # groove centres at +-gx
+# --- coupler: one piece (builder 2026-12-11), slit in y = 0 through both grooves and the M4, a thin hinge at -x
+gx = p.m4_hole / 2 + p.cp_wall + p.cp_groove / 2   # groove centres at +-gx
 cw = gx + p.cp_groove / 2 + p.cp_rim
 hy = p.cp_gap / 2 + p.cp_t
 jaw = box(-cw, cw, -hy, hy, 0, p.cp_l)
 jaw = jaw.cut(box(-cw + p.hinge_t, cw + 1, -p.cp_gap / 2, p.cp_gap / 2, -1, p.cp_l + 1))   # slit, open at +x; the hinge stays at -x
 for gxs in (-gx, gx):
     jaw = jaw.cut(cyl(p.cp_groove, p.cp_l + 2, gxs, 0, -1))
-jaw = jaw.cut(cyl(p.m3_hole, 2 * hy + 2, 0, -hy - 1, p.cp_l / 2, Y))
-rn = p.m3_af / math.sqrt(3)
+jaw = jaw.cut(cyl(p.m4_hole, 2 * hy + 2, 0, -hy - 1, p.cp_l / 2, Y))
+rn = p.m4_af / math.sqrt(3)
 hexf = Part.Face(Part.makePolygon([V(rn * math.cos(math.radians(60 * k)), 0, p.cp_l / 2 + rn * math.sin(math.radians(60 * k))) for k in range(7)]))
-jaw = jaw.cut(hexf.extrude(V(0, p.m3_pocket + 0.01, 0)).translated(V(0, hy - p.m3_pocket, 0)))   # nut on the +y half only
+jaw = jaw.cut(hexf.extrude(V(0, p.m4_pocket + 0.01, 0)).translated(V(0, hy - p.m4_pocket, 0)))   # nut on the +y half only
 jaw = jaw.removeSplitter()
 groove_d = p.cp_groove / 2 - p.cp_gap / 2      # groove depth in each half
 assert groove_d * 2 < p.spoke_d, "the halves close on the spokes before they meet"
@@ -252,8 +252,8 @@ print("lever: tip x 0, axle x %.1f, spoke x %.1f (a/L %.2f: %.1f mm spoke travel
       % (xa, xs, p.a / p.L, p.spoke_travel, p.spoke_travel * p.a / p.L, p.pin_travel, p.pin_travel * p.L / p.a, tilt, lz0 - z_pin))
 print("lever turns %.1f deg over the stroke; hourglass %.1f to %.1f long (x), %.1f wide; spoke head %.1f TBD clears the rail by %.1f; the eye sits %.0f mm inside the slide (spoke_x %.0f)"
       % (turn, l0, l1, d0, p.head_d, xs - p.head_d / 2 - rx1, p.spoke_x - xs, p.spoke_x))
-print("coupler: %.1f x %.1f x %.1f one piece, grooves %.1f at +-%.2f (%.2f deep each, %.1f slit), M3 between, hinge %.1f thick at -x, hex af %.1f x %.1f deep in one half"
-      % (2 * cw, 2 * hy, p.cp_l, p.cp_groove, gx, groove_d, p.cp_gap, p.hinge_t, p.m3_af, p.m3_pocket))
+print("coupler: %.1f x %.1f x %.1f one piece, grooves %.1f at +-%.2f (%.2f deep each, %.1f slit), M4 between, hinge %.1f thick at -x, hex af %.1f x %.1f deep in one half"
+      % (2 * cw, 2 * hy, p.cp_l, p.cp_groove, gx, groove_d, p.cp_gap, p.hinge_t, p.m4_af, p.m4_pocket))
 for n, sh in (("clamp", clamp), ("lever", lever), ("coupler", jaw)):
     bb = sh.BoundBox
     print("%-8s %.1f x %.1f x %.1f mm, %.2f cm3" % (n, bb.XLength, bb.YLength, bb.ZLength, sh.Volume / 1000))

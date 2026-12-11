@@ -2867,8 +2867,9 @@ wheels), so the outer arm is longer in proportion; the M4 spoke clamp is gone fr
   from the rim side, its head (bent straight; diameter **TBD**, 4.5 mm assumed) under the lever; the inner one is
   threaded into the swivel. They overlap in the middle, and the **coupler** clamps them: one piece, two halves
   joined by a 0.8 mm hinge at one end (as thin as printable, so it opens easily), a groove for each spoke, one
-  before and one behind an M3; a tight hex (af 5.6, 1.8 deep) for the nut in one half, as the M4 clamp before.
-  Prints standing, spokes vertical: the hinge bends along its layers. 12.7 × 6.6 × 12.0 mm.
+  before and one behind an M4 (builder 2026-12-11: it hangs on the hub side, its centrifugal force pulls the
+  valve shut); a tight hex (af 7.2, 2.4 deep) for the nut in one half, as the M4 clamp before. Prints standing,
+  spokes vertical: the hinge bends along its layers. 13.7 × 7.8 × 12.0 mm.
 - **Ratio a/L 0.25** (builder 2026-12-11: the outer arm longer in proportion): 1.5 mm of spoke travel [est] gives
   only 0.38 mm at the pin; 1.0 mm at the pin needs 3.9 mm. **TBD**: pin depth and travel, the force on the pin,
   and whether the slide's stroke reaches it.
