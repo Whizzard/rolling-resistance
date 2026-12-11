@@ -2861,8 +2861,8 @@ wheels), so the outer arm is longer in proportion; the M4 spoke clamp is gone fr
   side** (the lug down to the axle is no overhang): a = 13 mm to the tip, L = 51 mm to the spoke. The tip is an M2
   screw set from the top, cutting its own thread (1.6 mm); with the axle at the pin's height it stands upright and
   its end moves along the valve axis. Spoke eye: hourglass, 2.2 mm wide, 3.2 mm at the waist opening at 30° to
-  6.7 mm, a 1.2 mm slit from it to the outer end: the spoke snaps in (builder); the eye is thickened to 7 × 8 mm (jaws 2.4 mm beside the hole; 5 × 6 with 1.4 mm jaws broke, builder 2026-12-11), the extra width on the side away from the bed, the spoke plane 1 mm off the bar's middle; the eye sits 24 mm inside the slide. The lever turns 4.4° over the stroke. Centrifugal force on the
-  outer arm turns the tip away from the pin: fails shut (builder). 72.0 × 7.0 × 14.5 mm, 2.5 cm³.
+  6.7 mm, a 1.2 mm slit from it to the outer end: the spoke snaps in (builder); the eye is 7 mm wide (jaws 2.4 mm beside the hole; 5 mm with 1.4 mm jaws broke, builder 2026-12-11), symmetric with 45° chamfers to the bar, the height unchanged (the top is the print face); the eye sits 24 mm inside the slide. The lever turns 4.4° over the stroke. Centrifugal force on the
+  outer arm turns the tip away from the pin: fails shut (builder). 71.4 × 7.0 × 12.5 mm, 2.3 cm³.
 - **Two spokes** (builder 2026-12-11) instead of one with a clamp on the lever: the outer one goes through the eye
   from the rim side, its head (bent straight; diameter **TBD**, 4.5 mm assumed) under the lever; the inner one is
   threaded into the swivel. They overlap in the middle, and the **coupler** clamps them: one piece, two halves
