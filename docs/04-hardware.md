@@ -1360,11 +1360,13 @@ and wheel `LOAD_EMPTY_KG` included); ±10 % spring tolerance is typical, so the 
 
 Fork (`hardware/spring_fork.py`, `spring-fork-cheek.step`, print 2): two identical cheeks on the side
 faces of a 40 × 40 Nut 8 profile, the drum 20 mm above its top (flanks 2 mm clear). Pushed down onto the
-profile, a snap nose (7.6 × 1.5 mm, 45° lead-in below, flat above: the spring pulls up) clicks into each
-side slot, so the fork holds by itself; an M8 hole for a T-nut stays as an option (builder 2026-12-11: if
+profile, each cheek hangs in the side slot by a hook (builder 2026-12-11): its stem (6.1 mm high) goes
+through the opening, the tip drops 1.5 mm behind the lower lip, so it holds as soon as it is put on; in use
+the spring pulls up and the stem's top bears on the upper lip's edge. The lip thickness is **TBD** (2.2 mm
+assumed, measure); an M8 hole for a T-nut stays as an option (builder 2026-12-11: if
 at all, one side). The axle is an **M6 bolt** through both cheeks (builder): each cheek carries a 10 mm
-stub for its bearing's inner ring and a 12 mm shoulder, 3.4 mm high, against the inner ring only (0.1 mm
-axial play per side). The stubs stop 0.4 mm apart, so tightening the M6 (grip 52 mm, about M6 × 60)
+stub (9.85 mm: the inner ring slides) for its bearing's inner ring and a 12 mm shoulder against the inner
+ring only, 0.3 mm axial play per side so the bearings never bind. The stubs stop 0.4 mm apart, so tightening the M6 (grip 52 mm, about M6 × 60)
 clamps both cheeks onto the profile, never the bearings. Lying on the outer face, no support, PETG.
 
 ## 8 Mark mounting on the drum
