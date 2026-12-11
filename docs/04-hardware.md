@@ -1339,6 +1339,25 @@ As of 2026-12-03: 1.5 mm shorter, 2 mm more reach swung out, ramp without a step
   side (0.5 mm, 45° flanks) snap into 0.6 mm grooves in the walls.
 - Prints without supports: box on its floor, lid on its plate.
 
+### 7.17 Spring drum for the wheel load (draft 2026-12-11)
+
+Wheel load by two constant-force springs instead of the sliding weight (builder 2026-12-11, two ordered):
+Sodemann CF039-0795, stainless 301, strip 25.40 × 0.30 mm, coil Di 23.25 mm, De 30.50 mm, 35.40 N,
+4000 cycles over the full 847 mm (product page, 2026-12-11). One before and one behind the drum, both
+at the same lever ratio; 2 × 35.4 N gives 28.6 kg at 3:1 and 43.1 kg at 5:1, 50 kg at 6:1 (arm, fork
+and wheel `LOAD_EMPTY_KG` included); ±10 % spring tolerance is typical, so the load is weighed once.
+`hardware/spring_drum.py` (`spring-drum-{body,flank}.step`):
+
+| Part | |
+|---|---|
+| Drum | 26 mm, Di + 12 % (guide 10 to 20 %): the coil grips it by its own tension, not fastened. 27.0 mm between the flanks at the drum (strip + 0.8 per side) |
+| Flanks | 36 mm, conical inner faces 3.0 mm thick at the drum, 1.5 at the rim (30.0 mm apart there); they turn with the drum, nothing rubs |
+| Bearings | one in each end on the 10 mm axle, seats 18.90 × 5 (0.1 press); **TBD**: the velomobile idler bearing, assumed 6800 (10 × 19 × 5), check |
+| Assembly | flank B is a ring pressed onto a 24 mm spigot: the coil goes on over that end (inner end lifted, drum turned the way that opens it, pushed over the 0.8 mm chamfer) |
+
+> **Print:** body standing on flank A, flank B lying on its outer face, no support. PETG (PLA creeps
+> under the press fits and the strip's grip, ABS warps).
+
 ## 8 Mark mounting on the drum
 
 Co-rotating side, counterpart to §7. Not a printed part.
