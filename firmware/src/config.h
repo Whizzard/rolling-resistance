@@ -1180,11 +1180,11 @@ constexpr uint8_t  WEBUI_AP_IP[4] = {4, 3, 2, 1};
 
 // --------------------------------------------------------- Home WLAN and upload
 // Two network modes (net.h, 2026-11-30): AUTARK = own access point as above; HOME = join the
-// home WLAN (HOME_SSID / HOME_PASSWORD in secrets.h, git-ignored) and fall back to the access
-// point when it is not there. In both the stand answers as tire.local. Online, every completed run is
+// home WLAN (HOME_SSID / HOME_PASSWORD in secrets.h, git-ignored) with the access point up next to it
+// (since 2026-12-11, net.h), the access point alone when the home WLAN is not there. In both the stand answers as tire.local. Online, every completed run is
 // pushed to vmrr.de (upload.h) and published there at once.
 constexpr uint8_t  NET_MODE_DEFAULT   = 1;        // [spec] 0 autark, 1 home WLAN with fallback to the access point (builder 2026-12-04: no switch in the page); console N0/N1
-constexpr uint32_t NET_STA_CONNECT_MS = 15000;    // [est] wait this long for the home WLAN, then the access point
+constexpr uint32_t NET_STA_CONNECT_MS = 15000;    // [est] wait this long for the home WLAN, then the access point alone
 constexpr uint32_t NET_STA_LOST_MS    = 30000;    // [est] home WLAN gone this long: logged and reconnect forced (no access point since 2026-11-30)
 // Roaming (2026-12-10): two access points carry the home SSID; after a drop the stand took the far one
 // (-79 dBm, the page broke off) and stayed. Idle and weak: look for a stronger one now and then.
@@ -1192,7 +1192,7 @@ constexpr int8_t   NET_ROAM_RSSI_DBM  = -70;      // [est] weaker than this: loo
 constexpr uint8_t  NET_ROAM_GAIN_DB   = 10;       // [est] switch only to one this much stronger
 constexpr uint32_t NET_ROAM_CHECK_MS  = 60000;    // [est] look this often (a scan costs the link a moment)
 constexpr uint16_t NET_ROAM_SCAN_CH_MS = 120;     // [est] active scan time per channel
-constexpr uint32_t NET_STA_RETRY_MS   = 300000;   // [est] from the fallback try the home WLAN again, only without an AP client and at standstill
+constexpr uint32_t NET_STA_RETRY_MS   = 300000;   // [est] from the fallback try the home WLAN again, only without an AP client and at standstill (the scan hops channels)
 // [spec] Local time for the run ids once NTP answers (POSIX TZ: Central European, DST last
 // Sunday of March and October). The browser's time still wins whenever one polls.
 constexpr char     NET_TZ[]           = "CET-1CEST,M3.5.0,M10.5.0/3";

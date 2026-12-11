@@ -2255,7 +2255,7 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `NET_ROAM_GAIN_DB` | 10 dB | est. Switch only to an access point this much stronger |
 | `NET_ROAM_CHECK_MS` | 60000 ms | est. Look this often while weak and idle |
 | `NET_ROAM_SCAN_CH_MS` | 120 ms | est. Active scan time per channel |
-| `NET_STA_RETRY_MS` | 300000 ms | est. From the fallback the home WLAN is tried again, only with nobody on the access point and the stand idle (trying takes the access point down) |
+| `NET_STA_RETRY_MS` | 300000 ms | est. From the fallback the home WLAN is tried again, only with nobody on the access point and the stand idle (the station's scan hops channels and cuts the access point's clients off) |
 | `NET_TZ` | `CET-1CEST,M3.5.0,M10.5.0/3` | spec. POSIX time zone for the NTP time; the browser's time still wins |
 | `NET_NTP_SERVER` | `pool.ntp.org` | spec. |
 | `NET_NTP_RESYNC_MS` | 3600000 ms | est. NTP time handed to the wall clock this often |
@@ -2300,8 +2300,11 @@ Push messages (ntfy.sh, only in the home WLAN): *Lift wheel NOW* at the wizard's
 *Lower wheel* after the idle-loss model, *Lift wheel* after the plateaus, *Stopped* on STOP or
 FAULT, *Run done* with Crr per plateau and the warning codes. Console `Nt` sends a test.
 
-Only one network at a time: at home the access point is off, otherwise the iPad could pick it
-and lose the internet (iOS has no priority list for WLANs). `tire.local` answers in both.
+Both at once since 2026-12-11 (builder): in the home WLAN the access point stays up, so the iPad can
+sit straight on the stand whatever the home WLAN does (on it without internet; until then only one
+network at a time for that reason). One radio: the access point runs on the home access point's
+channel and moves with it when the stand roams (its clients reconnect); both home access points on
+one fixed channel avoid that. `tire.local` answers in both.
 Every completed run gets the mark `upload.pending` in its directory; online, idle and without
 an open raw log the stand sends its files and the server publishes it at once under
 `vmrr.de/logs/<id>` (report.pdf and zip built there by `tools/build_run.sh`). A run the server

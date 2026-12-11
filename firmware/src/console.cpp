@@ -417,7 +417,7 @@ void printStatus() {
   else Serial.print("no browser yet");
   Serial.print(" | WLAN "); Serial.print(net::mode() == net::HOME ? "home" : "autark");
   Serial.print(", link "); Serial.print(net::linkName());
-  if (net::link() == net::AP) { Serial.print(" \""); Serial.print(WEBUI_SSID); Serial.print('"'); }
+  Serial.print(" + AP \""); Serial.print(WEBUI_SSID); Serial.print("\" "); Serial.print(net::apClients()); Serial.print(" on it");
   if (net::link() == net::STA) { Serial.print(' '); Serial.print(net::rssi()); Serial.print(" dBm"); }
   Serial.print(" | http://"); Serial.print(WEBUI_HOSTNAME);
   Serial.print(".local/ or http://"); Serial.print(net::ip()); Serial.println("/");

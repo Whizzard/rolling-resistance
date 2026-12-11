@@ -65,8 +65,16 @@ void announce() {
   }
 }
 
+// The access point, also next to the home WLAN (builder 2026-12-11: the iPad straight on the stand, whatever
+// the home WLAN does). Same SSID and address as autark; its channel follows the home access point's.
+bool apUp() {
+  WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0));
+  const char* pw = (sizeof(WEBUI_PASSWORD) > 8) ? WEBUI_PASSWORD : nullptr;  // <8 → open
+  return WiFi.softAP(WEBUI_SSID, pw, WEBUI_CHANNEL, 0, WEBUI_MAX_CLIENTS);
+}
+
 void startAp() {
-  WiFi.disconnect(true);
+  WiFi.disconnect(false);          // the station only: the access point stays up for its clients
   WiFi.mode(WIFI_AP);
   WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0));
   const char* pw = (sizeof(WEBUI_PASSWORD) > 8) ? WEBUI_PASSWORD : nullptr;  // <8 → open
@@ -80,8 +88,8 @@ void startAp() {
 
 void startJoin() {
   evlog::add("wlan joining \"%s\"", HOME_SSID);
-  WiFi.softAPdisconnect(true);
-  WiFi.mode(WIFI_STA);
+  WiFi.mode(WIFI_AP_STA);
+  if (!apUp()) { evlog::add("wlan access point FAILED next to home"); g_apFailed = true; } else g_apFailed = false;
   WiFi.setHostname(WEBUI_HOSTNAME);
   WiFi.setAutoReconnect(true);
   // Two access points carry the home SSID: the default fast scan takes the first one heard, and the
@@ -227,7 +235,7 @@ bool setSleep(bool on) {
 }
 bool fault() {
   if (g_link == AP) return g_apFailed || mode() == HOME;   // home WLAN wanted, but on the fallback
-  return g_link == STA && g_netBad && WiFi.status() == WL_CONNECTED;
+  return g_apFailed || (g_link == STA && g_netBad && WiFi.status() == WL_CONNECTED);
 }
 
 size_t json(char* out, size_t n) {
@@ -240,6 +248,7 @@ size_t json(char* out, size_t n) {
 }
 IPAddress ip() { return g_link == AP ? WiFi.softAPIP() : WiFi.localIP(); }
 const char* linkName() { return g_link == AP ? "ap" : g_link == JOINING ? "joining" : "home"; }
+uint8_t apClients() { return WiFi.softAPgetStationNum(); }
 int8_t rssi() { return online() ? static_cast<int8_t>(WiFi.RSSI()) : 0; }
 
 }  // namespace net
