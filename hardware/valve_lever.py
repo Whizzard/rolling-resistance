@@ -16,6 +16,15 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
     screw slants so that it is tangential to its arc about the axle and its end lies on the valve axis at the pin;
     however far it is screwed in, it meets the pin in the same spot (a vertical screw met it off-centre unless the
     axle sat at the tip's height).
+    Revision 2026-12-11 (builder: the valve leaked at 65 km/h; centrifugal force bent the clamp, the bearing
+    went outwards and the tip pushed the pin with nothing triggered): the axle sits close to the valve,
+    between the cap and the rail, and at the pin's height, in a pocket through the roof whose sides are the
+    cheeks: its load goes straight into the roof on the valve end, no cantilever beyond the rail, and the tip
+    moves straight along the valve axis (the screw stands upright). The lever is shorter in proportion
+    (a / L unchanged) and prints lying on its side, so a lug down to the axle is no overhang. No spoke clamp
+    on the lever: the spoke's head (bent straight) sits under the lever's eye; two shorter spokes overlap in
+    the middle and a coupler clamps them, one before and one behind its screw (builder 2026-12-11). Much
+    less mass out at the lever, and the M4 block is gone.
 
     Clamp   light stirrup with a FIXED length: a fork under the AirSpy around the Presta stem (snaps on
             from the side), a rail beside the AirSpy, a short sleeve (4 to 5 mm) over the Clik Valve whose roof sits
@@ -27,9 +36,10 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
             clamp cannot turn about the valve.
     Lever   two-armed, parallel to the wheel axle: the short arm reaches over the valve, an M2 screw in
             it is the tip on the pin (adjusted with the hex key, locked by its own thread); the long arm points
-            outwards (+x, away from the valve) and a double-conical hole for the spoke (builder 2026-12-09: no slot).
-            The spoke runs parallel to the wheel plane (radial, along the valve axis) through it; under the lever
-            a small clamp on the spoke, M4 and nut close beside it, slides to set the length.
+            outwards (+x, away from the valve) with an hourglass hole for the spoke. The outer spoke is put
+            through it from the rim side, its head (bent straight) under the lever. Coupler: two identical jaws
+            with two grooves, the outer spoke in one, the inner spoke (threaded into the swivel) in the other,
+            one M3 between them; it slides to set the length.
             The ring PULLS the spoke towards the hub: the outer end goes up, the tip goes down onto the pin.
             The spoke only pulls, so nothing bends; its thread in the swivel sets the length.
             Centrifugal force acts on the longer, heavier outer arm: it turns the tip away from the pin, the
@@ -41,7 +51,7 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
 Frame: z along the valve axis towards the hub, z = 0 at the AirSpy's underside (rim side); x parallel to the
 wheel axle, +x outwards to the lever's long arm; y tangential.
 Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/valve_lever.py
-Produces hardware/valve-lever.FCStd and valve-lever-{clamp,lever,spoke-clamp}.step
+Produces hardware/valve-lever.FCStd and valve-lever-{clamp,lever,coupler}.step
 """
 import math
 import os
@@ -87,41 +97,38 @@ P = dict(
     wire_d=2.0,                    # [spec] M2
     axle_tap=1.6,                  # [spec] M2 tap drill in the cheeks
     axle_lever=2.0,                # [spec] builder 2026-12-10: 2 mm in the lever
-    ear_t=2.5, ear_gap=0.25,       # [est] clevis cheeks, play per side to the lever (0.2 too tight, builder 2026-12-10: 0.1 more in all)
-    eye_r=3.0,                     # [est] material around the axle
-    web_gap=0.8, web_t=1.6,        # [est] web over the lever joining the cheeks: lying, the upper cheek bridges from the roof to it (builder 2026-12-09)
+    ear_t=2.5, ear_gap=0.25,       # [est] cheeks (the roof's sides beside the pocket), play per side to the lever (0.2 too tight, builder 2026-12-10: 0.1 more in all)
+    eye_r=2.5,                     # [est] material around the axle in the lever's lug
+    axle_x=7.5,                    # [est] axle from the valve axis (builder 2026-12-11: close to the valve): the lug's pocket clears
+                                   # the cap's wall and stays inside the rail (35.2 with the axle beyond the rail until 2026-12-10)
+    axle_dz=0.0,                   # [est] axle above the pin: 0 = the tip moves along the valve axis, the screw stands upright
+    pocket_gap=0.6,                # [est] the lug's pocket in the roof, clearance in x: the lug turns about 8 deg over the stroke
     # lever
-    spoke_x=88.0,                  # [measured] the spoke beside the valve = bearing of the slide to the wheel's centre plane (builder
-                                   # 2026-12-10); up to 10 or 20 mm less will do, never more. The axle splits it so that the
-                                   # spoke travel gives the pin travel (a / L = pin_travel / spoke_travel)
-    lever_lx=64.0,                 # [spec] tip to spoke eye: builder 2026-12-10 half of spoke_x (44, too wobbly at 88), then
-                                   # 2 cm longer again; the spoke runs inwards at a slant from the slide to the eye
-    axle_wall=0.8,                 # [est] under the axle hole: the lever prints flat (builder 2026-12-10, a lug down to the tip's
-                                   # plane could not be printed), so the axle sits as low as possible; the axle pulls on the
-                                   # top of the hole (spoke and pin both push up), the thin wall below carries nothing
-    front_h=0.5,                   # [spec] builder 2026-12-10: the front arm falls from the pivot to this part of lh at the tip (2/3 at first)
-    thin_w=2.0 / 3.0,              # [spec] builder 2026-12-10: between tip, pivot and spoke eye this part of lw (2/3 or 1/2), 45 deg chamfers to the thick parts
-    clip_w=1.2,                    # [est] slit at the outer end of the spoke slot (builder 2026-12-10): narrower than the spoke, it snaps in (1.6 too wide)
-    lw=5.0, lh=8.0,                # [est] lever width (y) and height (z); 8 high: the long lever (2026-12-10) bends about 0.2 mm under
-                                   # an assumed 2 N at the pin (PETG, E 2 GPa), at 5 high about 0.8 mm, near the whole pin travel
-    lw_hole=7.0,                   # [est] wider round the spoke hole
-    spoke_d=2.0, spoke_fit=0.2,    # spoke; the hole is an hourglass slot (builder 2026-12-09), straight across (y), no cone there
+    spoke_x=88.0,                  # [measured] the slide's bearing to the wheel's centre plane (builder 2026-12-10), for the
+                                   # printout of the spoke's offset only (the eye sits far inside it since 2026-12-11)
+    lw=5.0, lh=5.0,                # [est] lever width (y) and height (z); short now (2026-12-11), 5 high is stiff enough
+    spoke_d=2.0, spoke_fit=0.2,    # spoke; the hole is an hourglass slot (builder 2026-12-09), straight across (y)
     sl_waist=1.0,                  # [est] hourglass slot (builder 2026-12-09): waist this much longer than round, along the lever (x)
-    sl_deg=30.0,                   # [est] opening along the lever by this half angle: the spoke tilts as the lever swings
+    sl_deg=35.0,                   # [est] opening along the lever by this half angle: the spoke runs at a slant to the slide and the
+                                   # lever turns about 8 deg over the stroke (30 until 2026-12-10)
     sl_wall=1.6,                   # [est] boss wall round the slot at the faces
-    # spoke clamp under the lever (builder 2026-12-09): slides on the spoke, an M4 and nut close beside it
-    ck_z=9.0,                      # [est] block height along the spoke
-    ck_slit=1.0,                   # [est] slit through the spoke bore, the M4 closes it
-    m4_hole=4.3, m4_off=0.6,       # [est] M4 clearance; wall between spoke bore and M4 hole: as close as printable (builder 2026-12-09)
-    nut_af=7.2, nut_d=2.4,         # [est] hex pocket for the M4 nut (DIN 934, 3.2 thick): only 2.4 deep, the nut stands 0.8 proud (builder: rather than closer)
-    ck_wall=1.2,                   # [est] between the slit and the nut pocket
-    lift=1.5,                      # [est] lever bottom above the roof: room for the tip's stroke
+    head_d=4.5,                    # TBD: spoke head diameter (bent straight), measure; only for the clearance check and the reference
+    lift=2.0,                      # [est] lever bottom above the roof: the tip end goes down about 1.3 mm over the stroke
+    # coupler (builder 2026-12-11): two identical jaws, a groove for each spoke, one before and one behind the M3
+    cp_l=12.0,                     # [est] length along the spokes
+    cp_t=3.0,                      # [est] jaw thickness
+    cp_gap=0.6,                    # [est] gap between the jaws on the spokes: the M3 closes it
+    cp_groove=2.1,                 # [est] groove diameter for the 2.0 spoke
+    cp_wall=1.0,                   # [est] between groove and M3 hole
+    m3_hole=3.3,                   # [spec] M3 clearance
+    m3_af=5.7, m3_pocket=1.6,      # [est] hex pocket on the outer face for the M3 nut (DIN 934 af 5.5), the head sits on the other jaw's alike
+    cp_rim=1.6,                    # [est] wall outside the grooves
     m2_tap=1.6,                    # M2 tap drill: the tip screw cuts its thread in the lever (builder 2026-12-09: M2)
 )
 p = type('P', (), P)
-p.lx = p.lever_lx                                                    # tip to spoke eye
-p.a = p.lx * p.pin_travel / (p.pin_travel + p.spoke_travel)       # axle to the tip (short arm)
-p.L = p.lx - p.a                                               # axle to the spoke
+p.a = p.axle_x                                                 # axle to the tip (short arm)
+p.L = p.a * p.spoke_travel / p.pin_travel                      # axle to the spoke: a / L = pin travel / spoke travel
+p.lx = p.a + p.L                                               # tip to spoke eye
 p.slot_w, p.mouth_w = p.stem_d + p.slot_fit, p.stem_d - p.mouth_snap
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
 
@@ -154,31 +161,28 @@ rx0 = p.as_d / 2 + p.rail_gap                  # rail inner face
 rx1 = rx0 + p.rail_t
 cap_d = p.scv_d + p.cap_fit
 cap_od = cap_d + 2 * p.cap_wall
+z_pin = zt - p.pin_depth                       # the pin, with the valve end on its seat
+xa, za = p.a, z_pin + p.axle_dz                # axle: between cap and rail, at the pin's height (2026-12-11)
+lz0 = z_roof + p.lift                          # lever bottom (the bar over the roof)
 
 fork = box(0, rx1, -hw, hw, -p.fork_t, 0)       # joins the rail; the round part is added after the width cut
 arc = cyl(2 * p.fork_r, p.fork_t, z=-p.fork_t).common(box(-50, 50, -hw, 50, -p.fork_t, 0))   # flat at -y (bed), arc at +y
 rail = box(rx0, rx1, -hw, hw, -p.fork_t, z_roof)
-sleeve = box(-cap_od / 2, cap_od / 2, -hw, hw, zt - p.scv_l, z_roof)   # full width, flush with the roof on both faces: no overhang, no step in the lying print (builder 2026-12-09)
-xa = p.a                                       # axle
-roof = box(0, max(rx1, xa + p.eye_r), -hw, hw, zr0, z_roof)   # on to the clevis beyond the rail (builder 2026-12-10: long lever)
-lz0 = z_roof + p.lift                          # lever bottom
-za = lz0 + p.axle_wall + p.axle_lever / 2      # axle low in the lever: little sideways travel of the tip (printout)
-zw0 = lz0 + p.lh + p.web_gap                   # web over the lever
-zw1 = zw0 + p.web_t
-ears = box(xa - p.eye_r, xa + p.eye_r, ye, ye + p.ear_t, zr0, zw1)
-ears = ears.fuse(ears.mirror(V(0, 0, 0), Y)).fuse(box(xa - p.eye_r, xa + p.eye_r, -hw, hw, zw0, zw1))
-assert zw0 - (lz0 + p.lh) >= p.eye_r * math.tan(math.atan(p.pin_travel / p.a) * 1.5), "lever clears the web" 
-clamp = fork.fuse(rail).fuse(sleeve).fuse(roof).fuse(ears)
+sleeve = box(-cap_od / 2, cap_od / 2, -hw, hw, zt - p.scv_l, z_roof)   # full width, flush with the roof on both faces (builder 2026-12-09)
+roof = box(0, rx1, -hw, hw, zr0, z_roof)       # from the valve to the rail, no further (2026-12-11)
+clamp = fork.fuse(rail).fuse(sleeve).fuse(roof)
 clamp = clamp.common(box(-50, 50, -hw, hw, -50, 100))   # flat on both sides
 clamp = clamp.fuse(arc)
 clamp = clamp.cut(tear(p.slot_w, 0, -p.fork_t - 1, 0, p.fork_t + 2)).cut(box(-p.mouth_w / 2, p.mouth_w / 2, -50, 0, -p.fork_t - 1, 0))   # stem slot, mouth to -y
-clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (p.slot_w / 2 + rx0) / 2, -hw - 1, -p.fork_t / 2, Y))   # spring wire, tangential, mid-plate between stem and rail (neutral axis); vertical in the lying print
-# Clik Valve bore AFTER the roof: the valve reaches up into it (2026-12-10: the roof had filled it)
-clamp = clamp.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))
-# a closed cap over the Clik Valve, no side mouth: it centres the clamp (builder 2026-12-10)
-# the tip screw slants: tangential to its arc about the axle at the pin, its end on the valve axis (builder 2026-12-10)
-z_pin = zt - p.pin_depth                       # the pin, with the valve end on its seat
-tilt = math.degrees(math.atan2(za - z_pin, xa))   # the axis leans this far from the valve axis, its head away from the axle
+clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (p.slot_w / 2 + rx0) / 2, -hw - 1, -p.fork_t / 2, Y))   # spring wire, tangential, mid-plate
+clamp = clamp.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))   # closed cap over the Clik Valve (builder 2026-12-10)
+# the lug's pocket through the roof between the cheeks
+px0, px1 = xa - p.eye_r - p.pocket_gap, xa + p.eye_r + p.pocket_gap
+assert px0 > cap_d / 2 + 1.0, "wall between the cap and the pocket"
+assert px1 < rx0, "the pocket stays inside the rail"
+assert za - p.eye_r > zr0 - 0.01, "the lug ends within the roof"
+clamp = clamp.cut(box(px0, px1, -ye, ye, zr0 - 1, z_roof + 1))
+tilt = math.degrees(math.atan2(za - z_pin, xa))   # the tip screw leans this far: tangential to its arc at the pin (builder 2026-12-10); 0 with the axle at the pin
 
 
 def slant(s):   # turn a shape built along +z on the valve axis into the tip screw's axis, about the pin
@@ -186,87 +190,74 @@ def slant(s):   # turn a shape built along +z on the valve axis into the tip scr
 
 
 clamp = clamp.cut(slant(tear(p.tip_hole, 0, z_pin - 0.5, 0, zt + p.pass_t + 2 - z_pin)))
-clamp = clamp.cut(cyl(p.axle_tap, 2 * (ye + p.ear_t) + 2, xa, -ye - p.ear_t - 1, za, Y))   # M2 thread in the cheeks
+clamp = clamp.cut(cyl(p.axle_tap, 2 * hw + 2, xa, -hw - 1, za, Y))   # M2 thread in the cheeks
 clamp = clamp.removeSplitter()
 
-# --- lever
+# --- lever: lying on its side (y on the bed), so its x-z outline is free: the bar over the roof, a lug down
+# into the pocket to the axle at the pin's height
 xs = xa + p.L                                  # spoke hole
-d0 = p.spoke_d + p.spoke_fit                   # hourglass slot: narrowest in the middle
-l0 = d0 + p.sl_waist                                                 # length (x) at the waist
-l1 = l0 + p.lh * math.tan(math.radians(p.sl_deg))                    # length (x) at the faces
+d0 = p.spoke_d + p.spoke_fit
+l0 = d0 + p.sl_waist                                                 # hourglass length (x) at the waist
+l1 = l0 + p.lh * math.tan(math.radians(p.sl_deg))                    # at the faces
+xb = xs + l1 / 2 + p.sl_wall                                         # the lever's outer end
+x_tip0 = -p.lw / 2
+bar = box(x_tip0, xb, -p.lw / 2, p.lw / 2, lz0, lz0 + p.lh)
+lug = box(xa - p.eye_r, xa + p.eye_r, -p.lw / 2, p.lw / 2, za, lz0 + 0.01).fuse(cyl(2 * p.eye_r, p.lw, xa, -p.lw / 2, za, Y))
+lever = bar.fuse(lug)
 zm = lz0 + p.lh / 2
-
-
-def stadium(l, w, z):   # slot outline along x round xs, as a wire at height z
-    r_ = w / 2; e = (l - w) / 2
-    a1 = Part.Arc(V(xs + e, -r_, z), V(xs + e + r_, 0, z), V(xs + e, r_, z)).toShape()
-    a2 = Part.Arc(V(xs - e, r_, z), V(xs - e - r_, 0, z), V(xs - e, -r_, z)).toShape()
-    return Part.Wire([a1, Part.makeLine(V(xs + e, r_, z), V(xs - e, r_, z)), a2, Part.makeLine(V(xs - e, -r_, z), V(xs + e, -r_, z))])
-
-
-hb = l1 + 2 * p.sl_wall                        # boss round the slot: a stadium too
-boss = Part.Face(stadium(max(hb, p.lw_hole), p.lw_hole, lz0)).extrude(V(0, 0, p.lh))
-# side profile (x-z): full height from the pivot back to the eye, falling to front_h at the tip
-xb = boss.BoundBox.XMax + 1
-prof = Part.Face(Part.makePolygon([V(-p.lw, 0, lz0), V(xb, 0, lz0), V(xb, 0, lz0 + p.lh), V(xa, 0, lz0 + p.lh),
-                                   V(-p.lw / 2, 0, lz0 + p.front_h * p.lh), V(-p.lw, 0, lz0 + p.front_h * p.lh), V(-p.lw, 0, lz0)]))
-prof = prof.extrude(V(0, p.lw + 2, 0)).translated(V(0, -p.lw / 2 - 1, 0))
-tw = p.lw * p.thin_w / 2
-# plan (x-y): full width at the tip screw and the pivot, slim between, 45 deg chamfers; on to the eye's straight
-hw2, he = p.lw / 2, max(hb, p.lw_hole) / 2 - p.lw_hole / 2       # he: half the straight of the eye's stadium
-xe = xs - he                                                     # where the eye's straight begins
-ch, che = hw2 - tw, p.lw_hole / 2 - tw                           # chamfer lengths (45 deg)
-half = [(-hw2, hw2), (hw2, hw2), (hw2 + ch, tw), (xa - p.eye_r - ch, tw), (xa - p.eye_r, hw2), (xa + p.eye_r, hw2),
-        (xa + p.eye_r + ch, tw), (xe - che, tw), (xe, p.lw_hole / 2), (xs, p.lw_hole / 2), (xs, 0)]
-pts = [V(x, y, lz0) for x, y in half] + [V(x, -y, lz0) for x, y in reversed(half[:-1])] + [V(-hw2, 0, lz0)]
-pts = [V(-hw2, 0, lz0)] + pts[:-1]
-plan = Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 0, p.lh))
-lever = plan.common(prof).fuse(boss)
-x_end = boss.BoundBox.XMax
-for zf in (lz0 - 0.01, lz0 + p.lh + 0.01):
-    lever = lever.cut(Part.makeLoft([stadium(l0, d0, zm), stadium(l1, d0, zf)], True, True))
-lever = lever.cut(box(xs, x_end + 1, -p.clip_w / 2, p.clip_w / 2, lz0 - 1, lz0 + p.lh + 1))   # clip-in slit at the eye's outer end
-lever = lever.cut(slant(cyl(p.m2_tap, lz0 + p.lh + 3 - z_pin, 0, 0, z_pin)))       # M2 tip over the pin, slanted
+hg = Part.Face(Part.makePolygon([V(x, 0, z) for x, z in (
+    (xs - l1 / 2, lz0 - 0.01), (xs + l1 / 2, lz0 - 0.01), (xs + l0 / 2, zm), (xs + l1 / 2, lz0 + p.lh + 0.01),
+    (xs - l1 / 2, lz0 + p.lh + 0.01), (xs - l0 / 2, zm), (xs - l1 / 2, lz0 - 0.01))])).extrude(V(0, d0, 0)).translated(V(0, -d0 / 2, 0))
+lever = lever.cut(hg)                                                 # hourglass for the spoke, d0 wide (y): flat bridge in the print
+lever = lever.cut(slant(tear(p.m2_tap, 0, z_pin, 0, lz0 + p.lh + 3 - z_pin)))   # M2 tip over the pin; across the bed: teardrop
 lever = lever.cut(cyl(p.axle_lever, p.lw + 2, xa, -p.lw / 2 - 1, za, Y))
 lever = lever.removeSplitter()
 assert not clamp.common(lever).Volume > 1e-6, "lever clear of the clamp"
+# over the stroke the lever turns about the axle: tip down by the pin travel; at rest it may go the other way as far
+turn = math.degrees(math.atan(p.pin_travel / p.a))
+for deg in (-turn, turn):
+    assert not clamp.common(lever.rotated(V(xa, 0, za), Y, deg)).Volume > 1e-6, "lever clear of the clamp over the stroke"
+assert xs - p.head_d / 2 > rx1, "the spoke head clears the rail"
 
-# --- spoke clamp: block on the spoke under the lever, pulls it towards the hub; slides to set the length
-ck_z1 = lz0 - 1.0                              # [est] 1 mm below the lever at rest
-ck_z0 = ck_z1 - p.ck_z
-xm4 = xs + d0 / 2 + p.m4_off + p.m4_hole / 2   # M4 right beside the spoke (builder: close to it)
-rn = p.nut_af / math.sqrt(3)
-ck_w = 2 * (p.ck_slit / 2 + p.ck_wall + p.nut_d)   # block width (y): slit, wall, nut pocket on one side; the head side alike
-ck_x0, ck_x1 = min(xs - d0 / 2 - 2.0, xm4 - rn - 1.0), xm4 + rn + 1.0
-ck = box(ck_x0, ck_x1, -ck_w / 2, ck_w / 2, ck_z0, ck_z1)
-ck = ck.cut(cyl(d0, p.ck_z + 2, xs, 0, ck_z0 - 1))                                   # spoke bore
-ck = ck.cut(box(xs, ck_x1 + 1, -p.ck_slit / 2, p.ck_slit / 2, ck_z0 - 1, ck_z1 + 1))   # slit from the bore through the M4 side; the back flexes
-zc = (ck_z0 + ck_z1) / 2
-ck = ck.cut(cyl(p.m4_hole, 30, xm4, -15, zc, Y))
-nut = Part.Face(Part.makePolygon([V(xm4 + rn * math.cos(math.radians(60 * k)), 0, zc + rn * math.sin(math.radians(60 * k))) for k in range(7)]))
-yb = ck.BoundBox.YMin
-ck = ck.cut(nut.extrude(V(0, p.nut_d, 0)).translated(V(0, yb - 0.01, 0)))
-ck = ck.removeSplitter()
+# --- coupler: two identical jaws (builder 2026-12-11), grooves along z for the two spokes, the M3 between
+gx = p.m3_hole / 2 + p.cp_wall + p.cp_groove / 2   # groove centres at +-gx
+cw = gx + p.cp_groove / 2 + p.cp_rim
+y0 = p.cp_gap / 2
+jaw = box(-cw, cw, y0, y0 + p.cp_t, 0, p.cp_l)
+for gxs in (-gx, gx):
+    jaw = jaw.cut(cyl(p.cp_groove, p.cp_l + 2, gxs, 0, -1))
+jaw = jaw.cut(cyl(p.m3_hole, p.cp_t + 2, 0, y0 - 1, p.cp_l / 2, Y))
+rn = p.m3_af / math.sqrt(3)
+hexf = Part.Face(Part.makePolygon([V(rn * math.cos(math.radians(60 * k + 30)), 0, p.cp_l / 2 + rn * math.sin(math.radians(60 * k + 30))) for k in range(7)]))
+jaw = jaw.cut(hexf.extrude(V(0, p.m3_pocket + 0.01, 0)).translated(V(0, y0 + p.cp_t - p.m3_pocket, 0)))
+jaw = jaw.removeSplitter()
+groove_d = p.cp_groove / 2 - y0                 # groove depth in each jaw
+assert groove_d * 2 < p.spoke_d, "the jaws close on the spokes before they meet"
 
 # --- printout
-print("clamp: fork z %.1f to 0, valve seat z %.1f (valve end %.1f), roof top %.1f over it, axle z %.1f at x %.1f (M2, cheeks %.1f mm outside)"
-      % (-p.fork_t, zt, p.span, p.pass_t, za, xa, 2 * (ye + p.ear_t)))
-sl = math.radians(tilt)
-print("lever: tip end x 0 on the pin %.1f mm deep, the screw reaches %.1f mm below the lever (along its axis), spoke hole x %.1f, hourglass %.1f to %.1f mm long (x), %.1f wide straight"
-      % (p.pin_depth, (lz0 - z_pin) / math.cos(sl), xs, l0, l1, d0))
-print("tip: axle %.1f mm above its end, screw slanted %.1f deg (head %.2f mm off the axis at the lever's top, towards -x); its end slides %.2f mm on the pin over the %.1f mm stroke"
-      % (za - z_pin, tilt, (lz0 + p.front_h * p.lh - z_pin) * math.tan(sl), p.pin_travel * math.tan(sl), p.pin_travel))
-print("ratio a/L %.2f: %.1f mm spoke travel gives %.2f mm at the pin (needs %.1f TBD); M4 %.1f mm beside the spoke"
-      % (p.a / p.L, p.spoke_travel, p.spoke_travel * p.a / p.L, p.pin_travel, xm4 - xs))
-for n, s in (("clamp", clamp), ("lever", lever), ("spoke-clamp", ck)):
-    bb = s.BoundBox
-    print("%-11s %.1f x %.1f x %.1f mm, %.2f cm3" % (n, bb.XLength, bb.YLength, bb.ZLength, s.Volume / 1000))
+print("clamp: fork z %.1f to 0, valve seat z %.1f (valve end %.1f), roof top %.1f over it, roof only to the rail (x %.1f); axle z %.1f at x %.1f, %.1f above the pin, in a pocket x %.1f to %.1f (M2, cheeks %.1f mm outside)"
+      % (-p.fork_t, zt, p.span, p.pass_t, rx1, za, xa, za - z_pin, px0, px1, 2 * hw))
+print("lever: tip x 0, axle x %.1f, spoke x %.1f (a/L %.2f: %.1f mm spoke travel gives %.2f at the pin, needs %.1f TBD); tip screw tilted %.1f deg, reaches %.1f below the lever"
+      % (xa, xs, p.a / p.L, p.spoke_travel, p.spoke_travel * p.a / p.L, p.pin_travel, tilt, lz0 - z_pin))
+print("lever turns %.1f deg over the stroke; hourglass %.1f to %.1f long (x), %.1f wide; spoke head %.1f TBD clears the rail by %.1f; the eye sits %.0f mm inside the slide (spoke_x %.0f; 24 with the 64 mm lever until 2026-12-10)"
+      % (turn, l0, l1, d0, p.head_d, xs - p.head_d / 2 - rx1, p.spoke_x - xs, p.spoke_x))
+print("coupler: two jaws %.1f x %.1f x %.1f, grooves %.1f at +-%.2f (%.2f deep each, %.1f gap), M3 between, nut pocket %.1f deep"
+      % (2 * cw, p.cp_t, p.cp_l, p.cp_groove, gx, groove_d, p.cp_gap, p.m3_pocket))
+for n, sh in (("clamp", clamp), ("lever", lever), ("coupler", jaw)):
+    bb = sh.BoundBox
+    print("%-8s %.1f x %.1f x %.1f mm, %.2f cm3" % (n, bb.XLength, bb.YLength, bb.ZLength, sh.Volume / 1000))
 
 out = os.path.dirname(os.path.abspath(__file__))
+for old in ('valve-lever-spoke-clamp.step',):
+    if os.path.exists(os.path.join(out, old)):
+        os.remove(os.path.join(out, old))
 doc = App.newDocument('ValveLever')
-for n, s in (("clamp", clamp), ("lever", lever), ("spoke-clamp", ck)):
-    o = doc.addObject('Part::Feature', n.capitalize()); o.Shape = s
-    s.exportStep(os.path.join(out, 'valve-lever-%s.step' % n))
+for n, sh in (("clamp", clamp), ("lever", lever), ("coupler", jaw)):
+    sh.exportStep(os.path.join(out, 'valve-lever-%s.step' % n))
+    if n == "coupler":                         # in the assembly: on the spoke above the lever, the outer spoke in its -x groove
+        sh = sh.translated(V(xs + gx, 0, lz0 + p.lh + 8))
+    o = doc.addObject('Part::Feature', n.capitalize()); o.Shape = sh
+doc.addObject('Part::Feature', 'Coupler_jaw2').Shape = jaw.mirror(V(0, 0, 0), Y).translated(V(xs + gx, 0, lz0 + p.lh + 8))
 ghost = doc.addObject('Part::Feature', 'AirSpyValve_reference')   # not printed: AirSpy body and Clik Valve, for the eye
 def airspy():   # round about the valve, tapering towards +y, its top sloping down to the tip
     r1, r2, d = p.as_d / 2, p.as_tip_d / 2, p.as_len
@@ -277,11 +268,10 @@ def airspy():   # round about the valve, tapering towards +y, its top sloping do
     top.rotate(V(0, 0, p.as_h), V(1, 0, 0), -math.degrees(math.atan((p.as_h - p.as_tip_h) / (d + r2))))
     return body.cut(top)
 ghost.Shape = airspy().fuse(cyl(p.stem_d, zt - p.scv_h - p.as_h, z=p.as_h)).fuse(cyl(p.scv_d, p.scv_h, z=zt - p.scv_h)).fuse(cyl(p.stem_d, 15, z=-15))
-# not printed either, for the eye and the build-log render: the spoke (runs on towards the hub, +z), the
-# welding-wire axle and the M2 tip screw (head on the lever, its end on the pin)
-for n, sh in (("Spoke_reference", cyl(p.spoke_d, (lz0 + p.lh + 25) - (ck_z0 - 3), xs, 0, ck_z0 - 3)),
+# not printed either: the outer spoke with its head under the eye, the M2 axle and the M2 tip screw
+for n, sh in (("Spoke_reference", cyl(p.spoke_d, 30, xs, 0, lz0 - 2).fuse(cyl(p.head_d, 2.0, xs, 0, lz0 - 2))),
               ("Axle_reference", cyl(p.wire_d, 2 * hw + 1, xa, -hw - 0.5, za, Y)),
-              ("TipScrew_reference", slant(cyl(2.0, lz0 + p.front_h * p.lh - z_pin, 0, 0, z_pin).fuse(cyl(3.8, 1.3, 0, 0, lz0 + p.front_h * p.lh))))):
+              ("TipScrew_reference", slant(cyl(2.0, lz0 + p.lh - z_pin, 0, 0, z_pin).fuse(cyl(3.8, 1.3, 0, 0, lz0 + p.lh))))):
     o = doc.addObject('Part::Feature', n); o.Shape = sh
 doc.recompute()
 doc.saveAs(os.path.join(out, 'valve-lever.FCStd'))
