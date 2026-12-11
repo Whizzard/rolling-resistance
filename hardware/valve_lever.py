@@ -116,13 +116,13 @@ P = dict(
                                    # printout of the spoke's offset only (the eye sits far inside it since 2026-12-11)
     lever_lx=64.0,                 # [spec] tip to spoke eye: as before (builder 2026-12-11: 18.8 was too short, the spoke ran at a steep slant)
     lw=5.0, lh=6.0,                # [est] lever width (y) and height (z); the moment at the axle is the pin force x a, about half the old one
-    spoke_d=2.0, spoke_fit=0.2,    # spoke; the hole is an hourglass slot (builder 2026-12-09), straight across (y)
+    spoke_d=1.5, spoke_fit=0.0,    # spoke wire 1.5, hole 1.5 (builder 2026-12-11; 2.0 + 0.2 before); hourglass slot (builder 2026-12-09), straight across (y)
     sl_waist=1.0,                  # [est] hourglass slot (builder 2026-12-09): waist this much longer than round, along the lever (x)
     sl_deg=30.0,                   # [est] opening along the lever by this half angle: the spoke tilts as the lever swings
-    sl_wall=1.6,                   # [est] boss wall round the slot at the faces
-    lw_eye=7.0,                    # [est] the eye wider, as before 2026-12-11 (the 5 wide clip broke, builder 2026-12-11): only sideways,
+    sl_wall=2.5,                   # [est] eye wall beyond the slot along the lever (1.6 until 2026-12-11: too thin, builder)
+    lw_eye=8.0,                    # [est] the eye wider (7 until 2026-12-11, more meat round the 1.5 hole, builder), as before 2026-12-11 (the 5 wide clip broke, builder 2026-12-11): only sideways,
                                    # symmetric, 45 deg chamfers to the bar; the height stays lh (the lever's top is the print face)
-    clip_w=1.2,                    # [est] slit at the eye's outer end (builder 2026-12-10, back 2026-12-11): narrower than the spoke, it snaps in (1.6 too wide)
+    clip_w=1.0,                    # [est] slit at the eye's outer end (builder 2026-12-10, back 2026-12-11): narrower than the spoke, it snaps in (1.6 too wide; 1.2 for the 2.0 spoke)
     head_d=4.5,                    # TBD: spoke head diameter (bent straight), measure; only for the clearance check and the reference
     lift=2.0,                      # [est] lever bottom above the roof: the tip end goes down about 1.3 mm over the stroke
     # coupler (builder 2026-12-11): one piece, two halves joined by a thin hinge at one end, a groove for each spoke, one
@@ -130,6 +130,7 @@ P = dict(
     cp_l=12.0,                     # [est] length along the spokes
     cp_t=3.6,                      # [est] half thickness: the nut pocket plus 1.2 wall (as the M4 clamp before)
     cp_gap=0.6,                    # [est] slit between the halves on the spokes: the M4 closes it
+    cp_spoke=2.0,                  # the spokes in the coupler, unchanged (the 1.5 wire is the lever's, 2026-12-11)
     cp_groove=2.1,                 # [est] groove diameter for the 2.0 spoke
     cp_wall=1.0,                   # [est] between groove and M4 hole
     cp_rim=1.6,                    # [est] wall outside the grooves
@@ -253,7 +254,7 @@ hexf = Part.Face(Part.makePolygon([V(rn * math.cos(math.radians(60 * k)), 0, p.c
 jaw = jaw.cut(hexf.extrude(V(0, p.m4_pocket + 0.01, 0)).translated(V(0, hy - p.m4_pocket, 0)))   # nut on the +y half only
 jaw = jaw.removeSplitter()
 groove_d = p.cp_groove / 2 - p.cp_gap / 2      # groove depth in each half
-assert groove_d * 2 < p.spoke_d, "the halves close on the spokes before they meet"
+assert groove_d * 2 < p.cp_spoke, "the halves close on the spokes before they meet"
 assert gx - p.cp_groove / 2 > -cw + p.hinge_t, "the hinge is beyond the groove"
 
 # --- printout

@@ -2805,6 +2805,11 @@ stand around it (bearing stack and magnet read from `valve_bleeder.py`),
   Two M2 × 8 from below through the tabs straight into the web, 1.6 mm pilot [est], no nuts; the holes are 1.5 mm
   off the case, so heads up to about 3 mm. The tab position makes the web 9.0 mm thick; the servo's bottom stays
   8.1 mm off the clamp plate. Servo and base go together on the bench, then onto the profile.
+- **Variant for a 12 mm thru-axle** (builder 2026-12-11, beside the 15 mm one; `AXLE=12` → `valve-bleeder-{base,slide}-axle12.step`,
+  `valve-bleeder-mount-axle12.FCStd`): bearing, boss and everything else as for 15 mm; the thinner axle leaves the boss's
+  C 1.5 mm more, so the axle slot (hard stop 3.4 mm) and the stroke (3.0 mm instead of 1.5, about 18° of horn) grow
+  by that. For the horn's larger tilt the V slot opens at 22° [est] instead of 15°, and the pocket is widened towards
+  −x for the gear dome over the longer travel. Untried.
 - **Slide** (`valve-bleeder-slide.step`, 77.0 × 37.1 mm, as of 2026-12-09): moves **along the profile** (builder
   2026-12-08). A 6 mm thick middle (x −12 to +27 mm) carries bearing seat and horn pocket; thin side bands 2.35 mm
   thick and 22.3 mm high, 6 mm walls round the guide slots [est], carry the guide slots. The guides lie at x −21.5 and
@@ -2863,9 +2868,9 @@ wheels), so the outer arm is longer in proportion; the M4 spoke clamp is gone fr
 - **Lever**, two-armed, parallel to the wheel axle, 64 mm from tip to spoke eye as before, **prints lying on its
   side** (the lug down to the axle is no overhang): a = 13 mm to the tip, L = 51 mm to the spoke. The tip is an M2
   screw set from the top, cutting its own thread (1.6 mm); with the axle at the pin's height it stands upright and
-  its end moves along the valve axis. Spoke eye: hourglass, 2.2 mm wide, 3.2 mm at the waist opening at 30° to
-  6.7 mm, a 1.2 mm slit from it to the outer end: the spoke snaps in (builder); the eye is 7 mm wide (jaws 2.4 mm beside the hole; 5 mm with 1.4 mm jaws broke, builder 2026-12-11), symmetric with 45° chamfers to the bar, the height unchanged (the top is the print face); the eye sits 24 mm inside the slide. The lever turns 4.4° over the stroke. Centrifugal force on the
-  outer arm turns the tip away from the pin: fails shut (builder). 71.4 × 7.0 × 12.5 mm, 2.3 cm³.
+  its end moves along the valve axis. Spoke eye: hourglass for the 1.5 mm wire, 1.5 mm wide (builder 2026-12-11; 2.2 for the 2.0 spoke before), 2.5 mm at the
+  waist opening at 30° to 6.0 mm, a 1.0 mm slit from it to the outer end: the wire snaps in (builder); the eye is 8 mm wide with 2.5 mm beyond the slot (jaws 3.25 mm beside the hole; 5 mm with 1.4 mm jaws broke, 7 mm still thin, builder 2026-12-11), symmetric with 45° chamfers to the bar, the height unchanged (the top is the print face); the eye sits 24 mm inside the slide. The lever turns 4.4° over the stroke. Centrifugal force on the
+  outer arm turns the tip away from the pin: fails shut (builder). 72.0 × 8.0 × 12.5 mm, 2.4 cm³.
 - **Two spokes** (builder 2026-12-11) instead of one with a clamp on the lever: the outer one goes through the eye
   from the rim side, its head (bent straight; diameter **TBD**, 4.5 mm assumed) under the lever; the inner one is
   threaded into the swivel. They overlap in the middle, and the **coupler** clamps them: one piece, two halves

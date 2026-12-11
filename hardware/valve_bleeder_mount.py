@@ -47,6 +47,13 @@ def bleeder_params():
 
 
 B = type('B', (), bleeder_params())
+# Variant for a 12 mm thru-axle (builder 2026-12-11), side by side with the 15 mm one: AXLE=12 in the environment.
+# Bearing and boss stay; the thinner axle leaves the boss's C 1.5 mm more to each side, so the axle slot and the
+# stroke grow by the half difference. Outputs valve-bleeder-{base,slide}-axle12.step, valve-bleeder-mount-axle12.FCStd.
+AXLE = float(os.environ.get('AXLE', B.shaft_d))
+grow = (B.shaft_d - AXLE) / 2
+suffix = '' if AXLE == B.shaft_d else '-axle%g' % AXLE
+B.shaft_d = AXLE
 P = dict(
     # stand (context)
     srv_frame_y=25.0,              # servo placed as for this profile distance (slide printed for it, builder 2026-12-09)
@@ -99,6 +106,8 @@ P = dict(
     hall_gap=1.0,                  # sensor end behind the magnet (builder 2026-12-08)
 )
 p = type('P', (), P)
+p.stroke += grow; p.slot_l += grow
+if grow: p.v_deg = 22.0             # [est] the V slot opens wider: the horn tilts about 21 deg over the longer slot
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
 r2 = math.sqrt(2)
 
@@ -268,6 +277,9 @@ zp = zs1 + 1                              # pocket goes through to the front (bu
 vslot = prism([V(sx - hw, sy, zs0 - 1), V(sx + hw, sy, zs0 - 1), V(sx + hw, yv, zs0 - 1), V(sx + hw + tv, ybot, zs0 - 1),
                V(sx - hw - tv, ybot, zs0 - 1), V(sx - hw, yv, zs0 - 1)], Z * (zp - zs0 + 1))
 pocket = cyl(2 * p.horn_re, zp - zs0 + 1, sx, sy, zs0 - 1).fuse(vslot)
+if grow:   # 12 mm variant: over the longer travel the gear dome moves further into the pocket (-x): room swept for it
+    dr, ux = p.dome_d / 2 + 1.0, p.slot_l + 0.5
+    pocket = pocket.fuse(cyl(2 * dr, zp - zs0 + 1, sx - ux, sy, zs0 - 1)).fuse(box(sx - ux, sx, sy - dr, sy + dr, zs0 - 1, zp))
 sl = sl.cut(pocket).removeSplitter()
 ce = [e for e in sl.Edges if isinstance(e.Curve, Part.Line) and abs(e.Vertexes[0].Point.x - e.Vertexes[-1].Point.x) < 1e-6
       and abs(e.Vertexes[0].Point.y - e.Vertexes[-1].Point.y) < 1e-6 and abs(abs(e.Vertexes[0].Point.x - sx) - hw) < 1e-4
@@ -335,7 +347,7 @@ for x in gxs:                                                      # the washers
     for u in (-0.5, p.slot_l + 0.5):
         m = sl.copy(); m.translate(V(u, 0, 0))
         assert m.common(cyl(p.washer_d, p.washer_t, x, p.g_y, z_gt)).Volume < 1e-3, (x, u)
-for deg in [d * 0.5 for d in range(-4, 27)]:                       # horn drives the slide over the stroke and past the hard stop
+for deg in [d * 0.5 for d in range(-4, int(2 * math.degrees(math.atan((p.slot_l + 0.5) / yc))) + 1)]:                       # horn drives the slide over the stroke and past the hard stop
     u = yc * math.tan(math.radians(deg))                          # slot centred on the arm at the contact height
     m = sl.copy(); m.translate(V(u, 0, 0))
     hd = horn_at(deg)
@@ -367,10 +379,10 @@ print("flange y %.1f to %.1f, M6 at x %s z %.0f" % (fy0, yp, ', '.join('%.0f' % 
 doc = App.newDocument('ValveBleederMount')
 for n, s in dict(base=base, slide=sl).items():
     o = doc.addObject('Part::Feature', n.capitalize()); o.Shape = s
-    s.exportStep(os.path.join(here, 'valve-bleeder-%s.step' % n))
+    s.exportStep(os.path.join(here, 'valve-bleeder-%s%s.step' % (n, suffix)))
     bb = s.BoundBox
     print("%-6s %.1f x %.1f x %.1f mm, %.1f cm3" % (n, bb.XLength, bb.YLength, bb.ZLength, s.Volume / 1000))
 for n, s in dict(ring=ring, magnet=magnet, swivel=swivel, spoke=spoke, cap=cap, spokeclamp=spclamp, servo=srv, horn=horn, hall=hall, screws=screws,
                  profile=prof, axle=axle, clamp=clamp, bearing=bearing).items():
     o = doc.addObject('Part::Feature', n.capitalize()); o.Shape = s
-doc.recompute(); doc.saveAs(os.path.join(here, 'valve-bleeder-mount.FCStd'))
+doc.recompute(); doc.saveAs(os.path.join(here, 'valve-bleeder-mount%s.FCStd' % suffix))
