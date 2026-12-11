@@ -285,9 +285,15 @@ the first pressure's directory.
 
 As of 2026-12-03, not yet run on the stand; needs the valve bleeder ([04-hardware](04-hardware.md)
 §16) and a live AirSpy. Enter an *End pressure* under *Pressure series* in step 1; empty = by hand
-as in B9a. *Step* (`BLEED_STEP_BAR`) and *Window* (`BLEED_WIN_BAR`) can be changed per run. The
-targets are counted down from the start pressure of step 1, the last one is the end pressure.
+as in B9a. *Step* (`BLEED_STEP_BAR`) and *Window* (`BLEED_WIN_BAR`) can be changed per run.
+*Start pressure* (builder 2026-12-11) is offered as the tire's rounded down (`BLEED_START_ROUND_BAR`,
+7.3 → 7); empty = start where the tire is. The targets are counted down from the start pressure,
+not from the reading; the last one is the end pressure. All letting-down and the bleed test run at
+`BLEED_KMH` = 15 km/h.
 
+0. Tire above the start pressure's window: before the first warm-up the stand lets it down at
+   `BLEED_KMH` as in step 3. Not reached (failure, *Skip rest*): the warm-up follows anyway, at the
+   pressure there is (W28).
 1. Warm-up and measurement at the first pressure as usual. The drum then does not stop; it slows
    down to `BLEED_KMH`, the wheel stays down.
 2. The AirSpy is read: at least `BLEED_WAIT_MIN_MS`, until the value has stood still for

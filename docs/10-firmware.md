@@ -443,9 +443,10 @@ with time stamps, cleared by a settings reset; defaults `BLEED_ZERO_US` / `BLEED
 taught). Commands, parsed by `calc::bleedServoParse`: `V<us>` moves (`V0` signal off), `Vz<us>` /
 `Vp<us>` store rest / press and move there (0 forgets; since 2026-12-09), range `BLEED_US_MIN` … `BLEED_US_MAX`; full control also while the drum turns
 (builder 2026-12-09), all but `V0` refused only while the run's `S_BLEED` or the bleed test doses ([07-safety](07-safety.md) §4.x);
-`Vo` pushes the valve from one wheel pulse to the next (Manual → AirSpy *Bleed*, `bleeder::shot`); any position but rest is
+`Vo1` / `Vo0` open / close the valve straight on the servo, no wheel timing (Manual → AirSpy *Valve open* / *Close valve*,
+`bleeder::open`, builder 2026-12-11; one timed pass until then), closing by itself after `BLEED_MANUAL_MAX_MS`; any position but rest is
 held with the signal on. They need the
-control lease. `/api/state` `valve`: `usMin`, `usMax`, `usStep`, `usCoarse`, `at` (pulse last driven), `zero`, `press`, `sh` (Bleed under way); stamps `bl_zero`, `bl_press` in `chg`. *Setup → Valve servo*
+control lease. `/api/state` `valve`: `usMin`, `usMax`, `usStep`, `usCoarse`, `at` (pulse last driven), `zero`, `press`, `sh` (valve held open by Manual); stamps `bl_zero`, `bl_press` in `chg`. *Setup → Valve servo*
 (right under *Wheel lift*): buttons −50 −10 Mid +10 +50 µs for **Rest** and **Press** change the stored position and move the servo there live
 (`Vz` / `Vp`; Mid = middle of the range; builder 2026-12-09: sliders were jerky, no separate store), *Activate* drives to the
 stored position without changing it (`V<us>`), *active* marks the position last driven to. *Bleed test* (builder 2026-12-09, `bleedtest.cpp`): shows the pressure now, takes a drop (default
@@ -459,7 +460,7 @@ learned from this test's doses only), then stops the drum; *Stop* (`Vx`) or the 
 wheel magnet: valve angle after the magnet (Setup, `Va<deg>`, empty = not set: one whole turn from a pulse) and servo
 latency (`Vl<ms>`, default `BLEED_LEAD_MS`) give the window from `BLEED_PASS_HALF_DEG` before the valve minus the
 latency to `BLEED_PASS_HALF_DEG` after it (`calc::bleedPassWin`), with the period of the last turn, so it scales with
-wheel size and speed; Manual *Bleed* (`Vo`) gives one pass the same way. `valve.pa` = [angle, latency ms, max, half
+wheel size and speed. `valve.pa` = [angle, latency ms, max, half
 window, last pass from °, to °, latency °]; `valve.bs` = bleed test [start bar, doses, last drop bar, s since the last
 dose]: Setup shows start, target, now, to go, doses and the wait.
 Set (2026-12-09, NVS `bleed`, a settings reset restores the default): the valve constant is NOT kept (builder: every
@@ -571,7 +572,7 @@ Via the serial console, single-line, and included in the CSV header.
 | `t` | static tare | | offset |
 | `R` | **Guided measurement run** | `R`, then `Rk`/`Rs`/`Rn`/`Rx`, `Rm<k>=<v>` | Steps ([11-review](11-review.md) §3; since 2026-11-29 without the visual check and with the wheel-model page only when the model is missing, §7.2): create run, system check, zeroing, end stop and zero after it (check weight dropped 2026-11-28), idle-loss model (adopt, or since 2026-11-25 the spin-down wizard inside the run: wheel resting to 40 km/h, lift, wheel spin-down and idle pre-run together), wheel model, wheel resting; then on its own warm-up (`WARMUP_MS` at the reference speed, the selected one closest to `WARMUP_KMH`, live point every minute), plateaus with `RUN_POINTS_PER_PLATEAU` points, anchor point, stop; optional idle post-run; report `protocol.md` and data `points.csv` in the session directory `/vmrr/<id>/` (SD, else flash), retrievable in the file browser (§11.7). Numbered warnings in the report ([11-review](11-review.md) R10). In the web UI *Start measurement* on the Manual page (§7.2). Since 2026-11-23 |
 | `Q` | AirSpy choice (tirepressure.h) | `Q<name>`, `Q`, `Qx`, `Qr` | Several sensors (2026-11-29): every `AIRSPY-*` heard is listed with serial and signal, the pressure only of the connected one (it is not in the advertisement). `Q<name>` uses that one, `Q` automatic (the only one in range), `Qx` releases (none connects until one is chosen), `Qr` forgets the list and listens afresh. **Never switches by itself**: in automatic mode only the sensor connected first is taken back. Web UI: Manual, under the i of Pressure: the connected sensor in bold with *current*, every other one with *Use* in its row (asks first), *Rescan* below; no automatic or disconnect button (`Qx` stays on the console). Run step 1 switches nothing: with a second sensor heard the connected one must be confirmed (*Right sensor*) before Next. System check: red with several and none chosen or released, orange when chosen but others are heard. |
-| `V<us>`, `Vz<us>`, `Vp<us>` | Valve servo (bleeder.h) | `V1500`, `V0`, `Vz1180`, `Vp1640` | Move the bleeder servo (`V0` signal off), store the rest / press position (0 forgets). `Vo` one wheel turn pushed. Any time except while a dosing loop runs. In the web UI *Setup → Valve servo*, *Manual → AirSpy → Bleed*. Since 2026-12-03, storing since 2026-12-07 (§7.2) |
+| `V<us>`, `Vz<us>`, `Vp<us>` | Valve servo (bleeder.h) | `V1500`, `V0`, `Vz1180`, `Vp1640` | Move the bleeder servo (`V0` signal off), store the rest / press position (0 forgets). `Vo1` / `Vo0` valve open / closed (Manual, straight on the servo). Any time except while a dosing loop runs. In the web UI *Setup → Valve servo*, *Manual → AirSpy → Valve open*. Since 2026-12-03, storing since 2026-12-07 (§7.2) |
 
 ### 8.1 Wheel profiles (since 2026-11-26)
 

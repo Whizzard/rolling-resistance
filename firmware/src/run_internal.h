@@ -108,6 +108,8 @@ struct Record {
   // Automatic series (2026-12-03, calc/bleed.h): with an end pressure the servo lets the air out
   // while the wheel turns; without one each pressure is set by hand with the drum stopped.
   float    endBar = NAN, stepBar = BLEED_STEP_BAR, winBar = BLEED_WIN_BAR;   // step 1
+  float    startBar = NAN;                // automatic series: start pressure entered in step 1 (builder 2026-12-11), NAN = the tire's
+  bool     preBleed = false;              // S_BLEED lets the air out down to startBar before the first warm-up
   float    nomBar = NAN;                  // nominal pressure of this stage: start pressure, then the targets
   bool     byServo = false;               // this stage was set by the servo
   float    blVolM3 = NAN, blCM3 = NAN;    // byServo: air volume and valve constant of the dose model (calc/bleed.h), NAN = none

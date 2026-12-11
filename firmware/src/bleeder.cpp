@@ -16,15 +16,13 @@ uint32_t g_settleMs = 0;   // AirSpy lag seen at the last judgement after a dose
 // 3 timed, servo goes to press at g_onUs, 4 pushed until g_offUs. Result in g_passRes.
 uint8_t  g_pass = 0;
 PassRes  g_passRes = PASS_NONE;
-bool     g_manual = false;     // started by Manual Bleed: a failure is reported here
+bool     g_hold = false;       // pressed by Manual "Valve open" (open()), not by a pass
 uint32_t g_pPulses = 0, g_pUs = 0, g_onUs = 0, g_offUs = 0, g_passMs = 0;
 calc::BleedPassWin g_win = {NAN, NAN};
 float    g_winLeadDeg = NAN;
 
 void passEnd(PassRes r) {
   g_pass = 0; g_passRes = r;
-  if (r == PASS_FAIL && g_manual) logger::fail("Bleed: no wheel pulse");
-  g_manual = false;
 }
 void passService(uint32_t now) {
   if (!g_pass) return;
@@ -73,9 +71,16 @@ void press(uint32_t maxMs) {
 }
 void zero() {
   if (!positionsKnown()) return;
-  g_pressed = false; g_pass = 0; g_zeroMs = millis();
+  g_pressed = false; g_hold = false; g_pass = 0; g_zeroMs = millis();
   out(settings::bleedZeroUs());
 }
+bool open(bool on) {
+  if (!positionsKnown() || g_pass) return false;
+  if (!on) { zero(); return true; }
+  press(BLEED_MANUAL_MAX_MS); g_hold = true;
+  return true;
+}
+bool manualOpen() { return g_pressed && g_hold; }
 void service() {
   const uint32_t now = millis();
   passService(now);
@@ -83,13 +88,12 @@ void service() {
   // At rest the signal goes off (no hum next to the load cell); any other position is held (builder 2026-12-09).
   if (g_on && positionsKnown() && g_atUs == settings::bleedZeroUs() && now - g_zeroMs >= BLEED_SERVO_OFF_MS) out(0);
 }
-bool passStart(bool manual) {
+bool passStart() {
   if (!positionsKnown() || g_pass || g_pressed) return false;
   uint32_t us; speed::wheelPulses(g_pPulses, us);
-  g_pass = 1; g_passRes = PASS_NONE; g_manual = manual; g_passMs = millis();
+  g_pass = 1; g_passRes = PASS_NONE; g_passMs = millis();
   return true;
 }
-bool shot() { return passStart(true); }
 bool shooting() { return g_pass != 0; }
 PassRes passResult() { return g_passRes; }
 calc::BleedPassWin lastPassWin() { return g_win; }
@@ -122,7 +126,7 @@ int8_t Doser::step(uint32_t now, float bar) {
       if (o == calc::BLEED_DONE) { ph = 0; return 1; }
       return fail(calc::bleedWhy(o)); }
     case 2:   // one valve pass, timed from the wheel magnet
-      if (!passStart(false)) return fail("servo busy");
+      if (!passStart()) return fail("servo busy");
       to(3); return 0;
     case 3:
       if (g_pass) return 0;

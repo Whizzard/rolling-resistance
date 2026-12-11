@@ -377,7 +377,7 @@ void build(char* buf, size_t len) {
     const size_t uv = strlen(buf);
     // bt: bleed test [phase, doser phase, target bar, default drop, km/h]; bc: [wait s, last AirSpy lag s, wait range s]
     char btT[12]; num(btT, sizeof(btT), bleedtest::target(), 2);
-    // pa: valve pass [valve angle deg, latency ms, max ms, half window deg, last from deg, to deg, latency deg];
+    // sh: 1 = valve held open by Manual (bleeder::open); pa: valve pass [valve angle deg, latency ms, max ms, half window deg, last from deg, to deg, latency deg];
     // bs: bleed test status [start bar, doses, last drop bar, s since the last dose or phase start]
     const calc::BleedPassWin pw = bleeder::lastPassWin();
     char paOff[12], paS[12], paE[12], paL[12], bsStart[12], bsDrop[12];
@@ -389,7 +389,7 @@ void build(char* buf, size_t len) {
       static_cast<unsigned>(BLEED_US_COARSE), static_cast<unsigned>(bleeder::atUs()),
       static_cast<int>(bleedtest::phase()), static_cast<int>(bleedtest::doserPhase()), btT, BLEED_STEP_BAR, BLEED_KMH, settings::bleedWaitMs() / 1000.0f, bleeder::lastSettleMs() / 1000.0f,
       BLEED_WAIT_SET_MIN_MS / 1000.0f, BLEED_WAIT_SET_MAX_MS / 1000.0f, static_cast<unsigned>(settings::bleedZeroUs()),
-      static_cast<unsigned>(settings::bleedPressUs()), bleeder::shooting() ? 1 : 0,
+      static_cast<unsigned>(settings::bleedPressUs()), bleeder::manualOpen() ? 1 : 0,
       paOff, settings::bleedLeadMs(), BLEED_LEAD_MAX_MS, BLEED_PASS_HALF_DEG, paS, paE, paL,
       bsStart, static_cast<unsigned>(bleedtest::doser().b.tries), bsDrop, static_cast<unsigned long>(bleedtest::phaseS()));
     if (wv <= 0 || static_cast<size_t>(wv) >= len - uv + 1) { buf[uv - 1] = '}'; buf[uv] = '\0'; return; }

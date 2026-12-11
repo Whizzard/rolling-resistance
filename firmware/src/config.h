@@ -452,9 +452,10 @@ constexpr float    TIRE_MIN_KMH   = 10.0f;   // [est] below this no circumferenc
 constexpr uint32_t TIRE_HOLD_MS   = 2000;    // [est] a criterion must hold this long (AirSpy sends at 2 Hz)
 constexpr uint32_t TIRE_STILL_MS  = 2000;    // [est] no wheel revolution this long above TIRE_MIN_KMH (one takes 0.55 s at 10 km/h)
 // Automatic pressure series (calc/bleed.h, bleeder.h, run.cpp S_BLEED; builder 2026-12-03).
-constexpr float    BLEED_KMH          = 12.0f;   // [spec] builder: 10 to 15 km/h; a little above V_MIN_KMH
+constexpr float    BLEED_KMH          = 15.0f;   // [spec] builder 2026-12-11: every pressure change and bleed test at 15 km/h (12 until then; 10 to 15 at first)
 constexpr float    BLEED_STEP_BAR     = 1.0f;    // [spec] default pressure step, set in step 1 (builder)
 constexpr float    BLEED_WIN_BAR      = 0.1f;    // [spec] default window around the target, +- (builder)
+constexpr float    BLEED_START_ROUND_BAR = 1.0f; // [spec] builder 2026-12-11: step 1 offers as start pressure the tire's, rounded down to this (7.3 -> 7)
 constexpr float    BLEED_MIN_END_BAR  = 1.5f;    // [est] lowest end pressure accepted
 constexpr float    BLEED_MIN_DROP_BAR = 0.02f;   // [est] a smaller drop counts as none; also the smallest window
 constexpr uint16_t BLEED_PROBE_TURNS  = 3;       // [spec] builder 2026-12-10: the probe dose, passes (1 until then: single passes scattered by 2x, c 4.6 to 9.3e-6 m³)
@@ -497,6 +498,7 @@ constexpr float    BLEED_PASS_HALF_DEG = 45.0f;  // [est] pushed from this far b
 constexpr float    BLEED_LEAD_MS      = 22.0f;   // [est] servo latency, default; builder: 10 to 20 deg at 10 km/h on a 406 wheel (about 1.5 m, 0.54 s a turn: 15 deg = 22 ms)
 constexpr float    BLEED_LEAD_MAX_MS  = 150.0f;  // [est] range of the latency in Setup
 constexpr uint32_t BLEED_SERVO_HZ     = 50;      // [spec] analog servo frame rate
+constexpr uint32_t BLEED_MANUAL_MAX_MS = 10000;  // [est] Manual "Valve open" (builder 2026-12-11: straight on the servo, no wheel timing) closes by itself after this
 constexpr uint32_t BLEED_SERVO_OFF_MS = 3000;    // [est] at zero the signal goes off this long after the last pass or bleed activity (1000 until 2026-12-10:
                                                  // the servo had not got back, the unpowered slider kept the valve open, 7.96 to 6.42 bar in 7 s)
 constexpr uint8_t  BLEED_LEDC_CH      = 0;       // [spec] only LEDC user

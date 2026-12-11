@@ -744,7 +744,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <div class="vals mid"><div class="val"><span id="bar">—</span><small>bar</small></div>
           <div class="val"><span id="tTire">—</span><small>°C</small></div></div>
         <div class="sub" id="barSub">—</div>
-        <div class="liftBtns airBtns" id="airBtns" hidden><button type="button" id="bBleed" title="Valve pushed for one wheel turn">Bleed</button></div>
+        <div class="liftBtns airBtns" id="airBtns" hidden><button type="button" id="bBleed" title="Valve open while held, straight on the servo">Valve open</button></div>
       </div></div>
     </div>
     <div class="note" id="airInfo" hidden></div>
@@ -2056,8 +2056,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       $("hSv" + k).innerHTML = st ? "Stored <b>" + st + "</b> µs" : "Not taught";
     });
     $("airBtns").hidden = !(v.zero && v.press);
-    $("bBleed").disabled = !!v.sh || !!(v.bt && v.bt[0] !== 0);
+    $("bBleed").disabled = !v.sh && !!(v.bt && v.bt[0] !== 0);
     $("bBleed").classList.toggle("on", !!v.sh);
+    $("bBleed").innerHTML = v.sh ? "Close valve" : "Valve open";
     var bt = v.bt; if (!bt) return;
     $("vBtBar").innerHTML = fm(j.bar, 2) + (j.bar !== null && !j.pFresh ? " <small>old</small>" : "");
     if ($("fBtD").value === "" && document.activeElement !== $("fBtD")) $("fBtD").value = de(bt[3], 1);
@@ -2180,7 +2181,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   /* Wheel lift (lift.h): Manual buttons and Setup. */
   $("bLiftUp").onclick = function () { send("H+"); };
-  $("bBleed").onclick = function () { send("Vo"); };   /* valve pushed for one wheel turn (bleeder::shot) */
+  /* valve open / closed straight on the servo, no wheel timing (builder 2026-12-11; bleeder::open) */
+  $("bBleed").onclick = function () { send(lastJ && lastJ.valve && lastJ.valve.sh ? "Vo0" : "Vo1"); };
   $("bLiftDn").onclick = function () { send("H-"); };
   $("bLiftSt").onclick = function () { send("H0"); };
   $("bLift").onclick = function () {
@@ -2968,12 +2970,21 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + '<div class="field"><label>Pressure series</label><div class="spdsel"><label><input type="checkbox" id="rSer"' + (r && r.ser ? ' checked' : '') + '><span class="cb"></span>several pressures, high to low</label></div>'
       /* End pressure entered = automatic (valve servo), empty = by hand with a stop (builder 2026-12-03) */
       + '<div id="rSerBox" class="cols"' + (r && r.ser ? '' : ' hidden') + '>'
+      /* Start pressure (builder 2026-12-11): the tire is let down to it first and the series counts from it;
+         offered: the tire's rounded down (serRound), empty = start where the tire is */
+      + '<div class="field"><label>Start pressure bar</label><input id="rStart" inputmode="decimal" placeholder="as is"' + (r && r.serOk ? '' : ' disabled')
+      + ' value="' + (r && r.serStart ? de(r.serStart, 2) : startOffer(live ? lastJ.bar : m.b, r)) + '" oninput="this.setAttribute(\'data-typed\', 1)"></div>'
       + '<div class="field"><label>End pressure bar</label><input id="rEnd" inputmode="decimal" placeholder="by hand"' + (r && r.serOk ? '' : ' disabled') + ' value="' + (r && r.serEnd ? de(r.serEnd, 2) : '') + '">'
       + (r && r.serOk ? '' : '<div class="sub">valve servo not set up</div>') + '</div>'
       + '<div class="field"><label>Step bar</label><input id="rStep" inputmode="decimal" value="' + (r && r.serStep ? de(r.serStep, 2) : '') + '"></div>'
       + '<div class="field"><label>Window \u00b1 bar</label><input id="rWin" inputmode="decimal" value="' + (r && r.serWin ? de(r.serWin, 2) : '') + '"></div></div></div>'
       + '<div class="field"><label>Note</label><input id="rNote" value="' + esc(m.n) + '"></div>'
       + '<div class="sub">Everything about the wheel comes from its profile; missing values are entered in Setup → Wheels.</div>';
+  }
+  /* Start pressure offered: the tire's rounded down to r.serRound (7.3 -> 7), "" without a reading. */
+  function startOffer(bar, r) {
+    if (bar === null || bar === undefined || !(r && r.serRound > 0)) return "";
+    return de(Math.floor(bar / r.serRound + 1e-6) * r.serRound, 1);
   }
   /* Speeds of this run: all Setup speeds, the run's own ticked (default all). */
   function spdChoice(r) {
@@ -3024,16 +3035,16 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     profInfo();
   }
   /* Entries of step 1 over a redraw: the profiles arrive late, or Setup was open in between. */
-  var FORM_IDS = ["rBar", "rNew", "rNote", "rEnd", "rStep", "rWin"], formKept = null, lastRunId = null;
+  var FORM_IDS = ["rBar", "rNew", "rNote", "rStart", "rEnd", "rStep", "rWin"], formKept = null, lastRunId = null;
   function formSave(id) {
     if (!$("rSer")) return null;
     var k = { id: id, ser: $("rSer").checked, spd: spdMask(), v: {} };
-    FORM_IDS.forEach(function (n) { if (n !== "rBar" || $(n).getAttribute("data-typed")) k.v[n] = $(n).value; });
+    FORM_IDS.forEach(function (n) { if ((n !== "rBar" && n !== "rStart") || $(n).getAttribute("data-typed")) k.v[n] = $(n).value; });
     return k;
   }
   function formRestore(k) {
     if (!k) return;
-    for (var n in k.v) { $(n).value = k.v[n]; if (n === "rBar") $(n).setAttribute("data-typed", 1); }
+    for (var n in k.v) { $(n).value = k.v[n]; if (n === "rBar" || n === "rStart") $(n).setAttribute("data-typed", 1); }
     var cs = document.getElementsByClassName("rSpd"), i;
     for (i = 0; i < cs.length; i++) cs[i].checked = Math.floor(k.spd / Math.pow(2, +cs[i].value)) % 2 === 1;
     $("rSer").checked = k.ser; $("rSerBox").hidden = !k.ser;
@@ -3051,7 +3062,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       "Rmb=" + $("rBar").value.replace(",", "."),
       "Rmu=" + $("rNew").value,
       "Rmn=" + $("rNote").value, "Rmz=" + ($("rSer") && $("rSer").checked ? 1 : 0),
-      "Rmf=" + $("rEnd").value.replace(",", "."), "Rmg=" + $("rStep").value.replace(",", "."), "Rmj=" + $("rWin").value.replace(",", "."), "Rmv=" + spdMask(), "Rmd=" + local, "Rk"
+      "Rma=" + $("rStart").value.replace(",", "."), "Rmf=" + $("rEnd").value.replace(",", "."), "Rmg=" + $("rStep").value.replace(",", "."), "Rmj=" + $("rWin").value.replace(",", "."), "Rmv=" + spdMask(), "Rmd=" + local, "Rk"
     ], pollRun);
   }
   /* Raw-value trace: r.trace = deviations from r.trMean in counts (oldest first),
@@ -3274,8 +3285,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + '<text x="' + (W - R) + '" y="' + (H - 5) + '" text-anchor="end">min</text></svg>';
     return h + '<div class="warmg">' + s + '</div>';
   }
+  var runLast = null;   /* the last /api/run, for the start pressure offered while step 1 is open */
   function paintRun(r) {
     var s = r.step || 0, i;
+    runLast = r;
     /* The run ended while open (Cancel run goes straight to OFF since 2026-11-29): close to Manual,
        whichever poll sees it first (review 2026-11-29). */
     if (s === ST.OFF && runStep > ST.OFF && runStep !== ST.REPORT) { runStep = ST.OFF; runClose(); tab(true); return; }
@@ -3355,7 +3368,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           + (pf ? 'AirSpy ' + (pj.pName || "") + ' · ' + fm(pj.tTire, 1) + ' \u00b0C' : 'AirSpy not fresh: turn the wheel to wake it') + '</div></div></div>'
           + '<div class="tile half"><div><div class="lab">Series</div><div class="val">' + (r.serK + 1) + '<small>done</small></div><div class="sub">pressure ' + (r.serK + 2) + ' next</div></div></div>'
           + (s === ST.PRESSURE && r.blTgt !== null ? '<div class="tile half"><div><div class="lab">Still to go</div><div class="val">' + (pj.bar > 0 ? (r.blTgt - pj.bar > 0 ? "+" : "") + de(r.blTgt - pj.bar, 2) : "\u2014") + '<small>bar</small></div><div class="sub">to ' + fm(r.blTgt, 2) + '</div></div></div>' : '')
-          + (s === ST.BLEED ? '<div class="tile half"><div><div class="lab">Target</div><div class="val">' + fm(r.blTgt, 2) + '<small>bar</small></div><div class="sub">\u00b1 ' + fm(r.serWin, 2) + ' \u00b7 end ' + fm(r.serEnd, 2) + '</div></div></div>'
+          + (s === ST.BLEED ? '<div class="tile half"><div><div class="lab">' + (r.serPre ? 'Start' : 'Target') + '</div><div class="val">' + fm(r.blTgt, 2) + '<small>bar</small></div><div class="sub">\u00b1 ' + fm(r.serWin, 2) + ' \u00b7 end ' + fm(r.serEnd, 2) + '</div></div></div>'
             + '<div class="tile half"><div><div class="lab">Valve</div><div class="val">' + r.blTry + '<small>\u00d7</small></div><div class="sub">' + (r.blTurns ? 'last ' + r.blTurns + ' wheel turns' : 'not yet') + '</div></div></div>' : '')
           + '</div>';
       }
@@ -3654,6 +3667,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (rb && !rb.getAttribute("data-typed") && j.pSrc === "ble" && j.pFresh && j.bar !== null && document.activeElement !== rb) {
       rb.value = de(j.bar, 2);
       var lb = rb.parentNode && rb.parentNode.querySelector("label"); if (lb) lb.innerHTML = "Pressure bar (AirSpy)";
+      var rs = $("rStart");
+      if (rs && !rs.getAttribute("data-typed") && document.activeElement !== rs) rs.value = startOffer(j.bar, runLast);
     }
     if (j.rs > 0 && !runOpen && !runParked && Date.now() - runClosedAt > U.reopenMs) { runOpen = true; $("run").hidden = false; pollRun(); }
     if (j.rs === ST.OFF) runParked = false;

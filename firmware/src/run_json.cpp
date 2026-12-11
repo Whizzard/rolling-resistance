@@ -308,8 +308,9 @@ void json(char* buf, size_t len) {
   // Automatic series: entries, and the pressure change under way (nominal next pressure, doses given, last dose).
   J(",\"serEnd\":"); JN(g_r.endBar, 2); J(",\"serStep\":"); JN(g_r.stepBar, 2); J(",\"serWin\":"); JN(g_r.winBar, 2);
   J(",\"serOk\":%s", bleeder::positionsKnown() ? "true" : "false");
+  J(",\"serStart\":"); JN(g_r.startBar, 2); J(",\"serRound\":%.2f,\"serPre\":%s", BLEED_START_ROUND_BAR, g_r.preBleed ? "true" : "false");
   { const bool on = g_step == S_BLEED;   // dose only once given
-    J(",\"blTgt\":"); JN(on || g_step == S_PRESSURE ? seriesNext() : NAN, 2);
+    J(",\"blTgt\":"); JN(on && g_r.preBleed ? g_r.startBar : on || g_step == S_PRESSURE ? seriesNext() : NAN, 2);
     J(",\"blTry\":%u,\"blTurns\":%u", on && g_sub ? g_dose.b.tries : 0, on && g_sub ? g_dose.b.turns : 0); }
   J(",\"meta\":{\"t\":"); JS(g_r.meta.tire); J(",\"w\":"); JS(g_r.meta.rim); J(",\"h\":"); JS(g_r.meta.hub);
   J(",\"u\":%d,\"k\":", g_r.meta.tireNew); JN(g_r.meta.treadMm, 2);

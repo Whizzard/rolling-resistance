@@ -474,7 +474,7 @@ reads too little then. No existing limit changed. Judged with the stored zero to
 start* starts the drive from standstill at once: hands off the valve first.
 
 **Pause while air is let out (2026-12-03).** In the automatic pressure series (`S_BLEED` in `run.cpp`,
-`calc/bleed.h`) the tire watch is off, all three criteria; the wheel turns at `BLEED_KMH` = 12 km/h.
+`calc/bleed.h`) the tire watch is off, all three criteria; the wheel turns at `BLEED_KMH` = 15 km/h (12 until 2026-12-11). Also the let-down to the start pressure before the first stage (2026-12-11).
 In its place: the drum stops as on STOP and the servo goes to zero when the AirSpy falls more than
 `TIRE_DROP_BAR` below the **target** pressure, or when no wheel pulse comes during a dose. STOP, every
 FAULT and Cancel also take the servo to zero, and a press ends by itself after its longest time.
@@ -484,8 +484,8 @@ With the next warm-up the watch is armed again, with the new pressure and circum
 
 **Servo under full control (2026-12-09, builder; before only with the drum still).** A pushed valve
 on a turning wheel lets air out, and that is now the operator's call: Setup → Valve servo (step
-buttons store and move live, *Activate* drives a stored position) and Manual → AirSpy *Bleed* (`Vo`,
-valve pushed from one wheel pulse to the next, ended by its own time limit without pulses) work also
+buttons store and move live, *Activate* drives a stored position) and Manual → AirSpy *Valve open* (`Vo1` / `Vo0`,
+straight on the servo without wheel timing since 2026-12-11, closes by itself after `BLEED_MANUAL_MAX_MS` = 10 s) work also
 while the drum turns. Any position but rest is held with the signal on. Refused only while a dosing
 loop owns the servo (run step `S_BLEED`, the bleed test); `V0` (signal off) is always taken. The
 commands need the control lease (not in `calc::settingsCmd`). A run and the bleed test take the servo

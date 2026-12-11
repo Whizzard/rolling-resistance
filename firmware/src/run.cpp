@@ -338,8 +338,34 @@ void startBleed() {
   go(S_BLEED);
   if (!state::startHold(BLEED_KMH)) stepStop(logger::lastNote());
 }
+// Target of the change under way: the start pressure before the first stage, else the next one.
+float bleedTarget() { return g_r.preBleed ? g_r.startBar : calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar); }
+// The first stage: down to the start pressure first if the tire is above its window (builder 2026-12-11).
+void startFirst() {
+  float bar = tirepressure::liveBar();
+  if (isnan(bar)) bar = g_r.meta.bar;
+  if (g_r.seriesK == 0 && bleedAuto() && !isnan(g_r.startBar) && bar > g_r.startBar + g_r.winBar) { g_r.preBleed = true; startBleed(); return; }
+  startWarmup();
+}
+// The start pressure reached (ok) or not: the warm-up of the first stage follows either way, at the
+// pressure there is; failing, the nominal pressure is the reading unless within the window.
+void preBleedEnd(bool ok, const char* why) {
+  bleeder::zero();
+  const float bar = tirepressure::liveBar();
+  g_r.preBleed = false;
+  if (!ok) {
+    warn("W28", "Start pressure not reached: %s (%.2f bar, start %.2f)", why, bar, g_r.startBar);
+    evlog::add("event bleed_start_giveup bar=%.2f why=%s", bar, why);
+    if (!isnan(bar) && fabsf(bar - g_r.startBar) > g_r.winBar) g_r.nomBar = bar;
+  }
+  if (!isnan(bar)) g_r.meta.bar = bar;
+  rawNote("event bleed_start ok=%d bar=%.2f nom=%.2f", ok ? 1 : 0, bar, g_r.nomBar);
+  state::tireWatchNewRun();   // the pressure was lowered on purpose
+  startWarmup();
+}
 // Give up: drum stops, the finished pressures stay, the page "Next pressure" takes over by hand.
 void bleedGiveUp(const char* why) {
+  if (g_r.preBleed) { preBleedEnd(false, why); return; }
   bleeder::zero();
   snprintf(g_r.bleedWhy, sizeof(g_r.bleedWhy), "%s", why);
   const float bar = tirepressure::liveBar();
@@ -359,7 +385,7 @@ void serviceBleed() {
     if (fabsf(revsrc::kmh() - BLEED_KMH) < SPEED_TOLERANCE_KMH) {
       // Dose model (calc/bleed.h): air volume from the ETRTO size, the valve constant of this series
       // (none at the first stage: probe dose of BLEED_PROBE_TURNS).
-      g_dose.arm(calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar), g_r.winBar, now,
+      g_dose.arm(bleedTarget(), g_r.winBar, now,
                  calc::bleedVolumeM3(g_r.meta.etrto), g_r.seriesCM3, g_r.stepBar * BLEED_UNDER_STEP);
       sub(1);
     } else if (inSubMs() >= SETTLE_GIVEUP_MS) bleedGiveUp("speed not reached");
@@ -374,7 +400,8 @@ void serviceBleed() {
     rawNote("event bleed_model vol=%.4g c=%.4g cdose=%.4g", b.vol, b.c, b.cDose);
     evlog::add("event bleed_model vol=%.4g c=%.4g cdose=%.4g", b.vol, b.c, b.cDose);
   }
-  if (r > 0) { const float t = b.target; nextPressure(); g_r.nomBar = t; }
+  if (r > 0 && g_r.preBleed) preBleedEnd(true, "");
+  else if (r > 0) { const float t = b.target; nextPressure(); g_r.nomBar = t; }
   else if (r < 0) bleedGiveUp(g_dose.why);
   else if (g_dose.ph != g_sub) sub(g_dose.ph);   // sub 1..3 = the doser's phase (run_json shows it)
 }
@@ -741,6 +768,7 @@ void setMeta(char key, const char* val) {
     case 'z': if (g_step == S_META) g_r.series = val[0] == '1'; break;   // pressure series (2026-11-30)
     // Automatic series: f end pressure (empty = by hand), g step, j window +-, all bar (2026-12-03).
     case 'f': if (g_step == S_META) g_r.endBar = f > 0 ? f : NAN; break;
+    case 'a': if (g_step == S_META) g_r.startBar = f > 0 ? f : NAN; break;   // start pressure, empty = the tire's (builder 2026-12-11)
     case 'g': if (g_step == S_META) g_r.stepBar = f; break;
     case 'j': if (g_step == S_META) g_r.winBar = f; break;
     case 'v': if (g_step == S_META) selectPlateaus(static_cast<uint32_t>(strtoul(val, nullptr, 10))); break;   // speeds
@@ -890,11 +918,14 @@ void onOk() {
       }
       if (g_sub != 0) break;
       if (isnan(g_r.meta.bar)) { logger::fail("Tire pressure missing"); break; }
+      // Automatic series from a start pressure (builder 2026-12-11): the tire is let down to it first, and the
+      // series counts from it, not from the reading (which may be anything).
       if (g_r.series && !isnan(g_r.endBar)) {
         if (!bleeder::positionsKnown()) { logger::fail("Valve servo not set up: leave the end pressure empty"); break; }
-        if (const char* e = calc::bleedPlanError(g_r.meta.bar, g_r.endBar, g_r.stepBar, g_r.winBar, BLEED_LIM)) { logger::fail(e); break; }
+        if (!isnan(g_r.startBar) && g_r.startBar > g_r.meta.bar + g_r.winBar) { logger::fail("Start pressure above the tire's"); break; }
+        if (const char* e = calc::bleedPlanError(isnan(g_r.startBar) ? g_r.meta.bar : g_r.startBar, g_r.endBar, g_r.stepBar, g_r.winBar, BLEED_LIM)) { logger::fail(e); break; }
       }
-      g_r.nomBar = g_r.meta.bar;
+      g_r.nomBar = g_r.series && !isnan(g_r.endBar) && !isnan(g_r.startBar) ? g_r.startBar : g_r.meta.bar;
       { profiles::Profile p;
         profiles::get(g_r.profile, p);
         if (p.hasModel()) { g_r.a1Old = p.a1; g_r.b1Old = p.b1; g_r.woOld = profileOrigin(p); g_r.prevSame = true; }
@@ -940,7 +971,7 @@ void onOk() {
       if (wheelModelOk()) { g_r.wheelUsed = true; go(S_READY); }
       break;
     case S_READY:
-      startWarmup();
+      startFirst();
       break;
     case S_POST:
       if (g_sub == 0) { torque::sampleBegin(); sub(1); }              // wheel lifted -> check zero point
@@ -1184,7 +1215,7 @@ void service() {
       }
       break;
     case S_READY:   // with the lift no confirmation (builder 2026-12-09): starts once up, settled, drum still
-      if (autoStarts() && liftReady()) startWarmup();
+      if (autoStarts() && liftReady()) startFirst();
       break;
     case S_WARMUP:
       // The warm-up begins when the wheel rolls: not while the lift still brings it down.

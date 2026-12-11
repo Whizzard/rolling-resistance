@@ -405,7 +405,7 @@ class Stand:
             self.bl_off = float(c[2:]) % 360 if len(c) > 2 else None; return 200, "ok"
         if c.startswith("Vl"):
             self.bl_lead = float(c[2:]); return 200, "ok"
-        if c.startswith("Vb") or c.startswith("Vw") or c in ("Vx", "Vo"):   # bleed test (bleedtest.h), Manual Bleed: accepted, not simulated
+        if c.startswith("Vb") or c.startswith("Vw") or c in ("Vx", "Vo0", "Vo1"):   # bleed test (bleedtest.h), Manual Bleed: accepted, not simulated
             return 200, "ok"
         if c in ("gf1", "gf0"):   # Hall glitch filter (console.cpp)
             self.hallF = int(c[2]); return 200, "ok"
@@ -536,7 +536,7 @@ class Run:
         self.prog = None
         self.prog_txt = ""
         # automatic pressure series (run.cpp S_BLEED): entries, nominal pressure, pressures done
-        self.ser = {"z": 0, "f": None, "g": _cfg("BLEED_STEP_BAR"), "j": _cfg("BLEED_WIN_BAR")}
+        self.ser = {"z": 0, "a": None, "f": None, "g": _cfg("BLEED_STEP_BAR"), "j": _cfg("BLEED_WIN_BAR")}
         self.ser_k, self.nom, self.bl_try, self.bl_turns = 0, None, 0, 0
         self.s.tire_bar = 5.0
 
@@ -903,7 +903,8 @@ class Run:
             if load <= 0 or self.meta.get("b") is None:   # as run.cpp: load and pressure needed
                 S.note = "Wheel load missing" if load <= 0 else "Tire pressure missing"
                 return 200, "ok"
-            self.nom = self.meta["b"]
+            # as run.cpp: an automatic series counts from the start pressure (the let-down to it is not simulated)
+            self.nom = self.ser["a"] if self.ser_auto() and self.ser["a"] is not None else self.meta["b"]
             self.make_checks()
             self.go(ST.CHECKS, 1)   # visual check dropped 2026-11-29 (run.cpp)
             if S.sd == 1:
@@ -1100,6 +1101,7 @@ class Run:
             "bar": S.tire_bar, "barWarm": S.tire_bar,
             "ser": bool(self.ser["z"]), "serK": self.ser_k, "serN": self.ser_k, "serOk": True,
             "serEnd": self.ser["f"], "serStep": self.ser["g"], "serWin": self.ser["j"],
+            "serStart": self.ser["a"], "serRound": _cfg("BLEED_START_ROUND_BAR"), "serPre": False,
             "blTgt": self.ser_next() if self.step in (ST.PRESSURE, ST.BLEED) else None, "blTry": self.bl_try, "blTurns": self.bl_turns, "tTire": 21.5, "meta": self.meta, "checks": self.checks,
             "pre": self.pre, "a0": self.a0, "b0": self.b0, "a0Old": 0.05, "post": self.post, "warm": self.warm,
             "anchorPre": self.anchor_pre, "mid": self.mid, "pts": self.pts, "wheel": cue, "act": act,

@@ -372,11 +372,13 @@ typed in. *Earlier versions of this document called everything a
 | `TIRE_MIN_KMH` | 10 | km/h | est | Tire watch: below this no circumference and no still check. |
 | `TIRE_HOLD_MS` | 2000 | ms | est | Tire watch: a pressure or circumference criterion must hold this long (AirSpy sends at 2 Hz). |
 | `TIRE_STILL_MS` | 2000 | ms | est | Tire watch: FAULT when no wheel revolution comes this long above `TIRE_MIN_KMH` (one revolution takes 0.55 s at 10 km/h). |
-| `BLEED_KMH` | 12.0 | km/h | spec | Automatic pressure series (2026-12-03): builder: 10 to 15 km/h; a little above V_MIN_KMH |
+| `BLEED_KMH` | 15.0 | km/h | spec | Every pressure change and the bleed test run at this speed (builder 2026-12-11; 12 until then, 10 to 15 at first) |
 | `BLEED_STEP_BAR` | 1.0 | bar | spec | Automatic pressure series (2026-12-03): default pressure step, set in step 1 (builder) |
 | `BLEED_WIN_BAR` | 0.1 | bar | spec | Automatic pressure series (2026-12-03): default window around the target, +- (builder) |
 | `BLEED_MIN_END_BAR` | 1.5 | bar | est | Automatic pressure series (2026-12-03): lowest end pressure accepted |
 | `BLEED_MIN_DROP_BAR` | 0.02 | bar | est | Automatic pressure series (2026-12-03): a smaller drop counts as none; also the smallest window |
+| `BLEED_START_ROUND_BAR` | 1.0 | bar | spec | Automatic series: step 1 offers as start pressure the tire's, rounded down to this (7.3 → 7); the tire is let down to it before the first stage and the series counts from it (builder 2026-12-11) |
+| `BLEED_MANUAL_MAX_MS` | 10000 | ms | est | Manual *Valve open* (straight on the servo, builder 2026-12-11) closes by itself after this |
 | `BLEED_PROBE_TURNS` | 3 | passes | spec | Pressure change: the probe dose that measures the valve constant (builder 2026-12-10; 1 until then: single passes scattered by a factor 2, c 4.6 to 9.3e-6 m³ in run -1352) |
 | `BLEED_GAIN_FIRST` | 0.5 | – | spec | Pressure change: the first planned dose (after the probe) aims at this share of the missing drop, all its passes in one go (builder 2026-12-10; 0.8 the same day: 23 passes let out 1.65 × the probe's rate, 5.74 instead of 6.15 bar at 20:36). A later stage of a series, planned from the series' c, starts with `BLEED_GAIN_SECOND` |
 | `BLEED_GAIN_SECOND` | 0.8 | – | spec | Pressure change: the second planned dose, share of what is left (builder 2026-12-10) |
