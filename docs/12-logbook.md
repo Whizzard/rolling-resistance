@@ -12,8 +12,8 @@ Days with only design or documentation work are left out.
 
 **The valve lever leaks at 65 km/h.** In a series the tire lost pressure at speed with nothing triggered
 (`events.log` 12:06 `FAULT: tire pressure drop`). Builder: centrifugal force bent the clamp, the lever's
-bearing went outwards and the tip pushed the pin. Revised: axle close to the valve at the pin's height,
-shorter lever, spoke head instead of the M4 clamp, two spokes with a coupler (352fd70,
+bearing went outwards and the tip pushed the pin. Revised: axle over the clamp's back at the pin's height,
+lever as long as before, spoke head instead of the M4 clamp, two spokes with a hinged coupler (352fd70 and the next,
 [04-hardware](04-hardware.md) §16.0b). The letting-down before it reached the start pressure, but the
 3-pass probe took 0.134 of 0.356 bar unmeasured (11:51); since b61f95b a 1-pass probe, then at most
 doubling (fw-2026-12-11).
