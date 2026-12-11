@@ -33,8 +33,9 @@ uint16_t atUs();              // last pulse driven (0 = none since boot): Setup 
 // valve angle and the servo latency from Setup (calc::bleedPassWin); without a valve angle one whole turn.
 enum PassRes : uint8_t { PASS_NONE, PASS_DONE, PASS_FAIL };
 bool passStart();             // false: positions unknown or busy
-// Manual Bleed (console Vo, builder 2026-12-11): open and close at once straight on the servo, no wheel
-// timing, BLEED_MANUAL_MS. false: positions unknown or the servo busy.
+// Manual Bleed (console Vo, builder 2026-12-11): the wheel turning, one valve pass timed from the magnet as
+// in a dose (passStart); standing, open and close at once straight on the servo, BLEED_MANUAL_MS.
+// false: positions unknown or the servo busy.
 bool blip();
 bool manualOpen();   // that push under way
 bool shooting();              // a pass under way

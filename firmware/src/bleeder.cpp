@@ -17,12 +17,13 @@ uint32_t g_settleMs = 0;   // AirSpy lag seen at the last judgement after a dose
 uint8_t  g_pass = 0;
 PassRes  g_passRes = PASS_NONE;
 bool     g_hold = false;       // pressed by Manual Bleed (blip()), not by a pass
+bool     g_manual = false;     // the pass under way was started by Manual Bleed
 uint32_t g_pPulses = 0, g_pUs = 0, g_onUs = 0, g_offUs = 0, g_passMs = 0;
 calc::BleedPassWin g_win = {NAN, NAN};
 float    g_winLeadDeg = NAN;
 
 void passEnd(PassRes r) {
-  g_pass = 0; g_passRes = r;
+  g_pass = 0; g_passRes = r; g_manual = false;
 }
 void passService(uint32_t now) {
   if (!g_pass) return;
@@ -76,10 +77,15 @@ void zero() {
 }
 bool blip() {
   if (!positionsKnown() || g_pass || g_pressed) return false;
-  press(BLEED_MANUAL_MS); g_hold = true;
+  if (speed::wheelRevPerSec() > 0.0f) {   // the wheel turns: one pass timed from the magnet, as a dose does (builder 2026-12-11)
+    if (!passStart()) return false;
+    g_manual = true;
+    return true;
+  }
+  press(BLEED_MANUAL_MS); g_hold = true;   // standing: open and close at once
   return true;
 }
-bool manualOpen() { return g_pressed && g_hold; }
+bool manualOpen() { return (g_pressed && g_hold) || (g_pass && g_manual); }
 void service() {
   const uint32_t now = millis();
   passService(now);
