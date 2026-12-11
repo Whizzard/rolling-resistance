@@ -87,8 +87,10 @@ bool blip() {
 }
 bool manualOpen() { return (g_pressed && g_hold) || (g_pass && g_manual); }
 void service() {
+  passService(millis());
+  // Read after the pass: it may have pressed or zeroed just now (g_pressMs, g_zeroMs = millis()); an older now
+  // made now - g_pressMs wrap and ended the press at once, the pass counted as failed (run 1543, 2026-12-11).
   const uint32_t now = millis();
-  passService(now);
   if (g_pressed) { if (now - g_pressMs >= g_maxMs) zero(); return; }
   // At rest the signal goes off (no hum next to the load cell); any other position is held (builder 2026-12-09).
   if (g_on && positionsKnown() && g_atUs == settings::bleedZeroUs() && now - g_zeroMs >= BLEED_SERVO_OFF_MS) out(0);
@@ -135,7 +137,11 @@ int8_t Doser::step(uint32_t now, float bar) {
       to(3); return 0;
     case 3:
       if (g_pass) return 0;
-      if (g_passRes != PASS_DONE) return fail("no wheel pulse");
+      if (g_passRes != PASS_DONE) {   // the same pass again; given up only after several in a row (builder 2026-12-11)
+        if (++passFails >= BLEED_PASS_FAILS_MAX) return fail("no wheel pulse");
+        to(2); return 0;
+      }
+      passFails = 0;
       if (++passes < b.turns) { to(2); return 0; }   // the dose's next pass right away
       calc::bleedReleased(b, now); to(1);
       return 0;

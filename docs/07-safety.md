@@ -476,7 +476,7 @@ start* starts the drive from standstill at once: hands off the valve first.
 **Pause while air is let out (2026-12-03).** In the automatic pressure series (`S_BLEED` in `run.cpp`,
 `calc/bleed.h`) the tire watch is off, all three criteria; the wheel turns at `BLEED_KMH` = 15 km/h (12 until 2026-12-11). Also the let-down to the start pressure before the first stage (2026-12-11).
 In its place: the drum stops as on STOP and the servo goes to zero when the AirSpy falls more than
-`TIRE_DROP_BAR` below the **target** pressure, or when no wheel pulse comes during a dose. STOP, every
+`TIRE_DROP_BAR` below the **target** pressure, or when `BLEED_PASS_FAILS_MAX` valve passes in a row get no wheel pulse (a single failed pass is repeated, 2026-12-11). STOP, every
 FAULT and Cancel also take the servo to zero, and a press ends by itself after its longest time.
 With the next warm-up the watch is armed again, with the new pressure and circumference as its reference.
 **Not covered:** a valve that stays open above that floor (it ends as "pressure does not settle" or

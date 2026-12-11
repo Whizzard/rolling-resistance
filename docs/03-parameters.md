@@ -387,7 +387,8 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_UNDER_STEP` | 0.5 | – (of the step) | spec | Pressure change: below the window by at most this part of the step counts as reached, the run measures at the AirSpy's pressure; further below, or more than `TIRE_DROP_BAR` under the target, given up (builder 2026-12-10) |
 | `BLEED_GROW` | 4.0 | – | est | Automatic pressure series (2026-12-03): a dose is at most this many times the last one |
 | `BLEED_TURNS_MAX` | 30 | passes | est | Longest dose, its passes one after the other without waiting for the AirSpy (2026-12-10; 1 from 2026-12-09, 40 before). 2026-12-10, run -1352: 0.05 to 0.1 bar per pass at 8 bar on a 28-406. |
-| `BLEED_TRIES_MAX` | 15 | – | est | Automatic pressure series (2026-12-03): doses per pressure, then give up |
+| `BLEED_TRIES_MAX` | 30 | – | est | Automatic pressure series (2026-12-03): doses per pressure, then give up; 15 until 2026-12-11 (builder: go on as long as it drops, `BLEED_NO_DROP_MAX` stops it) |
+| `BLEED_PASS_FAILS_MAX` | 3 | – | est | Valve passes in a row that miss their wheel pulses, then give up; a failed pass is repeated (2026-12-11; until then the first one gave up) |
 | `BLEED_NO_DROP_MAX` | 4 | – | est | Automatic pressure series (2026-12-03): doses in a row without a drop, then give up |
 | `BLEED_WAIT_MIN_MS` | 13000 | ms | meas | Wait for the AirSpy after a dose. Run -1352 (2026-12-10): one value a second, the drop shows 1 to 5 s after the pass, the value climbs back 0.02 to 0.03 bar at +10.7 to +14.6 s (the let-out air cooled the rest). 30000 until then. Only the default: set in *Setup → Valve servo* (NVS `bleed`). |
 | `BLEED_WAIT_MAX_MS` | 103000 | ms | est | No steady value by then: give up (90 s after the default wait, as before). With a wait set in Setup the give-up moves alike (`calc::bleedCfgWait`). |

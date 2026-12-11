@@ -469,7 +469,8 @@ constexpr float    BLEED_UNDER_STEP   = 0.5f;    // [spec] builder 2026-12-10: b
                                                  // at the AirSpy's pressure; further below (or below TIRE_DROP_BAR under the target): given up
 constexpr float    BLEED_GROW         = 4.0f;    // [est] a dose is at most this many times the last one
 constexpr uint16_t BLEED_TURNS_MAX    = 30;      // [est] passes in one dose, one after the other without waiting (builder 2026-12-10; 1 from 2026-12-09, 40 before); 2026-12-10: 0.05 to 0.1 bar per pass at 8 bar on a 28-406
-constexpr uint8_t  BLEED_TRIES_MAX    = 15;      // [est] doses per pressure, then give up
+constexpr uint8_t  BLEED_TRIES_MAX    = 30;      // [est] doses per pressure, then give up (15 until 2026-12-11; builder: go on while it drops, BLEED_NO_DROP_MAX stops it)
+constexpr uint8_t  BLEED_PASS_FAILS_MAX = 3;     // [est] valve passes in a row without their wheel pulses, then give up (one failed pass gave up until 2026-12-11)
 constexpr uint8_t  BLEED_NO_DROP_MAX  = 4;       // [est] doses in a row without a drop, then give up
 constexpr uint32_t BLEED_WAIT_MIN_MS  = 13000;   // [meas] wait for the AirSpy after a dose: 2026-12-10 (run -1352) it sends once a second, shows the drop 1 to 5 s
                                                  // after the pass and climbs back 0.02 to 0.03 bar at +10.7 to +14.6 s (the let-out air cooled the rest); 30 s until then

@@ -469,7 +469,7 @@ a dose is set in Setup (`Vw<s>`, `BLEED_WAIT_SET_MIN_MS` … `MAX_MS`, default `
 alike), and the AirSpy lag of the last dose (dose end to steady value, `calc::Bleed::settleMs`) is shown next to it;
 `valve.bc` = [wait s, lag s, range s]. **Failures**, run and test alike (`bleeder::Doser`): no AirSpy value or no
 steady one within the wait + 90 s, no drop after `BLEED_NO_DROP_MAX` doses, `BLEED_TRIES_MAX` doses, overshoot more than
-`BLEED_UNDER_STEP` × the step below the window (less counts as reached) or below the floor (also while pushed), the AirSpy silent while the valve is pushed (released at once), no wheel pulse,
+`BLEED_UNDER_STEP` × the step below the window (less counts as reached) or below the floor (also while pushed), the AirSpy silent while the valve is pushed (released at once), no wheel pulse for `BLEED_PASS_FAILS_MAX` passes in a row (a failed pass is repeated),
 speed not reached, the drum stopped (STOP, fault, lift): valve to rest, drum stopped, URGENT push. The test pushes its
 result too.
 
