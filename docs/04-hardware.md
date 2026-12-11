@@ -2861,16 +2861,18 @@ wheels), so the outer arm is longer in proportion; the M4 spoke clamp is gone fr
   end **53 mm** (measured, builder 2026-12-10; stem 5.8 mm, Clik Valve 5.4 mm, AirSpy 21 mm wide). The roof ends at
   the rail. At the rail's top a blind pocket takes the lever's lug, the rail's sides are the cheeks, with the M2
   axle in the rail's middle (x 13 mm) at the pin's height: its load goes straight down the rail, no cantilever.
-  One width throughout, **prints lying on its side** (builder: fibres), holes across the bed as teardrops; fork
+  One width throughout, **prints lying on its side** (builder: fibres), every hole round (builder 2026-12-11; teardrops until then); fork
   mouth to −y on the bed, its closed side an arc on top (builder 2026-12-09). Through the fork plate a tangential
-  hole (1.2 mm) for a thin spring steel wire (diameter **TBD**, 1.0 mm assumed) resting on the spokes just above
-  the nipples, so the clamp cannot turn about the valve (builder 2026-12-09). 21.5 × 12.3 × 56.0 mm, 2.8 cm³.
+  hole (1.5 mm, builder 2026-12-11; 1.2 before) for a spring steel wire resting on the spokes just above
+  the nipples, so the clamp cannot turn about the valve (builder 2026-12-09). The hole weakened the fork (builder
+  2026-12-11): it sits 0.6 mm under the plate's middle in a round bead under the fork along the wire, 1.4 mm wall
+  all round [est], the bead 1.2 mm below the plate. 21.5 × 12.3 × 57.3 mm, 2.9 cm³.
 - **Lever**, two-armed, parallel to the wheel axle, 64 mm from tip to spoke eye as before, **prints lying on its
   side** (the lug down to the axle is no overhang): a = 13 mm to the tip, L = 51 mm to the spoke. The tip is an M2
   screw set from the top, cutting its own thread (1.6 mm); with the axle at the pin's height it stands upright and
-  its end moves along the valve axis. Spoke eye: hourglass with round ends for the 1.5 mm wire (every hole round, no teardrop or corners, builder 2026-12-11), 1.5 mm wide (builder 2026-12-11; 2.2 for the 2.0 spoke before), 2.5 mm at the
-  waist opening at 30° to 6.0 mm, a 1.0 mm slit from it to the outer end: the wire snaps in (builder); the eye is 8 mm wide with 2.5 mm beyond the slot (jaws 3.25 mm beside the hole; 5 mm with 1.4 mm jaws broke, 7 mm still thin, builder 2026-12-11), symmetric with 45° chamfers to the bar, the height unchanged (the top is the print face); the eye sits 24 mm inside the slide. The lever turns 4.4° over the stroke. Centrifugal force on the
-  outer arm turns the tip away from the pin: fails shut (builder). 72.0 × 8.0 × 12.5 mm, 2.4 cm³.
+  its end moves along the valve axis. Spoke eye: hourglass with round ends (no corners, builder 2026-12-11), 2.2 mm wide, 3.2 mm at the
+  waist opening at 30° to 6.7 mm, a 1.2 mm slit from it to the outer end: the spoke snaps in (builder); the eye is 7 mm wide (jaws 2.4 mm beside the hole; 5 mm with 1.4 mm jaws broke, builder 2026-12-11), symmetric with 45° chamfers to the bar, the height unchanged (the top is the print face); the eye sits 24 mm inside the slide. The lever turns 4.4° over the stroke. Centrifugal force on the
+  outer arm turns the tip away from the pin: fails shut (builder). 71.4 × 7.0 × 12.5 mm, 2.3 cm³.
 - **Two spokes** (builder 2026-12-11) instead of one with a clamp on the lever: the outer one goes through the eye
   from the rim side, its head (bent straight; diameter **TBD**, 4.5 mm assumed) under the lever; the inner one is
   threaded into the swivel. They overlap in the middle, and the **coupler** clamps them: one piece, two halves

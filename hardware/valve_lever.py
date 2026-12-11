@@ -89,8 +89,10 @@ P = dict(
     fork_t=3.0,                    # [est] fork plate under the AirSpy
     fork_r=7.0,                    # [est] fork outline around the stem; on the closed side (+y) an arc proud of the clamp's width (builder 2026-12-09)
     slot_fit=0.5, mouth_snap=0.2,  # [est] fork slot this much wider than the stem; its mouth this much narrower: snaps on (PETG)
-    wire_s_d=1.0,                  # TBD: spring steel wire across the fork, rests on the spokes just above the nipples, keeps the clamp from turning (builder 2026-12-09)
-    wire_s_fit=0.2,                # [est] clearance on the diameter
+    wire_s_hole=1.5,               # [spec] hole for the spring steel wire across the fork (builder 2026-12-11; 1.2 before), rests on the spokes
+                                   # just above the nipples, keeps the clamp from turning (builder 2026-12-09)
+    wire_s_wall=1.4,               # [est] wall round that hole: a bead under the fork plate along the wire (builder 2026-12-11: the hole
+    wire_s_dz=0.6,                 # weakened the fork), the hole this much below the plate's middle [est]
     rail_gap=1.0, rail_t=3.0,      # [est] rail beside the AirSpy, its thickness (x)
 
     cap_fit=0.5, cap_wall=1.6,     # [est] sleeve loose over the Clik Valve on the diameter, its wall
@@ -115,13 +117,13 @@ P = dict(
                                    # printout of the spoke's offset only (the eye sits far inside it since 2026-12-11)
     lever_lx=64.0,                 # [spec] tip to spoke eye: as before (builder 2026-12-11: 18.8 was too short, the spoke ran at a steep slant)
     lw=5.0, lh=6.0,                # [est] lever width (y) and height (z); the moment at the axle is the pin force x a, about half the old one
-    spoke_d=1.5, spoke_fit=0.0,    # spoke wire 1.5, hole 1.5 (builder 2026-12-11; 2.0 + 0.2 before); hourglass slot (builder 2026-12-09), straight across (y)
+    spoke_d=2.0, spoke_fit=0.2,    # spoke; the hole is an hourglass slot (builder 2026-12-09), straight across (y)
     sl_waist=1.0,                  # [est] hourglass slot (builder 2026-12-09): waist this much longer than round, along the lever (x)
     sl_deg=30.0,                   # [est] opening along the lever by this half angle: the spoke tilts as the lever swings
-    sl_wall=2.5,                   # [est] eye wall beyond the slot along the lever (1.6 until 2026-12-11: too thin, builder)
-    lw_eye=8.0,                    # [est] the eye wider (7 until 2026-12-11, more meat round the 1.5 hole, builder), as before 2026-12-11 (the 5 wide clip broke, builder 2026-12-11): only sideways,
+    sl_wall=1.6,                   # [est] boss wall round the slot at the faces
+    lw_eye=7.0,                    # [est] the eye wider, as before 2026-12-11 (the 5 wide clip broke, builder 2026-12-11): only sideways,
                                    # symmetric, 45 deg chamfers to the bar; the height stays lh (the lever's top is the print face)
-    clip_w=1.0,                    # [est] slit at the eye's outer end (builder 2026-12-10, back 2026-12-11): narrower than the spoke, it snaps in (1.6 too wide; 1.2 for the 2.0 spoke)
+    clip_w=1.2,                    # [est] slit at the eye's outer end (builder 2026-12-10, back 2026-12-11): narrower than the spoke, it snaps in (1.6 too wide)
     head_d=4.5,                    # TBD: spoke head diameter (bent straight), measure; only for the clearance check and the reference
     lift=2.0,                      # [est] lever bottom above the roof: the tip end goes down about 1.3 mm over the stroke
     # coupler (builder 2026-12-11): one piece, two halves joined by a thin hinge at one end, a groove for each spoke, one
@@ -183,7 +185,11 @@ clamp = fork.fuse(rail).fuse(sleeve).fuse(roof)
 clamp = clamp.common(box(-50, 50, -hw, hw, -50, 100))   # flat on both sides
 clamp = clamp.fuse(arc)
 clamp = clamp.cut(tear(p.slot_w, 0, -p.fork_t - 1, 0, p.fork_t + 2)).cut(box(-p.mouth_w / 2, p.mouth_w / 2, -50, 0, -p.fork_t - 1, 0))   # stem slot, mouth to -y
-clamp = clamp.cut(cyl(p.wire_s_d + p.wire_s_fit, 2 * hw + 2, (p.slot_w / 2 + rx0) / 2, -hw - 1, -p.fork_t / 2, Y))   # spring wire, tangential, mid-plate
+wx, wz = (p.slot_w / 2 + rx0) / 2, -p.fork_t / 2 - p.wire_s_dz   # spring wire, tangential, a little under the plate's middle
+bead_d = p.wire_s_hole + 2 * p.wire_s_wall
+clamp = clamp.fuse(cyl(bead_d, 2 * hw, wx, -hw, wz, Y)).removeSplitter()   # bead under the fork round the wire hole (builder 2026-12-11)
+assert wx - bead_d / 2 > p.slot_w / 2 and wx + bead_d / 2 < rx1, "the bead between stem slot and rail's outer face"
+clamp = clamp.cut(cyl(p.wire_s_hole, 2 * hw + 2, wx, -hw - 1, wz, Y))
 clamp = clamp.cut(tear(cap_d, 0, zt - p.scv_l - 1, 0, p.scv_l + 1))   # closed cap over the Clik Valve (builder 2026-12-10)
 z_mouth = zt - p.scv_l                                                 # conical lead-in at the mouth (builder 2026-12-11)
 clamp = clamp.cut(Part.makeCone(cap_d / 2 + p.cap_lead, cap_d / 2, p.cap_lead_h, V(0, 0, z_mouth - 0.01)))
@@ -261,6 +267,7 @@ assert groove_d * 2 < p.cp_spoke, "the halves close on the spokes before they me
 assert gx - p.cp_groove / 2 > -cw + p.hinge_t, "the hinge is beyond the groove"
 
 # --- printout
+print("spring wire hole %.1f at x %.1f z %.1f, wall %.1f (above %.2f in the plate), bead to z %.1f" % (p.wire_s_hole, wx, wz, p.wire_s_wall, -wz - p.wire_s_hole / 2, wz - bead_d / 2))
 print("clamp: fork z %.1f to 0, valve seat z %.1f (valve end %.1f), roof top %.1f over it, roof only to the rail (x %.1f to %.1f); axle z %.1f at x %.1f over the rail, %.1f above the pin, pocket x %.1f to %.1f down to z %.1f (M2, cheeks %.1f mm outside); cap mouth %.1f wide, cone %.1f high"
       % (-p.fork_t, zt, p.span, p.pass_t, rx0, rx1, za, xa, za - z_pin, px0, px1, pz0, 2 * hw, cap_d + 2 * p.cap_lead, p.cap_lead_h))
 print("lever: tip x 0, axle x %.1f, spoke x %.1f (a/L %.2f: %.1f mm spoke travel gives %.2f at the pin; %.1f TBD at the pin needs %.1f of spoke travel); tip screw tilted %.1f deg, reaches %.1f below the lever"
