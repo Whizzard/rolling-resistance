@@ -56,7 +56,7 @@ constexpr uint8_t CHECK_N     = 14;    // system-check lines
 constexpr uint8_t CHECK_VAL_LEN = 160; // text of one check line
 constexpr uint8_t WARN_N      = 16;    // warnings per run
 constexpr uint8_t WARN_LEN    = 120;   // text of one warning
-constexpr uint8_t WARM_N      = WARMUP_MS / MS_PER_MIN + 1;   // warm-up minute values
+constexpr uint8_t WARM_N      = WARMUP_MS / WARMUP_SERIES_STEP_MS + 1;   // warm-up values (every minute, in a series' later stages every 30 s)
 constexpr uint8_t PRE_N       = PLATEAU_MAX * RUN_BASELINE_POINTS;   // idle-loss points pre and post
 constexpr uint8_t MEAS_N      = PLATEAU_MAX * RUN_POINTS_PER_PLATEAU >= RUN_REF_ONLY_POINTS ? PLATEAU_MAX * RUN_POINTS_PER_PLATEAU : RUN_REF_ONLY_POINTS;
 

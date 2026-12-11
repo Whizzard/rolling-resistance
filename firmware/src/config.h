@@ -535,8 +535,11 @@ constexpr uint32_t WARMUP_MS = 1800000;
 constexpr uint32_t WARMUP_MIN_MS          = 600000;
 constexpr uint8_t  WARMUP_STABLE_MIN      = 5;
 // [spec] Pressure series (2026-11-30): after a pressure change the tire is warm and only has to settle
-// again; the settle test needs WARMUP_STABLE_MIN minute values anyway, so that is the minimum.
-constexpr uint32_t WARMUP_SERIES_MIN_MS   = WARMUP_STABLE_MIN * MS_PER_MIN;
+// again. Builder 2026-12-11: values every WARMUP_SERIES_STEP_MS instead of every minute, settled when the
+// last WARMUP_SERIES_STABLE_N lie within WARMUP_STABLE_NM; that is also the minimum (2 min; 5 until then).
+constexpr uint32_t WARMUP_SERIES_STEP_MS  = 30000;
+constexpr uint8_t  WARMUP_SERIES_STABLE_N = 4;
+constexpr uint32_t WARMUP_SERIES_MIN_MS   = WARMUP_SERIES_STABLE_N * WARMUP_SERIES_STEP_MS;
 constexpr float    WARMUP_STABLE_NM       = 0.025f;   // [est]
 constexpr float    WARMUP_TTIRE_K_PER_MIN = 0.2f;   // [est]
 // [spec] Preferred reference speed, and the band around the warm-up speed.

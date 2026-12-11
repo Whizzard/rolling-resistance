@@ -3201,8 +3201,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       for (i = 0; i < seg.length; i++) { if (seg[i][4] === null || !isFinite(seg[i][4])) nanM = true; else { a = Math.min(a, seg[i][4]); b = Math.max(b, seg[i][4]); } }
       c.push("span " + (nanM ? "—" : de(b - a, 3)) + " of " + de(r.wStNm, 3) + " Nm " + mark(!nanM && b - a <= r.wStNm));
       var t0 = seg[0][5], t1 = seg[seg.length - 1][5];
-      if (t0 !== null && t1 !== null && isFinite(t0) && isFinite(t1)) { var k = (t1 - t0) / (n - 1); c.push("tire " + (k >= 0 ? "+" : "") + de(k, 2) + " of " + de(r.wTtK, 2) + " K/min " + mark(k <= r.wTtK)); }
-    } else c.push("span after " + n + " min " + mark(null));
+      var dm = seg[seg.length - 1][0] - seg[0][0];   /* minutes between first and last (values every wStepS) */
+      if (t0 !== null && t1 !== null && isFinite(t0) && isFinite(t1) && dm > 0) { var k = (t1 - t0) / dm; c.push("tire " + (k >= 0 ? "+" : "") + de(k, 2) + " of " + de(r.wTtK, 2) + " K/min " + mark(k <= r.wTtK)); }
+    } else c.push("span after " + n + " values (" + de(n * (r.wStepS || 60) / 60, 1) + " min) " + mark(null));
     return '<div class="txt">Settled when: ' + c.join(" \u00b7 ") + '</div>';
   }
   /* Wheel spin-down (2026-11-29): wheel km/h from the state, kept in the browser; the fit

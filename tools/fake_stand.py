@@ -1087,7 +1087,7 @@ class Run:
         return {
             "step": self.step, "sub": self.sub, "id": self.id, "title": self.subtitle(), "txt": txt,
             "ok": ok, "alt": alt, "redo": redo, "back": back, "subMs": getattr(self, "sub_ms", 0), "warmMs": _cfg("WARMUP_MS"),
-            "wMinMs": _cfg("WARMUP_MIN_MS"), "wStMin": _cfg("WARMUP_STABLE_MIN"), "wStNm": _cfg("WARMUP_STABLE_NM"), "wTtK": _cfg("WARMUP_TTIRE_K_PER_MIN"), "spEndKmh": _cfg("SPINDOWN_MIN_KMH"),
+            "wMinMs": _cfg("WARMUP_MIN_MS"), "wStMin": _cfg("WARMUP_STABLE_MIN"), "wStepS": _cfg("MS_PER_MIN") / 1000, "wStNm": _cfg("WARMUP_STABLE_NM"), "wTtK": _cfg("WARMUP_TTIRE_K_PER_MIN"), "spEndKmh": _cfg("SPINDOWN_MIN_KMH"),
             "arm": [0.81, 0.16, True] if getattr(S, "arm_stop", False) else [0.97, 0.085, False],
             "lvP": round(self.live_crr() * LOAD_N * 8 * random.uniform(0.98, 1.02), 1) if live else None,
             "lvCrr": round(self.live_crr(), 5) if live else None, "lvM": round(self.live_crr() * LOAD_N * R_DRUM, 4) if live else None,

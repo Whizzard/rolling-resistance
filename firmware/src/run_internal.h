@@ -46,7 +46,7 @@ struct Meta {
 // res 1 ok, 0 due, -1 missing, 2 recorded (no limit yet); ack: a red one may be acknowledged (W24)
 struct Check { const char* name; int8_t res; char val[CHECK_VAL_LEN]; bool ack; };
 using Point = calc::Point;   // calc/runstats.h
-struct Warm { uint8_t min; float m, p, crr, bar, tTire; };
+struct Warm { float min; float m, p, crr, bar, tTire; };   // min: time in the warm-up, minutes (0.5 steps in a series' later stages)
 
 // Slots kept free for the end-of-run warnings (W04 drift, W08, W14 zero ...): step stops (W23)
 // and acknowledged checks (W24) repeat with every Repeat and must not push them out.
@@ -75,7 +75,7 @@ struct Record {
   int      profile = -1;                  // wheel profile of this run (profiles.h), from step 1
   bool     prevSame = false;              // a1Old/b1Old come from this profile (same wheel)
   Warm     warm[WARM_N]; uint8_t warmN = 0;
-  uint8_t  warmSettledMin = 0;            // minute at which the warm-up was found settled, 0 = not (ran to the end or skipped)
+  float    warmSettledMin = 0.0f;         // minutes at which the warm-up was found settled, 0 = not (ran to the end or skipped)
   LiveVals liveLast = {NAN, NAN, NAN, false}; uint32_t liveLastMs = 0;   // last valid live value in the warm-up
   calc::WarmAvg wAvg;                     // live values of the current warm-up minute
   float    barWarm = NAN, tTireWarm = NAN;   // pressure and tire temperature at the end of the warm-up
@@ -158,6 +158,9 @@ bool checksBlock();
 bool checksHard();
 bool canBack();
 uint32_t warmMinMs();
+// The warm-up's settle test (builder 2026-12-11): in a series' later stages a value every 30 s and 4 of them.
+inline uint32_t warmStepMs(const Record& r) { return r.seriesK ? WARMUP_SERIES_STEP_MS : MS_PER_MIN; }
+inline uint8_t warmStableN(const Record& r) { return r.seriesK ? WARMUP_SERIES_STABLE_N : WARMUP_STABLE_MIN; }
 float seriesNext();
 bool bleedPending();
 

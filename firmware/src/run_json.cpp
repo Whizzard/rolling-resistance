@@ -275,7 +275,7 @@ void json(char* buf, size_t len) {
   // Step 1, wheel turned for the AirSpy: seconds rolling on the drum and the limit (Wake button, 2026-12-10).
   J(",\"aw\":[%lu,%lu]", static_cast<unsigned long>(airRollMs() / 1000), static_cast<unsigned long>(LIFT_AIRSPY_TIMEOUT_MS / 1000));
   // settle test of the warm-up for the graph (2026-11-29)
-  J(",\"wMinMs\":%lu,\"wStMin\":%u,\"wStNm\":", static_cast<unsigned long>(warmMinMs()), static_cast<unsigned>(WARMUP_STABLE_MIN)); JN(WARMUP_STABLE_NM, 3); J(",\"wTtK\":"); JN(WARMUP_TTIRE_K_PER_MIN, 2);
+  J(",\"wMinMs\":%lu,\"wStMin\":%u,\"wStepS\":%lu,\"wStNm\":", static_cast<unsigned long>(warmMinMs()), static_cast<unsigned>(warmStableN(g_r)), static_cast<unsigned long>(warmStepMs(g_r) / 1000)); JN(WARMUP_STABLE_NM, 3); J(",\"wTtK\":"); JN(WARMUP_TTIRE_K_PER_MIN, 2);
   J(",\"spEndKmh\":"); JN(SPINDOWN_MIN_KMH, 1);   // wheel spin-down ends below this (graph, ETA)
   { const live::Arm a = live::arm(); J(",\"arm\":["); JN(a.ratio, 3); J(","); JN(a.sdNm, 3); J(",%s]", g_r.armBad ? "true" : "false"); }
   { LiveVals lv; const bool ok = g_live && g_live(lv);   // live values for the display, NAN while not steady
@@ -326,7 +326,7 @@ void json(char* buf, size_t len) {
   for (uint8_t k = 0; g_r.postN && k < g_r.plateauN; k++) { const Drift d = drift(g_r, k); J("%s[", k ? "," : ""); JN(g_r.plateaus[k], 1); J(","); JN(d.post, 4); J(",");
     JN(isnan(d.n) ? NAN : fabsf(d.n), 3); J("]"); }
   J("],\"warm\":[");
-  for (uint8_t i = 0; i < g_r.warmN; i++) { J("%s[%u,", i ? "," : "", g_r.warm[i].min); JN(g_r.warm[i].p, 1); J(","); JN(g_r.warm[i].crr, 5); J(","); JN(g_r.warm[i].bar, 2);
+  for (uint8_t i = 0; i < g_r.warmN; i++) { J("%s[%.1f,", i ? "," : "", g_r.warm[i].min); JN(g_r.warm[i].p, 1); J(","); JN(g_r.warm[i].crr, 5); J(","); JN(g_r.warm[i].bar, 2);
     J(","); JN(g_r.warm[i].m, 4); J(","); JN(g_r.warm[i].tTire, 1); J("]"); }   // + M, tire temperature for the settle line (2026-11-30)
   J("],\"anchorPre\":[");
   for (uint8_t i = 0; i < g_r.anchorPreN; i++) { J("%s", i ? "," : ""); jpoint(buf, len, p, g_r.anchorPre[i], true); }

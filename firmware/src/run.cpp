@@ -1221,8 +1221,10 @@ void service() {
       // The warm-up begins when the wheel rolls: not while the lift still brings it down.
       if (g_sub == 0 && state::liftStaging()) { g_subMs = g_r.warmStartMs = millis(); if (state::phase() == state::HOLD) break; }
       if (g_sub == 0) {
-        // one live point per minute; continue after WARMUP_MS
-        const uint8_t minute = inSubMs() / MS_PER_MIN;
+        // one live point per minute (every 30 s in a series' later stages); continue after WARMUP_MS
+        const uint32_t step = inSubMs() / warmStepMs(g_r);
+        const float minute = step * (warmStepMs(g_r) / static_cast<float>(MS_PER_MIN));
+        const uint8_t sn = warmStableN(g_r);
         // Track the live value: the minute point takes the last valid one of the minute,
         // not whatever the moment happens to give (at 30 km/h it was mostly not steady).
         // Since 2026-11-26 the minute value is the MEAN of all valid live values of that
@@ -1233,7 +1235,7 @@ void service() {
             g_r.liveLast = lv; g_r.liveLastMs = millis();
             g_r.wAvg.add(lv.mNm, lv.pW, lv.crr);
           } }
-        if (minute >= 1 && g_r.warmN < WARM_N && (g_r.warmN == 0 || g_r.warm[g_r.warmN - 1].min < minute)) {
+        if (step >= 1 && g_r.warmN < WARM_N && (g_r.warmN == 0 || g_r.warm[g_r.warmN - 1].min < minute)) {
           Warm w;
           w.min = minute; w.bar = tirepressure::bar(); w.tTire = tirepressure::tempC();
           if (g_r.wAvg.mean(w.m, w.p, w.crr)) {}
@@ -1243,16 +1245,17 @@ void service() {
           g_r.warm[g_r.warmN] = w; publish(g_r.warmN);
           // One console line per minute: shows what the settle test sees.
           { float lo = INFINITY, hi = -INFINITY;
-            for (uint8_t k = g_r.warmN > WARMUP_STABLE_MIN ? g_r.warmN - WARMUP_STABLE_MIN : 0; k < g_r.warmN; k++) { lo = fminf(lo, g_r.warm[k].m); hi = fmaxf(hi, g_r.warm[k].m); }
-            Serial.printf("# Warm-up min %u: M %.4f Nm, P %.1f W, Crr %.5f, tire %.1f degC, span of last %u: %.4f Nm (limit %.3f)\n",
-                          static_cast<unsigned>(minute), w.m, w.p, w.crr, w.tTire, static_cast<unsigned>(g_r.warmN < WARMUP_STABLE_MIN ? g_r.warmN : WARMUP_STABLE_MIN), hi - lo, WARMUP_STABLE_NM); }
-          // Settled? Last WARMUP_STABLE_MIN minute values (calc/warmup.h).
-          if (inSubMs() >= warmMinMs() && g_r.warmN >= WARMUP_STABLE_MIN) {
-            float p[WARMUP_STABLE_MIN], t[WARMUP_STABLE_MIN];
-            for (uint8_t k = 0; k < WARMUP_STABLE_MIN; k++) {
-              const Warm& x = g_r.warm[g_r.warmN - WARMUP_STABLE_MIN + k]; p[k] = x.m; t[k] = x.tTire;
+            for (uint8_t k = g_r.warmN > sn ? g_r.warmN - sn : 0; k < g_r.warmN; k++) { lo = fminf(lo, g_r.warm[k].m); hi = fmaxf(hi, g_r.warm[k].m); }
+            Serial.printf("# Warm-up min %.1f: M %.4f Nm, P %.1f W, Crr %.5f, tire %.1f degC, span of last %u: %.4f Nm (limit %.3f)\n",
+                          minute, w.m, w.p, w.crr, w.tTire, static_cast<unsigned>(g_r.warmN < sn ? g_r.warmN : sn), hi - lo, WARMUP_STABLE_NM); }
+          // Settled? The last warmStableN(g_r) values (calc/warmup.h); the temperature limit per value interval.
+          constexpr uint8_t SN_MAX = WARMUP_STABLE_MIN > WARMUP_SERIES_STABLE_N ? WARMUP_STABLE_MIN : WARMUP_SERIES_STABLE_N;
+          if (inSubMs() >= warmMinMs() && g_r.warmN >= sn) {
+            float p[SN_MAX], t[SN_MAX];
+            for (uint8_t k = 0; k < sn; k++) {
+              const Warm& x = g_r.warm[g_r.warmN - sn + k]; p[k] = x.m; t[k] = x.tTire;
             }
-            if (calc::warmupSettled(p, t, WARMUP_STABLE_MIN, WARMUP_STABLE_NM, WARMUP_TTIRE_K_PER_MIN)) {
+            if (calc::warmupSettled(p, t, sn, WARMUP_STABLE_NM, WARMUP_TTIRE_K_PER_MIN * warmStepMs(g_r) / MS_PER_MIN)) {
               g_r.warmSettledMin = minute;
               logger::note("Warm-up settled");
               sub(1);

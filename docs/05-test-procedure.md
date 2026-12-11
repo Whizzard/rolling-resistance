@@ -305,8 +305,8 @@ not from the reading; the last one is the end pressure. All letting-down and the
    (`BLEED_GAIN`). Later pressures of the series start at 80 % from the valve constant learned so far.
    Landing below the window by at most half a step (`BLEED_UNDER_STEP`) counts as reached: the
    pressure is measured where it is (air cannot be put back). The AirSpy tile shows start, now and target on a scale.
-4. In the window: next pressure. No new full warm-up, but at least `WARMUP_SERIES_MIN_MS` at 28.8 km/h
-   and the usual settle test: the tire has cooled at low speed and works harder at the lower
+4. In the window: next pressure. No new full warm-up, but at least `WARMUP_SERIES_MIN_MS` (2 min) at 28.8 km/h
+   and the settle test on values every 30 s, the last 4 of them (builder 2026-12-11; 5 min with minute values before): the tire has cooled at low speed and works harder at the lower
    pressure ([09-measurement-theory](09-measurement-theory.md) §7.1). *Skip rest* cuts it short (W11).
 5. At the end pressure the drum stops; post-run once for all. The zero is checked there, not
    between the pressures (the wheel is not lifted); W14 then goes into every report it applies to.

@@ -429,7 +429,9 @@ typed in. *Earlier versions of this document called everything a
 | `AVG_REVS_PER_POINT` | 10 | – | est | at 60 km/h ≈ 1.8 s, at 10 km/h ≈ 10.8 s |
 | `WARMUP_MS` | 1800000 | ms | spec | **30 min**, as on the reference test rig. Crr drops markedly with tire temperature. |
 | `WARMUP_MIN_MS` | 600000 | ms | est | The warm-up may end early only after 10 min. Since 2026-11-26. |
-| `WARMUP_SERIES_MIN_MS` | 300000 | ms | spec | Warm-up minimum after a pressure change in a series (since 2026-11-30): the tire is warm and only has to settle again. `WARMUP_STABLE_MIN` minutes, because the settle test needs that many minute values anyway; how long it really takes shows the first series. |
+| `WARMUP_SERIES_MIN_MS` | 120000 | ms | spec | Warm-up minimum after a pressure change in a series (since 2026-11-30): the tire is warm and only has to settle again. `WARMUP_SERIES_STABLE_N` × `WARMUP_SERIES_STEP_MS`, because the settle test needs that many values anyway (5 min with minute values until 2026-12-11) |
+| `WARMUP_SERIES_STEP_MS` | 30000 | ms | spec | Warm-up after a pressure change in a series: one value of M every this long instead of every minute (builder 2026-12-11) |
+| `WARMUP_SERIES_STABLE_N` | 4 | – | spec | ... settled when the last this many values lie within `WARMUP_STABLE_NM` and the AirSpy temperature rises at most `WARMUP_TTIRE_K_PER_MIN` (builder 2026-12-11; the first warm-up keeps `WARMUP_STABLE_MIN` minute values) |
 | `WARMUP_STABLE_MIN` | 5 | min | est | Number of last minute values of M compared. |
 | `WARMUP_STABLE_NM` | 0.025 | Nm | est | Settled when max − min of those minute values of the corrected torque M ≤ 0.025 Nm (0.055 N on F_roll, Crr 0.0001 at 49.8 kg). Absolute, since M is the small remainder after the losses. Run 2026-11-26-1542: minutes 8–12 and 13–17 spanned 0.014 Nm, minutes 1–5 0.06 Nm. To be checked over further runs.
 | `WARMUP_TTIRE_K_PER_MIN` | 0.2 | K/min | est | And the AIRSPY tire temperature rises by at most this per minute over the window (skipped without sensor). |
