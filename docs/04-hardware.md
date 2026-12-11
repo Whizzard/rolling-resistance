@@ -2868,7 +2868,7 @@ wheels), so the outer arm is longer in proportion; the M4 spoke clamp is gone fr
 - **Lever**, two-armed, parallel to the wheel axle, 64 mm from tip to spoke eye as before, **prints lying on its
   side** (the lug down to the axle is no overhang): a = 13 mm to the tip, L = 51 mm to the spoke. The tip is an M2
   screw set from the top, cutting its own thread (1.6 mm); with the axle at the pin's height it stands upright and
-  its end moves along the valve axis. Spoke eye: hourglass for the 1.5 mm wire, 1.5 mm wide (builder 2026-12-11; 2.2 for the 2.0 spoke before), 2.5 mm at the
+  its end moves along the valve axis. Spoke eye: hourglass with round ends for the 1.5 mm wire (every hole round, no teardrop or corners, builder 2026-12-11), 1.5 mm wide (builder 2026-12-11; 2.2 for the 2.0 spoke before), 2.5 mm at the
   waist opening at 30° to 6.0 mm, a 1.0 mm slit from it to the outer end: the wire snaps in (builder); the eye is 8 mm wide with 2.5 mm beyond the slot (jaws 3.25 mm beside the hole; 5 mm with 1.4 mm jaws broke, 7 mm still thin, builder 2026-12-11), symmetric with 45° chamfers to the bar, the height unchanged (the top is the print face); the eye sits 24 mm inside the slide. The lever turns 4.4° over the stroke. Centrifugal force on the
   outer arm turns the tip away from the pin: fails shut (builder). 72.0 × 8.0 × 12.5 mm, 2.4 cm³.
 - **Two spokes** (builder 2026-12-11) instead of one with a clamp on the lever: the outer one goes through the eye

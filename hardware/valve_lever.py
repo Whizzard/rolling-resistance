@@ -95,7 +95,6 @@ P = dict(
 
     cap_fit=0.5, cap_wall=1.6,     # [est] sleeve loose over the Clik Valve on the diameter, its wall
     cap_lead=0.6, cap_lead_h=1.5,  # [est] the cap's bore widens by this per side over this height at its mouth: easy to put on, centres (builder 2026-12-11)
-    tear=0.3,                      # [est] holes across the print bed: 45 deg teardrop, cut flat this far above the round
     roof_t=5.0,                    # [est] roof on the valve's end, carries the clevis; 5 thick: it reaches out to the axle beyond the
                                    # rail (2026-12-10), about 0.1 mm under an assumed 4 N at the axle (3 thick: about 0.35)
     tip_hole=2.8,                  # [spec] the M2 tip reaches through the roof onto the pin (2.6 until 2026-12-10, builder: 0.2 larger)
@@ -159,12 +158,8 @@ ye = p.lw / 2 + p.ear_gap                      # clevis: inner face of the ears
 hw = ye + p.ear_t                              # the clamp is one width: prints lying on its side (builder 2026-12-09: fibres)
 
 
-def tear(d, x0, z0, zc, h, x=0):   # hole along z through the lying print: round plus a 45 deg roof towards +y, cut flat
-    r = d / 2
-    s = cyl(d, h, x, 0, z0)
-    pts = [V(x - r * math.sqrt(0.5), r * math.sqrt(0.5), z0), V(x, r * math.sqrt(2), z0), V(x + r * math.sqrt(0.5), r * math.sqrt(0.5), z0)]
-    s = s.fuse(Part.Face(Part.makePolygon([pts[0], pts[1], pts[2], V(x, 0, z0), pts[0]])).extrude(V(0, 0, h)))
-    return s.cut(box(x - d, x + d, r + p.tear, 2 * d, z0 - 1, z0 + h + 1))
+def tear(d, x0, z0, zc, h, x=0):   # hole along z: ROUND (builder 2026-12-11: round holes, no corners; a teardrop roof until then)
+    return cyl(d, h, x, 0, z0)
 
 
 # --- clamp
@@ -225,10 +220,18 @@ eye = Part.Face(Part.makePolygon([V(x, y, lz0) for x, y in ((xe0 - ch, -p.lw / 2
                                   (xb, p.lw_eye / 2), (xe0, p.lw_eye / 2), (xe0 - ch, p.lw / 2), (xe0 - ch, -p.lw / 2))])).extrude(V(0, 0, p.lh))
 lever = bar.fuse(lug).fuse(eye)
 zm = lz0 + p.lh / 2
-hg = Part.Face(Part.makePolygon([V(x, 0, z) for x, z in (
-    (xs - l1 / 2, lz0 - 0.01), (xs + l1 / 2, lz0 - 0.01), (xs + l0 / 2, zm), (xs + l1 / 2, lz0 + p.lh + 0.01),
-    (xs - l1 / 2, lz0 + p.lh + 0.01), (xs - l0 / 2, zm), (xs - l1 / 2, lz0 - 0.01))])).extrude(V(0, d0, 0)).translated(V(0, ys - d0 / 2, 0))
-lever = lever.cut(hg)                                                 # hourglass for the spoke, d0 wide (y): flat bridge in the print
+def stadium(l, z):   # outline round (xs, ys) at height z: d0 wide (y), l long (x), round ends
+    r, h = d0 / 2, (l - d0) / 2
+    return Part.Wire([Part.LineSegment(V(xs - h, ys - r, z), V(xs + h, ys - r, z)).toShape(),
+                      Part.Arc(V(xs + h, ys - r, z), V(xs + h + r, ys, z), V(xs + h, ys + r, z)).toShape(),
+                      Part.LineSegment(V(xs + h, ys + r, z), V(xs - h, ys + r, z)).toShape(),
+                      Part.Arc(V(xs - h, ys + r, z), V(xs - h - r, ys, z), V(xs - h, ys - r, z)).toShape()])
+
+
+# hourglass for the spoke wire with ROUND ends (builder 2026-12-11: no corners): d0 wide, l0 long at the waist, l1 at the faces
+w0, wm, w1 = stadium(l1, lz0 - 0.01), stadium(l0, zm), stadium(l1, lz0 + p.lh + 0.01)
+hg = Part.makeLoft([w0, wm], True, True).fuse(Part.makeLoft([wm, w1], True, True))
+lever = lever.cut(hg)
 lever = lever.cut(box(xs, xb + 1, ys - p.clip_w / 2, ys + p.clip_w / 2, lz0 - 1, lz0 + p.lh + 1))   # clip-in slit to the outer end
 lever = lever.cut(slant(tear(p.m2_tap, 0, z_pin, 0, lz0 + p.lh + 3 - z_pin)))   # M2 tip over the pin; across the bed: teardrop
 lever = lever.cut(cyl(p.axle_lever, p.lw + 2, xa, -p.lw / 2 - 1, za, Y))
