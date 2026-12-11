@@ -724,14 +724,16 @@ void test_wheel_loss_delta_run_1709() {
 static calc::BleedCfg multiTurn() { calc::BleedCfg c = calc::BLEED_CFG; c.turnsMax = 40; return c; }
 static const calc::BleedCfg BCFG = multiTurn();
 // The firmware's planner on run -1352 (2026-12-10, 28-406 at 8.26 bar, target 7.26): a probe of
-// BLEED_PROBE_TURNS, then 50 % of the way in one dose, 80 % of the rest, then the rest aimed at the target.
+// BLEED_PROBE_TURNS, then 50 % of the way, 80 % of the rest, then the rest aimed at the target, each at most
+// BLEED_RAMP x the last dose's passes.
 static calc::BleedOut fwSettle(calc::Bleed& b, uint32_t& t, float bar) {
   for (int i = 0; i < 1000; i++) { t += 500; const calc::BleedOut o = calc::bleedStep(b, calc::BLEED_CFG, t, bar); if (o != calc::BLEED_WAIT) return o; }
   return calc::BLEED_WAIT;
 }
-static int fwPlan(const calc::Bleed& b, double bar, double gain) {
+static int fwPlan(const calc::Bleed& b, double bar, double gain, int last) {
   const double pa = bar + ATM_BAR;
-  return static_cast<int>(std::max(1.0, std::min<double>(BLEED_TURNS_MAX, std::floor(b.vol / b.c * std::log(pa / (pa - gain * (bar - b.target)))))));
+  const double n = std::min<double>(last * BLEED_RAMP, std::floor(b.vol / b.c * std::log(pa / (pa - gain * (bar - b.target)))));
+  return static_cast<int>(std::max(1.0, std::min<double>(BLEED_TURNS_MAX, n)));
 }
 void test_bleed_firmware_doses() {
   const double V = 8.395e-4, atm = ATM_BAR;
@@ -743,14 +745,16 @@ void test_bleed_firmware_doses() {
   calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 8.111f));
   TEST_ASSERT_FLOAT_WITHIN(1e-8f, V / BLEED_PROBE_TURNS * std::log((8.261 + atm) / (8.111 + atm)), b.c);
-  TEST_ASSERT_EQUAL(fwPlan(b, 8.111, BLEED_GAIN_FIRST), b.turns);      // 50 % in one go
+  int last = b.turns;
+  TEST_ASSERT_EQUAL(fwPlan(b, 8.111, BLEED_GAIN_FIRST, BLEED_PROBE_TURNS), b.turns);   // 50 %, ramped
   TEST_ASSERT_TRUE(b.turns > BLEED_PROBE_TURNS);
-  calc::bleedReleased(b, t);
+  TEST_ASSERT_TRUE(b.turns <= BLEED_PROBE_TURNS * BLEED_RAMP);
+  last = b.turns; calc::bleedReleased(b, t);
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 7.95f));
+  TEST_ASSERT_EQUAL(fwPlan(b, 7.95, BLEED_GAIN_SECOND, last), b.turns);     // 80 % of the rest, ramped
+  last = b.turns; calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 7.70f));
-  TEST_ASSERT_EQUAL(fwPlan(b, 7.70, BLEED_GAIN_SECOND), b.turns);     // 80 % of the rest
-  calc::bleedReleased(b, t);
-  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 7.40f));
-  TEST_ASSERT_EQUAL(fwPlan(b, 7.40, BLEED_GAIN), b.turns);            // the rest
+  TEST_ASSERT_EQUAL(fwPlan(b, 7.70, BLEED_GAIN, last), b.turns);            // the rest
   calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_DONE, fwSettle(b, t, 7.27f));
 }
@@ -1577,8 +1581,8 @@ void test_bleed_learns_c() {
   const double cd = V / BLEED_PROBE_TURNS * std::log((6.0 + atm) / (5.9 + atm));   // m³ per turn
   TEST_ASSERT_FLOAT_WITHIN(cd * 1e-3, cd, b.cDose);
   TEST_ASSERT_FLOAT_WITHIN(cd * 1e-3, cd, b.c);
-  // next dose from it, 50 % of the way in one go (no growth cap since 2026-12-10)
-  TEST_ASSERT_EQUAL(static_cast<int>(std::min<double>(BCFG.turnsMax, std::floor(V / cd * std::log((5.9 + atm) / (5.9 + atm - BLEED_GAIN_FIRST * 1.9))))), b.turns);
+  // next dose from it, 50 % of the way, at most BLEED_RAMP x the probe (2026-12-11)
+  TEST_ASSERT_EQUAL(static_cast<int>(std::min<double>(BLEED_PROBE_TURNS * BCFG.ramp, std::min<double>(BCFG.turnsMax, std::floor(V / cd * std::log((5.9 + atm) / (5.9 + atm - BLEED_GAIN_FIRST * 1.9)))))), b.turns);
   const uint16_t planned = b.turns;
   calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.89f));     // below the smallest drop: none, no c
@@ -1605,19 +1609,20 @@ void test_bleed_fallback() {
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 6.0f));
   TEST_ASSERT_EQUAL(BLEED_PROBE_TURNS, b.turns);
   calc::bleedReleased(b, t);
-  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.85f));     // 0.05 bar per turn
-  TEST_ASSERT_EQUAL(static_cast<int>(std::floor(BLEED_GAIN_FIRST * 0.85f / 0.05f)), b.turns);   // 50 % in one go: 8
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.97f));     // 0.03 bar per probe
+  double per = 0.03 / BLEED_PROBE_TURNS;
+  TEST_ASSERT_EQUAL(static_cast<int>(std::min<double>(BLEED_PROBE_TURNS * BLEED_RAMP, std::floor(BLEED_GAIN_FIRST * 0.97 / per))), b.turns);   // 50 %, ramped
   TEST_ASSERT_TRUE(std::isnan(b.cDose));
   const uint16_t first = b.turns;
   calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.45f));
-  double per = 0.4 / first * (5.45 + ATM_BAR) / (5.85 + ATM_BAR);   // bar per turn now
-  TEST_ASSERT_EQUAL(static_cast<int>(std::floor(BLEED_GAIN_SECOND * 0.45 / per)), b.turns);   // 80 % of the rest
+  per = 0.52 / first * (5.45 + ATM_BAR) / (5.97 + ATM_BAR);   // bar per turn now
+  TEST_ASSERT_EQUAL(static_cast<int>(std::min<double>(first * BLEED_RAMP, std::floor(BLEED_GAIN_SECOND * 0.45 / per))), b.turns);   // 80 % of the rest
   const uint16_t second = b.turns;
   calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(b, t, 5.2f));
   per = 0.25 / second * (5.2 + ATM_BAR) / (5.45 + ATM_BAR);
-  TEST_ASSERT_EQUAL(static_cast<int>(std::max(1.0, std::floor(BLEED_GAIN * 0.2 / per))), b.turns);   // the rest
+  TEST_ASSERT_EQUAL(static_cast<int>(std::max(1.0, std::min<double>(second * BLEED_RAMP, std::floor(BLEED_GAIN * 0.2 / per)))), b.turns);   // the rest
   calc::Bleed s; t = 1000;                                            // a learned c alone is no model without V
   calc::bleedArm(s, 5.0f, 0.1f, t, NAN, 6e-6f);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, bleedSettle(s, t, 6.0f));

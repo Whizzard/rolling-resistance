@@ -703,7 +703,7 @@ class Run:
                         self.warm, self.anchor_pre, self.pts, self.mid, self.anchor, self.seq_done = [], [], [], [], [], 0
                         self.go(ST.WARMUP)
                     else:
-                        self.bl_turns = min(int(_cfg("BLEED_TURNS_MAX")), max(1, int(self.bl_turns * _cfg("BLEED_GROW"))))
+                        self.bl_turns = min(int(_cfg("BLEED_TURNS_MAX")), max(1, int(self.bl_turns * _cfg("BLEED_RAMP"))))
                         self.next_sub()
             elif sub == 2:
                 self.prog, self.prog_txt = min(1, e / 2), f"Letting air out: {self.bl_turns} wheel turns"

@@ -24,8 +24,9 @@
 // from an earlier series says nothing. The series starts with a probe dose of probeTurns; stage 2, 3,
 // ... start from the series' c (run.cpp keeps it in the run record). V comes from the ETRTO size as
 // a torus (bleedVolumeM3). Without V or c the dose falls back to the measured drop per turn of the
-// last dose, scaled with p_abs_now / p_abs_before. Doses after the first in a stage are capped at
-// `grow` times the last one, every dose at turnsMax; the floor check stays whatever c says.
+// last dose, scaled with p_abs_now / p_abs_before. A dose after a measured one is capped at `ramp`
+// times its passes (builder 2026-12-11: cautious, 1, 2, 4, ...), after one without effect at `grow`
+// times, every dose at turnsMax; the floor check stays whatever c says.
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -100,6 +101,7 @@ struct BleedCfg {
   float    gainFirst;   // share of the missing drop for the first planned dose
   float    gainSecond;  // for the second
   float    gain, grow;  // share for the later ones; largest growth of a dose after one without effect
+  float    ramp;        // largest growth of a dose after a measured one (the stage's first dose is not capped)
   uint16_t turnsMax;    // longest dose
   uint8_t  triesMax, noDropMax;
   uint32_t waitMinMs, waitMaxMs, stableMs;
@@ -173,13 +175,14 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
     n = std::fmin(most, std::floor(g * (bar - b.target) / (drop / b.turns * pa / paBefore)));
     b.planned++;
   }
+  if (b.tries && !dry) n = std::fmin(n, b.turns * c.ramp);  // cautious: the dose grows step by step with what was measured
   b.turns = static_cast<uint16_t>(std::fmax(1.0f, std::fmin(n, c.turnsMax)));
   b.before = bar;
   return BLEED_PRESS;
 }
 
 // The firmware's settings (config.h BLEED_*), for run.cpp and the host tests alike.
-constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_PROBE_TURNS, BLEED_GAIN_FIRST, BLEED_GAIN_SECOND, BLEED_GAIN, BLEED_GROW, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
+constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_PROBE_TURNS, BLEED_GAIN_FIRST, BLEED_GAIN_SECOND, BLEED_GAIN, BLEED_GROW, BLEED_RAMP, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
                                 BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR,
                                 ATM_BAR, BLEED_C_MIN_M3, BLEED_C_MAX_M3, BLEED_C_LEARN_W};
 // One valve pass (builder 2026-12-09): the window the servo pushes in, in wheel degrees after the magnet

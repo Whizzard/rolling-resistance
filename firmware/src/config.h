@@ -458,7 +458,9 @@ constexpr float    BLEED_WIN_BAR      = 0.1f;    // [spec] default window around
 constexpr float    BLEED_START_ROUND_BAR = 1.0f; // [spec] builder 2026-12-11: step 1 offers as start pressure the tire's, rounded down to this (7.3 -> 7)
 constexpr float    BLEED_MIN_END_BAR  = 1.5f;    // [est] lowest end pressure accepted
 constexpr float    BLEED_MIN_DROP_BAR = 0.02f;   // [est] a smaller drop counts as none; also the smallest window
-constexpr uint16_t BLEED_PROBE_TURNS  = 3;       // [spec] builder 2026-12-10: the probe dose, passes (1 until then: single passes scattered by 2x, c 4.6 to 9.3e-6 m³)
+constexpr uint16_t BLEED_PROBE_TURNS  = 1;       // [spec] builder 2026-12-11: the probe dose, passes, measured before anything more (3 from 2026-12-10: 0.134 of 0.356 bar
+                                                 // unmeasured, 2026-12-11 11:51, "close"; 1 before: single passes scattered by 2x, c 4.6 to 9.3e-6 m³)
+constexpr float    BLEED_RAMP         = 2.0f;    // [spec] builder 2026-12-11: a dose after a measured one has at most this many times its passes (1, 2, 4, ...)
 constexpr float    BLEED_GAIN_FIRST   = 0.5f;    // [spec] builder 2026-12-10: after the probe the turns for 50 % of the missing drop in one go (0.8 the same day:
                                                  // 23 passes let out 1.65 x the probe's rate, 5.74 instead of 6.15 bar, 2026-12-10 20:36) ...
 constexpr float    BLEED_GAIN_SECOND  = 0.8f;    // [spec] ... then 80 % of what is left ...

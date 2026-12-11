@@ -488,7 +488,8 @@ the absolute pressure p = p_gauge + `ATM_BAR`. With the air volume V and a valve
   `BLEED_TURNS_MAX`. After the probe the first planned dose of a change uses `BLEED_GAIN_FIRST` (50 % in
   one go), the second `BLEED_GAIN_SECOND` (80 % of the rest), every later one `BLEED_GAIN` (the rest,
   rounded down; builder 2026-12-10: 80 % at once after a one-pass probe overshot, the passes of a long
-  dose let out 1.65 × the probe's rate); after a dose without effect
+  dose let out 1.65 × the probe's rate); each dose after a measured one at most `BLEED_RAMP` × its passes
+  (builder 2026-12-11: probe 1, then 2, 4, …, nothing large unmeasured); after a dose without effect
   `BLEED_GROW` × the last one.
 - Learning: after every dose with a drop ≥ `BLEED_MIN_DROP_BAR`, c_dose = (V / turns) ln(p_before /
   p_after); within `BLEED_C_MIN_M3` … `BLEED_C_MAX_M3` it is blended into the series' c with weight

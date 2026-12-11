@@ -300,7 +300,8 @@ not from the reading; the last one is the end pressure. All letting-down and the
    `BLEED_STABLE_MS`, at most `BLEED_WAIT_MAX_MS`.
 3. Dose: the slider is pressed for a whole number of wheel turns, from wheel pulse to wheel pulse.
    The servo's travel time delays both ends alike and cancels out. First a probe of `BLEED_PROBE_TURNS`
-   (3) turns, then step 2 again; the next dose follows from the measured drop per turn: `BLEED_GAIN_FIRST`
+   (1) turn, then step 2 again; the next dose follows from the measured drop per turn, at most `BLEED_RAMP`
+   (2) × the last dose's passes: `BLEED_GAIN_FIRST`
    (50 %) of what is missing in one go, then 80 % of the rest (`BLEED_GAIN_SECOND`), then the rest
    (`BLEED_GAIN`). Later pressures of the series start at 80 % from the valve constant learned so far.
    Landing below the window by at most half a step (`BLEED_UNDER_STEP`) counts as reached: the
