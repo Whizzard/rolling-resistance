@@ -1360,9 +1360,10 @@ and wheel `LOAD_EMPTY_KG` included); ±10 % spring tolerance is typical, so the 
 
 Fork (`hardware/spring_fork.py`, `spring-fork-cheek.step`, print 2): two identical cheeks on the side
 faces of a 40 × 40 Nut 8 profile, the drum 20 mm above its top (flanks 2 mm clear). Pushed down onto the
-profile, each cheek hangs in the side slot by a hook (builder 2026-12-11): its stem (6.1 mm high) goes
-through the opening, the tip drops 1.5 mm behind the lower lip, so it holds as soon as it is put on; in use
-the spring pulls up and the stem's top bears on the upper lip's edge. The lip thickness is **TBD** (2.2 mm
+profile, each cheek hangs in the side slot by a claw (builder 2026-12-11): at the face it fills the
+8 mm opening without play, behind the upper lip a claw rises 1.5 mm, the underside is slanted 45°. Tilt the
+cheek, claw in at a slant from below, swing the bottom in: it hangs by itself, and the spring's pull goes
+onto the upper lip. The lip thickness is **TBD** (2.2 mm
 assumed, measure); an M8 hole for a T-nut stays as an option (builder 2026-12-11: if
 at all, one side). The axle is an **M6 bolt** through both cheeks (builder): each cheek carries a 10 mm
 stub (9.85 mm: the inner ring slides) for its bearing's inner ring and a 12 mm shoulder against the inner

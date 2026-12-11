@@ -4,12 +4,12 @@ Fork for the spring drum (builder 2026-12-11): two identical cheeks, one on each
 Nut 8 aluminium profile (item), rising above its top; the spring drum (spring_drum.py) between them above
 the profile.
 
-    Cheek   a plate on the profile's side face, hung into the side slot by a hook (builder 2026-12-11: holds
-            as soon as it is put on): the hook's stem goes through the slot opening, its tip drops behind the
-            LOWER lip, so the cheek hangs by itself. In use the spring pulls up: the stem's top bears on the
-            upper lip's edge (a positive stop), the M6 clamp keeps the cheek against the face. Put on: hook
-            into the opening, let it drop. An M8 hole for a T-nut stays as an option (builder: if at all,
-            one side only).
+    Cheek   a plate on the profile's side face, hung into the side slot by a claw (builder 2026-12-11): at
+            the face the hook fills the 8 mm opening without play, behind the upper lip its claw rises; the
+            underside is slanted 45 deg. Put on: tilt the cheek (bottom out), claw in from below at a
+            slant behind the upper lip, swing the bottom in. It then hangs by itself (its weight presses the
+            bottom against the face), the stem takes the spring's pull on the upper lip, the M6 clamp locks
+            it. An M8 hole for a T-nut stays as an option (builder: if at all, one side only).
     Axle    an M6 bolt through both cheeks (builder 2026-12-11: "then M6 is enough"). Each cheek carries a
             10 mm stub for its bearing's inner ring, with a shoulder (spacer) that presses the INNER ring
             only. The stubs stop just short of each other: tightening the M6 pulls both cheeks onto the
@@ -17,7 +17,7 @@ the profile.
             outer rings on their shoulders, a little axial play).
     Fit     the profile is 40 wide, the drum 33 long: 3.5 mm per side, the shoulder bridges it.
 
-PRINT  lying on the outer face, hook, shoulder and stub up, no support (the tip is a short overhang). PETG.
+PRINT  lying on the outer face, claw, shoulder and stub up, no support. PETG.
 
 Frame: x across the profile = drum axis, x = 0 the profile's (and drum's) middle; y along the profile;
 z up, z = 0 the profile's top face; the cheek on the +x side face (the other one is the same part).
@@ -43,9 +43,10 @@ P = dict(
     slot_z=-20.0,                  # [spec] slot in the middle of the side face
     lip_t=2.2,                     # TBD: wall (lip) thickness at the slot opening, measure on the profile; assumed
     lip_clear=0.3,                 # [est] the stem is this much longer than the lip is thick
-    hook_dn=1.5,                   # [est] the tip reaches this far down behind the lower lip
-    hook_t=1.6,                    # [est] tip thickness behind the lip
-    hook_clear=0.4,                # [est] the stem plus the tip passes the opening with this to spare
+    slot_fit=0.0,                  # [est] the hook at the face as high as the opening: no play (builder 2026-12-11)
+    claw_up=1.5,                   # [est] the claw rises this far behind the upper lip
+    claw_t=1.6,                    # [est] claw thickness behind the lip
+    face_ch=0.5,                   # [est] the slant starts this far from the face: the lower corner passes the lip's edge
     m8_hole=8.4,                   # [spec] M8 clearance, optional T-nut (builder: if at all, one side)
     t=6.0,                         # [est] cheek thickness
     w=30.0,                        # [est] cheek width along the profile
@@ -78,14 +79,17 @@ assert xd < xi, "the drum fits between the cheeks"
 
 plate = box(xi, xi + p.t, -p.w / 2, p.w / 2, z0, za)
 plate = plate.fuse(cylx(2 * p.eye_r, xi, xi + p.t, 0, za).common(box(xi, xi + p.t, -p.w / 2, p.w / 2, za, z1)))
-# hook, drawn in use (spring pulling up): stem top on the upper lip's edge; hung on gravity the cheek
-# sits hook_dn + hook_clear lower, the tip behind the lower lip
-zt = p.slot_z + p.slot_w / 2                   # upper edge of the opening
-stem_h = p.slot_w - p.hook_dn - p.hook_clear   # stem and tip pass the opening straight
-xs = xi - (p.lip_t + p.lip_clear)              # stem's inner end = the tip's face against the lip's back
-stem = box(xs, xi + 0.01, -p.w / 2, p.w / 2, zt - stem_h, zt)
-tip = box(xs - p.hook_t, xs + 0.01, -p.w / 2, p.w / 2, zt - stem_h - p.hook_dn, zt)
-wedge = stem.fuse(tip)
+# claw (x-z outline, along y): fills the opening at the face, rises behind the upper lip, underside slanted
+# 45 deg from just inside the face up to the claw's inner face
+zt = p.slot_z + (p.slot_w - p.slot_fit) / 2    # upper edge of the opening
+zb = p.slot_z - (p.slot_w - p.slot_fit) / 2    # lower edge
+xs = xi - (p.lip_t + p.lip_clear)              # the claw's outer face, against the lip's back
+xc = xs - p.claw_t                             # the claw's inner face
+z_in = zb + (xi - p.face_ch - xc)              # underside at the claw's inner face (45 deg)
+assert z_in < zt + p.claw_up - 1.0, "claw has a face"
+y0, y1 = -p.w / 2, p.w / 2
+wedge = Part.Face(Part.makePolygon([V(x, y0, z) for x, z in (
+    (xi + 0.01, zt), (xs, zt), (xs, zt + p.claw_up), (xc, zt + p.claw_up), (xc, z_in), (xi - p.face_ch, zb), (xi + 0.01, zb), (xi + 0.01, zt))])).extrude(V(0, p.w, 0))
 shoulder = cylx(p.shoulder_d, xd, xi + 0.01, 0, za)
 stub = cylx(d.axle_d - p.stub_fit, p.stub_gap, xd + 0.01, 0, za)
 cheek = plate.fuse(wedge).fuse(shoulder).fuse(stub)
@@ -95,8 +99,8 @@ cheek = cheek.removeSplitter()
 
 assert p.shoulder_d < (d.brg_od - d.brg_fit) - 2 * 1.6, "shoulder stays off the outer ring"
 bolt = 2 * (xi + p.t)
-print("cheek %.0f x %.0f, %.0f thick; hook: stem %.1f high through the %.1f lip (TBD), tip %.1f down behind it, %.1f into the profile (M8 optional); axle %.1f above the profile's top (flanks clear %.1f)"
-      % (p.w, z1 - z0, p.t, stem_h, p.lip_t, p.hook_dn, xi - xs + p.hook_t, za, p.flank_clear))
+print("cheek %.0f x %.0f, %.0f thick; claw: %.1f high at the face (opening %.1f), %.1f through the %.1f lip (TBD), rises %.1f behind it, %.1f thick, underside 45 deg; M8 optional; axle %.1f above the profile's top"
+      % (p.w, z1 - z0, p.t, zt - zb, p.slot_w, xi - xs, p.lip_t, p.claw_up, p.claw_t, za))
 print("shoulder %.0f, %.2f high (drum %.1f long, %.1f play per side); stub 10 x %.1f, %.1f gap in the middle; M6 bolt: %.0f mm grip, about %.0f to %.0f long with washer and nut"
       % (p.shoulder_d, xi - xd, drum_len, p.boss_play, xd - p.stub_gap, 2 * p.stub_gap, bolt, bolt + 8, bolt + 12))
 bb = cheek.BoundBox
