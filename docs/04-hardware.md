@@ -1364,8 +1364,7 @@ profile, each cheek hangs in the side slot by a claw (builder 2026-12-11): at th
 8 mm opening without play, behind the upper lip a claw rises 1.5 mm, the underside is slanted 45°. Tilt the
 cheek, claw in at a slant from below, swing the bottom in: it hangs by itself, and the spring's pull goes
 onto the upper lip. The lip thickness is **TBD** (2.2 mm
-assumed, measure); an M8 hole for a T-nut stays as an option (builder 2026-12-11: if
-at all, one side). The axle is an **M6 bolt** through both cheeks (builder): each cheek carries a 10 mm
+assumed, measure). No T-nut: the claw fills the slot there, the M8 hole was dropped (builder 2026-12-11). The axle is an **M6 bolt** through both cheeks (builder): each cheek carries a 10 mm
 stub (9.85 mm: the inner ring slides) for its bearing's inner ring and a 12 mm shoulder against the inner
 ring only, 0.3 mm axial play per side so the bearings never bind. The stubs stop 0.4 mm apart, so tightening the M6 (grip 52 mm, about M6 × 60)
 clamps both cheeks onto the profile, never the bearings. Lying on the outer face, no support, PETG.

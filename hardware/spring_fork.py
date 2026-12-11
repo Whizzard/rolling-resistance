@@ -9,7 +9,7 @@ the profile.
             underside is slanted 45 deg. Put on: tilt the cheek (bottom out), claw in from below at a
             slant behind the upper lip, swing the bottom in. It then hangs by itself (its weight presses the
             bottom against the face), the stem takes the spring's pull on the upper lip, the M6 clamp locks
-            it. An M8 hole for a T-nut stays as an option (builder: if at all, one side only).
+            it. No T-nut: the claw fills the slot there (builder 2026-12-11: the M8 hole dropped).
     Axle    an M6 bolt through both cheeks (builder 2026-12-11: "then M6 is enough"). Each cheek carries a
             10 mm stub for its bearing's inner ring, with a shoulder (spacer) that presses the INNER ring
             only. The stubs stop just short of each other: tightening the M6 pulls both cheeks onto the
@@ -47,7 +47,6 @@ P = dict(
     claw_up=1.5,                   # [est] the claw rises this far behind the upper lip
     claw_t=1.6,                    # [est] claw thickness behind the lip
     face_ch=0.5,                   # [est] the slant starts this far from the face: the lower corner passes the lip's edge
-    m8_hole=8.4,                   # [spec] M8 clearance, optional T-nut (builder: if at all, one side)
     t=6.0,                         # [est] cheek thickness
     w=30.0,                        # [est] cheek width along the profile
     below=8.0,                     # [est] cheek reaches this far below the slot's middle (short: it flexes for the nose)
@@ -93,13 +92,12 @@ wedge = Part.Face(Part.makePolygon([V(x, y0, z) for x, z in (
 shoulder = cylx(p.shoulder_d, xd, xi + 0.01, 0, za)
 stub = cylx(d.axle_d - p.stub_fit, p.stub_gap, xd + 0.01, 0, za)
 cheek = plate.fuse(wedge).fuse(shoulder).fuse(stub)
-cheek = cheek.cut(cylx(p.m8_hole, xi - 5, xi + p.t + 1, 0, p.slot_z))
 cheek = cheek.cut(cylx(p.m6_hole, 0, xi + p.t + 1, 0, za))
 cheek = cheek.removeSplitter()
 
 assert p.shoulder_d < (d.brg_od - d.brg_fit) - 2 * 1.6, "shoulder stays off the outer ring"
 bolt = 2 * (xi + p.t)
-print("cheek %.0f x %.0f, %.0f thick; claw: %.1f high at the face (opening %.1f), %.1f through the %.1f lip (TBD), rises %.1f behind it, %.1f thick, underside 45 deg; M8 optional; axle %.1f above the profile's top"
+print("cheek %.0f x %.0f, %.0f thick; claw: %.1f high at the face (opening %.1f), %.1f through the %.1f lip (TBD), rises %.1f behind it, %.1f thick, underside 45 deg; axle %.1f above the profile's top"
       % (p.w, z1 - z0, p.t, zt - zb, p.slot_w, xi - xs, p.lip_t, p.claw_up, p.claw_t, za))
 print("shoulder %.0f, %.2f high (drum %.1f long, %.1f play per side); stub 10 x %.1f, %.1f gap in the middle; M6 bolt: %.0f mm grip, about %.0f to %.0f long with washer and nut"
       % (p.shoulder_d, xi - xd, drum_len, p.boss_play, xd - p.stub_gap, 2 * p.stub_gap, bolt, bolt + 8, bolt + 12))
