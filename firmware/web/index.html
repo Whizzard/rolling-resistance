@@ -744,7 +744,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <div class="vals mid"><div class="val"><span id="bar">—</span><small>bar</small></div>
           <div class="val"><span id="tTire">—</span><small>°C</small></div></div>
         <div class="sub" id="barSub">—</div>
-        <div class="liftBtns airBtns" id="airBtns" hidden><button type="button" id="bBleed" title="Valve open while held, straight on the servo">Valve open</button></div>
+        <div class="liftBtns airBtns" id="airBtns" hidden><button type="button" id="bBleed" title="Valve opened and closed at once, straight on the servo">Bleed</button></div>
       </div></div>
     </div>
     <div class="note" id="airInfo" hidden></div>
@@ -2056,9 +2056,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       $("hSv" + k).innerHTML = st ? "Stored <b>" + st + "</b> µs" : "Not taught";
     });
     $("airBtns").hidden = !(v.zero && v.press);
-    $("bBleed").disabled = !v.sh && !!(v.bt && v.bt[0] !== 0);
+    $("bBleed").disabled = !!v.sh || !!(v.bt && v.bt[0] !== 0);
     $("bBleed").classList.toggle("on", !!v.sh);
-    $("bBleed").innerHTML = v.sh ? "Close valve" : "Valve open";
     var bt = v.bt; if (!bt) return;
     $("vBtBar").innerHTML = fm(j.bar, 2) + (j.bar !== null && !j.pFresh ? " <small>old</small>" : "");
     if ($("fBtD").value === "" && document.activeElement !== $("fBtD")) $("fBtD").value = de(bt[3], 1);
@@ -2181,8 +2180,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   /* Wheel lift (lift.h): Manual buttons and Setup. */
   $("bLiftUp").onclick = function () { send("H+"); };
-  /* valve open / closed straight on the servo, no wheel timing (builder 2026-12-11; bleeder::open) */
-  $("bBleed").onclick = function () { send(lastJ && lastJ.valve && lastJ.valve.sh ? "Vo0" : "Vo1"); };
+  /* a short push straight on the servo, no wheel timing (builder 2026-12-11; bleeder::blip) */
+  $("bBleed").onclick = function () { send("Vo"); };
   $("bLiftDn").onclick = function () { send("H-"); };
   $("bLiftSt").onclick = function () { send("H0"); };
   $("bLift").onclick = function () {

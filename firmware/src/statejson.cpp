@@ -377,7 +377,7 @@ void build(char* buf, size_t len) {
     const size_t uv = strlen(buf);
     // bt: bleed test [phase, doser phase, target bar, default drop, km/h]; bc: [wait s, last AirSpy lag s, wait range s]
     char btT[12]; num(btT, sizeof(btT), bleedtest::target(), 2);
-    // sh: 1 = valve held open by Manual (bleeder::open); pa: valve pass [valve angle deg, latency ms, max ms, half window deg, last from deg, to deg, latency deg];
+    // sh: 1 = Manual Bleed under way (bleeder::blip); pa: valve pass [valve angle deg, latency ms, max ms, half window deg, last from deg, to deg, latency deg];
     // bs: bleed test status [start bar, doses, last drop bar, s since the last dose or phase start]
     const calc::BleedPassWin pw = bleeder::lastPassWin();
     char paOff[12], paS[12], paE[12], paL[12], bsStart[12], bsDrop[12];

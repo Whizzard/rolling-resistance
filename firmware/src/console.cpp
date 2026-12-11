@@ -602,9 +602,8 @@ void handleCommand(const String& cmd) {
       if (cmd.length() > 2 && settings::setBleedLeadMs(cmd.substring(2).toFloat())) note(""); else fail("Latency implausible");
       return;
     }
-    if (cmd[1] == 'o') {   // Vo1 / Vo0: Manual valve open / closed, straight on the servo (builder 2026-12-11)
-      const bool on = cmd.length() > 2 && cmd[2] == '1';
-      if (owned && on) fail("Bleeding in progress"); else if (bleeder::open(on)) note(""); else fail("Servo not taught or busy");
+    if (cmd[1] == 'o') {   // Vo: Manual Bleed, open and close at once straight on the servo (builder 2026-12-11)
+      if (owned) fail("Bleeding in progress"); else if (bleeder::blip()) note(""); else fail("Servo not taught or busy");
       return;
     }
     calc::BleedServoCmd v;

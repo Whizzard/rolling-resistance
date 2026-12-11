@@ -484,8 +484,8 @@ With the next warm-up the watch is armed again, with the new pressure and circum
 
 **Servo under full control (2026-12-09, builder; before only with the drum still).** A pushed valve
 on a turning wheel lets air out, and that is now the operator's call: Setup → Valve servo (step
-buttons store and move live, *Activate* drives a stored position) and Manual → AirSpy *Valve open* (`Vo1` / `Vo0`,
-straight on the servo without wheel timing since 2026-12-11, closes by itself after `BLEED_MANUAL_MAX_MS` = 10 s) work also
+buttons store and move live, *Activate* drives a stored position) and Manual → AirSpy *Bleed* (`Vo`,
+since 2026-12-11 one push of `BLEED_MANUAL_MS` = 120 ms straight on the servo, no wheel timing) work also
 while the drum turns. Any position but rest is held with the signal on. Refused only while a dosing
 loop owns the servo (run step `S_BLEED`, the bleed test); `V0` (signal off) is always taken. The
 commands need the control lease (not in `calc::settingsCmd`). A run and the bleed test take the servo

@@ -16,7 +16,7 @@ uint32_t g_settleMs = 0;   // AirSpy lag seen at the last judgement after a dose
 // 3 timed, servo goes to press at g_onUs, 4 pushed until g_offUs. Result in g_passRes.
 uint8_t  g_pass = 0;
 PassRes  g_passRes = PASS_NONE;
-bool     g_hold = false;       // pressed by Manual "Valve open" (open()), not by a pass
+bool     g_hold = false;       // pressed by Manual Bleed (blip()), not by a pass
 uint32_t g_pPulses = 0, g_pUs = 0, g_onUs = 0, g_offUs = 0, g_passMs = 0;
 calc::BleedPassWin g_win = {NAN, NAN};
 float    g_winLeadDeg = NAN;
@@ -74,10 +74,9 @@ void zero() {
   g_pressed = false; g_hold = false; g_pass = 0; g_zeroMs = millis();
   out(settings::bleedZeroUs());
 }
-bool open(bool on) {
-  if (!positionsKnown() || g_pass) return false;
-  if (!on) { zero(); return true; }
-  press(BLEED_MANUAL_MAX_MS); g_hold = true;
+bool blip() {
+  if (!positionsKnown() || g_pass || g_pressed) return false;
+  press(BLEED_MANUAL_MS); g_hold = true;
   return true;
 }
 bool manualOpen() { return g_pressed && g_hold; }

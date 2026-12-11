@@ -498,7 +498,8 @@ constexpr float    BLEED_PASS_HALF_DEG = 45.0f;  // [est] pushed from this far b
 constexpr float    BLEED_LEAD_MS      = 22.0f;   // [est] servo latency, default; builder: 10 to 20 deg at 10 km/h on a 406 wheel (about 1.5 m, 0.54 s a turn: 15 deg = 22 ms)
 constexpr float    BLEED_LEAD_MAX_MS  = 150.0f;  // [est] range of the latency in Setup
 constexpr uint32_t BLEED_SERVO_HZ     = 50;      // [spec] analog servo frame rate
-constexpr uint32_t BLEED_MANUAL_MAX_MS = 10000;  // [est] Manual "Valve open" (builder 2026-12-11: straight on the servo, no wheel timing) closes by itself after this
+constexpr uint32_t BLEED_MANUAL_MS    = 120;     // [spec] Manual Bleed (builder 2026-12-11): the servo opens and closes at once, no wheel timing; a tick shorter than one
+                                                 // pass at 12 km/h (406 wheel, 1.5 m: 0.45 s a turn, 90 deg window + 22 ms latency = 135 ms)
 constexpr uint32_t BLEED_SERVO_OFF_MS = 3000;    // [est] at zero the signal goes off this long after the last pass or bleed activity (1000 until 2026-12-10:
                                                  // the servo had not got back, the unpowered slider kept the valve open, 7.96 to 6.42 bar in 7 s)
 constexpr uint8_t  BLEED_LEDC_CH      = 0;       // [spec] only LEDC user

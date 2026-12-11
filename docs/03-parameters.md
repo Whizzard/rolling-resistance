@@ -378,7 +378,7 @@ typed in. *Earlier versions of this document called everything a
 | `BLEED_MIN_END_BAR` | 1.5 | bar | est | Automatic pressure series (2026-12-03): lowest end pressure accepted |
 | `BLEED_MIN_DROP_BAR` | 0.02 | bar | est | Automatic pressure series (2026-12-03): a smaller drop counts as none; also the smallest window |
 | `BLEED_START_ROUND_BAR` | 1.0 | bar | spec | Automatic series: step 1 offers as start pressure the tire's, rounded down to this (7.3 → 7); the tire is let down to it before the first stage and the series counts from it (builder 2026-12-11) |
-| `BLEED_MANUAL_MAX_MS` | 10000 | ms | est | Manual *Valve open* (straight on the servo, builder 2026-12-11) closes by itself after this |
+| `BLEED_MANUAL_MS` | 120 | ms | spec | Manual *Bleed* (builder 2026-12-11): the servo opens and closes at once, no wheel timing; a tick shorter than one pass at 12 km/h (406 wheel, 1.5 m: 0.45 s a turn, 90° window + 22 ms latency = 135 ms) |
 | `BLEED_PROBE_TURNS` | 3 | passes | spec | Pressure change: the probe dose that measures the valve constant (builder 2026-12-10; 1 until then: single passes scattered by a factor 2, c 4.6 to 9.3e-6 m³ in run -1352) |
 | `BLEED_GAIN_FIRST` | 0.5 | – | spec | Pressure change: the first planned dose (after the probe) aims at this share of the missing drop, all its passes in one go (builder 2026-12-10; 0.8 the same day: 23 passes let out 1.65 × the probe's rate, 5.74 instead of 6.15 bar at 20:36). A later stage of a series, planned from the series' c, starts with `BLEED_GAIN_SECOND` |
 | `BLEED_GAIN_SECOND` | 0.8 | – | spec | Pressure change: the second planned dose, share of what is left (builder 2026-12-10) |

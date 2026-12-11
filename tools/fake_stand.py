@@ -405,7 +405,7 @@ class Stand:
             self.bl_off = float(c[2:]) % 360 if len(c) > 2 else None; return 200, "ok"
         if c.startswith("Vl"):
             self.bl_lead = float(c[2:]); return 200, "ok"
-        if c.startswith("Vb") or c.startswith("Vw") or c in ("Vx", "Vo0", "Vo1"):   # bleed test (bleedtest.h), Manual Bleed: accepted, not simulated
+        if c.startswith("Vb") or c.startswith("Vw") or c in ("Vx", "Vo"):   # bleed test (bleedtest.h), Manual Bleed: accepted, not simulated
             return 200, "ok"
         if c in ("gf1", "gf0"):   # Hall glitch filter (console.cpp)
             self.hallF = int(c[2]); return 200, "ok"
