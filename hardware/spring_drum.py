@@ -8,15 +8,17 @@ stainless 301, strip 25.40 x 0.30 mm, Di 23.25 mm, De 30.50 mm, 35.40 N (sodeman
               coil is not fastened, it turns with the drum.
     Flanks    conical, thicker at the drum, thinner at the rim, a little wider apart at the rim: they
               centre the strip and keep it from walking off. Both turn with the drum (no rubbing).
-    Bearings  two ball bearings, one in each end, on a 10 mm axle. TBD: the bearing of the velomobile's
-              idler pulleys (builder: 10 mm axle, "I think 19 outside"); assumed 6800 = 10 x 19 x 5 mm
-              (ISO 15), check before printing.
+    Bearings  two ball bearings 6800 (10 x 19 x 5 mm, the velomobile's idler pulley bearing, knowledge base
+              "Ersatzteile", 2026-12-11), one in each end, on a 10 mm axle. Each seat ends in a flat shoulder
+              for the OUTER ring; the bore between the seats clears the inner rings (builder 2026-12-11), so
+              the drum touches only the outer rings. The inner rings are held on the axle from outside
+              (washers or the frame cheeks against the inner rings only).
     Two parts the spring has to go on over one end: body = flank A + drum + spigot, flank B a ring pressed
               onto the spigot. The spigot end has a chamfer to the drum: the coil is screwed on over it
               (lift the inner end, turn the drum the way that opens it, push).
 
 PRINT  both flat, no support: the body standing on flank A (the cone of A rises towards the drum, the
-lower seat ends in a 45 deg cone to the axle bore), flank B lying on its outer face. PETG (PLA creeps
+lower seat's shoulder is a short overhang), flank B lying on its outer face. PETG (PLA creeps
 under the constant press fit and the strip's grip; ABS warps).
 
 Frame: z = drum axis, z = 0 the outer face of flank A.
@@ -48,10 +50,11 @@ P = dict(
     spigot_fit=0.1,                # [est] flank B's bore this much under the spigot: pressed on (as valve_bleeder.py ring_fit)
     chamfer=0.8,                   # [est] 45 deg from the spigot up to the drum, within the strip's play: the coil is screwed on over it
     # bearings and axle
-    brg_od=19.0, brg_w=5.0,        # TBD: velomobile idler bearing, assumed 6800 (10 x 19 x 5); check
+    brg_od=19.0, brg_w=5.0,        # [spec] 6800, the velomobile's idler bearing (knowledge base, builder 2026-12-11)
     brg_fit=0.1,                   # [est] seat this much under the bearing's OD: pressed in (as valve_bleeder.py ring_fit)
     axle_d=10.0,                   # [spec] builder 2026-12-11
-    axle_clear=1.0,                # [est] bore between the seats: clear of the axle, only the inner rings touch it
+    shoulder_d=15.0,               # [est] the shoulder's inner edge = the bore between the seats: under the outer ring's face,
+                                   # clear of the inner ring (its face reaches about 12.5 [est]); check on the bearing
 )
 p = type('P', (), P)
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
@@ -77,9 +80,8 @@ drum = cyl(p.drum_d, z_b - p.chamfer - z_a, z_a).fuse(cone(p.drum_d, p.spigot_d,
 spigot = cyl(p.spigot_d, h - z_b + p.chamfer, z_b - p.chamfer)
 body = flank_a.fuse(drum).fuse(spigot)
 seat = p.brg_od - p.brg_fit
-bore = p.axle_d + p.axle_clear
-body = body.cut(cyl(seat, p.brg_w, -0.01))                                       # seat A, on the bed side
-body = body.cut(cone(seat, bore, (seat - bore) / 2, p.brg_w - 0.01))             # 45 deg to the bore: no overhang
+bore = p.shoulder_d                         # through the drum between the seats: clear of the inner rings
+body = body.cut(cyl(seat, p.brg_w, -0.01))                                       # seat A, on the bed side, flat shoulder at its end
 body = body.cut(cyl(bore, h + 2, -1))
 body = body.cut(cyl(seat, p.brg_w + 1, h - p.brg_w))                             # seat B, open at the top
 body = body.removeSplitter()
@@ -96,8 +98,8 @@ cone_deg = math.degrees(math.atan(rise / ((p.flank_d - p.drum_d) / 2)))
 
 print("drum %.1f (coil Di %.2f: +%.0f %%), %.1f between the flanks at the drum for the %.2f strip, %.1f at the rim; flanks %.1f, %.1f to %.1f thick (cone %.1f deg)"
       % (p.drum_d, p.sp_di, (p.drum_d / p.sp_di - 1) * 100, w_in, p.sp_w, w_in + 2 * rise, p.flank_d, p.flank_root, p.flank_rim, cone_deg))
-print("body %.1f long; seats %.2f x %.1f at both ends (bearing %.0f x %.0f TBD), bore %.1f; spigot %.1f, wall round seat B %.2f; flank B bore %.2f"
-      % (h, seat, p.brg_w, p.brg_od, p.brg_w, bore, p.spigot_d, wall_b, p.spigot_d - p.spigot_fit))
+print("body %.1f long; seats %.2f x %.1f at both ends (6800, %.0f x %.0f), shoulder %.2f wide for the outer ring, bore %.1f between (axle %.0f); spigot %.1f, wall round seat B %.2f; flank B bore %.2f"
+      % (h, seat, p.brg_w, p.brg_od, p.brg_w, (seat - bore) / 2, bore, p.axle_d, p.spigot_d, wall_b, p.spigot_d - p.spigot_fit))
 for n, s in (("body", body), ("flank", flank_b)):
     bb = s.BoundBox
     print("%-5s %.1f x %.1f x %.1f mm, %.2f cm3" % (n, bb.XLength, bb.YLength, bb.ZLength, s.Volume / 1000))

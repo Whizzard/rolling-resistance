@@ -1352,7 +1352,7 @@ and wheel `LOAD_EMPTY_KG` included); ±10 % spring tolerance is typical, so the 
 |---|---|
 | Drum | 26 mm, Di + 12 % (guide 10 to 20 %): the coil grips it by its own tension, not fastened. 27.0 mm between the flanks at the drum (strip + 0.8 per side) |
 | Flanks | 36 mm, conical inner faces 3.0 mm thick at the drum, 1.5 at the rim (30.0 mm apart there); they turn with the drum, nothing rubs |
-| Bearings | one in each end on the 10 mm axle, seats 18.90 × 5 (0.1 press); **TBD**: the velomobile idler bearing, assumed 6800 (10 × 19 × 5), check |
+| Bearings | 6800 (10 × 19 × 5, the velomobile's idler pulley bearing), one in each end on the 10 mm axle, seats 18.90 × 5 (0.1 press). Each seat ends in a flat shoulder for the outer ring; the 15 mm bore between them clears the inner rings, which are held on the axle from outside (washers against the inner rings only) |
 | Assembly | flank B is a ring pressed onto a 24 mm spigot: the coil goes on over that end (inner end lifted, drum turned the way that opens it, pushed over the 0.8 mm chamfer) |
 
 > **Print:** body standing on flank A, flank B lying on its outer face, no support. PETG (PLA creeps
