@@ -2,6 +2,7 @@
 #include "speed.h"
 #include "config.h"
 #include "calc/markspeed.h"
+#include "calc/missedmark.h"
 #include "settings.h"
 #include "calc/tachoslip.h"
 #include "vesc/vesc.h"
@@ -73,6 +74,7 @@ uint32_t g_chSeenCount[CH_N] = {0}, g_chSeenMs[CH_N] = {0};
 bool     g_chSeen[CH_N] = {false};
 volatile uint32_t g_wheelLastUs = 0;
 volatile uint32_t g_wheelDtUs = 0;      // last accepted wheel interval (echo filter)
+volatile uint32_t g_wheelPrevDtUs = 0;  // the one before (missed pulses, calc/missedmark.h)
 volatile uint32_t g_wheelEchoes = 0;
 constexpr uint8_t CH_PIN[CH_N] = {PIN_MARK, PIN_WHEEL, PIN_MOTOR_HALL};
 const char* const CH_NAME[CH_N] = {"Marks", "Wheel", "Motor"};
@@ -189,6 +191,7 @@ void IRAM_ATTR wheelEdge(uint32_t now) {
     return;
   }
   portENTER_CRITICAL_ISR(&g_mux);
+  g_wheelPrevDtUs = g_wheelDtUs;
   g_wheelDtUs = dt;
   g_wheelLastUs = now;
   g_wheelHead = (g_wheelHead + 1) % WBUF;
@@ -442,10 +445,13 @@ float wheelRevPerSec() {
   const uint8_t head = g_wheelHead;
   const uint32_t tNew = g_wheelUs[head];
   const uint32_t tOld = g_wheelUs[(head + WBUF - WHEEL_MARKS_PER_REV) % WBUF];
-  const uint32_t lastUs = g_wheelLastUs;
+  const uint32_t lastUs = g_wheelLastUs, dt = g_wheelDtUs, prevDt = g_wheelPrevDtUs;
   portEXIT_CRITICAL(&g_mux);
 
-  const uint32_t span = tNew - tOld;   // one full wheel revolution
+  uint32_t span = tNew - tOld;   // one full wheel revolution
+  // The last interval spanning k marks (pulses missed, lifted wheel): counted as one (calc/missedmark.h).
+  const uint32_t k = calc::missedMarks(dt, prevDt, WHEEL_MISS_TOL);
+  if (k > 1 && dt <= span) span -= dt - dt / k;
   if (span == 0) return 0.0f;
   if (micros() - lastUs > (span / WHEEL_MARKS_PER_REV) * SPEED_STALE_INTERVALS + SPEED_STALE_GRACE_US) return 0.0f;   // standing (mark interval, see above)
   return 1000000.0f / static_cast<float>(span);

@@ -1,5 +1,6 @@
 #include "wheel.h"
 #include "calc/spindown.h"
+#include "calc/missedmark.h"
 #include "calc/wheelmodel.h"
 #include "state.h"
 #include "config.h"
@@ -47,6 +48,7 @@ uint32_t g_sdRevs = 0;
 uint32_t g_sdPrevUs = 0;       // timestamp of the last pulse
 uint32_t g_sdStartUs = 0;
 double   g_sdPrevW = 0.0;      // w from the last interval
+double   g_sdPrevDt = 0.0;     // the last interval, s (missed pulses, calc/missedmark.h)
 double   g_sdI = 0.0;          // Int w^2 dt so far
 // Normal equations: sums over x = (1, t, I), y = w
 calc::SpindownSums g_sd;       // normal equations, solved in calc/spindown.h
@@ -129,7 +131,10 @@ void service() {
     if (prevPulseUs) {
       const double dt = (lastUs - prevPulseUs) * 1e-6;
       if (dt > SPINDOWN_MIN_DT_S) {
-        const double w = 2.0 * PI / WHEEL_MARKS_PER_REV / dt;   // mean w of this interval
+        // Pulses missed (lifted wheel): the interval spans k marks; the mean w over them, at its centre as before.
+        const uint32_t k = calc::missedMarks(dt, g_sdPrevDt, WHEEL_MISS_TOL);
+        g_sdPrevDt = dt / k;
+        const double w = 2.0 * PI * k / WHEEL_MARKS_PER_REV / dt;   // mean w of this interval
         // Below SPINDOWN_MIN_KMH at the wheel it ends -- reaching standstill takes
         // minutes, and the slow revolutions hardly contribute.
         // The STORED circumference first, as in jWheelKgm2(): with the wheel lifted g_circ is
@@ -213,6 +218,7 @@ bool spindownBegin() {
   g_sdActive = true;
   g_sdRevs = 0;
   g_sdPrevW = 0.0;
+  g_sdPrevDt = 0.0;
   g_sdPrevUs = 0;
   g_sdStartUs = 0;
   g_sdI = 0.0;

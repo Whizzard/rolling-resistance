@@ -824,6 +824,7 @@ constexpr uint8_t SPINDOWN_MIN_REVS = 30;       // [est] fewer is not a fit
 constexpr uint8_t SPINDOWN_MIN_FIT_N = 4;       // [spec] points of the fit at least: three unknowns plus one
 constexpr float   SPINDOWN_MIN_DT_S  = 1e-3f;   // [est] a shorter wheel interval is not a point (glitch)
 constexpr float   SPINDOWN_MIN_KMH  = 5.0f;     // [est] the spin-down ends below this; standstill takes forever
+constexpr float   WHEEL_MISS_TOL    = 0.15f;    // [est] a wheel interval within this fraction of k times the one before (k >= 2) spans k marks: k-1 pulses missed (lifted wheel, 2026-12-11; calc/missedmark.h)
 // [est] A fit whose residual exceeds this is rejected: the clean spin-down of 2026-11-26
 // (run 2026-11-26-1542, replayed with the wheel echo filter) left 0.043 rad/s, the same
 // data with one phantom pulse 32.8 rad/s.

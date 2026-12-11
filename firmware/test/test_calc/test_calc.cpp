@@ -4,6 +4,7 @@
 // formula under test: the fit gets an exact line, the spin-down a curve integrated
 // with known A1/B1/J, the time known calendar dates.
 #include <unity.h>
+#include "../../src/calc/missedmark.h"
 
 #include <cmath>
 #include <cstring>
@@ -1759,6 +1760,16 @@ void test_tacho_slip() {
   TEST_ASSERT_FLOAT_WITHIN(1e-9, 15.0, drumMarkPos(10, 1, 1000, 100, 9000, 4.0f));
 }
 
+// Missed wheel pulses: whole multiples of the last interval split, a slowing-down does not.
+void test_missed_marks() {
+  TEST_ASSERT_EQUAL_UINT32(1, calc::missedMarks(0.50, 0.48, 0.15));   // slowing down 4 %
+  TEST_ASSERT_EQUAL_UINT32(2, calc::missedMarks(0.98, 0.48, 0.15));   // one missed
+  TEST_ASSERT_EQUAL_UINT32(3, calc::missedMarks(1.50, 0.48, 0.15));   // two missed
+  TEST_ASSERT_EQUAL_UINT32(1, calc::missedMarks(0.75, 0.48, 0.15));   // 1.56: neither
+  TEST_ASSERT_EQUAL_UINT32(1, calc::missedMarks(3.19, 2.18, 0.15));   // the last slow turns of run 1543 (1.46)
+  TEST_ASSERT_EQUAL_UINT32(1, calc::missedMarks(0.98, 0.0, 0.15));    // no interval before
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc32_catalog_value);
@@ -1859,5 +1870,6 @@ int main(int, char**) {
   RUN_TEST(test_anchor_for);
   RUN_TEST(test_ota_pull);
   RUN_TEST(test_tacho_slip);
+  RUN_TEST(test_missed_marks);
   return UNITY_END();
 }
