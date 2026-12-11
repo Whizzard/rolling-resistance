@@ -118,6 +118,7 @@ P = dict(
     sl_waist=1.0,                  # [est] hourglass slot (builder 2026-12-09): waist this much longer than round, along the lever (x)
     sl_deg=30.0,                   # [est] opening along the lever by this half angle: the spoke tilts as the lever swings
     sl_wall=1.6,                   # [est] boss wall round the slot at the faces
+    clip_w=1.2,                    # [est] slit at the eye's outer end (builder 2026-12-10, back 2026-12-11): narrower than the spoke, it snaps in (1.6 too wide)
     head_d=4.5,                    # TBD: spoke head diameter (bent straight), measure; only for the clearance check and the reference
     lift=2.0,                      # [est] lever bottom above the roof: the tip end goes down about 1.3 mm over the stroke
     # coupler (builder 2026-12-11): one piece, two halves joined by a thin hinge at one end, a groove for each spoke, one
@@ -218,6 +219,7 @@ hg = Part.Face(Part.makePolygon([V(x, 0, z) for x, z in (
     (xs - l1 / 2, lz0 - 0.01), (xs + l1 / 2, lz0 - 0.01), (xs + l0 / 2, zm), (xs + l1 / 2, lz0 + p.lh + 0.01),
     (xs - l1 / 2, lz0 + p.lh + 0.01), (xs - l0 / 2, zm), (xs - l1 / 2, lz0 - 0.01))])).extrude(V(0, d0, 0)).translated(V(0, -d0 / 2, 0))
 lever = lever.cut(hg)                                                 # hourglass for the spoke, d0 wide (y): flat bridge in the print
+lever = lever.cut(box(xs, xb + 1, -p.clip_w / 2, p.clip_w / 2, lz0 - 1, lz0 + p.lh + 1))   # clip-in slit to the outer end
 lever = lever.cut(slant(tear(p.m2_tap, 0, z_pin, 0, lz0 + p.lh + 3 - z_pin)))   # M2 tip over the pin; across the bed: teardrop
 lever = lever.cut(cyl(p.axle_lever, p.lw + 2, xa, -p.lw / 2 - 1, za, Y))
 lever = lever.removeSplitter()
