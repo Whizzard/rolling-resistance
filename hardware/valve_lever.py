@@ -30,6 +30,8 @@ replaced, because adjusting them was fiddly (spoke bending, play in the joints, 
     height, so the outer arm is longer in proportion (a / L smaller: more spoke travel per pin travel); the
     cap's bore opens conically downwards, so it is easy to put on and centres itself; the coupler one piece,
     two halves joined by a thin hinge, a tight hex for the nut on one side (as the spoke clamp before).
+    Then: the eye thickened again to 7 x 8 (the 5 x 6 eye of the revision left 1.4 mm jaws, the clip broke,
+    builder 2026-12-11); the extra width goes up from the flat bed face, so the spoke runs 1 mm off the bar's middle.
 
     Clamp   light stirrup with a FIXED length: a fork under the AirSpy around the Presta stem (snaps on
             from the side), a rail beside the AirSpy, a short sleeve (4 to 5 mm) over the Clik Valve whose roof sits
@@ -118,6 +120,8 @@ P = dict(
     sl_waist=1.0,                  # [est] hourglass slot (builder 2026-12-09): waist this much longer than round, along the lever (x)
     sl_deg=30.0,                   # [est] opening along the lever by this half angle: the spoke tilts as the lever swings
     sl_wall=1.6,                   # [est] boss wall round the slot at the faces
+    lw_eye=7.0, lh_eye=8.0,        # [est] the eye thickened as before 2026-12-11 (7 wide, 8 high; the 5 x 6 clip broke, builder
+                                   # 2026-12-11): it prints on its side, so the extra width goes up (+y) from the flat bed face
     clip_w=1.2,                    # [est] slit at the eye's outer end (builder 2026-12-10, back 2026-12-11): narrower than the spoke, it snaps in (1.6 too wide)
     head_d=4.5,                    # TBD: spoke head diameter (bent straight), measure; only for the clearance check and the reference
     lift=2.0,                      # [est] lever bottom above the roof: the tip end goes down about 1.3 mm over the stroke
@@ -208,18 +212,22 @@ clamp = clamp.removeSplitter()
 xs = xa + p.L                                  # spoke hole
 d0 = p.spoke_d + p.spoke_fit
 l0 = d0 + p.sl_waist                                                 # hourglass length (x) at the waist
-l1 = l0 + p.lh * math.tan(math.radians(p.sl_deg))                    # at the faces
+l1 = l0 + p.lh_eye * math.tan(math.radians(p.sl_deg))                # at the faces
 xb = xs + l1 / 2 + p.sl_wall                                         # the lever's outer end
+ys = -p.lw / 2 + p.lw_eye / 2                                        # spoke plane: the eye's middle
+xe0 = xs - l1 / 2 - p.sl_wall                                        # where the eye begins
 x_tip0 = -p.lw / 2
 bar = box(x_tip0, xb, -p.lw / 2, p.lw / 2, lz0, lz0 + p.lh)
 lug = box(xa - p.eye_r, xa + p.eye_r, -p.lw / 2, p.lw / 2, za, lz0 + 0.01).fuse(cyl(2 * p.eye_r, p.lw, xa, -p.lw / 2, za, Y))
-lever = bar.fuse(lug)
-zm = lz0 + p.lh / 2
+eye = box(xe0, xb, -p.lw / 2, -p.lw / 2 + p.lw_eye, lz0, lz0 + p.lh_eye)
+ramp = Part.Face(Part.makePolygon([V(x, 0, z) for x, z in ((xe0, lz0 + p.lh), (xe0, lz0 + p.lh_eye), (xe0 - (p.lh_eye - p.lh), lz0 + p.lh), (xe0, lz0 + p.lh))])).extrude(V(0, p.lw, 0)).translated(V(0, -p.lw / 2, 0))
+lever = bar.fuse(lug).fuse(eye).fuse(ramp)                           # 45 deg from the bar up to the eye
+zm = lz0 + p.lh_eye / 2
 hg = Part.Face(Part.makePolygon([V(x, 0, z) for x, z in (
-    (xs - l1 / 2, lz0 - 0.01), (xs + l1 / 2, lz0 - 0.01), (xs + l0 / 2, zm), (xs + l1 / 2, lz0 + p.lh + 0.01),
-    (xs - l1 / 2, lz0 + p.lh + 0.01), (xs - l0 / 2, zm), (xs - l1 / 2, lz0 - 0.01))])).extrude(V(0, d0, 0)).translated(V(0, -d0 / 2, 0))
+    (xs - l1 / 2, lz0 - 0.01), (xs + l1 / 2, lz0 - 0.01), (xs + l0 / 2, zm), (xs + l1 / 2, lz0 + p.lh_eye + 0.01),
+    (xs - l1 / 2, lz0 + p.lh_eye + 0.01), (xs - l0 / 2, zm), (xs - l1 / 2, lz0 - 0.01))])).extrude(V(0, d0, 0)).translated(V(0, ys - d0 / 2, 0))
 lever = lever.cut(hg)                                                 # hourglass for the spoke, d0 wide (y): flat bridge in the print
-lever = lever.cut(box(xs, xb + 1, -p.clip_w / 2, p.clip_w / 2, lz0 - 1, lz0 + p.lh + 1))   # clip-in slit to the outer end
+lever = lever.cut(box(xs, xb + 1, ys - p.clip_w / 2, ys + p.clip_w / 2, lz0 - 1, lz0 + p.lh_eye + 1))   # clip-in slit to the outer end
 lever = lever.cut(slant(tear(p.m2_tap, 0, z_pin, 0, lz0 + p.lh + 3 - z_pin)))   # M2 tip over the pin; across the bed: teardrop
 lever = lever.cut(cyl(p.axle_lever, p.lw + 2, xa, -p.lw / 2 - 1, za, Y))
 lever = lever.removeSplitter()
@@ -252,8 +260,8 @@ print("clamp: fork z %.1f to 0, valve seat z %.1f (valve end %.1f), roof top %.1
       % (-p.fork_t, zt, p.span, p.pass_t, rx0, rx1, za, xa, za - z_pin, px0, px1, pz0, 2 * hw, cap_d + 2 * p.cap_lead, p.cap_lead_h))
 print("lever: tip x 0, axle x %.1f, spoke x %.1f (a/L %.2f: %.1f mm spoke travel gives %.2f at the pin; %.1f TBD at the pin needs %.1f of spoke travel); tip screw tilted %.1f deg, reaches %.1f below the lever"
       % (xa, xs, p.a / p.L, p.spoke_travel, p.spoke_travel * p.a / p.L, p.pin_travel, p.pin_travel * p.L / p.a, tilt, lz0 - z_pin))
-print("lever turns %.1f deg over the stroke; hourglass %.1f to %.1f long (x), %.1f wide; spoke head %.1f TBD clears the rail by %.1f; the eye sits %.0f mm inside the slide (spoke_x %.0f)"
-      % (turn, l0, l1, d0, p.head_d, xs - p.head_d / 2 - rx1, p.spoke_x - xs, p.spoke_x))
+print("lever turns %.1f deg over the stroke; eye %.1f wide x %.1f high, clip jaws %.2f thick beside the hole, spoke plane y %+.1f; hourglass %.1f to %.1f long (x), %.1f wide; spoke head %.1f TBD clears the rail by %.1f; the eye sits %.0f mm inside the slide (spoke_x %.0f)"
+      % (turn, p.lw_eye, p.lh_eye, (p.lw_eye - d0) / 2, ys, l0, l1, d0, p.head_d, xs - p.head_d / 2 - rx1, p.spoke_x - xs, p.spoke_x))
 print("coupler: %.1f x %.1f x %.1f one piece, grooves %.1f at +-%.2f (%.2f deep each, %.1f slit), M4 between, hinge %.1f thick at -x, hex af %.1f x %.1f deep in one half"
       % (2 * cw, 2 * hy, p.cp_l, p.cp_groove, gx, groove_d, p.cp_gap, p.hinge_t, p.m4_af, p.m4_pocket))
 for n, sh in (("clamp", clamp), ("lever", lever), ("coupler", jaw)):
@@ -268,7 +276,7 @@ doc = App.newDocument('ValveLever')
 for n, sh in (("clamp", clamp), ("lever", lever), ("coupler", jaw)):
     sh.exportStep(os.path.join(out, 'valve-lever-%s.step' % n))
     if n == "coupler":                         # in the assembly: on the spoke above the lever, the outer spoke in its -x groove
-        sh = sh.translated(V(xs + gx, 0, lz0 + p.lh + 8))
+        sh = sh.translated(V(xs + gx, ys, lz0 + p.lh_eye + 8))
     o = doc.addObject('Part::Feature', n.capitalize()); o.Shape = sh
 ghost = doc.addObject('Part::Feature', 'AirSpyValve_reference')   # not printed: AirSpy body and Clik Valve, for the eye
 def airspy():   # round about the valve, tapering towards +y, its top sloping down to the tip
@@ -281,7 +289,7 @@ def airspy():   # round about the valve, tapering towards +y, its top sloping do
     return body.cut(top)
 ghost.Shape = airspy().fuse(cyl(p.stem_d, zt - p.scv_h - p.as_h, z=p.as_h)).fuse(cyl(p.scv_d, p.scv_h, z=zt - p.scv_h)).fuse(cyl(p.stem_d, 15, z=-15))
 # not printed either: the outer spoke with its head under the eye, the M2 axle and the M2 tip screw
-for n, sh in (("Spoke_reference", cyl(p.spoke_d, 30, xs, 0, lz0 - 2).fuse(cyl(p.head_d, 2.0, xs, 0, lz0 - 2))),
+for n, sh in (("Spoke_reference", cyl(p.spoke_d, 30, xs, ys, lz0 - 2).fuse(cyl(p.head_d, 2.0, xs, ys, lz0 - 2))),
               ("Axle_reference", cyl(p.wire_d, 2 * hw + 1, xa, -hw - 0.5, za, Y)),
               ("TipScrew_reference", slant(cyl(2.0, lz0 + p.lh - z_pin, 0, 0, z_pin).fuse(cyl(3.8, 1.3, 0, 0, lz0 + p.lh))))):
     o = doc.addObject('Part::Feature', n); o.Shape = sh
