@@ -147,6 +147,7 @@ def measured_j():
 
 
 DRUM_ALIAS = {"0.1": "1.0", "0.2": "1.1"}   # the stand's old names (renamed 2026-12-07, vmrr.de runs.js)
+STAND_DRUM = {"0.1": "1.0", "0.2": "1.1", "0.3": "2.0", "0.4": "2.0"}   # "Stand 0.4: ..." since 2026-12-12 (vmrr.de runs.js STAND_REVS)
 
 
 def drum_of(rid, proto):
@@ -154,6 +155,9 @@ def drum_of(rid, proto):
     f = os.path.join(REPORTS, rid + "-drum.md")
     if os.path.exists(f):
         return open(f).read().strip()
+    m = re.search(r"^Stand revision: stand\s*([\d.]+)", proto, re.M | re.I)
+    if m and m.group(1) in STAND_DRUM:
+        return STAND_DRUM[m.group(1)]
     m = re.search(r"^Stand revision: .*?\bdrum\s*([\d.]+)", proto, re.M | re.I)
     return DRUM_ALIAS.get(m.group(1), m.group(1)) if m else None
 
