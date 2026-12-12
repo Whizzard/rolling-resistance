@@ -710,15 +710,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
   <div class="pin" id="pin"><div class="wrap">
     <div class="tiles">
-      <div class="tile half big"><div>
-        <div class="lab">Target</div>
-        <div class="val"><span id="tgt">—</span><small>km/h</small></div>
-      </div></div>
-      <div class="tile half big"><div>
-        <div class="lab">Actual</div>
-        <div class="vals"><div class="val"><span id="kmh">—</span><small>km/h</small><span class="trend" id="trend"></span></div>
-          <div class="val second"><span id="nDrum">—</span><small>rpm</small></div></div>
-      </div></div>
+      <i data-sp=""></i>
     </div>
     <div class="note" id="note" hidden></div>
     <div class="runhint" id="spinM" hidden></div>
@@ -970,8 +962,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   <span class="dot" id="vSt"></span><span class="fwv" id="vFw"></span>
   <h1>Test stand</h1>
   <div class="tiles">
-    <div class="tile half big"><div><div class="lab">Target</div><div class="val"><span id="vTgt">—</span><small>km/h</small></div></div></div>
-    <div class="tile half big"><div><div class="lab">Actual</div><div class="vals"><div class="val"><span id="vKmh">—</span><small>km/h</small><span class="trend" id="vTrend"></span></div><div class="val second"><span id="vnDrum">—</span><small>rpm</small></div></div></div></div>
+    <i data-sp="v"></i>
     <div class="tile half"><div><div class="lab">Wheel <span class="liftIco" id="vLiftIco" hidden></span></div><div class="vals mid"><div class="val"><span id="vWk">—</span><small>km/h</small></div><div class="val"><span id="vWu">—</span><small>mm</small></div></div><div class="sub"><span id="vnWheel">—</span> rpm</div></div></div>
     <div class="tile half" id="vTileBar"><div><div class="lab">AirSpy<span class="bleedIco" id="vBleedIco" hidden></span></div><div class="vals mid"><div class="val"><span id="vBar">—</span><small>bar</small></div><div class="val"><span id="vTt">—</span><small>°C</small></div></div><div class="sub" id="vBarSub"></div></div></div>
   </div>
@@ -1011,10 +1002,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 <div class="wiz" id="wiz" hidden>
   <h1>Coast-down + no-load</h1>
   <div class="tiles" style="margin-bottom:12px">
-    <div class="tile half big"><div><div class="lab">Target</div>
-      <div class="val"><span id="wizTgt">—</span><small>km/h</small></div></div></div>
-    <div class="tile half big"><div><div class="lab">Actual</div>
-      <div class="val"><span id="wizIst">—</span><small>km/h</small></div></div></div>
+    <i data-sp="wiz"></i>
   </div>
   <div class="note bad" id="wizErr" hidden></div>
   <ol id="wizList"></ol>
@@ -1049,10 +1037,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   <div class="rsteps" id="runSteps"></div>
   <div class="rmeta"><span id="runK"></span><span id="runEta"></span></div>
   <div class="tiles">
-    <div class="tile half big"><div><div class="lab">Target</div>
-      <div class="val"><span id="runTgt">—</span><small>km/h</small></div></div></div>
-    <div class="tile half big"><div><div class="lab">Actual</div>
-      <div class="val"><span id="runIst">—</span><small>km/h</small></div></div></div>
+    <i data-sp="run"></i>
   </div>
   </div>
   <div class="note bad" id="runErr" hidden></div>
@@ -2239,8 +2224,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (w !== WIZ.OFF) wizOpen = true;
     $("wiz").hidden = !wizOpen;
     if (!wizOpen) return;
-    $("wizTgt").innerHTML = $("tgt").innerHTML;
-    $("wizIst").innerHTML  = $("kmh").innerHTML;
+    paintSpeed(j, "wiz");
     $("wizErr").innerHTML = j.err || "";
     $("wizErr").hidden = !j.err;
     /* All steps as a list; the current one highlighted, finished ones green,
@@ -2296,6 +2280,21 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $(tgtId).className = j.mot === "coast" ? "dim" : "";
     $(trId).innerHTML = j.link === false ? "" : (TREND[j.trend] || "");
     $(trId).className = "trend" + (j.trend === "brk" ? " brk" : "");
+  }
+  /* Target and actual speed: ONE tile pair for every page (builder 2026-12-12: control, run, wizard and
+     viewer alike, DRY). <i data-sp="p"> in the markup becomes the pair with the ids p+tgt, p+kmh,
+     p+trend, p+nDrum; paintSpeed(j, p) fills it. */
+  function speedTiles(p) {
+    return '<div class="tile half big"><div><div class="lab">Target</div><div class="val"><span id="' + p + 'tgt">\u2014</span><small>km/h</small></div></div></div>'
+      + '<div class="tile half big"><div><div class="lab">Actual</div><div class="vals"><div class="val"><span id="' + p + 'kmh">\u2014</span><small>km/h</small>'
+      + '<span class="trend" id="' + p + 'trend"></span></div><div class="val second"><span id="' + p + 'nDrum">\u2014</span><small>rpm</small></div></div></div></div>';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("i[data-sp]"), function (e) { e.outerHTML = speedTiles(e.getAttribute("data-sp")); });
+  function paintSpeed(j, p) {
+    if (!j || !$(p + "tgt")) return;
+    paintMotion(j, p + "tgt", p + "trend");
+    show(p + "kmh", j.link === false ? null : kmhShown(j.kmh), 1);
+    show(p + "nDrum", j.nDrum, 1);
   }
   function setSteps(o) { if (o) for (var k in o) ST[k] = o[k]; }
   /* Times of the page (STOP bar, busy ring, run poll ...) come from the stand: U = /api/state "ui"
@@ -3308,8 +3307,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (s !== ST.CHECKS) { runRed = runHard = runAck = false; }
     $("runOk").disabled = false;
     $("runId").innerHTML = r.id || "";
-    $("runTgt").innerHTML = $("tgt").innerHTML;
-    $("runIst").innerHTML  = $("kmh").innerHTML;
+    paintSpeed(lastJ, "run");
     var err = (lastJ && lastJ.err) || "";
     $("runErr").innerHTML = err; $("runErr").hidden = !err;
     $("runTitle").innerHTML = (s === ST.VISUAL && r.title ? WARN_SIGN : "") + (r.title || "");   /* step 2: safety check */ $("runTitle").hidden = !r.title;
@@ -3605,8 +3603,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("st").className = j.link ? "dot ok" : "dot";
     $("st").title = j.link ? "Controller connected" : "No controller";
 
-    show("kmh", j.link ? kmhShown(j.kmh) : null, 1);
-    paintMotion(j, "tgt", "trend");
+    paintSpeed(j, "");
     paintGrid(j.driving ? j.target : -1);
 
     paintLive(j, "");
@@ -3623,7 +3620,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
     /* Wheel: effective rolling diameter from the speed ratio.
        null as long as not both are turning. */
-    show("nDrum", j.nDrum, 1);
     show("nWheel",     j.nWheel,     1);
     /* Circumference: sliding window over the last wheel revolutions, updated on
        every pulse; appears once the window is full. */
@@ -3725,10 +3721,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     otaPaint(j.ota, j, j.ms);
     vMs = j.pollMs || vMs; vLink = j.linkMs || vLink; vReq = j.reqMs || vReq; CS = j.cs || CS;
     $("vFw").textContent = (j.commit || "?") + " \u00b7 " + (j.build || "?");
-    paintMotion(j, "vTgt", "vTrend"); show("vKmh", kmhShown(j.kmh), 1); paintTire(j, "vBar", "vTt", "vTileBar", "vBarSub");
+    paintSpeed(j, "v"); paintTire(j, "vBar", "vTt", "vTileBar", "vBarSub");
     show("vWk", wheelKmh(j), 1); show("vWu", j.uWheel, 0);
     if (j.lift) liftIco($("vLiftIco"), j.lift); else $("vLiftIco").hidden = true;
-    show("vnDrum", j.nDrum, 1); show("vnWheel", j.nWheel, 1);
+    show("vnWheel", j.nWheel, 1);
     bleedIco($("vBleedIco"), j.bleed);
     paintSpin(j, ["vSpin"], drumTurning(j));
     var sq = seqHint(j); $("vSeq").innerHTML = sq; $("vSeq").hidden = !sq;
