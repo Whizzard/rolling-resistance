@@ -156,6 +156,7 @@ void printHelp() {
   Serial.println("#   C0 / Cm<kg> / Cz / Ce / Ca / Cx  calibration: zero, load with mass, zero, evaluate, accept, cancel");
   Serial.println("#   X<n>    relay pulse test at standstill: n drop/pull-in cycles, edges and load cell per cycle");
   Serial.println("#   B<text> stand revision (free text into every protocol), B alone clears");
+  Serial.println("#   Vb<start>,<end>,<step>,<win> bleed test: one series' letting-down as in a run (start empty = as is); Vx stops");
   Serial.println("#   V<us>   valve bleeder servo: move to pulse width, V0 signal off; Vz<us> / Vp<us> store rest / press (0 = not taught); only V0 while turning");
   Serial.println("#   N0 / N1 network autark / home WLAN, Nu upload pending runs now, Nq<id> queue a run again, Nt test push message, Ns0/Ns1 Wi-Fi sleep off/on (test, Qp first)");
   Serial.println("#   n<A0> <B0>  set baseline model (m0 fits it itself)");
@@ -585,8 +586,15 @@ void handleCommand(const String& cmd) {
   if (cmd[0] == 'V') {   // servo of the valve bleeder (bleeder.h): move, or store a position (Setup sliders)
     // Full control, also while the drum turns (builder 2026-12-09); not while a dosing loop owns the servo.
     const bool owned = bleedtest::phase() != bleedtest::IDLE || run::bleeding();
-    // Setup bleed test (bleedtest.h, builder 2026-12-09): Vb<bar> lets that much out at BLEED_KMH, Vx stops.
-    if (cmd[1] == 'b') { if (bleedtest::start(cmd.substring(2).toFloat())) note(""); return; }
+    // Setup bleed test (bleedtest.h): Vb<start>,<end>,<step>,<win> one series' letting-down as in a run
+    // (start empty = the tire as it is; builder 2026-12-12), Vx stops.
+    if (cmd[1] == 'b') {
+      float v[4] = {NAN, NAN, NAN, NAN}; String a = cmd.substring(2);
+      for (int i = 0; i < 4; i++) { const int c = a.indexOf(','); String f = c < 0 ? a : a.substring(0, c); f.trim();
+        if (f.length()) v[i] = f.toFloat(); if (c < 0) break; a = a.substring(c + 1); }
+      if (bleedtest::start(v[0], v[1], v[2], v[3])) note("");
+      return;
+    }
     if (cmd[1] == 'x') { bleedtest::stop(); note(""); return; }
     if (cmd[1] == 'w') {   // Vw<s>: wait after a dose for the AirSpy (settings::bleedWaitMs)
       const float s = cmd.substring(2).toFloat();

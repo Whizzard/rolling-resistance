@@ -2900,8 +2900,8 @@ As of 2026-12-07, firmware on the stand (teaching in Setup not flashed yet), ble
   (`BLEED_US_MIN` to `BLEED_US_MAX`, steps `BLEED_US_STEP` and `BLEED_US_COARSE`; sliders until
   2026-12-09); each tap changes the stored position and moves the servo there live, *Set* drives to
   it without changing it, *active* marks where the servo is. At rest the signal goes off by itself.
-  *Bleed test* below: lets a given drop out at `BLEED_KMH` by the run's own dosing, then stops
-  ([10-firmware](10-firmware.md) §7, builder 2026-12-09). Rest = bearing concentric, the spoke tip clear of the pin over a whole turn (turn the wheel by
+  *Bleed test* below: one pressure series' letting-down (start, end, step, window as in the run) at `BLEED_KMH`
+  by the run's own dosing, recorded in a raw log, then stops ([10-firmware](10-firmware.md) §7, builder 2026-12-09, series 2026-12-12). Rest = bearing concentric, the spoke tip clear of the pin over a whole turn (turn the wheel by
   hand); press = the pin is pushed. The same on the console: `V1500` moves, `V0` signal off,
   `Vz<us>` / `Vp<us>` store rest / press and move there (`Vz0` forgets). Refused, except `V0`, while the drum turns
   or a run is open ([07-safety](07-safety.md) §4.x).

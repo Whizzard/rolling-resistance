@@ -66,6 +66,9 @@ struct Doser {
   // under: below the window by at most this still counts as reached (calc::bleedStep).
   void arm(float target, float win, uint32_t now, float vol, float c, float under) { calc::bleedArm(b, target, win, now, vol, c, under); ph = 1; phMs = now; lastDrop = NAN; start = NAN; passes = 0; passFails = 0; }
   int8_t step(uint32_t now, float bar);
+  // A judgement just made (judged != BLEED_WAIT) into the raw log and events.log, the same line for the
+  // run ("bleed") and the Setup test ("bleedtest"), for analysing the dosing later (builder 2026-12-12).
+  void log(float bar, const char* tag) const;
 };
 
 }  // namespace bleeder

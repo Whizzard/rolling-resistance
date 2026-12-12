@@ -449,12 +449,21 @@ held with the signal on. They need the
 control lease. `/api/state` `valve`: `usMin`, `usMax`, `usStep`, `usCoarse`, `at` (pulse last driven), `zero`, `press`, `sh` (Manual Bleed under way); stamps `bl_zero`, `bl_press` in `chg`. *Setup → Valve servo*
 (right under *Wheel lift*): buttons −50 −10 Mid +10 +50 µs for **Rest** and **Press** change the stored position and move the servo there live
 (`Vz` / `Vp`; Mid = middle of the range; builder 2026-12-09: sliders were jerky, no separate store), *Activate* drives to the
-stored position without changing it (`V<us>`), *active* marks the position last driven to. *Bleed test* (builder 2026-12-09, `bleedtest.cpp`): shows the pressure now, takes a drop (default
-`BLEED_STEP_BAR`); *Test* (`Vb<bar>`) runs the drum to `BLEED_KMH` with `state::startHold` (with the lift: up, spin,
-down at `LIFT_LOWER_KMH`), takes the AirSpy pressure there minus the drop as the target and runs the **same dosing loop
-as the run** (`bleeder::Doser`, shared with `S_BLEED`; air volume from the ETRTO of the last run inputs, valve constant
-learned from this test's doses only), then stops the drum; *Stop* (`Vx`) or the stand's STOP end it. State JSON
-`valve.bt` = [phase 0 idle 1 spin 2 dose, doser phase, target bar, default drop, km/h]; events `bleedtest` in the event log.
+stored position without changing it (`V<us>`), *active* marks the position last driven to. *Bleed test* (builder 2026-12-09, `bleedtest.cpp`; a whole series since 2026-12-12): one pressure
+series' letting-down **with the run's parameters and order**, without measuring: start (empty = the tire as it is), end,
+step (default `BLEED_STEP_BAR`) and window (default `BLEED_WIN_BAR`) as in the run form, checked by `calc::bleedPlanError`
+as the run checks them. *Test* (`Vb<start>,<end>,<step>,<win>`) runs the drum to `BLEED_KMH` with `state::startHold`
+(with the lift: up, spin, down at `LIFT_LOWER_KMH`), lets the tire down to the start pressure first when it is above its
+window (as `run.cpp startFirst`), then stage by stage (`calc::bleedNext`) to the end with the **same dosing loop as the
+run** (`bleeder::Doser`, shared with `S_BLEED`; air volume from the ETRTO of the last run inputs; the valve constant from
+the probe dose carried from stage to stage as in a series), then stops the drum; *Stop* (`Vx`) or the stand's STOP end it.
+Unlike a run there is no warm-up and no measurement between the stages (the tire stays cool). **Every test is recorded**
+(builder 2026-12-12): a raw log of its own unless one runs already, with the AirSpy readings and wheel edges, and as
+note lines `event bleedtest start|stage|reached|done|stop|giveup`, every judgement (`event bleedtest try=… out=… c=…
+cdose=… drop=… settle_ms=…`, `bleeder::Doser::log`, the same line as the run's `event bleed`) and every valve pass and
+push (`event valve_pass` with period and window, `valve press`, `valve zero`, `valve_pass_end`; from `bleeder.cpp`, in
+a run's raw log too); the test's lines also go into `events.log`. State JSON `valve.bt` = [phase 0 idle 1 spin 2 dose,
+doser phase, target bar, default step, km/h, default window, end bar, stages done, 1 = going to the start pressure].
 **A dose of n turns is n valve passes one after the other** (2026-12-10; one pass per dose from 2026-12-09): each
 `bleeder::passStart` times the push from the
 wheel magnet: valve angle after the magnet (Setup, `Va<deg>`, empty = not set: one whole turn from a pulse) and servo

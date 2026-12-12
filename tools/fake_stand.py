@@ -269,7 +269,7 @@ class Stand:
                     "up": {"on": True, **self.upload(), "last": "schwalbe-sx-r-42-406-2026-11-29-1911", "err": ""}},
             "chg": self.chg, "ota": self.ota(),
             "valve": {"usMin": _cfg("BLEED_US_MIN"), "usMax": _cfg("BLEED_US_MAX"), "usStep": _cfg("BLEED_US_STEP"),
-                      "usCoarse": _cfg("BLEED_US_COARSE"), "at": self.sv_us, "bt": [0, 0, None, _cfg("BLEED_STEP_BAR"), _cfg("BLEED_KMH")],
+                      "usCoarse": _cfg("BLEED_US_COARSE"), "at": self.sv_us, "bt": [0, 0, None, _cfg("BLEED_STEP_BAR"), _cfg("BLEED_KMH"), _cfg("BLEED_WIN_BAR"), None, 0, 0],
                       "bc": [_cfg("BLEED_WAIT_MIN_MS") / 1000, 0, _cfg("BLEED_WAIT_SET_MIN_MS") / 1000, _cfg("BLEED_WAIT_SET_MAX_MS") / 1000], "zero": self.sv_zero, "press": self.sv_press, "sh": 0,
                       "pa": [getattr(self, "bl_off", None), getattr(self, "bl_lead", _cfg("BLEED_LEAD_MS")), _cfg("BLEED_LEAD_MAX_MS"), _cfg("BLEED_PASS_HALF_DEG"), None, None, None],
                       "bs": [None, 0, None, 0]},

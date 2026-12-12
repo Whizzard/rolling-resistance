@@ -1,5 +1,7 @@
 #include "bleeder.h"
 #include "config.h"
+#include "evlog.h"
+#include "rawlog.h"
 #include "logger.h"
 #include "settings.h"
 #include "speed.h"
@@ -22,8 +24,14 @@ uint32_t g_pPulses = 0, g_pUs = 0, g_onUs = 0, g_offUs = 0, g_passMs = 0;
 calc::BleedPassWin g_win = {NAN, NAN};
 float    g_winLeadDeg = NAN;
 
+// Every valve pass and push into the raw log (builder 2026-12-12: record the tests in detail), whoever started it.
+void rawNote(const char* fmt, ...) {
+  char t[120]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof(t), fmt, a); va_end(a);
+  rawlog::text(t);
+}
 void passEnd(PassRes r) {
   g_pass = 0; g_passRes = r; g_manual = false;
+  rawNote("event valve_pass_end res=%u", static_cast<unsigned>(r));
 }
 void passService(uint32_t now) {
   if (!g_pass) return;
@@ -37,6 +45,7 @@ void passService(uint32_t now) {
         g_onUs  = us + static_cast<uint32_t>(g_win.sDeg / 360.0f * T * 1000.0f);
         g_offUs = us + static_cast<uint32_t>(g_win.eDeg / 360.0f * T * 1000.0f);
         g_pass = 3;
+        rawNote("event valve_pass T_ms=%.1f on_deg=%.1f off_deg=%.1f lead_deg=%.1f manual=%d", T, g_win.sDeg, g_win.eDeg, g_winLeadDeg, g_manual ? 1 : 0);
       } else g_pass = 2;
       g_pPulses = n; g_pUs = us;
     } else if (now - g_passMs >= maxMs(2)) { passEnd(PASS_FAIL); }
@@ -69,9 +78,11 @@ void press(uint32_t maxMs) {
   if (!positionsKnown()) return;
   g_pressed = true; g_pressMs = millis(); g_maxMs = maxMs;
   out(settings::bleedPressUs());
+  rawNote("event valve press us=%u max_ms=%lu", static_cast<unsigned>(settings::bleedPressUs()), static_cast<unsigned long>(maxMs));
 }
 void zero() {
   if (!positionsKnown()) return;
+  if (g_pressed) rawNote("event valve zero after_ms=%lu", static_cast<unsigned long>(millis() - g_pressMs));
   g_pressed = false; g_hold = false; g_pass = 0; g_zeroMs = millis();
   out(settings::bleedZeroUs());
 }
@@ -147,6 +158,12 @@ int8_t Doser::step(uint32_t now, float bar) {
       return 0;
     default: return 0;
   }
+}
+void Doser::log(float bar, const char* tag) const {
+  char t[200];
+  snprintf(t, sizeof(t), "event %s try=%u turns=%u bar=%.3f target=%.2f out=%u vol=%.4g c=%.4g cdose=%.4g drop=%.3f settle_ms=%lu",
+           tag, b.tries, b.turns, bar, b.target, static_cast<unsigned>(judged), b.vol, b.c, b.cDose, lastDrop, static_cast<unsigned long>(b.settleMs));
+  rawlog::text(t); evlog::add("%s", t);
 }
 bool testUs(uint16_t us) {
   if (us && (us < BLEED_US_MIN || us > BLEED_US_MAX)) return false;

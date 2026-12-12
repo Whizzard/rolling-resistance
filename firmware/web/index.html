@@ -323,6 +323,8 @@ button { touch-action: manipulation; }
 .revview span { white-space: pre-wrap; }
 .field textarea { -webkit-appearance: none; border: 1px solid #c3ccd4; border-radius: 5px; padding: 10px;
   font-family: inherit; font-size: 17px; width: 100%; box-sizing: border-box; color: #16202a; background: #fbfcfd; margin-bottom: 6px; }
+.view.quad { display: flex; gap: 6px; align-items: center; }   /* bleed test: start, end, step, window */
+.view.quad input { flex: 1 1 0; width: 0; min-width: 0; }
 .view small { font-size: 14px; color: #8795a1; font-weight: 400; margin-left: 4px; }
 .view button { -webkit-appearance: none; border: 0; cursor: pointer; float: right;
   font-family: inherit; font-size: 13px; font-weight: 700; background: #e3e8ec;
@@ -861,8 +863,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     <div class="field">
       <label>Bleed test · pressure now</label>
       <div class="view"><span id="vBtBar">—</span><small>bar</small></div>
-      <label>Let out</label>
-      <div class="view"><input type="text" id="fBtD" inputmode="decimal"><small>bar</small></div>
+      <label>Start · end · step · window ±</label>
+      <div class="view quad"><input type="text" id="fBtS" inputmode="decimal" placeholder="as is"><input type="text" id="fBtE" inputmode="decimal" placeholder="end"><input type="text" id="fBtG" inputmode="decimal"><input type="text" id="fBtWin" inputmode="decimal"><small>bar</small></div>
       <button type="button" id="bBtGo">Test</button>
       <button type="button" class="plain" id="bBtStop">Stop</button>
       <div class="hint" id="hBt">—</div>
@@ -1958,8 +1960,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("vSv" + k).innerHTML = sv[k];
     send("V" + k.toLowerCase() + sv[k]);
   }
-  /* Bleed test (bleedtest.h, builder 2026-12-09): the run's dosing at valve.bt[4] km/h, Vb<bar> / Vx. */
-  $("bBtGo").onclick = function () { var d = $("fBtD").value.replace(",", "."); if (d !== "") send("Vb" + d); };
+  /* Bleed test (bleedtest.h): one pressure series' letting-down as in a run, with the run form's start, end,
+     step and window (builder 2026-12-12), at valve.bt[4] km/h; Vb<start>,<end>,<step>,<win> / Vx. */
+  $("bBtGo").onclick = function () {
+    function val(k) { return $(k).value.replace(",", ".").trim(); }
+    if (val("fBtE") === "") { $("fBtE").focus(); return; }
+    send("Vb" + [val("fBtS"), val("fBtE"), val("fBtG"), val("fBtWin")].join(","));
+  };
   $("bBtStop").onclick = function () { send("Vx"); };
   $("bBtW").onclick = function () {
     function val(k) { return $(k).value.replace(",", ".").trim(); }
@@ -2060,16 +2067,17 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("bBleed").classList.toggle("on", !!v.sh);
     var bt = v.bt; if (!bt) return;
     $("vBtBar").innerHTML = fm(j.bar, 2) + (j.bar !== null && !j.pFresh ? " <small>old</small>" : "");
-    if ($("fBtD").value === "" && document.activeElement !== $("fBtD")) $("fBtD").value = de(bt[3], 1);
+    if ($("fBtG").value === "" && document.activeElement !== $("fBtG")) $("fBtG").value = de(bt[3], 2);
+    if ($("fBtWin").value === "" && document.activeElement !== $("fBtWin")) $("fBtWin").value = de(bt[5], 2);
     $("bBtGo").disabled = bt[0] !== 0 || moving || !(v.zero && v.press);
     $("bBtStop").disabled = bt[0] === 0;
-    var tg = bt[2] === null ? "" : ", target <b>" + fm(bt[2], 2) + "</b> bar";
+    var sg = bt[8] ? "To the start pressure: " : "Stage " + (bt[7] + 1) + ": ";
     var bs = v.bs || [null, 0, null, 0], wt = v.bc ? v.bc[0] : null;
-    var st = bs[0] === null ? "" : "Start <b>" + fm(bs[0], 2) + "</b> bar → target <b>" + fm(bt[2], 2) + "</b>, now <b>" + fm(j.bar, 2)
+    var st = bs[0] === null ? "" : sg + "start <b>" + fm(bs[0], 2) + "</b> bar, target <b>" + fm(bt[2], 2) + "</b>, end <b>" + fm(bt[6], 2) + "</b>, now <b>" + fm(j.bar, 2)
       + "</b>, to go <b>" + (j.bar === null ? "—" : fm(Math.max(0, j.bar - bt[2]), 2)) + "</b> bar. ";
     var ds = bs[1] ? "Doses " + bs[1] + (bs[2] === null ? "" : ", last drop " + fm(bs[2], 3) + " bar") + ". " : "";
     $("hBt").innerHTML = bt[0] === 0
-      ? (ds ? "Last test: " + ds : "") + "Lifts the wheel, runs the drum to " + fm(bt[4], 0) + " km/h, lowers it, lets air out one valve pass at a time, then stops."
+      ? (ds ? "Last test: " + ds : "") + "A pressure series' letting-down as in a run, without measuring: lifts the wheel, runs the drum to " + fm(bt[4], 0) + " km/h, lowers it, down to the start pressure, then stage by stage to the end, and stops. Recorded in a raw log."
       : bt[0] === 1 ? "Drum to " + fm(bt[4], 0) + " km/h, wheel down, waiting for the AirSpy, " + bs[3] + " s"
       : st + ds + (bt[1] === 1 ? (bs[1] ? "Waiting for the AirSpy, " + bs[3] + " of at least " + fm(wt, 0) + " s" : "Waiting for a steady value, " + bs[3] + " s")
                                 : "Valve pass under way");

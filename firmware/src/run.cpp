@@ -394,11 +394,8 @@ void serviceBleed() {
   const int8_t r = g_dose.step(now, bar);
   const calc::Bleed& b = g_dose.b;
   if (g_dose.judged != calc::BLEED_WAIT) {
-    rawNote("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", b.tries, b.turns, bar, b.target, static_cast<unsigned>(g_dose.judged));
-    evlog::add("event bleed try=%u turns=%u bar=%.3f target=%.2f out=%u", b.tries, b.turns, bar, b.target, static_cast<unsigned>(g_dose.judged));
+    g_dose.log(bar, "bleed");
     g_r.seriesCM3 = b.c;   // the series' c (blended in bleedStep) goes on to the next stage
-    rawNote("event bleed_model vol=%.4g c=%.4g cdose=%.4g", b.vol, b.c, b.cDose);
-    evlog::add("event bleed_model vol=%.4g c=%.4g cdose=%.4g", b.vol, b.c, b.cDose);
   }
   if (r > 0 && g_r.preBleed) preBleedEnd(true, "");
   else if (r > 0) { const float t = b.target; nextPressure(); g_r.nomBar = t; }
