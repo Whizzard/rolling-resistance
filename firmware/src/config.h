@@ -455,7 +455,6 @@ constexpr uint32_t TIRE_STILL_MS  = 2000;    // [est] no wheel revolution this l
 constexpr float    BLEED_KMH          = 15.0f;   // [spec] builder 2026-12-11: every pressure change and bleed test at 15 km/h (12 until then; 10 to 15 at first)
 constexpr float    BLEED_STEP_BAR     = 1.0f;    // [spec] default pressure step, set in step 1 (builder)
 constexpr float    BLEED_WIN_BAR      = 0.1f;    // [spec] default window around the target, +- (builder)
-constexpr float    BLEED_START_ROUND_BAR = 1.0f; // [spec] builder 2026-12-11: step 1 offers as start pressure the tire's, rounded down to this (7.3 -> 7)
 constexpr float    BLEED_MIN_END_BAR  = 1.5f;    // [est] lowest end pressure accepted
 constexpr float    BLEED_MIN_DROP_BAR = 0.02f;   // [est] a smaller drop counts as none; also the smallest window
 constexpr uint16_t BLEED_PROBE_TURNS  = 1;       // [spec] builder 2026-12-11: the probe dose, passes, measured before anything more (3 from 2026-12-10: 0.134 of 0.356 bar
@@ -877,6 +876,8 @@ constexpr uint32_t RELAY_RELEASE_STILL_MS = 1000;   // [est] this long at stands
 // coasting. Nothing in between.
 
 // GUIDED MEASUREMENT RUN (run.h, docs/11-review.md §2 and §3).
+constexpr bool     RUN_SERIES_DEFAULT = true;  // [spec] builder 2026-12-12: a new run has the pressure series ticked, every Setup speed and an empty start (the tire as is) ...
+constexpr float    RUN_SERIES_END_BAR = 3.0f;  // [spec] ... and this end pressure (with the valve servo set up; else empty = by hand)
 constexpr uint8_t  RUN_SERIES_MAX = 8;        // [spec] pressures per series (each a run record in the PSRAM, about 19 kB)
 constexpr uint8_t  RUN_REF_ONLY_POINTS = 9;   // [spec] reference speed only: one block instead of reference + plateau + reference (3 x 3), thirds for the drift (2026-11-30)
 constexpr uint8_t  RUN_POINTS_PER_PLATEAU = 3;    // [spec] R4: scatter per plateau from three points of AVG_REVS_PER_POINT each

@@ -693,15 +693,12 @@ void startRun() {
   state::runTimesReset();
   state::tireWatchNewRun();
   g_r.readsStart = torque::readsTotal();
-  // Preselected: only the reference speed (WARMUP_KMH, builder 2026-11-30); the other Setup
-  // speeds are offered in step 1 as options. Without a Setup speed there: all of them.
-  g_r.plateauN = 0;
-  for (uint8_t i = 0; i < settings::plateauCount(); i++)
-    if (fabsf(settings::plateauKmh(i) - WARMUP_KMH) < RUN_REF_MATCH_KMH) g_r.plateaus[g_r.plateauN++] = settings::plateauKmh(i);
-  if (!g_r.plateauN) {
-    g_r.plateauN = settings::plateauCount();
-    for (uint8_t i = 0; i < g_r.plateauN; i++) g_r.plateaus[i] = settings::plateauKmh(i);
-  }
+  // Preselected (builder 2026-12-12): every Setup speed and the pressure series down to RUN_SERIES_END_BAR,
+  // start empty = the tire as is (only the reference speed and no series until then).
+  g_r.plateauN = settings::plateauCount();
+  for (uint8_t i = 0; i < g_r.plateauN; i++) g_r.plateaus[i] = settings::plateauKmh(i);
+  g_r.series = RUN_SERIES_DEFAULT;
+  if (bleeder::positionsKnown()) g_r.endBar = RUN_SERIES_END_BAR;
   g_r.loadN = state::loadN();
   g_r.meta.loadKg = isnan(g_r.loadN) ? NAN : g_r.loadN / GRAVITY_MS2;
   // Prefill the header data of the last run (NVS): after an abort or restart, don't start from scratch.

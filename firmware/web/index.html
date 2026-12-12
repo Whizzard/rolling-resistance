@@ -2992,20 +2992,15 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       /* End pressure entered = automatic (valve servo), empty = by hand with a stop (builder 2026-12-03) */
       + '<div id="rSerBox" class="cols"' + (r && r.ser ? '' : ' hidden') + '>'
       /* Start pressure (builder 2026-12-11): the tire is let down to it first and the series counts from it;
-         offered: the tire's rounded down (serRound), empty = start where the tire is */
+         empty (the default since 2026-12-12) = start where the tire is */
       + '<div class="field"><label>Start pressure bar</label><input id="rStart" inputmode="decimal" placeholder="as is"' + (r && r.serOk ? '' : ' disabled')
-      + ' value="' + (r && r.serStart ? de(r.serStart, 2) : startOffer(live ? lastJ.bar : m.b, r)) + '" oninput="this.setAttribute(\'data-typed\', 1)"></div>'
+      + ' value="' + (r && r.serStart ? de(r.serStart, 2) : '') + '" oninput="this.setAttribute(\'data-typed\', 1)"></div>'
       + '<div class="field"><label>End pressure bar</label><input id="rEnd" inputmode="decimal" placeholder="by hand"' + (r && r.serOk ? '' : ' disabled') + ' value="' + (r && r.serEnd ? de(r.serEnd, 2) : '') + '">'
       + (r && r.serOk ? '' : '<div class="sub">valve servo not set up</div>') + '</div>'
       + '<div class="field"><label>Step bar</label><input id="rStep" inputmode="decimal" value="' + (r && r.serStep ? de(r.serStep, 2) : '') + '"></div>'
       + '<div class="field"><label>Window \u00b1 bar</label><input id="rWin" inputmode="decimal" value="' + (r && r.serWin ? de(r.serWin, 2) : '') + '"></div></div></div>'
       + '<div class="field"><label>Note</label><input id="rNote" value="' + esc(m.n) + '"></div>'
       + '<div class="sub">Everything about the wheel comes from its profile; missing values are entered in Setup → Wheels.</div>';
-  }
-  /* Start pressure offered: the tire's rounded down to r.serRound (7.3 -> 7), "" without a reading. */
-  function startOffer(bar, r) {
-    if (bar === null || bar === undefined || !(r && r.serRound > 0)) return "";
-    return de(Math.floor(bar / r.serRound + 1e-6) * r.serRound, 1);
   }
   /* Speeds of this run: all Setup speeds, the run's own ticked (default all). */
   function spdChoice(r) {
@@ -3686,8 +3681,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (rb && !rb.getAttribute("data-typed") && j.pSrc === "ble" && j.pFresh && j.bar !== null && document.activeElement !== rb) {
       rb.value = de(j.bar, 2);
       var lb = rb.parentNode && rb.parentNode.querySelector("label"); if (lb) lb.innerHTML = "Pressure bar (AirSpy)";
-      var rs = $("rStart");
-      if (rs && !rs.getAttribute("data-typed") && document.activeElement !== rs) rs.value = startOffer(j.bar, runLast);
     }
     if (j.rs > 0 && !runOpen && !runParked && Date.now() - runClosedAt > U.reopenMs) { runOpen = true; $("run").hidden = false; pollRun(); }
     if (j.rs === ST.OFF) runParked = false;

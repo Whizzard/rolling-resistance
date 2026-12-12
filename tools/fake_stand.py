@@ -536,7 +536,7 @@ class Run:
         self.prog = None
         self.prog_txt = ""
         # automatic pressure series (run.cpp S_BLEED): entries, nominal pressure, pressures done
-        self.ser = {"z": 0, "a": None, "f": None, "g": _cfg("BLEED_STEP_BAR"), "j": _cfg("BLEED_WIN_BAR")}
+        self.ser = {"z": int(_cfg_bool("RUN_SERIES_DEFAULT")), "a": None, "f": _cfg("RUN_SERIES_END_BAR"), "g": _cfg("BLEED_STEP_BAR"), "j": _cfg("BLEED_WIN_BAR")}
         self.ser_k, self.nom, self.bl_try, self.bl_turns = 0, None, 0, 0
         self.s.tire_bar = 5.0
 
@@ -1101,7 +1101,7 @@ class Run:
             "bar": S.tire_bar, "barWarm": S.tire_bar,
             "ser": bool(self.ser["z"]), "serK": self.ser_k, "serN": self.ser_k, "serOk": True,
             "serEnd": self.ser["f"], "serStep": self.ser["g"], "serWin": self.ser["j"],
-            "serStart": self.ser["a"], "serRound": _cfg("BLEED_START_ROUND_BAR"), "serPre": False,
+            "serStart": self.ser["a"], "serPre": False,
             "blTgt": self.ser_next() if self.step in (ST.PRESSURE, ST.BLEED) else None, "blTry": self.bl_try, "blTurns": self.bl_turns, "tTire": 21.5, "meta": self.meta, "checks": self.checks,
             "pre": self.pre, "a0": self.a0, "b0": self.b0, "a0Old": 0.05, "post": self.post, "warm": self.warm,
             "anchorPre": self.anchor_pre, "mid": self.mid, "pts": self.pts, "wheel": cue, "act": act,

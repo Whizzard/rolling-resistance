@@ -286,8 +286,9 @@ the first pressure's directory.
 As of 2026-12-03, not yet run on the stand; needs the valve bleeder ([04-hardware](04-hardware.md)
 §16) and a live AirSpy. Enter an *End pressure* under *Pressure series* in step 1; empty = by hand
 as in B9a. *Step* (`BLEED_STEP_BAR`) and *Window* (`BLEED_WIN_BAR`) can be changed per run.
-*Start pressure* (builder 2026-12-11) is offered as the tire's rounded down (`BLEED_START_ROUND_BAR`,
-7.3 → 7); empty = start where the tire is. The targets are counted down from the start pressure,
+A new run has the series ticked, every Setup speed and the end pressure `RUN_SERIES_END_BAR` = 3 bar
+preselected (builder 2026-12-12). *Start pressure* (builder 2026-12-11) is empty by default = start where
+the tire is; entered, the tire is let down to it first. The targets are counted down from the start pressure,
 not from the reading; the last one is the end pressure. All letting-down and the bleed test run at
 `BLEED_KMH` = 15 km/h.
 
