@@ -37,6 +37,10 @@ bool attemptFailed(const char* why) {
 }
 
 float g_manualBar = NAN;
+uint32_t g_manualMs = 0;   // when it was entered
+// A manual entry counts only when it is newer than the last AirSpy reading: the run form enters the
+// start pressure, and after a series let down to 3 bar the page showed that 8.08 again (builder 2026-12-12).
+bool manualNewer() { return !isnan(g_manualBar) && (g_bleLastMs == 0 || static_cast<int32_t>(g_manualMs - g_bleLastMs) > 0); }
 
 // Averaging, used only in the BLE task.
 float   g_ring[AIRSPY_AVG_N];
@@ -278,7 +282,7 @@ const char* name() { return g_name; }
 
 float bar() {
   if (fresh()) return g_bleBar;
-  if (!isnan(g_manualBar)) return g_manualBar;
+  if (manualNewer()) return g_manualBar;
   return isnan(g_bleBar) ? NAN : g_bleBar;   // old, but better than nothing; fresh() tells
 }
 float liveBar() { return fresh() ? static_cast<float>(g_bleBar) : NAN; }
@@ -288,7 +292,7 @@ float battery() { return g_bleLastMs ? g_bleBatt : NAN; }
 
 Source source() {
   if (fresh()) return SRC_BLE;
-  if (!isnan(g_manualBar)) return SRC_MANUAL;
+  if (manualNewer()) return SRC_MANUAL;
   return g_bleLastMs ? SRC_BLE : SRC_NONE;
 }
 
@@ -300,7 +304,7 @@ const char* sourceName() {
   }
 }
 
-void setManual(float b) { g_manualBar = b; }
+void setManual(float b) { g_manualBar = b; g_manualMs = millis(); }
 
 const char* pick() { return settings::airspyPick(); }
 bool choose(const char* n) {

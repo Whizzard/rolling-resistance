@@ -1,4 +1,6 @@
 #include "wheel.h"
+
+#include "lift.h"
 #include "calc/spindown.h"
 #include "calc/missedmark.h"
 #include "calc/wheelmodel.h"
@@ -163,6 +165,10 @@ void service() {
   g_hist[g_head] = g_drumInt;
   if (g_filled < N + 1) g_filled++;
 
+  // Lifted or coasting freely the drum/wheel ratio is no circumference: the page multiplied it with the
+  // wheel speed and showed the DRUM's speed for a few seconds whenever the ratio held steady enough to pass
+  // the slip check (the drop to 15 km/h in the coast-down curve, run 2026-12-12-1250; every W edge was there).
+  if (g_sdActive || lift::isUp() || lift::moving()) { g_circ = NAN; clear(); return; }
   if (g_filled < N + 1) { g_circ = NAN; return; }
   const double drumRevs = g_hist[g_head] - g_hist[(g_head + 1) % (N + 1)];   // oldest
   // Slip check: the last single wheel revolution against the window (config.h).

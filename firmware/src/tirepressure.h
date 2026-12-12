@@ -48,7 +48,7 @@ bool fresh();               // last pressure value younger than AIRSPY_STALE_MS
 uint32_t ageMs();           // age of the last pressure value, UINT32_MAX without a value
 float bleBar();             // last AirSpy value whatever its age and any manual entry; NAN if none came
 
-void setManual(float bar);  // manual entry; applies as long as no fresh BLE value is there
+void setManual(float bar);  // manual entry; applies while no fresh BLE value is there and none came after it
 
 bool ambiguous();           // no choice made and more than one sensor in range: warn, offer the list
 int  others();              // sensors in range besides the connected (or chosen) one: warn, not block
