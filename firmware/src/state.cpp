@@ -193,7 +193,7 @@ const char* tireCheck() {
   const float bar = tirepressure::liveBar();
   switch (calc::tireStep(g_tire, cfg, millis(), bar, wheel::revCount(), wheel::revCircM(),
                          wheel::circumferenceM(), revsrc::kmh(), steady)) {
-    case calc::TIRE_PRESSURE: return "FAULT: tire pressure drop";
+    case calc::TIRE_PRESSURE: return FAULT_TIRE_PRESSURE;
     case calc::TIRE_CIRC:     return "FAULT: wheel circumference jump";
     case calc::TIRE_STILL:    return "FAULT: wheel not turning";
     default:                  return nullptr;

@@ -513,7 +513,10 @@ drives again Repeat refuses with the emergency stop input or a disconnected moto
 controller missing or reporting a fault, or the load cell not responding or saturated. The tire
 watch is disarmed while stopped and armed again by the repeated step **with the run's first
 pressure and circumference reference kept**: a repeat after a pressure drop does not grant
-another `TIRE_DROP_BAR` (review 2026-11-29). Back is offered only up to the plateaus, never
+another `TIRE_DROP_BAR` (review 2026-11-29). A pressure drop in the warm-up or measurement is
+not a stop since 2026-12-12: the drum brakes the same; once it stands the run either lets the tire
+down to the next series stage it still holds (tire watch re-referenced there, as after every stage) or
+ends with the post-run, wheel lifted. It never drives on at the pressure that dropped. Back is offered only up to the plateaus, never
 when it would throw away measured plateaus. Cancel run ends it as before. The STOP bar is shown only while the drum turns or is driven, in the run window and (since 2026-12-04, builder) on every page; a stale or failed poll shows it.
 
 ### 4.z Firmware update over WLAN (2026-12-02)

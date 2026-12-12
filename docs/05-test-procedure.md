@@ -124,9 +124,10 @@ today** at the end. About two hours, of which 10 to 30 min warm-up. (11)
 > `firmware/src/calc/runtime.h`, `/vmrr/timing.md`). No visual-check page (B0 is the
 > operator's), the wheel-model page only when the model is missing. STOP is shown in the run
 > window only while the drum turns; **STOP or a fault ends only the current step**: the drum
-> brakes, then Repeat (the whole step again, in B6 all plateaus), Back or Cancel run. In the
-> measurement, once something is measured, also *End run* (2026-12-12, W29): the plateaus and pressures
-> so far are kept, the post-run runs, every pressure gets its report.
+> brakes, then Repeat (the whole step again, in B6 all plateaus), Back or Cancel run. A **pressure
+> drop** in the measurement is no stop (2026-12-12, W29): the drum brakes, what was measured stays;
+> at or above the series' end pressure the series goes on at the next stage the tire still holds,
+> below it the run ends with the post-run. No question asked.
 > The system check holds only what is vital and follows live (no Again): controller, motor
 > and emergency stop, load cell (with its load in % of full scale, preload included),
 > calibration, AirSpy (up to `RUN_CHECK_ALIVE_MS` = 1 min old green, up to

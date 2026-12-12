@@ -314,6 +314,7 @@ void nextPressure() {
     g_r.warmSettledMin = 0; g_r.warmCut = false; g_r.barWarm = g_r.tTireWarm = NAN;
     g_r.zeroEndN = g_r.stRatio = g_r.stPeakPct = NAN; g_r.meta.tempEndC = NAN;
     g_r.armBad = g_r.armPtWarned = false;
+    g_r.bleedTo = NAN;
     g_r.byServo = g_step == S_BLEED;
     g_r.blVolM3 = g_r.byServo ? g_dose.b.vol : NAN; g_r.blCM3 = g_r.byServo ? g_dose.b.c : NAN;
     g_r.startMs = millis(); g_r.readsStart = torque::readsTotal();
@@ -367,7 +368,7 @@ void startBleed() {
   if (!state::startHold(BLEED_KMH)) stepStop(logger::lastNote());
 }
 // Target of the change under way: the start pressure before the first stage, else the next one.
-float bleedTarget() { return g_r.preBleed ? g_r.startBar : calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar); }
+float bleedTarget() { return g_r.preBleed ? g_r.startBar : !isnan(g_r.bleedTo) ? g_r.bleedTo : calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar); }
 // The first stage: down to the start pressure first if the tire is above its window (builder 2026-12-11).
 void startFirst() {
   float bar = tirepressure::liveBar();
@@ -635,7 +636,20 @@ void abortRun(const char* why) {
 // stays on the step and offers Repeat (the whole step from its start, once the drum stands
 // and the fault has cleared), Back and Cancel. Before, both aborted the whole run.
 void stepStop(const char* why) {
-  if (g_r.stopped || g_step == S_OFF || g_step == S_ABORT || g_step == S_REPORT) return;
+  if (g_r.stopped || g_r.lost || g_step == S_OFF || g_step == S_ABORT || g_step == S_REPORT) return;
+  // A pressure loss in the measurement is no stop (builder 2026-12-12: "ohne Fehler, ohne Rueckfrage"):
+  // the drum brakes as for any fault, then pressureLost() goes on with the series or ends the run.
+  if ((g_step == S_WARMUP || g_step == S_PLATEAUS || g_step == S_ANCHOR) && state::phase() == state::FAULT
+      && !strcmp(state::faultReason(), state::FAULT_TIRE_PRESSURE)) {
+    g_r.lost = true;
+    rawNote("event pressure_lost step=%u bar=%.2f", static_cast<unsigned>(g_step), tirepressure::liveBar());
+    evlog::add("event pressure_lost step=%u bar=%.2f", static_cast<unsigned>(g_step), tirepressure::liveBar());
+    bleeder::zero();
+    state::tireWatch(false);
+    torque::sampleStop();
+    if (settings::liftOn()) lift::raise();
+    return;
+  }
   g_r.stopped = true;
   bleeder::zero();
   snprintf(g_r.stopWhy, sizeof(g_r.stopWhy), "%s", why && *why ? why : "STOP pressed");
@@ -1006,35 +1020,32 @@ void onOk() {
     default: break;
   }
 }
-// End run after a stop (builder 2026-12-12: a pressure drop at the last plateau lost everything): the
-// plateaus and pressures measured so far are kept, the rest is skipped, the post-run (zero check,
-// idle loss after) runs as usual and every pressure gets its report. W29 names what is missing.
-bool canEndEarly() {
-  if (!g_r.stopped || state::phase() != state::IDLE) return false;
-  if (g_step != S_WARMUP && g_step != S_PLATEAUS && g_step != S_ANCHOR && g_step != S_BLEED) return false;
-  for (uint8_t i = 0; i < g_r.measN; i++) if (g_r.meas[i].ok) return true;
-  return g_ser.n > 0;   // earlier pressures of the series are complete
-}
-void endEarly() {
-  if (!canEndEarly()) return;
-  char why[sizeof(g_r.stopWhy)]; snprintf(why, sizeof(why), "%s", g_r.stopWhy);
-  const unsigned st = static_cast<unsigned>(g_step);
-  bool any = false;
-  for (uint8_t i = 0; i < g_r.measN; i++) any = any || g_r.meas[i].ok;
-  if (!any && g_ser.n) {   // stopped before this pressure measured anything: the last finished one is the run's end
-    Lock l;
-    g_r = g_ser.r[--g_ser.n];
-  }
-  warn("W29", "Run ended early after the stop in step %u (%s): what was not measured is missing", st, why);
-  rawNote("event end_early step=%u", st);
-  evlog::add("event end_early step=%u", st);
-  g_r.stopped = false; g_r.stopWhy[0] = '\0'; g_r.endEarly = true;
-  bleeder::zero();
-  go(S_STOP); g_r.stopMs = millis();
+// The tire lost pressure in the measurement (builder 2026-12-12), decided once the drum stands. What this
+// pressure measured stays (W29). Still at or above the series' end (less its window): the series goes on at
+// the highest stage at or below the reading (let down further if needed). Below, or no automatic series: the
+// run ends as usual with the post-run idle loss. Nothing to confirm.
+void pressureLost() {
+  g_r.lost = false;
+  float bar = tirepressure::liveBar();
+  if (isnan(bar)) bar = tirepressure::bleBar();
+  bool own = false;
+  for (uint8_t i = 0; i < g_r.measN; i++) own = own || g_r.meas[i].ok;
+  const bool any = own || g_ser.n;
+  if (!own && g_ser.n) { Lock l; g_r = g_ser.r[--g_ser.n]; }   // nothing at this pressure: the last finished one goes on
+  const float nom = g_r.nomBar;
+  const bool on = bleedAuto() && !isnan(bar) && bar >= g_r.endBar - g_r.winBar && g_ser.n + 1 < RUN_SERIES_MAX;
+  if (own) warn("W29", "Pressure lost in the measurement (%.2f bar nominal, %.2f bar after): %s", nom, bar,
+                on ? "this pressure ends here, the series goes on" : "the run ends here with the post-run");
+  rawNote("event pressure_lost_next bar=%.2f go_on=%d", bar, on ? 1 : 0);
+  if (!on) { g_r.endEarly = true; go(S_STOP); g_r.stopMs = millis(); return; }
+  float t = calc::bleedNext(nom, g_r.endBar, g_r.stepBar, g_r.winBar);   // the highest stage below the lost one ...
+  while (calc::bleedMore(t, g_r.endBar, g_r.winBar) && t - g_r.winBar > bar) t = calc::bleedNext(t, g_r.endBar, g_r.stepBar, g_r.winBar);   // ... that the tire still has
+  if (any) { g_r.bleedTo = t; startBleed(); return; }   // stored by nextPressure once reached
+  g_r.startBar = g_r.nomBar = t; g_r.preBleed = true; startBleed();   // first pressure, nothing measured: it becomes t
 }
 
 void onAlt() {
-  if (g_r.stopped) { endEarly(); return; }
+  if (g_r.stopped) return;
   if (!stillOrSay()) return;
   switch (g_step) {
     case S_CHECKS:
@@ -1159,6 +1170,7 @@ void service() {
   spinSeq = live::spin().seq;
   if (g_step == S_OFF || g_step == S_ABORT || g_step == S_REPORT) return;
   histSample();
+  if (g_r.lost) { if (state::phase() == state::IDLE) pressureLost(); return; }
   // A fault of the state machine aborts, whatever the step.
   // While stopped nothing runs: the step waits for Repeat, Back or Cancel.
   if (g_r.stopped) return;

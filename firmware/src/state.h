@@ -117,5 +117,6 @@ uint32_t settleElapsedMs();    // in SETTLE: since the start of settling
 uint8_t revsInPoint();
 
 const char* faultReason();
+constexpr const char* FAULT_TIRE_PRESSURE = "FAULT: tire pressure drop";   // the run handles it itself (run.cpp pressureLost)
 
 }  // namespace state
