@@ -297,6 +297,7 @@ button { touch-action: manipulation; }
 /* Live graph of the cell (2026-11-28): utilization in % FS over the last 60 s, with the zones. */
 .cellg svg { display: block; width: 100%; height: 130px; }
 .cellg text { font-size: 11px; fill: #64737f; }
+.rhist svg { height: 190px; margin: 8px 0; }
 .uscale .ml.up { top: -20px; }
 .uscale .tr { position: relative; height: 14px; border-radius: 4px; overflow: hidden; background: #e4e9ed; }
 .uscale .tr i { position: absolute; left: 0; top: 0; bottom: 0; background: #2f6f99; opacity: .75; }
@@ -1046,6 +1047,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   <div class="panel" id="runPanel">
     <div class="step" id="runTitle">—</div>
     <div class="txt" id="runTxt" hidden></div>
+    <div id="runHist" class="cellg rhist" hidden></div>
     <div id="runBody"></div>
     <div class="wcue" id="runWheel" hidden></div>
     <div class="act" id="runAct" hidden></div>
@@ -3190,6 +3192,55 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var u = j.uWheel, d = (u !== null && u !== undefined && isFinite(u)) ? u / Math.PI : null;
     return '<div class="txt">' + fm(j.bar, 2) + ' bar \u00b7 ' + fm(j.tTire, 1) + ' \u00b0C valve \u00b7 \u00d8 ' + fm(d, 1) + ' mm (U ' + fm(u, 0) + ' mm)</div>';
   }
+  /* A stopped step (STOP, FAULT such as a pressure drop): pressure and drum speed of the run so far,
+     the steps marked, so the reason shows at a glance on the iPad (builder 2026-12-12). /api/runhist,
+     asked once per stop. */
+  var rhKey = null;
+  function runHist(r) {
+    var el = $("runHist");
+    if (!r.stopped) { el.hidden = true; rhKey = null; return; }
+    var key = r.id + "|" + r.step + "|" + r.stopped;
+    if (key === rhKey) return;
+    rhKey = key;
+    var x = new XMLHttpRequest();
+    x.open("GET", "/api/runhist", true);
+    x.timeout = U.slowMs;
+    x.onload = function () { try { if (rhKey === key) drawHist(el, JSON.parse(x.responseText).d || []); } catch (e) {} };
+    x.send();
+  }
+  function drawHist(el, d) {
+    if (d.length < 2) { el.hidden = true; return; }
+    el.hidden = false;
+    var W = Math.max(300, el.clientWidth || 600), L = 34, R = 34, T = 8, B = 16, H = 190, i;
+    var t0 = d[0][0], t1 = d[d.length - 1][0] || 1, pLo = Infinity, pHi = -Infinity, vHi = 1;
+    for (i = 0; i < d.length; i++) { if (d[i][1] !== null) { pLo = Math.min(pLo, d[i][1]); pHi = Math.max(pHi, d[i][1]); } vHi = Math.max(vHi, d[i][2]); }
+    if (!isFinite(pLo)) { pLo = 0; pHi = 1; }
+    var pad = Math.max(0.1, (pHi - pLo) * 0.1); pLo = Math.max(0, pLo - pad); pHi += pad;
+    var fx = function (t) { return L + (W - L - R) * (t - t0) / Math.max(1, t1 - t0); };
+    var fp = function (p) { return T + (H - T - B) * (1 - (p - pLo) / (pHi - pLo)); };
+    var fv = function (v) { return T + (H - T - B) * (1 - v / (vHi * 1.05)); };
+    var names = {}; for (var k in ST) names[ST[k]] = k.toLowerCase();
+    var h = '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="Pressure and speed">'
+      + '<rect x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="#eef2f5"/>';
+    for (i = 1; i < d.length; i++) if (d[i][3] !== d[i - 1][3]) {
+      var xs = fx(d[i][0]).toFixed(1);
+      h += '<line x1="' + xs + '" x2="' + xs + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#b8c2cb" stroke-dasharray="3 3"/>'
+        + '<text x="' + (+xs + 2) + '" y="' + (T + 10) + '">' + (names[d[i][3]] || d[i][3]) + "</text>";
+    }
+    [pLo, (pLo + pHi) / 2, pHi].forEach(function (p) { h += '<text x="' + (L - 3) + '" y="' + (fp(p) + 4) + '" text-anchor="end" style="fill:#2f6f99">' + de(p, 1) + "</text>"; });
+    [0, vHi].forEach(function (v) { h += '<text x="' + (W - R + 3) + '" y="' + (fv(v) + 4) + '" style="fill:#3c8d5a">' + de(v, 0) + "</text>"; });
+    var pv = "", pp = "", seg = [];
+    for (i = 0; i < d.length; i++) {
+      pv += (i ? " " : "") + fx(d[i][0]).toFixed(1) + "," + fv(d[i][2]).toFixed(1);
+      if (d[i][1] === null) { if (pp) seg.push(pp); pp = ""; } else pp += (pp ? " " : "") + fx(d[i][0]).toFixed(1) + "," + fp(d[i][1]).toFixed(1);
+    }
+    if (pp) seg.push(pp);
+    h += '<polyline points="' + pv + '" fill="none" stroke="#7fbf95" stroke-width="1.5"/>';
+    seg.forEach(function (s) { h += '<polyline points="' + s + '" fill="none" stroke="#2f6f99" stroke-width="2"/>'; });
+    h += '<text x="' + L + '" y="' + (H - 3) + '">' + de((t1 - t0) / 60, 0) + ' min · <tspan style="fill:#2f6f99">bar</tspan> · <tspan style="fill:#3c8d5a">km/h</tspan></text>'
+      + '<text x="' + (W - R) + '" y="' + (H - 3) + '" text-anchor="end">stop</text></svg>';
+    el.innerHTML = h;
+  }
   /* Earlier runs of the same tire at the same cold pressure (builder 2026-12-05): last warm-up
      minute in W, drum revision, start. Asked once per run id (/api/refs, calc/refruns.h). */
   var refs = null, refsId = null;
@@ -3327,6 +3378,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (spin) rt = WARN_SIGN + "<b>Keep clear.</b>" + (rt ? " " + rt.replace(WARN_SIGN, "") : "");
     $("runTxt").innerHTML = (s === ST.VISUAL || spin) ? rt : handsOff(rt); $("runTxt").hidden = !rt;
     $("runTxt").className = r.stopped ? "txt bad" : "txt";   /* STOP or FAULT ended the step */
+    runHist(r);
     $("runAct").innerHTML = esc(r.act || ""); $("runAct").hidden = !r.act;
     var wc = $("runWheel"), wu = r.wheel === "up", wd = r.wheel === "down";
     wc.hidden = !(wu || wd);

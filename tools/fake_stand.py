@@ -1204,6 +1204,10 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/refs":   # earlier runs (refruns.h); two real SX-R runs of data/sd as the example
                 return self.out(200, json.dumps({"r": [["2026-12-01 15:04", "Drum 0.2", 5.99, 17.3],
                                                        ["2026-11-28 19:25", "", 6.07, 18.2]] if STAND.run.id else []}))
+            if u.path == "/api/runhist":   # run.cpp histJson: a made-up pressure drop at speed, to see the chart
+                d = [[t, round(6.5 - (max(0, t - 1050) * 0.4 if t < 1066 else 6.5), 2), 65.0 if t > 1040 else 28.8, 10 if t > 860 else 9]
+                     for t in range(0, 1080, 6)]
+                return self.out(200, json.dumps({"ms": _cfg("RUN_HIST_MS") * 6, "d": d if STAND.run.id else []}))
             if u.path == "/api/profiles":
                 return self.out(200, json.dumps(PROFILES.out()))
             if u.path == "/api/pend":

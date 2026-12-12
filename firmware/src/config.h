@@ -878,6 +878,9 @@ constexpr uint32_t RELAY_RELEASE_STILL_MS = 1000;   // [est] this long at stands
 // GUIDED MEASUREMENT RUN (run.h, docs/11-review.md §2 and §3).
 constexpr bool     RUN_SERIES_DEFAULT = true;  // [spec] builder 2026-12-12: a new run has the pressure series ticked, every Setup speed and an empty start (the tire as is) ...
 constexpr float    RUN_SERIES_END_BAR = 3.0f;  // [spec] ... and this end pressure (with the valve servo set up; else empty = by hand)
+constexpr uint32_t RUN_HIST_MS    = 2000;      // [spec] builder 2026-12-12: pressure and drum speed of the open run sampled this often ...
+constexpr uint16_t RUN_HIST_N     = 1800;      // [spec] ... the last this many (60 min), shown as a chart in the run window when a step stops (/api/runhist)
+constexpr uint16_t RUN_HIST_SEND_N = 300;      // [spec] at most this many points to the page (every k-th, the last always)
 constexpr uint8_t  RUN_SERIES_MAX = 8;        // [spec] pressures per series (each a run record in the PSRAM, about 19 kB)
 constexpr uint8_t  RUN_REF_ONLY_POINTS = 9;   // [spec] reference speed only: one block instead of reference + plateau + reference (3 x 3), thirds for the drift (2026-11-30)
 constexpr uint8_t  RUN_POINTS_PER_PLATEAU = 3;    // [spec] R4: scatter per plateau from three points of AVG_REVS_PER_POINT each

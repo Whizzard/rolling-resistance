@@ -129,6 +129,27 @@ bool flyingOk() {
   return settings::liftOn() && lift::isUp() && !g_r.stopped && state::phase() == state::COAST;
 }
 void sub(uint8_t s) { g_sub = s; g_subMs = millis(); rawMark(); }
+// Pressure and speed history of the open run (histJson), also while a step is stopped.
+struct Hist { uint16_t s; int16_t cbar; int16_t dkmh; uint8_t step; };
+Hist     g_hist[RUN_HIST_N];
+uint16_t g_histN = 0, g_histHead = 0;   // count, next slot
+uint32_t g_histMs = 0;
+void histSample() {
+  const uint32_t now = millis();
+  if (g_histMs && now - g_histMs < RUN_HIST_MS) return;
+  g_histMs = now | 1;
+  const float bar = tirepressure::liveBar();
+  Hist h;
+  h.s = static_cast<uint16_t>(std::min<uint32_t>((now - g_r.startMs) / 1000, UINT16_MAX));
+  h.cbar = isnan(bar) ? INT16_MIN : static_cast<int16_t>(lroundf(bar * 100.0f));
+  h.dkmh = static_cast<int16_t>(lroundf(revsrc::kmh() * 10.0f));
+  h.step = static_cast<uint8_t>(g_step);
+  Lock l;
+  g_hist[g_histHead] = h;
+  g_histHead = (g_histHead + 1) % RUN_HIST_N;
+  if (g_histN < RUN_HIST_N) g_histN++;
+}
+
 uint32_t inSubMs() { return millis() - g_subMs; }
 
 // Unix time now, 0 without browser time.
@@ -693,6 +714,7 @@ void startRun() {
     Lock l;
     g_r.~Record();
     new (&g_r) Record();   // no temporary on the main loop's stack
+    g_histN = g_histHead = 0; g_histMs = 0;
   }
   g_r.startMs = millis();
   live::armClear();
@@ -1109,6 +1131,7 @@ void service() {
   const bool spinNew = live::spin().seq != spinSeq;
   spinSeq = live::spin().seq;
   if (g_step == S_OFF || g_step == S_ABORT || g_step == S_REPORT) return;
+  histSample();
   // A fault of the state machine aborts, whatever the step.
   // While stopped nothing runs: the step waits for Repeat, Back or Cancel.
   if (g_r.stopped) return;
@@ -1338,5 +1361,22 @@ void refsJson(char* buf, size_t n) {
 }
 uint8_t step() { return static_cast<uint8_t>(g_step); }
 const bleeder::Doser* doser() { return g_step == S_BLEED && g_sub >= 1 ? &g_dose : nullptr; }
+
+void histJson(char* buf, size_t len) {
+  Lock l;
+  const uint16_t n = g_histN, k = n > RUN_HIST_SEND_N ? (n + RUN_HIST_SEND_N - 1) / RUN_HIST_SEND_N : 1;
+  size_t p = snprintf(buf, len, "{\"ms\":%lu,\"d\":[", static_cast<unsigned long>(RUN_HIST_MS * k));
+  const uint16_t first = (g_histHead + RUN_HIST_N - n) % RUN_HIST_N;
+  bool any = false;
+  for (uint16_t i = 0; i < n && p + 32 < len; i++) {
+    if (i % k && i != n - 1) continue;   // every k-th, the last always
+    const Hist& h = g_hist[(first + i) % RUN_HIST_N];
+    char b[12];
+    if (h.cbar == INT16_MIN) snprintf(b, sizeof(b), "null"); else snprintf(b, sizeof(b), "%.2f", h.cbar / 100.0f);
+    p += snprintf(buf + p, len - p, "%s[%u,%s,%.1f,%u]", any ? "," : "", h.s, b, h.dkmh / 10.0f, h.step);
+    any = true;
+  }
+  snprintf(buf + p, len - p, "]}");
+}
 
 }  // namespace run

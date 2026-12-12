@@ -354,6 +354,16 @@ void handleRun() {
   g_server.send(200, "application/json; charset=utf-8", buf);
 }
 
+// Pressure and drum speed of the open run, the chart in the run window when a step stops (2026-12-12).
+void handleRunHist() {
+  touch();
+  g_other++;
+  static auto& buf = psram<char[run::HIST_JSON_MAX]>();
+  run::histJson(buf, sizeof(buf));
+  g_server.sendHeader("Cache-Control", "no-store");
+  g_server.send(200, "application/json; charset=utf-8", buf);
+}
+
 // Earlier runs of the same tire at the same pressure, for the warm-up (refruns.h, 2026-12-05).
 void handleRefs() {
   g_other++;
@@ -1245,6 +1255,7 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonF
   });
   g_server.on("/api/run", ctl<handleRun>);
   g_server.on("/api/refs", ctl<handleRefs>);
+  g_server.on("/api/runhist", handleRunHist);   // viewers too: it only reads
   g_server.on("/api/profiles", ctl<handleProfiles>);
   g_server.on("/api/pend", ctl<handlePend>);
   g_server.on("/api/files", ctl<handleFiles>);

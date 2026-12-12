@@ -103,6 +103,10 @@ const bleeder::Doser* doser();         // the dosing loop while the automatic pr
   X(REPORT, 14) X(PRESSURE, 15) X(BLEED, 16) X(ABORT, 99)
 void stepsJson(char* buf, size_t len);   // {"OFF":0,"META":1,...}
 void json(char* buf, size_t len);
+// Pressure and drum speed of the open run (builder 2026-12-12): {"ms":RUN_HIST_MS,"d":[[s,bar,kmh,step],...]},
+// s from the run's start, bar null without a fresh AirSpy value; at most RUN_HIST_SEND_N points.
+void histJson(char* buf, size_t len);
+constexpr size_t HIST_JSON_MAX = 64 + RUN_HIST_SEND_N * 28;
 void statusJson(char* buf, size_t len);   // short, for the viewers (/api/status)
 
 }  // namespace run
