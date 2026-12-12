@@ -174,7 +174,7 @@ void build(char* buf, size_t len) {
   const live::Result lv = live::result();
   char sPW[16], sCrr[16];
   num(sPW,  sizeof(sPW),  lv.pW,  1);
-  num(sCrr, sizeof(sCrr), lv.crr, 4);
+  num(sCrr, sizeof(sCrr), lv.crr, 5);
   char sA0[16], sB0[16], sA1[16], sB1[16], sMWheel[16], sJ[16];
   num(sA0, sizeof(sA0), settings::baselineA0(), 4);
   num(sB0, sizeof(sB0), settings::baselineB0(), 7);

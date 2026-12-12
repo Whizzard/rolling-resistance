@@ -728,8 +728,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 
     <h2>Wheel</h2>
     <div class="tiles">
-      <!-- Power loss and Crr removed from the manual page 2026-11-28: they need the zero and
-           the idle-loss curve of a run; live they only showed offsets. -->
       <div class="tile half"><div>
         <div class="lab">Wheel <span class="liftIco" id="liftIco" hidden></span></div>
         <div class="vals mid"><div class="val"><span id="wKmh">—</span><small>km/h</small></div>
@@ -743,6 +741,15 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           <div class="val"><span id="tTire">—</span><small>°C</small></div></div>
         <div class="sub" id="barSub">—</div>
         <div class="liftBtns airBtns" id="airBtns" hidden><button type="button" id="bBleed" title="Valve opened and closed at once, straight on the servo">Bleed</button></div>
+      </div></div>
+      <!-- Back on the manual page 2026-12-13 (builder), as in the warm-up: steady speed only, the stored
+           idle-loss model of the last run and the wheel model of the profile subtracted, so an approximation;
+           removed 2026-11-28 because without the zero and the idle loss it only showed offsets. -->
+      <div class="tile half" id="tileRoll"><div>
+        <div class="lab">Rolling resistance</div>
+        <div class="vals mid"><div class="val"><span id="pwLive">—</span><small>W</small></div>
+          <div class="val"><span id="crrLive">—</span><small>Crr</small></div></div>
+        <div class="sub" id="rollSub">—</div>
       </div></div>
     </div>
     <div class="note" id="airInfo" hidden></div>
@@ -3685,6 +3692,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
        every pulse; appears once the window is full. */
     show("uWheel",     j.uWheel,     0);
     show("wKmh",       wheelKmh(j),  1);
+    show("pwLive",     j.pw,         1);
+    show("crrLive",    j.crr,        5);
+    $("rollSub").innerHTML = (j.pw === null || j.pw === undefined) ? "Steady speed only" : j.corr ? "Approx.: last idle loss" : "Raw: no idle loss";
 
     /* Drive direction (A/B) and the slow test. Hints are rewritten completely -- NO access to an
        element inside it: exactly that froze the page after the first poll
