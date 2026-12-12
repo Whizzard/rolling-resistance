@@ -158,7 +158,9 @@ void uploadRun(storage::Media m, const char* id) {
   evlog::add("upload start %s files=%u", id, static_cast<unsigned>(nf));
   WiFiClientSecure c;
   c.setCACert(UPLOAD_CA_PEM);
-  c.setTimeout(UPLOAD_TIMEOUT_MS / 1000);
+  c.setTimeout(UPLOAD_TIMEOUT_MS / 1000);   // socket only: WiFiClientSecure does not pass it on to Stream ...
+  static_cast<Stream&>(c).setTimeout(UPLOAD_TIMEOUT_MS);   // ... so readStringUntil gave up after its default 1 s, before the
+  // server had built the report: "Server -1", the run stayed pending and went up whole again and again (2026-12-12)
   c.setHandshakeTimeout(UPLOAD_HANDSHAKE_MS / 1000);
   const uint32_t hs0 = millis();
   const bool up = c.connect(UPLOAD_HOST, UPLOAD_PORT);

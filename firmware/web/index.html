@@ -1141,7 +1141,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $(idTile).className = "tile half" + (stale ? " warn" : "");
     /* Bluetooth off at standstill (tirepressure.h idle-off, builder 2026-12-12): play turns it on again (Qa);
        the viewer sees the state without the button. */
-    if (j.pOff) {
+    if (j.pOff) {   /* no values: they would be old */
+      show(idBar, null); show(idT, null);
       $(idTile).className = "tile half";
       $(idSub).innerHTML = "<b>Disabled</b> at standstill — on when the drum turns"
         + (viewer ? "" : ' <button type="button" class="play" aria-label="Bluetooth on">&#9654;</button>');
