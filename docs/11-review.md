@@ -127,7 +127,10 @@ rigid-roller reference run. Angle bins exist only with the mark sensor (K4).
 peak, 51 % of the racing-tire signal, and `DVDT_CONST_KMH_PER_S` was used nowhere. Now the
 net acceleration over the point is the slope of the regression line v(t), `J_eff·dω/dt`
 is subtracted, and a point is valid below 0.2 km/h/s net (`POINT_DVDT_NET_MAX_KMH_S` =
-`DVDT_CONST_KMH_PER_S / UNC_J_REL`), where the residual error stays under 1 %. The
+`DVDT_CONST_KMH_PER_S / UNC_J_REL`), where the residual error stays under 1 %. Since 2026-12-13
+(builder and Julian Kraft) the measurement run judges the point by that residual itself,
+`UNC_J_REL · |M_inert| / |M|` below `POINT_INERT_RESID_MAX` = 0.2 %: the fixed 0.02 km/h/s had
+thrown away 65 km/h points of the SX-R with 0.09 % residual (2026-12-12). The
 report shows M_raw, M_inert and dv/dt per point. The same logic now also governs the
 live value (N4).
 

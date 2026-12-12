@@ -50,7 +50,7 @@ struct PointStats {
   float    dvdtMax;  // km/h/s, largest acceleration during the point (diagnostics)
   float    imot, vin, tfet, tmot;
   uint8_t  revs, plateau, k;   // k: point within the plateau, from 0
-  bool     ok;       // |dvdtNet| < POINT_DVDT_NET_MAX_KMH_S, at target, no controller fault
+  bool     ok;       // inertia residual < POINT_INERT_RESID_MAX (baseline: |dvdtNet| < limit), at target, no controller fault
   bool     realRevs; // revolutions from a real sensor
   uint32_t tMs;
 };

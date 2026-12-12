@@ -622,6 +622,15 @@ void test_settle_creeping_is_not_steady() {
   TEST_ASSERT_TRUE(at >= 25000);
   TEST_ASSERT_TRUE(at <= 35100);
 }
+// Point validity by the inertia residual (2026-12-13): SX-R 2026-12-12 13:18, 65 km/h point #1
+// (M 1.3681 Nm, J*dw/dt 0.0245 Nm, -0.024 km/h/s) was thrown away by the dv/dt limit; 0.09 % residual.
+void test_point_valid_by_residual() {
+  TEST_ASSERT_TRUE(calc::pointValid(-0.0245f, 1.3681f, UNC_J_REL, POINT_INERT_RESID_MAX));
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.000895f, calc::inertResidual(-0.0245f, 1.3681f, 0.05f));
+  TEST_ASSERT_FALSE(calc::pointValid(0.7f, 1.4f, UNC_J_REL, POINT_INERT_RESID_MAX));   // half of M leaned on the correction
+  TEST_ASSERT_FALSE(calc::pointValid(NAN, 1.4f, UNC_J_REL, POINT_INERT_RESID_MAX));
+  TEST_ASSERT_FALSE(calc::pointValid(0.01f, 0.0f, UNC_J_REL, POINT_INERT_RESID_MAX));
+}
 // Creeping until SETTLE_MAX_MS: the point is taken anyway, marked unsteady.
 void test_settle_creeping_forever_ends_unsteady() {
   auto ramp = [](uint32_t) { return 28.8f; };
@@ -1807,6 +1816,7 @@ int main(int, char**) {
   RUN_TEST(test_settle_creeping_forever_ends_unsteady);
   RUN_TEST(test_bifilar_j);
   RUN_TEST(test_settle_normal_plateau);
+  RUN_TEST(test_point_valid_by_residual);
   RUN_TEST(test_settle_unreachable_target_gives_up);
   RUN_TEST(test_settle_oscillation_ends_after_max);
   RUN_TEST(test_settle_off_ramp_respins);

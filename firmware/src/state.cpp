@@ -423,9 +423,12 @@ void startRun(RunMode mode) {
 
 // Settle and point limits of the current run (config.h SETTLE_DVDT_KMH_S, POINT_DVDT_*, BASELINE_DVDT_REL).
 const calc::SettleCfg& settleCfg() { return g_run == RUN_BASELINE ? SETTLE_CFG_BASE : SETTLE_CFG; }
-bool pointOk(float dvdtNet) {
-  const float lim = POINT_DVDT_NET_MAX_KMH_S * (g_run == RUN_BASELINE ? BASELINE_DVDT_REL : 1.0f);
-  return !isnan(dvdtNet) && fabsf(dvdtNet) < lim;
+// Measurement run: by the residual of the inertia correction against the signal (calc/settle.h);
+// baseline run (wheel lifted, small idle-loss signal, carries A0/B0): the fixed dv/dt limit.
+bool pointOk(float dvdtNet, float mInert, float mNm) {
+  if (isnan(dvdtNet)) return false;
+  if (g_run == RUN_MEASURE) return calc::pointValid(mInert, mNm, UNC_J_REL, POINT_INERT_RESID_MAX);
+  return fabsf(dvdtNet) < POINT_DVDT_NET_MAX_KMH_S * (g_run == RUN_BASELINE ? BASELINE_DVDT_REL : 1.0f);
 }
 
 // Effective moment of inertia at the drum shaft: drum, and in the measurement run
@@ -472,7 +475,7 @@ void finishPoint() {
                 g_loadN, tirepressure::bar(),
                 g_run == RUN_BASELINE ? "baseline" : "measure");
   if (revsrc::angleReference()) logger::angleBins();
-  if (g_run == RUN_BASELINE && !isnan(mNm) && pointOk(dvdtNet)) {   // only accepted points carry A0/B0
+  if (g_run == RUN_BASELINE && !isnan(mNm) && pointOk(dvdtNet, mInert, mNm)) {   // only accepted points carry A0/B0
     const double w = revsrc::omega();
     g_fit.add(w * w, mNm);
   }
@@ -498,7 +501,7 @@ void finishPoint() {
     ps.tfet = vesc::values().tempFet;
     ps.tmot = vesc::values().tempMotor;
     ps.revs = g_revs; ps.plateau = g_plateau; ps.k = g_k;
-    ps.ok = !g_rs.fault && pointOk(dvdtNet)
+    ps.ok = !g_rs.fault && pointOk(dvdtNet, mInert, mNm)
             && fabsf(ps.v - g_seq[g_plateau]) < STEADY_TOL_KMH;
     ps.tMs = millis();
     g_onPoint(ps);

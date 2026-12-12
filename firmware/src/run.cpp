@@ -6,6 +6,7 @@
 #include "speed.h"
 #include "calib.h"
 #include "wallclock.h"
+#include "calc/settle.h"
 #include "calc/warmup.h"
 #include "calc/json.h"
 #include "calc/linfit.h"
@@ -225,7 +226,8 @@ void onMeasPoint(const state::PointStats& st) {
   fromStats(p, st);
   p.plateau = static_cast<uint8_t>(role);
   addPoint(g_r.meas, g_r.measN, MEAS_N, p);
-  if (!p.ok) warn("W03", "Point %.1f km/h #%u invalid: net dv/dt %.3f km/h/s", p.v, p.k + 1, p.dvdtNet);
+  if (!p.ok) warn("W03", "Point %.1f km/h #%u invalid: net dv/dt %.3f km/h/s, inertia residual %.2f %% of M", p.v, p.k + 1, p.dvdtNet,
+                  calc::inertResidual(p.mInert, p.m, UNC_J_REL) * 100.0f);
 }
 void onAnchorPoint(const state::PointStats& st) { addStats(g_r.anchor, g_r.anchorN, RUN_POINTS_PER_PLATEAU, st); }
 

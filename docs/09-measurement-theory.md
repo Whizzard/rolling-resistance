@@ -151,10 +151,12 @@ that is 0.035 Nm at 15 km/h (5 % of the signal), 0.067 Nm at 28.8 km/h (10 %) an
 (since 2026-11-24, [11-review](11-review.md) K1): the firmware
 fits a regression line v(t) over the whole point, takes its slope as the
 net acceleration and subtracts `J_eff·dω/dt`, with `J_eff = J + J_wheel·(r/r_wheel)²` in the
-measurement run. What remains is `UNC_J_REL` (3 %, 5 % until 2026-11-29) of that; a point counts
-as valid as long as the net acceleration stays below `POINT_DVDT_NET_MAX_KMH_S` = 0.02 km/h/s
-(`SETTLE_DVDT_KMH_S · POINT_DVDT_HYST`; 0.2 km/h/s until 2026-11-29), then the residual is
-below 0.1 % (as of 2026-12-06).
+measurement run. What remains is `UNC_J_REL` of that; a point of the measurement run counts as
+valid as long as this residual, `UNC_J_REL · |J_eff·dω/dt| / |M|`, stays below
+`POINT_INERT_RESID_MAX` = 0.2 % of M (since 2026-12-13, builder and Julian Kraft). The same net
+acceleration weighs less where the torque is larger: at 65 km/h the fixed limit used before
+(`POINT_DVDT_NET_MAX_KMH_S` = 0.02 km/h/s, still used in the baseline run with the wheel lifted)
+threw away points with 0.09 % residual (SX-R, 2026-12-12).
 
 The same relation can be used in reverse during spin-down:
 

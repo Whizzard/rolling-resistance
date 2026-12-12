@@ -406,7 +406,7 @@ dv/dt                                    = 0.010 km/h/s
 | | P | Requirement |
 |---|---|---|
 | L9 | M | The apparent torque is **subtracted per point**: `M = M_raw − J_eff·dω/dt` with the net acceleration as the slope of the regression line v(t) over the point (since 2026-11-24, `state.cpp`). Residual: `UNC_J_REL` = 3 % of it (5 % until 2026-11-29). |
-| L10 | M | Measurement points whose net acceleration exceeds `POINT_DVDT_NET_MAX_KMH_S` = 0.02 km/h/s (`SETTLE_DVDT_KMH_S · POINT_DVDT_HYST`, 0.2 km/h/s until 2026-11-29) are **marked invalid**, in the display, in the report (W03) and in the CSV row. Peak |dv/dt| and M_inert are listed per point alongside. |
+| L10 | M | Measurement points whose inertia-correction residual `UNC_J_REL · |M_inert| / |M|` reaches `POINT_INERT_RESID_MAX` = 0.2 % of M (since 2026-12-13, builder and Julian Kraft; calc/settle.h `pointValid`; before, and still in the baseline run, a net acceleration above `POINT_DVDT_NET_MAX_KMH_S` = 0.02 km/h/s, 0.2 km/h/s until 2026-11-29) are **marked invalid**, in the display, in the report (W03) and in the CSV row. Peak |dv/dt| and M_inert are listed per point alongside. |
 | ~~L11~~ | — | The tighter window has been dropped: the correction replaces it. |
 
 For perspective: over an averaging window of 10 revolutions at 60 km/h (1.7 s),

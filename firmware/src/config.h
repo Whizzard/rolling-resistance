@@ -585,7 +585,12 @@ constexpr float SETTLE_DVDT_KMH_S = DVDT_CONST_KMH_PER_S;
 // some room so noise in the fit does not throw points away (external review: before, the point
 // allowed DVDT_CONST / UNC_J_REL = 0.2 km/h/s, twenty times the settle limit).
 constexpr float POINT_DVDT_HYST = 2.0f;
-constexpr float POINT_DVDT_NET_MAX_KMH_S = SETTLE_DVDT_KMH_S * POINT_DVDT_HYST;   // [calc]
+constexpr float POINT_DVDT_NET_MAX_KMH_S = SETTLE_DVDT_KMH_S * POINT_DVDT_HYST;   // [calc] baseline run (wheel lifted) only since 2026-12-13
+// [spec 2026-12-13, builder and Julian Kraft] A point of the measurement run is valid while the
+// residual of its inertia correction, UNC_J_REL * |J*dw/dt| / |M|, stays below this fraction of M
+// (calc/settle.h pointValid). Replaces the fixed dv/dt limit there: at 65 km/h the SX-R lost points
+// at -0.024 km/h/s whose residual was 0.09 % (2026-12-12).
+constexpr float POINT_INERT_RESID_MAX = 0.002f;
 // [est 2026-11-29] Baseline run (wheel lifted): the signal is smaller (idle loss only, and the
 // baseline carries the loss model A0/B0), so settle and point limits are this fraction of the
 // above. Check at the stand how long settling then takes.

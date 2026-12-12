@@ -76,4 +76,17 @@ inline SettleOut settleStep(Settle& s, const SettleCfg& c, uint32_t now, float k
   return SETTLE_WAIT;
 }
 
+// A measurement point is valid while what is left of its inertia correction is small against the
+// signal (builder and Julian Kraft, 2026-12-13): the J*dw/dt subtracted is uncertain by uJ of itself,
+// so the point counts as long as uJ*|mInert| stays below residMax of |m|. Before, a fixed limit on the
+// net dv/dt (0.02 km/h/s) threw away 65 km/h points with a residual of 0.09 % (SX-R, 2026-12-12):
+// the same dv/dt weighs less where the torque is larger.
+inline float inertResidual(float mInert, float m, float uJ) {
+  return (std::isnan(mInert) || std::isnan(m) || m == 0.0f) ? NAN : uJ * std::fabs(mInert) / std::fabs(m);
+}
+inline bool pointValid(float mInert, float m, float uJ, float residMax) {
+  const float r = inertResidual(mInert, m, uJ);
+  return !std::isnan(r) && r < residMax;
+}
+
 }  // namespace calc
