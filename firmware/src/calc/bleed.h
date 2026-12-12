@@ -146,10 +146,10 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
   if (std::isnan(bar)) b.ref = NAN;
   else if (std::isnan(b.ref) || std::fabs(bar - b.ref) > c.stableBar) { b.ref = bar; b.refMs = now; }
   const uint32_t el = now - b.waitMs;
-  // Before the first dose nothing has moved the pressure: one fresh value is enough, no wait for the
-  // AirSpy to settle (builder 2026-12-12). After a dose the wait and a steady value.
+  // Before the first dose nothing has moved the pressure: no wait for the AirSpy lag (builder 2026-12-12),
+  // only a value steady for stableMs since arming (not one left from the descent: review 2026-12-12).
   if (b.tries && el < c.waitMinMs) return BLEED_WAIT;
-  if (std::isnan(b.ref) || (b.tries && now - b.refMs < c.stableMs))
+  if (std::isnan(b.ref) || now - b.refMs < c.stableMs)
     return el < c.waitMaxMs ? BLEED_WAIT : std::isnan(b.ref) ? BLEED_NO_SENSOR : BLEED_UNSTEADY;
 
   b.settleMs = b.refMs - b.waitMs;

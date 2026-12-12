@@ -308,8 +308,9 @@ int main(int argc, char** argv) {
   }
   if (!std::isnan(jNew)) {
     // With --j-src also a measured J: the run used the profile of another wheel (wrong hub or tube entry, 2026-12-12).
-    if (!d.wheelUsed || !(d.jWheel > 0) || (d.jMeasured && jSrc.empty())) { fprintf(stderr, "--j-wheel: run has no estimated J_wheel to replace\n"); return 1; }
     const bool ownJ = jSrc.rfind("measured: ", 0) == 0;   // "measured: <where>": the bifilar J of this very wheel
+    // A measured J is replaced only by this wheel's own (the run used another wheel's profile), never by a borrowed one.
+    if (!d.wheelUsed || !(d.jWheel > 0) || (d.jMeasured && !ownJ)) { fprintf(stderr, "--j-wheel: run has no estimated J_wheel to replace\n"); return 1; }
     const std::string src = ownJ ? jSrc.substr(10) : jSrc;
     const char* was = d.jMeasured ? "of the wrong wheel's profile" : "estimated";
     const float k = jNew / d.jWheel;

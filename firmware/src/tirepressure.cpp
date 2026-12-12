@@ -5,10 +5,10 @@
 #include "evlog.h"
 #include "pendulum.h"
 #include "blelink.h"
-#include "bleedtest.h"
+#include "rest.h"
 #include "revsrc.h"
-#include "run.h"
 #include <NimBLEDevice.h>
+#include <atomic>
 
 namespace tirepressure {
 namespace {
@@ -155,7 +155,7 @@ bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
   return true;
 }
 
-volatile uint8_t g_holds = 0;   // Hold bits
+std::atomic<uint8_t> g_holds{0};   // Hold bits: set from both cores (upload, OTA on 0; main loop on 1)
 volatile bool g_paused = false;
 uint32_t g_stillMs = 0;         // standing since (0 = turning)
 bool g_woken = false;           // wake(): on until the drum has turned
@@ -271,7 +271,7 @@ void bleTask(void*) {
 
 }  // namespace
 
-void hold(uint8_t who, bool on) { if (on) g_holds = g_holds | who; else g_holds = g_holds & ~who; }
+void hold(uint8_t who, bool on) { if (on) g_holds.fetch_or(who); else g_holds.fetch_and(static_cast<uint8_t>(~who)); }
 bool held(uint8_t who) { return (g_holds & who) != 0; }
 void pause(bool on) { hold(HOLD_CONSOLE, on); }
 bool paused() { return g_paused; }
@@ -285,7 +285,7 @@ void begin() {
 }
 
 void service() {
-  const bool still = revsrc::standing() && !run::busy() && bleedtest::phase() == bleedtest::IDLE && !pendulum::requested();
+  const bool still = rest::still();
   if (!still) {
     if (revsrc::standing() == false) g_woken = false;   // the drum turned: the next standstill switches off again
     g_stillMs = 0;

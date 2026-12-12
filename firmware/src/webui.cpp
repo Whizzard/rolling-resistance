@@ -6,8 +6,7 @@
 #include "ff.h"
 #include "revsrc.h"
 #include "run.h"
-#include "bleedtest.h"
-#include "lift.h"
+#include "rest.h"
 #include "wallclock.h"
 
 #include <WiFi.h>
@@ -1148,8 +1147,7 @@ void wsQueue(uint8_t i, const char* text) {
 // Push period to the holder: fast while something moves or right after a command, slow at standstill
 // (builder 2026-12-12: 2 to 4 Hz are plenty; at rest the upload gets core 0 and the airtime).
 uint32_t pushMs(uint32_t now) {
-  const bool live = !revsrc::standing() || run::busy() || bleedtest::phase() != bleedtest::IDLE
-                 || pendulum::requested() || lift::moving() || (g_cmdAt && now - g_cmdAt < WEBUI_CMD_FAST_MS);
+  const bool live = !rest::still() || (g_cmdAt && now - g_cmdAt < WEBUI_CMD_FAST_MS);
   return live ? WEBUI_POLL_MS : WEBUI_POLL_IDLE_MS;
 }
 

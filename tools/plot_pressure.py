@@ -58,13 +58,13 @@ def mark(text):
                      ("Wheel lowered", "down"), ("Wheel lifted", "up"), ("event bleed", None)):
         if key in text:
             if lab == "pl":
-                return text.split("target=")[1].split()[0] + " km/h"
+                return text.split("target=")[1].split()[0] + " km/h" if "target=" in text else "plateau"
             return lab
     return None
 
 
 def svg(p, tgt, v, notes, t0, t1, title):
-    x = lambda t: ML + (t - t0) / (t1 - t0) * (W - ML - MR)
+    x = lambda t: ML + (t - t0) / max(t1 - t0, 1e-9) * (W - ML - MR)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" font-family="Helvetica,Arial" font-size="11">',
            f'<rect width="{W}" height="{H}" fill="white"/>',
            f'<text x="{ML}" y="18" font-size="13" font-weight="bold">{title}</text>']
@@ -94,7 +94,7 @@ def svg(p, tgt, v, notes, t0, t1, title):
         c = "#c0392b" if lab == "FAULT" else "#999"
         out.append(f'<line x1="{x(t):.1f}" x2="{x(t):.1f}" y1="{top1}" y2="{top2 + PH}" stroke="{c}" stroke-dasharray="3,3"/>'
                    f'<text x="{x(t) + 2:.1f}" y="{top2 + PH + 12}" fill="{c}" font-size="9" transform="rotate(35 {x(t) + 2:.1f} {top2 + PH + 12})">{lab}</text>')
-    step = next(s for s in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000) if (t1 - t0) / s <= 12)
+    step = next((s for s in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000) if (t1 - t0) / s <= 12), 10000)
     for k in range(int(t0 // step) + 1, int(t1 // step) + 1):
         out.append(f'<text x="{x(k * step):.1f}" y="{top1 + PH + 13}" text-anchor="middle" fill="#555">{k * step}</text>')
     panel(top1, [p], "bar", ["#1f6fb2"])
@@ -116,6 +116,8 @@ def main():
     a = ap.parse_args()
     p, tgt, v, notes = load(a.run)
     ts = [t for t, _ in p] + [t for t, _ in v]
+    if not ts:
+        sys.exit("no pressure and no drum speed in this raw stream")
     t0 = a.t0 if a.t0 is not None else min(ts)
     t1 = a.t1 if a.t1 is not None else max(ts)
     out = a.out or pathlib.Path(f"{a.run.name}-pressure.svg")

@@ -3206,6 +3206,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     x.open("GET", "/api/runhist", true);
     x.timeout = U.slowMs;
     x.onload = function () { try { if (rhKey === key) drawHist(el, JSON.parse(x.responseText).d || []); } catch (e) {} };
+    x.onerror = x.ontimeout = function () { if (rhKey === key) rhKey = null; };   /* asked again with the next update */
     x.send();
   }
   function drawHist(el, d) {

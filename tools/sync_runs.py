@@ -193,9 +193,11 @@ def pdfs(dry, only=None):
         if estimated and j:
             args += ["--j-wheel", f"{j:.4f}"]
         jf = os.path.join(REPORTS, rid + "-j.md")   # J of another wheel until this one is swung: "<kgm2> <source>" (2026-12-12)
-        if os.path.exists(jf) and not (estimated and j):   # explicit; "measured: ..." = this wheel's own bifilar J
+        if os.path.exists(jf) and not (estimated and j):
             v, src = open(jf, encoding="utf-8").read().strip().split(" ", 1)
-            args += ["--j-wheel", v, "--j-src", src]
+            # a borrowed J only for an estimated one; "measured: ..." (this wheel's own bifilar J) also over another wheel's
+            if estimated or src.startswith("measured: "):
+                args += ["--j-wheel", v, "--j-src", src]
         hub = os.path.join(REPORTS, rid + "-hub.md")   # corrected hub entry, one line
         if os.path.exists(hub):
             args += ["--hub", open(hub).read().strip()]

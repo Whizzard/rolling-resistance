@@ -742,7 +742,7 @@ void test_bleed_firmware_doses() {
   calc::bleedArm(b, 7.26f, 0.1f, t, static_cast<float>(V), NAN, 0.5f);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 8.261f));
   TEST_ASSERT_EQUAL(BLEED_PROBE_TURNS, b.turns);                       // probe
-  TEST_ASSERT_TRUE(t - 1000 < BLEED_STABLE_MS);   // before the first dose: no wait for the AirSpy (2026-12-12)
+  TEST_ASSERT_TRUE(t - 1000 <= BLEED_STABLE_MS + 500);   // before the first dose: only a steady value, no AirSpy lag (2026-12-12)
   calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 8.111f));
   TEST_ASSERT_FLOAT_WITHIN(1e-8f, V / BLEED_PROBE_TURNS * std::log((8.261 + atm) / (8.111 + atm)), b.c);

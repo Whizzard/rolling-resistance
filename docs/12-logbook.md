@@ -8,6 +8,26 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-12
+
+**First automatic pressure series on stand 0.4.** Schwalbe SX-R 42-406 (5, 4, 3 bar,
+`data/sd/vmrr/schwalbe-sx-r-42-406-2026-12-12-1250`) and Vittoria Veloce 44-406 in six pressures
+(`data/sd/vmrr/vittoria-veloce-44-406-2026-12-12-1527`, one raw log for the series) ran without a hand
+on the valve. Both show the zero shift W14 of about −0.63 N after the run, the same in both: likely
+an offset of the new lift geometry, still to be found. Runs with the SX-R's tube and hub corrected
+(Vittoria Latex, Sturmey Archer 90) and J 0.0400 kg·m² also for the Vittoria wheel until it is swung
+(`data/reports/*-2026-12-12-*`).
+
+**Upload hung for hours ("Generic error", "Server -1").** Two faults: the TLS key exchange of the
+stand took 35 s against a 30 s limit (tcpdump), and the stand read the server's answer with a 1 s
+timeout, so every run went up again and again. Fixed in fw-2026-12-12 (handshake limit 110 s, read
+timeout 30 s); the six pending runs went up within minutes.
+
+**Contact Speed 28-406 lost all its air at 65 km/h** (Ginkgo Latex, first pressure of a series,
+`data/sd/vmrr/continental-contact-speed-28-406-2026-12-12-1754`): 6.5 to 0 bar in about 15 s as soon as
+the drum reached 65 km/h, still falling while it slowed. As the valve leak of 2026-12-11, or the
+tube; to be checked.
+
 ## 2026-12-11
 
 **Wheel load geometry changed, weight down from 50 to about 35 kg** (builder, rough): more lever for the lift,

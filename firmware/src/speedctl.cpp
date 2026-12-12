@@ -553,10 +553,8 @@ void serviceDrive(uint32_t now, float dt) {
 // Idle loss learned from every free coast-down (calc/coastfit.h): drive released, no relay, wheel
 // lifted, drum marks above the mark dv/dt floor. Fitted when the coast-down ends there.
 calc::CoastFit g_coast;
-void serviceCoastLearn(float dt) {
-  const float v = revsrc::angleReference() ? revsrc::kmh() : NAN;
-  const bool free = !vesc::driving() && !brake::active() && !wheelTurning() && !isnan(v) && v >= SPEEDCTL_DVDT_MIN_KMH;
-  if (free) { g_coast.step(v * KMH_TO_MS / settings::drumRadiusM(), dt, settings::drumJKgm2(), COAST_LOSS_BLOCK_S); return; }
+// The coast-down ends (slow, braked, or a drive picks the drum up): fit what it gave, then start afresh.
+void coastEnd() {
   float a0, b0;
   if (g_coast.fit(a0, b0, COAST_LOSS_MIN_POINTS, COAST_LOSS_SPREAD_W2)) {
     char t[64]; snprintf(t, sizeof(t), "event coastloss a0=%.4f b0=%.3e", a0, b0);
@@ -565,6 +563,12 @@ void serviceCoastLearn(float dt) {
   }
   g_coast.reset();
 }
+void serviceCoastLearn(float dt) {
+  const float v = revsrc::angleReference() ? revsrc::kmh() : NAN;
+  const bool free = !vesc::driving() && !brake::active() && !wheelTurning() && !isnan(v) && v >= SPEEDCTL_DVDT_MIN_KMH;
+  if (free) { g_coast.step(v * KMH_TO_MS / settings::drumRadiusM(), dt, settings::drumJKgm2(), COAST_LOSS_BLOCK_S); return; }
+  coastEnd();
+}
 
 void service() {
   const uint32_t now = millis();
@@ -572,7 +576,8 @@ void service() {
   const float dt = (now - g_lastMs) / 1000.0f;
   g_lastMs = now;
 
-  if (g_learn || g_crawl || g_brk || g_stopping || g_run) g_coast.reset();   // a coast-down starts only from here
+  // A coast-down starts only from here; one cut short by a flying start (run.cpp flyingOk) is fitted first.
+  if (g_learn || g_crawl || g_brk || g_stopping || g_run) coastEnd();
   if (g_learn)                               { serviceLearn(now); return; }
   if ((g_crawl || g_brk) && brake::active()) { endSlowDriveOnRelays(); return; }
   if (g_crawl)                               { serviceCrawl(dt); return; }

@@ -131,16 +131,16 @@ bool flyingOk() {
 void sub(uint8_t s) { g_sub = s; g_subMs = millis(); rawMark(); }
 // Pressure and speed history of the open run (histJson), also while a step is stopped.
 struct Hist { uint16_t s; int16_t cbar; int16_t dkmh; uint8_t step; };
-Hist     g_hist[RUN_HIST_N];
+Hist (&g_hist)[RUN_HIST_N] = psram<Hist[RUN_HIST_N]>();   // 14 KB: PSRAM, internal RAM is the upload's (TLS)
 uint16_t g_histN = 0, g_histHead = 0;   // count, next slot
-uint32_t g_histMs = 0;
+uint32_t g_histMs = 0, g_histT0 = 0;    // last sample; start of the run (g_r.startMs moves with every series stage)
 void histSample() {
   const uint32_t now = millis();
   if (g_histMs && now - g_histMs < RUN_HIST_MS) return;
   g_histMs = now | 1;
   const float bar = tirepressure::liveBar();
   Hist h;
-  h.s = static_cast<uint16_t>(std::min<uint32_t>((now - g_r.startMs) / 1000, UINT16_MAX));
+  h.s = static_cast<uint16_t>(std::min<uint32_t>((now - g_histT0) / 1000, UINT16_MAX));
   h.cbar = isnan(bar) ? INT16_MIN : static_cast<int16_t>(lroundf(bar * 100.0f));
   h.dkmh = static_cast<int16_t>(lroundf(revsrc::kmh() * 10.0f));
   h.step = static_cast<uint8_t>(g_step);
@@ -714,7 +714,7 @@ void startRun() {
     Lock l;
     g_r.~Record();
     new (&g_r) Record();   // no temporary on the main loop's stack
-    g_histN = g_histHead = 0; g_histMs = 0;
+    g_histN = g_histHead = 0; g_histMs = 0; g_histT0 = millis();
   }
   g_r.startMs = millis();
   live::armClear();
