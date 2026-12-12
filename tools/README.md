@@ -54,6 +54,21 @@ skipped.
 python3 tools/rawlog.py raw_2026-11-27-101500.csv [--out folder/]
 ```
 
+## `reconstruct_run.py` — a run the stand never wrote, from its raw stream
+
+The stand notes every measurement point in the raw stream (`event point_end ... m_nm=`, invalid
+ones as W03). For the pressures of a cancelled series (W27) or the plateaus a Repeat threw away,
+this writes a run directory under `data/reconstructed/<id>/` (points.csv with the series' header and
+idle-loss pre-run, protocol.md with a `Reconstructed: ` line and the plateau speeds only);
+`report_pdf` computes the result per plateau from the points with the firmware's
+`calc::plateauStat`, `sync_runs.py` publishes it (a reconstructed directory wins over the stand's
+one of the same id). vmrr.de marks it "reconstructed". Since 2026-12-13.
+
+```
+python3 tools/reconstruct_run.py --raw data/sd/vmrr/<series>/raw_<series>.csv \
+    --template data/sd/vmrr/<a run of the series> --stage <id> [--stage <id> ...] [--before-repeat]
+```
+
 ## `record_ui.py` — record the web UI for a video of a run
 
 For a video of a whole run (builder 2026-12-08): a camera films the stand, this records every

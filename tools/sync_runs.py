@@ -55,6 +55,19 @@ def cfg(name):
     return float(re.search(r"\b" + name + r"\s*=\s*([0-9.]+)", src).group(1))
 SD = os.path.join(ROOT, "data", "sd")
 RUNS = os.path.join(SD, "vmrr")
+# Runs the stand never wrote, rebuilt from the raw stream by tools/reconstruct_run.py (2026-12-13); a
+# directory here wins over the stand's one of the same id (an aborted run whose plateaus a Repeat dropped).
+RECON = os.path.join(ROOT, "data", "reconstructed")
+
+
+def run_dirs():
+    """Run directory names of the SD mirror and the reconstructed runs."""
+    return sorted(set(os.listdir(RUNS)) | (set(os.listdir(RECON)) if os.path.isdir(RECON) else set()))
+
+
+def run_dir(d):
+    r = os.path.join(RECON, d)
+    return r if os.path.isdir(r) else os.path.join(RUNS, d)
 REPORTS = os.path.join(ROOT, "data", "reports")
 STATE = os.path.join(REPORTS, "published.json")
 PY = sys.executable
@@ -170,8 +183,8 @@ def pdfs(dry, only=None):
         sh([os.path.join(ROOT, "tools", "report_pdf", "build.sh")], dry)
     js = measured_j()
     done = []
-    for d in sorted(os.listdir(RUNS)):
-        p = os.path.join(RUNS, d, "protocol.md")
+    for d in run_dirs():
+        p = os.path.join(run_dir(d), "protocol.md")
         if not os.path.exists(p):
             continue
         proto = open(p, encoding="utf-8").read()
@@ -186,7 +199,7 @@ def pdfs(dry, only=None):
         rev = os.path.join(REPORTS, rid + "-revision.md")
         drum = drum_of(rid, proto)
         uniform = drum is None or drum.startswith("1.")
-        args = [TOOL, os.path.join(RUNS, d)] + (["--uniform"] if uniform else []) + ["--id", rid, "--out", pdf, "--revision", rev,
+        args = [TOOL, run_dir(d)] + (["--uniform"] if uniform else []) + ["--id", rid, "--out", pdf, "--revision", rev,
                 "--load0", f"{cfg('LOAD_NO_WHEEL_KG'):g}"]   # measured wheel load (R4, 2026-12-01)
         estimated = "J ESTIMATED" in proto or "J_wheel estimated" in proto
         j = js.get(wheel_parts(proto))
@@ -264,9 +277,11 @@ def raw_dir(d):
     the run lies in a directory of its own (no protocol.md there), named in the protocol's "Raw data:"
     line (2026-12-02). The later pressures of a series point to the first run's stream, which is
     published there: they stay without."""
-    own = os.path.join(RUNS, d)
-    if any(f.startswith("raw_") for f in os.listdir(own)):
-        return own
+    own = run_dir(d)
+    sd = os.path.join(RUNS, d)
+    for x in (own, sd):
+        if os.path.isdir(x) and any(f.startswith("raw_") for f in os.listdir(x)):
+            return x
     m = re.search(r"^Raw data: /vmrr/([^/\s]+)/", open(os.path.join(own, "protocol.md"), encoding="utf-8").read(), re.M)
     ref = os.path.join(RUNS, m.group(1)) if m else own
     return ref if os.path.isdir(ref) and not os.path.exists(os.path.join(ref, "protocol.md")) else own
@@ -277,14 +292,14 @@ def publish(runs, dry):
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     for d, rid in runs:
         raw = raw_dir(d)
-        files = [os.path.join(RUNS, d, f) for f in ("protocol.md", "points.csv")] + \
+        files = [os.path.join(run_dir(d), f) for f in ("protocol.md", "points.csv")] + \
                 [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md", "-tube.md", "-j.md", "-temp.md", "-drum.md")] + photos(rid) + \
                 sorted(os.path.join(raw, f) for f in os.listdir(raw) if f.startswith("raw_"))
         h = digest(files)
         if state.get(rid) == h:
             continue
         os.environ["RAW_DIR"] = raw   # read by publish_run.sh
-        sh([os.path.join(ROOT, "tools", "publish_run.sh"), os.path.join(RUNS, d), rid] + photos(rid), dry)
+        sh([os.path.join(ROOT, "tools", "publish_run.sh"), run_dir(d), rid] + photos(rid), dry)
         state[rid] = h
     if not dry:
         with open(STATE, "w") as f:

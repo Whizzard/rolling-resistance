@@ -10,6 +10,14 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-12
 
+**Contact Speed series cancelled at 3.6 bar, the first three pressures rebuilt.** The fourth
+pressure of the series (`data/sd/vmrr/continental-contact-speed-28-406-2026-12-12-1937`, 7, 6, 5 and
+3.6 bar) lost its air going up to 65 km/h; the cancel dropped the three finished pressures (W27).
+Rebuilt from the raw stream's point notes (`tools/reconstruct_run.py`, `data/reconstructed/`), as were
+the plateaus of run 1754 that its Repeat had thrown away; on vmrr.de marked "reconstructed". Since
+fw-2026-12-12 a pressure drop no longer stops the run: the series goes on at a lower pressure or
+ends with the post-run.
+
 **First automatic pressure series on stand 0.4.** Schwalbe SX-R 42-406 (5, 4, 3 bar,
 `data/sd/vmrr/schwalbe-sx-r-42-406-2026-12-12-1250`) and Vittoria Veloce 44-406 in six pressures
 (`data/sd/vmrr/vittoria-veloce-44-406-2026-12-12-1527`, one raw log for the series) ran without a hand

@@ -60,6 +60,7 @@
 #include "calc/wheelmodel.h"
 #include "calc/drift.h"
 #include "calc/linfit.h"
+#include "calc/runstats.h"
 
 #ifndef TOOL_COMMIT
 #define TOOL_COMMIT "unknown"
@@ -142,13 +143,13 @@ int main(int argc, char** argv) {
   d.uncRemount = K("unc_remount"); d.uncDriftFrac = K("unc_drift_frac");
   d.haveBase = !std::isnan(d.a0); d.wheelUsed = !std::isnan(d.a1);
   // Every point with its time, for the drift normalisation (anchor_mid is not in d.pt).
-  struct Row { std::string kind; int plateau; float t, v, m, mInert; bool ok; };
+  struct Row { std::string kind; int plateau; float t, v, m, mInert, sd; int revs; bool ok; };
   std::vector<Row> rows;
   d.loadKg = d.loadN / GRAVITY_MS2;
   for (size_t i = 2; i < csv.size() && d.ptN < calc::report::MAX_PT; i++) {
     auto c = split(csv[i], ","); if (c.size() < 21) continue;
     const std::string& k = c[0];
-    rows.push_back({k, atoi(c[1].c_str()), num(c[3]), num(c[4]), num(c[6]), num(c[8]), c[20] == "1"});
+    rows.push_back({k, atoi(c[1].c_str()), num(c[3]), num(c[4]), num(c[6]), num(c[8]), num(c[9]), atoi(c[18].c_str()), c[20] == "1"});
     if (k != "baseline_pre" && k != "anchor_pre" && k != "measure" && k != "anchor_post" && k != "baseline_post") continue;   // warmup rows
     calc::report::Pt& p = d.pt[d.ptN++];
     p.kind = k == "baseline_pre" ? calc::report::PRE : k == "anchor_pre" ? calc::report::ANCHOR_PRE : k == "measure" ? calc::report::MEAS
@@ -158,6 +159,7 @@ int main(int argc, char** argv) {
   }
 
   // ---- protocol.md
+  std::string recon;   // "Reconstructed: <how>": tools/reconstruct_run.py made this run from the raw stream (2026-12-13)
   enum { NONE, WARM, RESULT, WARNS } sec = NONE;
   float warmKmh = NAN;
   bool loadOwn = false;   // the stand measured the load without the wheel itself ("= 33.00 kg without wheel, measured <date>")
@@ -185,6 +187,7 @@ int main(int argc, char** argv) {
     }
     if (l.rfind("Tire state: ", 0) == 0) cp(d.tireState, sizeof(d.tireState), trim(l.substr(12)));
     if (l.rfind("Note: ", 0) == 0) cp(d.note, sizeof(d.note), trim(l.substr(6)));
+    if (l.rfind("Reconstructed: ", 0) == 0) recon = trim(l.substr(15));
     if (l.rfind("Raw data: ", 0) == 0) { std::string r = trim(l.substr(10)); auto br = r.find(" ("); cp(d.fileRaw, sizeof(d.fileRaw), br == std::string::npos ? r : r.substr(0, br)); }
     if (l.rfind("| Firmware |", 0) == 0) cp(d.fw, sizeof(d.fw), textAfter(l, "commit ", ","));
     if (l.rfind("| Calibration |", 0) == 0) {
@@ -235,6 +238,40 @@ int main(int argc, char** argv) {
   d.refKmh = std::isnan(warmKmh) ? WARMUP_KMH : warmKmh;   // the reference point runs at the warm-up speed (run.cpp)
   { const auto a = calc::report::meanOf(d, calc::report::ANCHOR_PRE, -1); if (a.n) d.refKmh = a.v; }
   d.zeroLimitN = RUN_ZERO_LIMIT_N;
+  // A reconstructed run (the stand never wrote its result, e.g. the earlier pressures of a series that was
+  // cancelled, 2026-12-12): the result table holds only the plateau speeds; the result per plateau comes
+  // from the points with the firmware's own calc::plateauStat.
+  if (!recon.empty()) {
+    std::vector<calc::Point> pre, meas, aPre, mid, post;
+    int8_t seqPl[SEQ_MAX]; uint8_t seqN = 1;
+    for (auto& s : seqPl) s = 0;
+    for (auto& r : rows) {
+      calc::Point p; p.v = r.v; p.m = r.m; p.mInert = r.mInert; p.sd = r.sd; p.revs = static_cast<uint8_t>(r.revs);
+      p.plateau = static_cast<uint8_t>(r.plateau); p.ok = r.ok; p.tMs = static_cast<uint32_t>(r.t * 1000.0f);
+      if (r.kind == "baseline_pre") pre.push_back(p); else if (r.kind == "baseline_post") post.push_back(p);
+      else if (r.kind == "measure") meas.push_back(p); else if (r.kind == "anchor_pre") aPre.push_back(p);
+      else if (r.kind == "anchor_mid" && r.plateau < SEQ_MAX) { mid.push_back(p); seqPl[r.plateau] = -1; seqN = std::max<uint8_t>(seqN, r.plateau + 1); }
+    }
+    std::vector<calc::Point> anc;
+    for (auto& r : rows) if (r.kind == "anchor_post") { calc::Point p; p.v = r.v; p.m = r.m; p.mInert = r.mInert; p.sd = r.sd; p.ok = r.ok; p.tMs = static_cast<uint32_t>(r.t * 1000.0f); anc.push_back(p); }
+    float plv[calc::report::MAX_PL];
+    for (int i = 0; i < d.plN; i++) plv[i] = d.pl[i].vNom;
+    auto L = [](const std::vector<calc::Point>& v) { return calc::PtList{v.data(), static_cast<uint8_t>(v.size())}; };
+    calc::RunData rd;
+    rd.pre = L(pre); rd.post = L(post); rd.meas = L(meas); rd.anchorPre = L(aPre); rd.anchor = L(anc); rd.mid = L(mid);
+    rd.plateaus = plv; rd.plateauN = static_cast<uint8_t>(d.plN); rd.seqPl = seqPl; rd.seqN = seqN;
+    rd.anchorKmh = d.refKmh; rd.startMs = 0; rd.rDrum = d.rDrum; rd.loadN = d.loadN;
+    rd.a0 = d.a0; rd.b0 = d.b0; rd.a1 = d.a1; rd.b1 = d.b1; rd.wheelCircM = d.uWheel; rd.wheelUsed = d.wheelUsed; rd.jWheelMeasured = d.jMeasured;
+    for (int i = 0; i < d.plN; i++) {
+      const calc::PlStat s = calc::plateauStat(rd, calc::RUN_CFG, static_cast<uint8_t>(i));
+      auto& p = d.pl[i];
+      p.n = s.n; p.all = s.all; p.dof = s.dof;
+      if (!s.n) { p.cCorr = NAN; continue; }
+      p.v = s.v; p.m = s.m; p.sd = s.sd; p.froll = s.froll; p.cRaw = s.cRaw; p.cCorr = s.cCorr; p.u = s.u; p.uA = s.uA;
+      p.uIdleRel = s.uIdleRel; p.uSyncRel = s.uSyncRel; p.uInertRel = s.uInertRel; p.kDrift = s.kDrift; p.nuEff = s.nuEff;
+      if (!uniform && !std::isnan(s.kDrift)) { const float k = s.kDrift; d.driftNorm = true; p.froll *= k; p.cCorr = s.cNorm; p.u *= k; p.uA *= k; }
+    }
+  }
   if (!idOver.empty()) cp(d.id, sizeof(d.id), idOver);
   std::string revNote, revWhy;
   // --load0: wheel load = load without wheel + this wheel; Crr scales, F and P are measured.
@@ -455,6 +492,16 @@ int main(int argc, char** argv) {
     revWhy += "\n\nCorrection: no air temperature in the protocol. Air temperature: " + std::string(v) + " °C" + e;
   }
   if (!drumFix.empty()) revWhy += "\n\nCorrection: the stand revision in the protocol named the wrong drum. Drum: " + drumFix;
+  if (!recon.empty()) {
+    const std::string t = "X1 Reconstructed from the raw stream: " + recon;
+    if (revNote.empty()) revNote = t;
+    warnFirst(t);
+    revWhy = "The stand never wrote a result for this run: " + recon + " The points (speed, loss-corrected torque, "
+             "validity as the stand judged it) are taken from the raw stream's point notes, the result per plateau is computed "
+             "with the firmware's calc::plateauStat. Not in the points: the spread within a point and the synchronisation "
+             "residual (their share of u is left out, small against type B), and the idle loss after the run where the "
+             "series had none (its criterion stands in)." + (revWhy.empty() ? "" : "\n\n" + revWhy);
+  }
   if (!revWhy.empty()) revWhy += "\n\nEvaluated with tools/report_pdf, commit " TOOL_COMMIT ".";
   // Builder's note after the run (2026-11-29): first warning, the stand's files stay untouched.
   if (!noteAdd.empty()) {
