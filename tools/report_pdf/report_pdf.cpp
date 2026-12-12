@@ -6,7 +6,7 @@
 //   tools/report_pdf/build.sh
 //   tools/report_pdf/report_pdf <run dir> [--id <id>] [--out <file.pdf>]
 //                                     [--j-wheel <kgm2>] [--idle-one-speed <tol_kmh>] [--revision <revision.md>] [--note <text>]
-//                                     [--uniform] [--hub <text>] [--rim <text>] [--temp <text>] [--drum <rev>] [--load0 <kg>]
+//                                     [--uniform] [--hub <text>] [--rim <text>] [--tube <text>] [--temp <text>] [--drum <rev>] [--load0 <kg>]
 //                                     [--photo <file.jpg>]... [--photo-caption <text>]
 //
 // --id overrides the run id (and with it the URL in the QR code): runs from before
@@ -104,13 +104,14 @@ static std::vector<std::string> cells(const std::string& row) {
 
 int main(int argc, char** argv) {
   if (argc < 2) { fprintf(stderr, "usage: report_pdf <run dir> [--id <id>] [--out <file>]\n"); return 2; }
-  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix, rimFix, tempFix, drumFix; float jNew = NAN, load0 = NAN, wheelKg = NAN; bool idleOne = false; float idleTol = NAN;
+  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix, rimFix, tubeFix, tempFix, drumFix; float jNew = NAN, load0 = NAN, wheelKg = NAN; bool idleOne = false; float idleTol = NAN;
   bool uniform = false;
   std::vector<std::string> photoFiles, photoData; std::string photoCaption;
   for (int i = 2; i < argc; i++) if (!strcmp(argv[i], "--uniform")) { uniform = true; for (int j = i; j + 1 < argc; j++) argv[j] = argv[j + 1]; argc--; i--; }
   for (int i = 2; i + 1 < argc; i += 2) {
     if (!strcmp(argv[i], "--hub")) hubFix = argv[i + 1];
     if (!strcmp(argv[i], "--rim")) rimFix = argv[i + 1];
+    if (!strcmp(argv[i], "--tube")) tubeFix = argv[i + 1];   // the tube, when the stand's parts list named another (2026-12-12)
     if (!strcmp(argv[i], "--temp")) tempFix = argv[i + 1];
     if (!strcmp(argv[i], "--drum")) drumFix = argv[i + 1];   // the drum the run was on, when the stand revision named another (2026-12-08)
     if (!strcmp(argv[i], "--photo")) photoFiles.push_back(argv[i + 1]);
@@ -158,6 +159,7 @@ int main(int argc, char** argv) {
   // ---- protocol.md
   enum { NONE, WARM, RESULT, WARNS } sec = NONE;
   float warmKmh = NAN;
+  bool loadOwn = false;   // the stand measured the load without the wheel itself ("= 33.00 kg without wheel, measured <date>")
   for (auto& l : md) {
     if (l.rfind("# Measurement run ", 0) == 0) cp(d.id, sizeof(d.id), trim(l.substr(18)));
     if (l.rfind("Tire: ", 0) == 0) {
@@ -169,7 +171,8 @@ int main(int argc, char** argv) {
         if (t.rfind("Pressure cold:", 0) == 0) d.barCold = after(t, "cold:");
         if (t.rfind("after warm-up:", 0) == 0) d.barWarm = after(t, "warm-up:");
         if (t.rfind("Wheel mass ", 0) == 0) wheelKg = num(t.substr(11)) / 1000.0f;
-        if (t.rfind("Wheel load:", 0) == 0) d.loadMeasured = t.find("entered") != std::string::npos || t.find("measured") != std::string::npos;
+        if (t.rfind("Wheel load:", 0) == 0) { d.loadMeasured = t.find("entered") != std::string::npos || t.find("measured") != std::string::npos;
+                                              loadOwn = t.find("without wheel, measured") != std::string::npos; }
       }
     }
     if (l.rfind("AirSpy temperature start:", 0) == 0) {   // "tire temperature after warm-up" until 2026-11-30
@@ -235,7 +238,9 @@ int main(int argc, char** argv) {
   std::string revNote, revWhy;
   // --load0: wheel load = load without wheel + this wheel; Crr scales, F and P are measured.
   std::string loadFix;
-  if (!std::isnan(load0)) {
+  // Not for a run whose own protocol has a load measured on the stand (since stand 0.4, 2026-12-11: 33 kg,
+  // the 47.72 kg of 2026-12-01 belong to the old lever and put 49 kg into the SX-R runs of 2026-12-12).
+  if (!std::isnan(load0) && !loadOwn) {
     if (!(wheelKg > 0)) { fprintf(stderr, "--load0: no wheel mass in the protocol\n"); return 1; }
     const float nNew = (load0 + wheelKg) * GRAVITY_MS2, s = d.loadN / nNew;
     if (std::fabs(s - 1.0f) > 1e-4f) {
@@ -378,6 +383,7 @@ int main(int argc, char** argv) {
     steps += ", full uncertainty budget";
     if (!hubFix.empty()) steps += ", hub entry corrected";
     if (!rimFix.empty()) steps += ", rim entry corrected";
+    if (!tubeFix.empty()) steps += ", tube entry corrected";
     if (!tempFix.empty()) steps += ", air temperature added";
     if (!drumFix.empty()) steps += ", drum revision corrected";
     if (!loadFix.empty()) steps += ", measured wheel load";
@@ -411,19 +417,21 @@ int main(int argc, char** argv) {
   // Corrections of what the stand wrote (sidecar files in data/reports), with or without --uniform:
   // a run on a drum the uniform evaluation does not cover is corrected without it (2026-12-08).
   if (!uniform && !std::isnan(load0) && !loadFix.empty()) revWhy += (revWhy.empty() ? "" : "\n\n") + std::string("Correction: ") + loadFix + ".";
-  if (!uniform && (!hubFix.empty() || !rimFix.empty() || !tempFix.empty() || !drumFix.empty() || !loadFix.empty()) && revNote.empty()) {
+  if (!uniform && (!hubFix.empty() || !rimFix.empty() || !tubeFix.empty() || !tempFix.empty() || !drumFix.empty() || !loadFix.empty()) && revNote.empty()) {
     std::string what;
     if (!hubFix.empty()) what += ", hub entry";
     if (!rimFix.empty()) what += ", rim entry";
+    if (!tubeFix.empty()) what += ", tube entry";
     if (!tempFix.empty()) what += ", air temperature";
     if (!drumFix.empty()) what += ", drum revision";
     if (!loadFix.empty()) what += ", measured wheel load";
-    revNote = "C1 Corrected 2026-12-08: " + what.substr(2) + " (the stand's evaluation otherwise unchanged)";
+    revNote = "C1 Corrected: " + what.substr(2) + " (the stand's evaluation otherwise unchanged)";
     warnFirst(revNote);
     revWhy = "The stand's own evaluation of this run is kept; only what the stand wrote wrongly is corrected below. "
              "The stand's protocol.md and points.csv are unchanged." + (revWhy.empty() ? "" : "\n\n" + revWhy);
   }
   if (!hubFix.empty()) { revWhy += "\n\nCorrection: the stand's parts list had the wrong hub entry for this wheel. Hub: " + hubFix; cp(d.hub, sizeof(d.hub), hubFix.substr(0, hubFix.find(" ("))); }
+  if (!tubeFix.empty()) { revWhy += "\n\nCorrection: the stand's parts list had the wrong tube entry for this wheel. Tube: " + tubeFix; cp(d.tube, sizeof(d.tube), tubeFix.substr(0, tubeFix.find(" ("))); }
   if (!rimFix.empty()) { revWhy += "\n\nCorrection: the stand's parts list had the wrong rim entry for this wheel. Rim: " + rimFix; cp(d.rim, sizeof(d.rim), rimFix.substr(0, rimFix.find(" ("))); }
   if (!tempFix.empty()) {
     char* e; const float t = strtof(tempFix.c_str(), &e);

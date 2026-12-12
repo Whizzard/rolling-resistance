@@ -17,7 +17,7 @@
    Run evaluated with the ESTIMATED J_wheel and the same wheel (tire, tube, rim, hub) now has a
    measured J in the Wheels section of wheels.md: --j-wheel as well (calc/wheelmodel.h).
    A wrong hub entry on the stand: data/reports/<id>-hub.md (one line, the hub as the protocol
-   writes it) goes in with --hub.
+   writes it) goes in with --hub; a wrong tube: <id>-tube.md ("<tube> (<material>)") with --tube (2026-12-12).
    A missing air temperature (AirSpy off): data/reports/<id>-temp.md (one line, "<°C> (<origin>)") goes
    in with --temp. A stand revision naming the wrong drum: data/reports/<id>-drum.md (one line, the
    revision, e.g. 2.0) goes in with --drum (2026-12-08).
@@ -162,7 +162,7 @@ def drum_of(rid, proto):
     return DRUM_ALIAS.get(m.group(1), m.group(1)) if m else None
 
 
-def pdfs(dry):
+def pdfs(dry, only=None):
     print("PDFs")
     if not os.path.exists(TOOL):
         sh([os.path.join(ROOT, "tools", "report_pdf", "build.sh")], dry)
@@ -174,6 +174,8 @@ def pdfs(dry):
             continue
         proto = open(p, encoding="utf-8").read()
         rid = run_id(d, proto)
+        if only and only not in rid:
+            continue
         if not completed(proto):
             print(f"  {rid}: no result (aborted), published without PDF")
             done.append((d, rid))
@@ -194,6 +196,9 @@ def pdfs(dry):
         rim = os.path.join(REPORTS, rid + "-rim.md")   # corrected rim entry, one line (2026-12-02)
         if os.path.exists(rim):
             args += ["--rim", open(rim).read().strip()]
+        tube = os.path.join(REPORTS, rid + "-tube.md")   # corrected tube entry, one line, "<tube> (<material>)" (2026-12-12)
+        if os.path.exists(tube):
+            args += ["--tube", open(tube).read().strip()]
         temp = os.path.join(REPORTS, rid + "-temp.md")   # air temperature of a run without the AirSpy, one line (2026-12-03)
         if os.path.exists(temp):
             args += ["--temp", open(temp, encoding="utf-8").read().strip()]
@@ -215,6 +220,7 @@ def pdfs(dry):
                      os.path.getmtime(note) if os.path.exists(note) else 0,
                      os.path.getmtime(hub) if os.path.exists(hub) else 0,
                      os.path.getmtime(rim) if os.path.exists(rim) else 0,
+                     os.path.getmtime(tube) if os.path.exists(tube) else 0,
                      os.path.getmtime(temp) if os.path.exists(temp) else 0,
                      os.path.getmtime(drumf) if os.path.exists(drumf) else 0,
                      *[os.path.getmtime(f) for f in ph])
@@ -263,7 +269,7 @@ def publish(runs, dry):
     for d, rid in runs:
         raw = raw_dir(d)
         files = [os.path.join(RUNS, d, f) for f in ("protocol.md", "points.csv")] + \
-                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md", "-temp.md", "-drum.md")] + photos(rid) + \
+                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md", "-tube.md", "-temp.md", "-drum.md")] + photos(rid) + \
                 sorted(os.path.join(raw, f) for f in os.listdir(raw) if f.startswith("raw_"))
         h = digest(files)
         if state.get(rid) == h:
@@ -282,11 +288,12 @@ def main():
     ap.add_argument("--no-pull", action="store_true", help="do not read the card (stand off or port busy)")
     ap.add_argument("--no-publish", action="store_true", help="do not upload to vmrr.de")
     ap.add_argument("--dry-run", action="store_true", help="only print what would be done")
+    ap.add_argument("--only", help="only the runs whose id contains this text (PDFs and publish)")
     a = ap.parse_args()
     os.makedirs(REPORTS, exist_ok=True)
     if not a.no_pull:
         pull(a.dry_run)
-    runs = pdfs(a.dry_run)
+    runs = pdfs(a.dry_run, a.only)
     if not a.no_publish:
         publish(runs, a.dry_run)
     print(f"{len(runs)} completed run(s)")
