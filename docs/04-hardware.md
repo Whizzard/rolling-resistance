@@ -2207,7 +2207,10 @@ cannot go stale. No LittleFS, no second flash operation.
 | `WEBUI_LIST_JSON_MAX` | 24000 bytes | est. A file list answer ends after this (a few hundred entries). |
 | `WEBUI_TOUCH_BLOCKS` | 64 | est. A long file pass checks in as web link every this many read blocks. |
 | `WEBUI_ZIP_MAX_FILES` | 32 | est. Files per run ZIP. |
-| `WEBUI_POLL_MS` | 200 ms | spec. The stand pushes the state over the WebSocket this often, and without it the page polls /api/state this often, 5 Hz, the display rate ([10-firmware](10-firmware.md) W5); sent in its `ui` field. |
+| `WEBUI_POLL_MS` | 250 ms | spec. While something moves the stand pushes the state over the WebSocket this often, and without it the page polls /api/state this often, 4 Hz ([10-firmware](10-firmware.md) W5; 200 ms until 2026-12-12); sent in its `ui` field. |
+| `WEBUI_POLL_IDLE_MS` | 1000 ms | spec. Builder 2026-12-12: push to the holder at standstill (no run, bleed test, pendulum or lift travel) only this often, so the upload gets core 0 and the airtime (one state is about 4.3 KB). |
+| `WEBUI_CMD_FAST_MS` | 5000 ms | est. After a command the fast rate this long, and the next push at once, so the page answers a button without delay. |
+| `WEBUI_TASK_TICK_MS` | 10 ms | spec. Builder 2026-12-12: the web task looks for requests this often (1 ms until then: about 1000 empty passes a second on core 0, where the upload runs at idle priority). A command, STOP too, waits at most this much longer; `LINK_TIMEOUT_MS` is untouched. |
 | `WEBUI_REQ_TIMEOUT_MS` | 3000 ms | est. Page: a small request (status, fresh state) counts as lost after this; also in /api/status |
 | `WEBUI_SLOW_TIMEOUT_MS` | 5000 ms | est. Page: the same for a request that reads the SD (/api/refs) |
 | `WEBUI_STATE_TIMEOUT_MS` | 900 ms | est. Page: a state poll counts as lost after this |

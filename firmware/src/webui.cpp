@@ -6,6 +6,8 @@
 #include "ff.h"
 #include "revsrc.h"
 #include "run.h"
+#include "bleedtest.h"
+#include "lift.h"
 #include "wallclock.h"
 
 #include <WiFi.h>
@@ -958,8 +960,12 @@ void handleFs() {
 // /api/state. A browser retry carries an old one and is thrown out
 // because of it. See CMD_MAX_AGE_MS in config.h -- this is not
 // theoretical, it happened on 2026-11-18 on the running stand.
+uint32_t g_cmdAt = 0;      // last command (0 = none), for pushMs
+extern uint32_t g_wsStateAt;
 void handleCmd() {
   g_cmds++;
+  g_cmdAt = millis() | 1;   // fast pushes for a while (wsService)
+  g_wsStateAt = 0;          // and the next one at once
   const String c = g_server.arg("c");
   // STOP is taken from anybody: an operator who just lost the lease must still be able to stop.
   g_byHolder = holder();
@@ -1129,11 +1135,19 @@ void wsQueue(uint8_t i, const char* text) {
   g_pushes++;
 }
 
+// Push period to the holder: fast while something moves or right after a command, slow at standstill
+// (builder 2026-12-12: 2 to 4 Hz are plenty; at rest the upload gets core 0 and the airtime).
+uint32_t pushMs(uint32_t now) {
+  const bool live = !revsrc::standing() || run::busy() || bleedtest::phase() != bleedtest::IDLE
+                 || pendulum::requested() || lift::moving() || (g_cmdAt && now - g_cmdAt < WEBUI_CMD_FAST_MS);
+  return live ? WEBUI_POLL_MS : WEBUI_POLL_IDLE_MS;
+}
+
 void wsService() {
   g_ws.loop();
   const uint32_t now = millis();
   g_ws.sweep(now);
-  const bool st = now - g_wsStateAt >= WEBUI_POLL_MS, vw = now - g_wsViewAt >= WEBUI_VIEW_POLL_MS;
+  const bool st = now - g_wsStateAt >= pushMs(now), vw = now - g_wsViewAt >= WEBUI_VIEW_POLL_MS;
   const char* state = nullptr;
   const char* view = nullptr;
   for (uint8_t i = 0; i < WS_SLOTS; i++) {
@@ -1166,7 +1180,7 @@ void webTask(void*) {
     serveAll();
     ota::netService(serveAll);
     summary();
-    vTaskDelay(1);   // one tick, so that WLAN and idle task on core 0 get their turn
+    vTaskDelay(pdMS_TO_TICKS(WEBUI_TASK_TICK_MS));   // WLAN, upload and idle task on core 0 get their turn
   }
 }
 

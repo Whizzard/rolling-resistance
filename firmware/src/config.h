@@ -1291,7 +1291,12 @@ constexpr uint32_t CONTROL_BYE_MS       = 5000;  // [est] holder closed the page
 constexpr uint32_t WEBUI_VIEW_POLL_MS   = 1000;  // [est] a viewer polls /api/status this often; the stand builds it at most this often for all viewers together
 constexpr uint32_t WEBUI_SILENT_MS      = 300;   // [est] a connection without a request gives way after this if another client waits (library: 5 s)
 constexpr uint32_t WEBUI_PAGE_SEND_MS   = 4000;  // [est] the page must be sent within this, otherwise the connection is dropped; below LINK_TIMEOUT_MS
-constexpr uint32_t WEBUI_POLL_MS        = 200;   // [spec] 5 Hz, the display rate (docs/10-firmware.md W5)
+constexpr uint32_t WEBUI_POLL_MS        = 250;   // [spec] 4 Hz while something moves, the display rate (docs/10-firmware.md W5; 200 until 2026-12-12)
+constexpr uint32_t WEBUI_POLL_IDLE_MS   = 1000;  // [spec] builder 2026-12-12: push to the holder at standstill (no run, bleed test, pendulum, lift travel) only this often:
+                                                 // core 0 and airtime for the upload (one state is about 4.3 KB)
+constexpr uint32_t WEBUI_CMD_FAST_MS    = 5000;  // [est] after a command the fast rate this long, so the page answers a button at once
+constexpr uint32_t WEBUI_TASK_TICK_MS   = 10;    // [spec] builder 2026-12-12: the web task looks for requests this often (1 ms until then: about 1000
+                                                 // empty passes a second on core 0, where the upload runs at idle priority); a command waits at most this much longer
 // Times and display filters of the page itself (2026-12-06, from the review: no number of its own in
 // index.html). Sent in /api/state "ui"; reqMs also in /api/status for the viewers.
 constexpr uint32_t WEBUI_REQ_TIMEOUT_MS = 3000;  // [est] page: a small request (status, fresh state) counts as lost after this
