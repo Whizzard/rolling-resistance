@@ -16,7 +16,8 @@
    untouched). Remade when the protocol or the tool is newer than the PDF.
    Run evaluated with the ESTIMATED J_wheel and the same wheel (tire, tube, rim, hub) now has a
    measured J in the Wheels section of wheels.md: --j-wheel as well (calc/wheelmodel.h). Not swung yet:
-   data/reports/<id>-j.md ("<kgm2> <source>", the J of a like wheel) goes in with --j-wheel and --j-src (2026-12-12).
+   data/reports/<id>-j.md ("<kgm2> <source>", the J of a like wheel; "<kgm2> measured: <where>" this wheel's own J
+   when the run used another wheel's profile) goes in with --j-wheel and --j-src (2026-12-12).
    A wrong hub entry on the stand: data/reports/<id>-hub.md (one line, the hub as the protocol
    writes it) goes in with --hub; a wrong tube: <id>-tube.md ("<tube> (<material>)") with --tube (2026-12-12).
    A missing air temperature (AirSpy off): data/reports/<id>-temp.md (one line, "<°C> (<origin>)") goes
@@ -192,7 +193,7 @@ def pdfs(dry, only=None):
         if estimated and j:
             args += ["--j-wheel", f"{j:.4f}"]
         jf = os.path.join(REPORTS, rid + "-j.md")   # J of another wheel until this one is swung: "<kgm2> <source>" (2026-12-12)
-        if estimated and not j and os.path.exists(jf):
+        if os.path.exists(jf) and not (estimated and j):   # explicit; "measured: ..." = this wheel's own bifilar J
             v, src = open(jf, encoding="utf-8").read().strip().split(" ", 1)
             args += ["--j-wheel", v, "--j-src", src]
         hub = os.path.join(REPORTS, rid + "-hub.md")   # corrected hub entry, one line

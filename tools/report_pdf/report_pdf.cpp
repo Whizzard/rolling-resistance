@@ -307,7 +307,11 @@ int main(int argc, char** argv) {
              "from the stored model to this one. The stand's protocol.md and points.csv are unchanged.";
   }
   if (!std::isnan(jNew)) {
-    if (!d.wheelUsed || !(d.jWheel > 0) || d.jMeasured) { fprintf(stderr, "--j-wheel: run has no estimated J_wheel to replace\n"); return 1; }
+    // With --j-src also a measured J: the run used the profile of another wheel (wrong hub or tube entry, 2026-12-12).
+    if (!d.wheelUsed || !(d.jWheel > 0) || (d.jMeasured && jSrc.empty())) { fprintf(stderr, "--j-wheel: run has no estimated J_wheel to replace\n"); return 1; }
+    const bool ownJ = jSrc.rfind("measured: ", 0) == 0;   // "measured: <where>": the bifilar J of this very wheel
+    const std::string src = ownJ ? jSrc.substr(10) : jSrc;
+    const char* was = d.jMeasured ? "of the wrong wheel's profile" : "estimated";
     const float k = jNew / d.jWheel;
     // change of F_roll with the scaled wheel model (calc/wheelmodel.h, host test test_wheel_loss_delta_run_1709)
     auto dFAt = [&](float kmh) { return calc::wheelLossDeltaN(kmh, d.rDrum, d.a1, d.b1, d.uWheel, k); };
@@ -323,15 +327,19 @@ int main(int argc, char** argv) {
     }
     char t[320];
     if (jSrc.empty()) snprintf(t, sizeof(t), "R1 Revised 2026-11-28: J_wheel %.4f kg·m² bifilar (was %.4f estimated), wheel-loss model ×%.3f", jNew, d.jWheel, k);
-    else snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² taken from %s, not measured on this wheel (was %.4f estimated), wheel-loss model ×%.3f",
-                  jNew, jSrc.c_str(), d.jWheel, k);
+    else if (ownJ) snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² bifilar of this wheel, %s (was %.4f %s), wheel-loss model ×%.3f",
+                            jNew, src.c_str(), d.jWheel, was, k);
+    else snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² taken from %s, not measured on this wheel (was %.4f %s), wheel-loss model ×%.3f",
+                  jNew, src.c_str(), d.jWheel, was, k);
     if (!uniform) revNote = t;
     d.a1 *= k; d.b1 *= k; d.jWheel = jNew;
-    if (jSrc.empty()) { d.jMeasured = true; d.uncWheel = UNC_WHEEL_REL; }   // a borrowed J keeps the estimate's uncertainty
+    if (jSrc.empty() || ownJ) { d.jMeasured = true; d.uncWheel = UNC_WHEEL_REL; }   // a borrowed J keeps the run's uncertainty
     if (!uniform) warnFirst(revNote);
     char w[600];
-    if (!jSrc.empty()) snprintf(w, sizeof(w), "J_wheel not measured on this wheel yet: taken from %s (builder: about as heavy). The spin-down fit gives "
-             "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", jSrc.c_str(), d.a1, d.b1);
+    if (ownJ) snprintf(w, sizeof(w), "J_wheel of this wheel measured with the bifilar pendulum (%s); the run had used the J of another wheel's profile. The spin-down fit gives "
+             "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", src.c_str(), d.a1, d.b1);
+    else if (!jSrc.empty()) snprintf(w, sizeof(w), "J_wheel not measured on this wheel yet: taken from %s (builder: about as heavy). The spin-down fit gives "
+             "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", src.c_str(), d.a1, d.b1);
     else snprintf(w, sizeof(w), "J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, "
              "so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged. "
              "Source: data/2026-11-28-bifilar/README.md of the stand repository.", d.a1, d.b1);
