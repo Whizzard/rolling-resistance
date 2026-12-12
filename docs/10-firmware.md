@@ -1074,14 +1074,14 @@ filled by `tools/report_pdf` on the PC; the stand's `writePdf()` was removed 202
   and `report.pdf` (no raw data). The site (hosts repo, `sites/vmrr.de/logs.html`) renders
   the overview `/logs/` and each run from the uploaded `protocol.md` in the browser.
 - **Automatic upload** (2026-11-30, `net.h`, `upload.h`): in the home WLAN the stand pushes
-  every completed run by itself over HTTPS to `vmrr.de/api/runs/<id>` (Bearer token from
+  every run (aborted ones too since 2026-12-12) by itself over HTTPS to `vmrr.de/api/runs/<id>` (Bearer token from
   `secrets.h`); `tools/vmrr_api` on the server builds `report.pdf` and the zip with
   `tools/build_run.sh`, the same script `publish_run.sh` uses, and publishes at once. Deployed
   with `tools/vmrr_api/deploy.sh`. Constants and rules in
   [04-hardware](04-hardware.md) §13.1. While it sends, the page shows "Upload n %" on the left of
   the version line (2026-12-02): bytes of the current run, all files; at 100 % the server builds
   the report. Otherwise always one of "All data synced" (card searched since boot, nothing pending, no
-  error; aborted runs and the run in progress are not uploaded and do not count), "Upload: n
+  error; the run in progress does not count), "Upload: n
   pending", "Not synced: reason", "Sync not checked", "Upload off".
 
 ## 13 IMU Pendulum

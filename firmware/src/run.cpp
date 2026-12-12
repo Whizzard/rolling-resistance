@@ -229,9 +229,10 @@ void pushDone() {
     p += snprintf(t + p, sizeof(t) - p, "%s%.3s", any ? " " : (any = true, "\n"), g_r.warn[i]);
   notify::send(notify::HIGH_PRIO, "checkered_flag", "Run done", "%s", t);
 }
-// Completed runs only go to vmrr.de (upload.h); an aborted one stays on the card.
-void writeAndQueue(Record& r) {
-  writeFiles(r, true);
+// Every run goes to vmrr.de (upload.h), an aborted one too (builder 2026-12-12: the site lists it outside
+// the chart, and its raw log is then taken from the server, never pulled off the stand).
+void writeAndQueue(Record& r, bool completed = true) {
+  writeFiles(r, completed);
   if (r.fileMd[0]) {
     char dir[96]; snprintf(dir, sizeof(dir), "%s/%s", storage::ROOT_DIR, r.id);
     upload::queue(dir, static_cast<storage::Media>(r.fileMedia));
@@ -597,7 +598,7 @@ void abortRun(const char* why) {
   if (state::phase() != state::IDLE && state::phase() != state::FAULT) state::stopRun();
   state::wizardAck();
   torque::sampleStop();
-  writeFiles(g_r, false);
+  writeAndQueue(g_r, false);
   // No "Aborted" page (builder 2026-11-29): the only caller is Cancel run, the operator knows.
   // The protocol keeps the reason (W06, ABORTED line); the window closes to Manual.
   go(S_OFF);

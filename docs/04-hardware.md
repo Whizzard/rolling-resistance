@@ -2313,7 +2313,7 @@ Every completed run gets the mark `upload.pending` in its directory; online, idl
 an open raw log the stand sends its files and the server publishes it at once under
 `vmrr.de/logs/<id>` (report.pdf and zip built there by `tools/build_run.sh`). A run the server
 already has (409) counts as done, so a hand-published re-evaluation is never overwritten.
-Aborted runs and runs from before this firmware are not uploaded.
+Aborted runs are uploaded too since 2026-12-12 (their raw log then comes from the server, a download off the stand blocks its web server); runs from before this firmware are not.
 
 ### 13.2 No captive portal — and why
 
