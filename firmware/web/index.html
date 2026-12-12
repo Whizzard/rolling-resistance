@@ -323,6 +323,8 @@ button { touch-action: manipulation; }
 .revview span { white-space: pre-wrap; }
 .field textarea { -webkit-appearance: none; border: 1px solid #c3ccd4; border-radius: 5px; padding: 10px;
   font-family: inherit; font-size: 17px; width: 100%; box-sizing: border-box; color: #16202a; background: #fbfcfd; margin-bottom: 6px; }
+.lsUp { border-top: 2px solid currentColor; padding: 0 .05em; line-height: 1; display: inline-block; }   /* lift up / down: bar over / under the arrow */
+.lsDn { border-bottom: 2px solid currentColor; padding: 0 .05em; line-height: 1; display: inline-block; }
 .view.quad { display: flex; gap: 6px; align-items: center; }   /* bleed test: start, end, step, window */
 .view.quad input { flex: 1 1 0; width: 0; min-width: 0; }
 .view small { font-size: 14px; color: #8795a1; font-weight: 400; margin-left: 4px; }
@@ -1982,7 +1984,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   });
   /* Wheel lift (state JSON lift: [chosen, pos, travel s, reversed, contact, lowering for a drive, relay on-time s]);
      pos 0 unknown, 1 up, 2 down, 3 raising, 4 lowering, 5 stopped half-way. */
-  var LIFT_SYM = ["?", "&#8593;", "&#8595;", "&#8593;", "&#8595;", "&#8214;"],
+  /* all the way up: a bar over the arrow, all the way down: a bar under it; moving: the arrow alone (builder 2026-12-12) */
+  var LIFT_SYM = ["?", '<span class="lsUp">&#8593;</span>', '<span class="lsDn">&#8595;</span>', "&#8593;", "&#8595;", "&#8214;"],
       LIFT_TXT = ["position unknown", "up", "down", "raising", "lowering", "stopped half-way"];
   /* Bleeding at the AirSpy tile (state JSON bleed: [mode, target, start]), control page and viewer alike:
      1 judging (gauge), 2 waiting for the wheel pulse (drop), 3 valve pushed (drop, pulsing). */
