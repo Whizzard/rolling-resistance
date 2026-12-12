@@ -10,6 +10,17 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-11
 
+**Wheel load geometry changed, weight down from 50 to about 35 kg** (builder, rough): more lever for the lift,
+less for the weight, the load now closer to a normal-weight rider's tire load in a velomobile. The weight is
+to be replaced soon by two constant-force springs (Sodemann, sodemann-federn.de): less mass, less resonance
+and less tendency to oscillate.
+
+**Valve bleeder still fiddly; decision: 12 mm thru-axle.** Hard to adjust, and at times it lets air out
+unasked, e.g. above 60 km/h: the build is too heavy, the hinge moves outwards and pushes the valve
+(builder). The letting-down method was changed again (087e823: a failed pass repeated, give up only after
+several). For more travel of the slide's bearing the test wheel goes to a 12 mm axle (variant AXLE=12,
+bc93d1a, [04-hardware](04-hardware.md) §16.0).
+
 **The valve lever leaks at 65 km/h.** In a series the tire lost pressure at speed with nothing triggered
 (`events.log` 12:06 `FAULT: tire pressure drop`). Builder: centrifugal force bent the clamp, the lever's
 bearing went outwards and the tip pushed the pin. Revised: axle over the clamp's back at the pin's height,
