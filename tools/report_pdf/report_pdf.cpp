@@ -104,7 +104,7 @@ static std::vector<std::string> cells(const std::string& row) {
 
 int main(int argc, char** argv) {
   if (argc < 2) { fprintf(stderr, "usage: report_pdf <run dir> [--id <id>] [--out <file>]\n"); return 2; }
-  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix, rimFix, tubeFix, tempFix, drumFix; float jNew = NAN, load0 = NAN, wheelKg = NAN; bool idleOne = false; float idleTol = NAN;
+  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix, rimFix, tubeFix, tempFix, drumFix, jSrc; float jNew = NAN, load0 = NAN, wheelKg = NAN; bool idleOne = false; float idleTol = NAN;
   bool uniform = false;
   std::vector<std::string> photoFiles, photoData; std::string photoCaption;
   for (int i = 2; i < argc; i++) if (!strcmp(argv[i], "--uniform")) { uniform = true; for (int j = i; j + 1 < argc; j++) argv[j] = argv[j + 1]; argc--; i--; }
@@ -119,6 +119,7 @@ int main(int argc, char** argv) {
     if (!strcmp(argv[i], "--id")) idOver = argv[i + 1]; else if (!strcmp(argv[i], "--out")) out = argv[i + 1];
     else if (!strcmp(argv[i], "--load0")) load0 = static_cast<float>(atof(argv[i + 1]));
     else if (!strcmp(argv[i], "--j-wheel")) jNew = static_cast<float>(atof(argv[i + 1]));
+    else if (!strcmp(argv[i], "--j-src")) jSrc = argv[i + 1];   // J taken from another wheel, not measured on this one (2026-12-12)
     else if (!strcmp(argv[i], "--revision")) revOut = argv[i + 1];
     else if (!strcmp(argv[i], "--idle-one-speed")) { idleOne = true; idleTol = static_cast<float>(atof(argv[i + 1])); }   // IDLE_ONE_SPEED_TOL_KMH
     else if (!strcmp(argv[i], "--note")) noteAdd = argv[i + 1];   // builder's note after the run (data/reports/<id>-note.md)
@@ -320,14 +321,18 @@ int main(int argc, char** argv) {
       auto& w = d.warm[i]; const float dF = dFAt(d.refKmh);
       w.m += dF * d.rDrum; w.crr += dF / d.loadN; w.p += dF * d.refKmh / 3.6f;
     }
-    char t[200];
-    snprintf(t, sizeof(t), "R1 Revised 2026-11-28: J_wheel %.4f kg·m² bifilar (was %.4f estimated), wheel-loss model ×%.3f",
-             jNew, d.jWheel, k);
+    char t[320];
+    if (jSrc.empty()) snprintf(t, sizeof(t), "R1 Revised 2026-11-28: J_wheel %.4f kg·m² bifilar (was %.4f estimated), wheel-loss model ×%.3f", jNew, d.jWheel, k);
+    else snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² taken from %s, not measured on this wheel (was %.4f estimated), wheel-loss model ×%.3f",
+                  jNew, jSrc.c_str(), d.jWheel, k);
     if (!uniform) revNote = t;
-    d.a1 *= k; d.b1 *= k; d.jWheel = jNew; d.jMeasured = true; d.uncWheel = UNC_WHEEL_REL;
+    d.a1 *= k; d.b1 *= k; d.jWheel = jNew;
+    if (jSrc.empty()) { d.jMeasured = true; d.uncWheel = UNC_WHEEL_REL; }   // a borrowed J keeps the estimate's uncertainty
     if (!uniform) warnFirst(revNote);
-    char w[400];
-    snprintf(w, sizeof(w), "J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, "
+    char w[600];
+    if (!jSrc.empty()) snprintf(w, sizeof(w), "J_wheel not measured on this wheel yet: taken from %s (builder: about as heavy). The spin-down fit gives "
+             "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", jSrc.c_str(), d.a1, d.b1);
+    else snprintf(w, sizeof(w), "J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, "
              "so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged. "
              "Source: data/2026-11-28-bifilar/README.md of the stand repository.", d.a1, d.b1);
     revWhy = w;

@@ -15,7 +15,8 @@
    the same way with the constants of config.h as they are now; the stand's files stay
    untouched). Remade when the protocol or the tool is newer than the PDF.
    Run evaluated with the ESTIMATED J_wheel and the same wheel (tire, tube, rim, hub) now has a
-   measured J in the Wheels section of wheels.md: --j-wheel as well (calc/wheelmodel.h).
+   measured J in the Wheels section of wheels.md: --j-wheel as well (calc/wheelmodel.h). Not swung yet:
+   data/reports/<id>-j.md ("<kgm2> <source>", the J of a like wheel) goes in with --j-wheel and --j-src (2026-12-12).
    A wrong hub entry on the stand: data/reports/<id>-hub.md (one line, the hub as the protocol
    writes it) goes in with --hub; a wrong tube: <id>-tube.md ("<tube> (<material>)") with --tube (2026-12-12).
    A missing air temperature (AirSpy off): data/reports/<id>-temp.md (one line, "<°C> (<origin>)") goes
@@ -190,6 +191,10 @@ def pdfs(dry, only=None):
         j = js.get(wheel_parts(proto))
         if estimated and j:
             args += ["--j-wheel", f"{j:.4f}"]
+        jf = os.path.join(REPORTS, rid + "-j.md")   # J of another wheel until this one is swung: "<kgm2> <source>" (2026-12-12)
+        if estimated and not j and os.path.exists(jf):
+            v, src = open(jf, encoding="utf-8").read().strip().split(" ", 1)
+            args += ["--j-wheel", v, "--j-src", src]
         hub = os.path.join(REPORTS, rid + "-hub.md")   # corrected hub entry, one line
         if os.path.exists(hub):
             args += ["--hub", open(hub).read().strip()]
@@ -221,6 +226,7 @@ def pdfs(dry, only=None):
                      os.path.getmtime(hub) if os.path.exists(hub) else 0,
                      os.path.getmtime(rim) if os.path.exists(rim) else 0,
                      os.path.getmtime(tube) if os.path.exists(tube) else 0,
+                     os.path.getmtime(jf) if os.path.exists(jf) else 0,
                      os.path.getmtime(temp) if os.path.exists(temp) else 0,
                      os.path.getmtime(drumf) if os.path.exists(drumf) else 0,
                      *[os.path.getmtime(f) for f in ph])
@@ -269,7 +275,7 @@ def publish(runs, dry):
     for d, rid in runs:
         raw = raw_dir(d)
         files = [os.path.join(RUNS, d, f) for f in ("protocol.md", "points.csv")] + \
-                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md", "-tube.md", "-temp.md", "-drum.md")] + photos(rid) + \
+                [os.path.join(REPORTS, rid + s) for s in (".pdf", "-revision.md", "-note.md", "-hub.md", "-rim.md", "-tube.md", "-j.md", "-temp.md", "-drum.md")] + photos(rid) + \
                 sorted(os.path.join(raw, f) for f in os.listdir(raw) if f.startswith("raw_"))
         h = digest(files)
         if state.get(rid) == h:
