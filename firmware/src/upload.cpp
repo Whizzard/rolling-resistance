@@ -198,12 +198,12 @@ void task(void*) {
     g_err[0] = '\0';
     // BLE off for the TLS session: with it on only about 6 KB of internal RAM are free, mbedTLS
     // needs about 40 KB (builder 2026-11-30: the upload runs outside a run anyway).
-    tirepressure::pause(true);
+    tirepressure::hold(tirepressure::HOLD_UPLOAD, true);
     const uint32_t t0 = millis();
     while (!tirepressure::paused() && millis() - t0 < UPLOAD_BLE_PAUSE_MS) vTaskDelay(pdMS_TO_TICKS(50));
     if (!tirepressure::paused()) setErr("Bluetooth did not pause");
     else if (mayRun()) uploadRun(m, id);
-    tirepressure::pause(false);
+    tirepressure::hold(tirepressure::HOLD_UPLOAD, false);
     g_busy = false;
     g_retryAt = g_err[0] ? (millis() + UPLOAD_RETRY_MS) | 1 : 0;
     if (!g_err[0]) findPending(m, id, sizeof(id));   // fresh count for the display

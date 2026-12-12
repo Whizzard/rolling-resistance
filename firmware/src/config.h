@@ -1668,6 +1668,7 @@ constexpr uint32_t RUN_CHECK_REFRESH_MS = 1000;   // [spec] the system check pag
 constexpr uint32_t RUN_CHECK_ALIVE_MS   = 60000;  // [est] system check: an AirSpy value younger than this is green (Hall checks dropped 2026-11-30); turning the wheel by hand wakes the sensor (builder 2026-11-29)
 constexpr uint32_t RUN_CHECK_AIRSPY_MS  = 300000; // [est] system check: AirSpy value older than this is red (turn the wheel, wait for fresh values); between RUN_CHECK_ALIVE_MS and this orange (builder 2026-11-29)
 constexpr uint32_t AIRSPY_STALE_MS      = 10000;  // [est] after this the value counts as stale (sensor sleeps ~10 min after standstill)
+constexpr uint32_t AIRSPY_IDLE_OFF_MS = 60000;   // [spec] builder 2026-12-12: the stand standing this long (no run, no bleed test, no pendulum): Bluetooth off until the drum turns or the play button
 // Connection interval in 1.25-ms units: 400..500 ms instead of 30..50, otherwise the
 // coin cell is empty within a day (airspy/docs/20-protocol.md §3.3). A request, not a
 // requirement -- the sensor may refuse.

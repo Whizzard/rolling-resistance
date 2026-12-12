@@ -731,6 +731,7 @@ controller every 150 ms).
 | `RUN_CHECK_ALIVE_MS` | 60000 | est | System check of the guided run: an AirSpy value younger than this is green. Until 2026-11-30 also drum and wheel Hall had to report within this (builder 2026-11-29, dropped 2026-11-30). |
 | `RUN_CHECK_AIRSPY_MS` | 300000 | est | System check (builder 2026-11-29): AirSpy value younger than `RUN_CHECK_ALIVE_MS` green, up to this age orange, older or none red: turn the wheel and wait for fresh values. |
 | `AIRSPY_STALE_MS` | 10000 | est | Older counts as "stale": the sensor sleeps about 10 min after the last movement and then sends nothing. Turn the wheel once before the run. |
+| `AIRSPY_IDLE_OFF_MS` | 60000 | spec | Builder 2026-12-12: the stand standing this long with no run, bleed test or pendulum: Bluetooth off (`tirepressure::service`, hold `HOLD_IDLE`; the AirSpy sleeps at rest anyway, the WLAN gets the radio). The AirSpy tile shows *Disabled* with a play button (`Qa`); on again as soon as the drum turns. |
 | `AIRSPY_CONN_ITVL_MIN` | 320 | spec | Connection interval, lower limit, in 1.25-ms units (400 ms). With the NimBLE defaults (30 to 50 ms) the coin cell in the sister project was empty in a day. A request to the sensor, not a mandate. |
 | `AIRSPY_CONN_ITVL_MAX` | 400 | spec | … upper limit (500 ms). |
 | `AIRSPY_MUTE_MS` | 6 · `AIRSPY_STALE_MS` = 60000 | est | Connected but silent this long: disconnect and scan again (the sensor sleeps, the link is dead). |

@@ -648,7 +648,8 @@ void handleCommand(const String& cmd) {
   if (cmd[0] == 'Q') {   // AirSpy choice (tirepressure.h): Q<name>; "Q" alone = the only one in range
     if (cmd == "Qx") { tirepressure::release(); note(""); return; }   // drop, connect none
     if (cmd == "Qr") { tirepressure::rescan(); note(""); return; }    // forget the list, listen afresh
-    if (cmd == "Qp") { tirepressure::pause(!tirepressure::pauseRequested());   // toggles the request: two Qp in quick succession paused it for good (2026-11-30)
+    if (cmd == "Qa") { tirepressure::wake(); note(""); return; }      // Bluetooth on again after the idle-off (play button)
+    if (cmd == "Qp") { tirepressure::pause(!tirepressure::held(tirepressure::HOLD_CONSOLE));   // toggles the console's hold (2026-11-30)
     note(""); return; }   // Bluetooth off/on (as for the upload)
     if (tirepressure::choose(cmd.c_str() + 1)) note("");   // the AirSpy panel shows the choice
     else fail("AirSpy name too long");

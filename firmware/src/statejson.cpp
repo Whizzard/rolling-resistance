@@ -112,8 +112,8 @@ static void tireFields(char* buf, size_t len) {
   if (tirepressure::ageMs() == UINT32_MAX) snprintf(age, sizeof(age), "null");
   else snprintf(age, sizeof(age), "%lu", static_cast<unsigned long>(tirepressure::ageMs()));
   calc::jsonStr(name, sizeof(name), tirepressure::name());
-  snprintf(buf, len, "\"bar\":%s,\"tTire\":%s,\"pSrc\":\"%s\",\"pName\":%s,\"pBatt\":%s,\"pAge\":%s,\"pFresh\":%s",
-           bar, tt, tirepressure::sourceName(), name, batt, age, tirepressure::fresh() ? "true" : "false");
+  snprintf(buf, len, "\"bar\":%s,\"tTire\":%s,\"pSrc\":\"%s\",\"pName\":%s,\"pBatt\":%s,\"pAge\":%s,\"pFresh\":%s,\"pOff\":%d",
+           bar, tt, tirepressure::sourceName(), name, batt, age, tirepressure::fresh() ? "true" : "false", tirepressure::idleOff() ? 1 : 0);
 }
 
 }  // namespace

@@ -171,8 +171,7 @@ void put(WiFiClient& c, const calc::OtaCmd& cmd) {
   evlog::add("ota start %lu bytes from %s", static_cast<unsigned long>(cmd.size), c.remoteIP().toString().c_str());
   g_transfer = true;
   // Bluetooth off as for the upload: internal RAM, and the WLAN gets the radio.
-  const bool wasPaused = tirepressure::pauseRequested();
-  tirepressure::pause(true);
+  tirepressure::hold(tirepressure::HOLD_OTA, true);
   for (const uint32_t t0 = millis(); !tirepressure::paused() && millis() - t0 < UPLOAD_BLE_PAUSE_MS;) {
     if (g_serveWeb) g_serveWeb();
     vTaskDelay(pdMS_TO_TICKS(50));
@@ -180,7 +179,7 @@ void put(WiFiClient& c, const calc::OtaCmd& cmd) {
   const char* why = receive(c, cmd.size, cmd.sha, true);
   g_transfer = false;
   if (why) {
-    if (!wasPaused) tirepressure::pause(false);
+    tirepressure::hold(tirepressure::HOLD_OTA, false);
     err(c, why);
     // Take what is still on its way: closing on unread data would reset the connection and lose the reason.
     for (const uint32_t t0 = millis(); c.connected() && millis() - t0 < OTA_LINE_MS;) {
@@ -293,8 +292,7 @@ void pullOnce() {
   if (const char* why = grant(false)) { note("%s waiting: %s", r.date, why); return; }
   evlog::add("ota pull start %s (%lu), %lu bytes", r.date, static_cast<unsigned long>(r.version), static_cast<unsigned long>(r.size));
   g_transfer = true;
-  const bool wasPaused = tirepressure::pauseRequested();   // as for the push: the WLAN gets the radio
-  tirepressure::pause(true);
+  tirepressure::hold(tirepressure::HOLD_OTA, true);   // as for the push: the WLAN gets the radio
   for (const uint32_t t0 = millis(); !tirepressure::paused() && millis() - t0 < UPLOAD_BLE_PAUSE_MS;) vTaskDelay(pdMS_TO_TICKS(50));
   WiFiClient c; const char* why = nullptr;
   const long len = httpGet(c, r.bin, &why);
@@ -303,7 +301,7 @@ void pullOnce() {
   c.stop();
   g_transfer = false;
   if (why) {
-    if (!wasPaused) tirepressure::pause(false);
+    tirepressure::hold(tirepressure::HOLD_OTA, false);
     evlog::add("ota pull failed: %s", why);
     g_req = NONE;
     return;

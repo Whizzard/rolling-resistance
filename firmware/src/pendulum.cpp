@@ -124,6 +124,7 @@ void request(bool on) {
   g_req = on;
 }
 bool wanted() { return g_req && !tirepressure::pauseRequested(); }
+bool requested() { return g_req; }
 void clear() { g_clear = true; }
 
 void session() {

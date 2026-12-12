@@ -5,6 +5,9 @@
 #include "evlog.h"
 #include "pendulum.h"
 #include "blelink.h"
+#include "bleedtest.h"
+#include "revsrc.h"
+#include "run.h"
 #include <NimBLEDevice.h>
 
 namespace tirepressure {
@@ -152,7 +155,10 @@ bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
   return true;
 }
 
-volatile bool g_pauseReq = false, g_paused = false;
+volatile uint8_t g_holds = 0;   // Hold bits
+volatile bool g_paused = false;
+uint32_t g_stillMs = 0;         // standing since (0 = turning)
+bool g_woken = false;           // wake(): on until the drum has turned
 
 void bleUp() {
   blelink::up(&g_scanCB);
@@ -173,9 +179,10 @@ void bleTask(void*) {
   // Pause after a failed attempt, as elapsed time (millis() wraps after 49.7 days).
   bool retryWait = false; uint32_t failMs = 0;
   for (;;) {
-    if (g_pauseReq != g_paused) {
-      if (g_pauseReq) bleDown(); else { bleUp(); g_resetReq = false; Serial.println("# AirSpy: resumed"); }   // fresh already
-      g_paused = g_pauseReq;
+    const bool req = g_holds != 0;
+    if (req != g_paused) {
+      if (req) bleDown(); else { bleUp(); g_resetReq = false; Serial.println("# AirSpy: resumed"); }   // fresh already
+      g_paused = req;
     }
     if (g_paused) { vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS)); continue; }
     // Clean restart: BLE host and controller down and up, a new client (builder 2026-11-30:
@@ -264,16 +271,31 @@ void bleTask(void*) {
 
 }  // namespace
 
-void pause(bool on) { g_pauseReq = on; }
+void hold(uint8_t who, bool on) { if (on) g_holds = g_holds | who; else g_holds = g_holds & ~who; }
+bool held(uint8_t who) { return (g_holds & who) != 0; }
+void pause(bool on) { hold(HOLD_CONSOLE, on); }
 bool paused() { return g_paused; }
-bool pauseRequested() { return g_pauseReq; }
+bool pauseRequested() { return g_holds != 0; }
+bool idleOff() { return held(HOLD_IDLE); }
+void wake() { g_woken = true; if (held(HOLD_IDLE)) { hold(HOLD_IDLE, false); evlog::add("airspy idle on (wake)"); } }
 
 void begin() {
   // Core 0, below the network task; the main loop runs on core 1.
   xTaskCreatePinnedToCore(bleTask, "airspy", AIRSPY_STACK, nullptr, 1, nullptr, 0);
 }
 
-void service() {}
+void service() {
+  const bool still = revsrc::standing() && !run::busy() && bleedtest::phase() == bleedtest::IDLE && !pendulum::requested();
+  if (!still) {
+    if (revsrc::standing() == false) g_woken = false;   // the drum turned: the next standstill switches off again
+    g_stillMs = 0;
+    if (held(HOLD_IDLE)) { hold(HOLD_IDLE, false); evlog::add("airspy idle on"); }
+    return;
+  }
+  const uint32_t now = millis();
+  if (!g_stillMs) g_stillMs = now | 1;
+  if (!g_woken && !held(HOLD_IDLE) && now - g_stillMs >= AIRSPY_IDLE_OFF_MS) { hold(HOLD_IDLE, true); evlog::add("airspy idle off"); }
+}
 
 bool connected() { return g_connected; }
 bool fresh() { return g_bleLastMs != 0 && millis() - g_bleLastMs < AIRSPY_STALE_MS; }

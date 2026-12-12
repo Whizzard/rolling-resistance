@@ -156,6 +156,7 @@ void loop() {
   lift::service();
   TIMED("brake", brake::service());
   bleeder::service();
+  tirepressure::service();   // AirSpy idle-off at standstill
   bleedtest::service();
   relaytest::service();
   calib::service();
