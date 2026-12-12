@@ -497,7 +497,9 @@ to rest when they start. The same failures as in the series end the **Setup blee
 **Auto-starts with the lift (2026-12-09).** With the lift on, run steps 4 (spin-up, when there is no
 choice) and 5 (warm-up) start the drum by themselves once the wheel is up and the drum stands; hands
 off the stand while a run is open. Not after Back (STOP, then Back): then one OK is needed
-(`run.cpp` `autoStarts`).
+(`run.cpp` `autoStarts`). Since 2026-12-12 (builder) the warm-up does not wait for the drum to stand
+when it runs down after the idle loss: it picks the coasting drum up (descent to `LIFT_LOWER_KMH`, wheel
+down, on to the warm-up speed; `run.cpp` `flyingOk`, `state.cpp` start from COAST). Not after a STOP.
 
 ### 4.y STOP and FAULT in the guided run end the step, not the run (2026-11-29)
 

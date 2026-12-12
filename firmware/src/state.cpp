@@ -759,7 +759,9 @@ void startBaseline() { startRun(RUN_BASELINE); }
 
 bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
                    bool coastAtEnd, PointFn onPoint, SeqDoneFn onDone) {
-  if (g_phase != IDLE && g_phase != WIZ_LIFT && g_phase != HOLD) {
+  // COAST too (builder 2026-12-12): a drive that follows a run-down picks the drum up where it is,
+  // no braking to rest first (speedctl: flying start, or a descent to the target).
+  if (g_phase != IDLE && g_phase != WIZ_LIFT && g_phase != HOLD && g_phase != COAST) {
     logger::fail("Start refused: not IDLE");
     return false;
   }
@@ -791,7 +793,7 @@ bool startSequence(RunMode mode, const float* kmh, uint8_t n, uint8_t pointsPer,
 bool liftStaging() { return g_stage != ST_NONE; }
 
 bool startHold(float kmh) {
-  if (g_phase != IDLE && g_phase != HOLD) {
+  if (g_phase != IDLE && g_phase != HOLD && g_phase != COAST) {   // COAST: flying start, as startSequence
     logger::fail("Start refused: not IDLE");
     return false;
   }

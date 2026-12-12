@@ -122,6 +122,12 @@ bool g_wentBack = false;  // Back pressed: the next auto-start waits for one OK 
 bool liftReady() {
   return settings::liftOn() && lift::isUp() && lift::sinceDoneMs() >= RUN_TARE_SETTLE_MS && state::phase() == state::IDLE && revsrc::standing();
 }
+// The drum runs down after a step and the next one drives anyway (builder 2026-12-12): with the wheel up
+// it need not stand first, the next drive picks it up where it is (state.cpp: start from COAST; the lift
+// lowers the wheel at LIFT_LOWER_KMH on the way). Not after a STOP, and not where something is measured at rest.
+bool flyingOk() {
+  return settings::liftOn() && lift::isUp() && !g_r.stopped && state::phase() == state::COAST;
+}
 void sub(uint8_t s) { g_sub = s; g_subMs = millis(); rawMark(); }
 uint32_t inSubMs() { return millis() - g_subMs; }
 
@@ -1195,7 +1201,7 @@ void service() {
         lift = now; }
       if (g_sub == 2 && state::wizardStep() == state::WS_ABORTED) { stepStop(logger::lastNoteBad() ? logger::lastNote() : "STOP pressed"); return; }
       // Drum stands still AND the wheel spin-down has ended (otherwise lowering would cut the fit short).
-      if (g_sub == 3 && state::phase() == state::IDLE && !wheel::spindownActive()) {
+      if (g_sub == 3 && (state::phase() == state::IDLE || flyingOk()) && !wheel::spindownActive()) {
         state::wizardAck();
         // Fresh = set during THIS run (an old stored model is not fresh, finding 2026-11-26).
         g_r.wheelFresh = settings::haveWheelModel() && settings::wheelModelAgeMs() <= millis() - g_r.startMs;
@@ -1210,7 +1216,7 @@ void service() {
       }
       break;
     case S_READY:   // with the lift no confirmation (builder 2026-12-09): starts once up, settled, drum still
-      if (autoStarts() && liftReady()) startFirst();
+      if (autoStarts() && (liftReady() || flyingOk())) startFirst();
       break;
     case S_WARMUP:
       // The warm-up begins when the wheel rolls: not while the lift still brings it down.

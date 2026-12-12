@@ -539,7 +539,9 @@ When it is on, it is used everywhere:
 - **No confirmations for lifting or lowering** (builder 2026-12-09): step 4 *Idle-loss model* starts the
   spin-up by itself when there is nothing to choose (no stored model usable; with one, *Measure new* /
   *Use stored* stays a choice), step 5 *Wheel down, load* the warm-up; both once the wheel is up and
-  settled and the drum stands (`run.cpp` `liftReady`). Zero (step 3), the wheel-resting question, the
+  settled and the drum stands (`run.cpp` `liftReady`); the warm-up after the idle loss also while the drum
+  still runs down (`flyingOk`, builder 2026-12-12): the next drive picks it up where it is instead of
+  braking it to rest and starting again. A drive may start from COAST (`state.cpp`). Zero (step 3), the wheel-resting question, the
   lowering after the spin-down and the post-run zero needed none already. Still by hand: the pressure
   in a series without the servo.
 - **Starting with the wheel on the drum** (warm-up, plateaus, wizard spin-up, valve; `state.cpp`
