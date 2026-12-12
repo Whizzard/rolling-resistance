@@ -261,8 +261,8 @@ void json(char* buf, size_t len) {
     static char stx[160];
     const bool idle = state::phase() == state::IDLE;
     snprintf(stx, sizeof(stx), "Stopped: %s. %s", g_r.stopWhy,
-             idle ? "Repeat runs the whole step again." : (state::phase() == state::FAULT ? "Wait until the drum stands and the fault clears." : "Wait until the drum stands."));
-    txt = stx; ok = ""; alt = ""; redo = idle ? "Repeat" : ""; act = idle ? "" : "Keep clear";
+             idle ? (canEndEarly() ? "Repeat runs the whole step again; End run keeps what was measured." : "Repeat runs the whole step again.") : (state::phase() == state::FAULT ? "Wait until the drum stands and the fault clears." : "Wait until the drum stands."));
+    txt = stx; ok = ""; alt = canEndEarly() ? "End run" : ""; redo = idle ? "Repeat" : ""; act = idle ? "" : "Keep clear";
     wheelCue = (idle && !settings::liftOn() && (g_step == S_WARMUP || g_step == S_PLATEAUS || g_step == S_ANCHOR || g_step == S_BLEED)) ? "down" : "";
     if (g_step == S_BASE && g_sub >= 2) title = "Idle-loss model";
     if (g_step == S_POST && g_sub >= 1) title = "Idle-loss post-run";

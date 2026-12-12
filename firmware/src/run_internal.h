@@ -89,6 +89,7 @@ struct Record {
   char     abortWhy[96] = "";
   uint32_t warmStartMs = 0; bool warmCut = false;   // warm-up start, cut short by the operator (no time sample)
   bool     armBad = false, armPtWarned = false;   // load arm on its stop (W25): live state, point warning given
+  bool     endEarly = false;             // "End run" after a stop: no further plateau or pressure, straight to the post-run
   bool     stopped = false;              // STOP or FAULT ended the current step (builder 2026-11-29): Repeat, Back or Cancel
   char     stopWhy[96] = "";
   uint32_t startMs = 0, endMs = 0, stopMs = 0;
@@ -157,6 +158,7 @@ bool wheelCompare(float& mNew, float& mOld);
 bool checksBlock();
 bool checksHard();
 bool canBack();
+bool canEndEarly();   // stopped in the measurement with something measured: "End run" keeps it (2026-12-12)
 uint32_t warmMinMs();
 // The warm-up's settle test (builder 2026-12-11): in a series' later stages a value every 30 s and 4 of them.
 inline uint32_t warmStepMs(const Record& r) { return r.seriesK ? WARMUP_SERIES_STEP_MS : MS_PER_MIN; }

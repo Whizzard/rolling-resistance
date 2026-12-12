@@ -1006,8 +1006,35 @@ void onOk() {
     default: break;
   }
 }
+// End run after a stop (builder 2026-12-12: a pressure drop at the last plateau lost everything): the
+// plateaus and pressures measured so far are kept, the rest is skipped, the post-run (zero check,
+// idle loss after) runs as usual and every pressure gets its report. W29 names what is missing.
+bool canEndEarly() {
+  if (!g_r.stopped || state::phase() != state::IDLE) return false;
+  if (g_step != S_WARMUP && g_step != S_PLATEAUS && g_step != S_ANCHOR && g_step != S_BLEED) return false;
+  for (uint8_t i = 0; i < g_r.measN; i++) if (g_r.meas[i].ok) return true;
+  return g_ser.n > 0;   // earlier pressures of the series are complete
+}
+void endEarly() {
+  if (!canEndEarly()) return;
+  char why[sizeof(g_r.stopWhy)]; snprintf(why, sizeof(why), "%s", g_r.stopWhy);
+  const unsigned st = static_cast<unsigned>(g_step);
+  bool any = false;
+  for (uint8_t i = 0; i < g_r.measN; i++) any = any || g_r.meas[i].ok;
+  if (!any && g_ser.n) {   // stopped before this pressure measured anything: the last finished one is the run's end
+    Lock l;
+    g_r = g_ser.r[--g_ser.n];
+  }
+  warn("W29", "Run ended early after the stop in step %u (%s): what was not measured is missing", st, why);
+  rawNote("event end_early step=%u", st);
+  evlog::add("event end_early step=%u", st);
+  g_r.stopped = false; g_r.stopWhy[0] = '\0'; g_r.endEarly = true;
+  bleeder::zero();
+  go(S_STOP); g_r.stopMs = millis();
+}
+
 void onAlt() {
-  if (g_r.stopped) return;
+  if (g_r.stopped) { endEarly(); return; }
   if (!stillOrSay()) return;
   switch (g_step) {
     case S_CHECKS:
@@ -1298,7 +1325,7 @@ void service() {
       }
       break;
     case S_STOP:
-      if (state::phase() == state::IDLE && g_r.series && !bleedAuto()) { go(S_PRESSURE);
+      if (state::phase() == state::IDLE && g_r.series && !bleedAuto() && !g_r.endEarly) { go(S_PRESSURE);
         notify::send(notify::HIGH_PRIO, "arrow_down", "Next pressure", "Pressure %u done. Set the next pressure or end the series.", static_cast<unsigned>(g_r.seriesK + 1)); }
       else if (state::phase() == state::IDLE) { go(S_POST);   // also an automatic series at its end pressure
         if (!settings::liftOn()) notify::send(notify::HIGH_PRIO, "arrow_up", "Lift wheel", "Plateaus done. Lift for the post-run."); }
