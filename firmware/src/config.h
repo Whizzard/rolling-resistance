@@ -1230,6 +1230,9 @@ constexpr char     UPLOAD_HOST[]      = "vmrr.de";        // [spec] tools/vmrr_a
 constexpr uint16_t UPLOAD_PORT        = 443;              // [spec] HTTPS only; CA pinned in upload_ca.h
 constexpr uint32_t UPLOAD_CHECK_MS    = 10000;    // [est] look for a pending run this often
 constexpr uint32_t UPLOAD_RETRY_MS    = 120000;   // [est] after a failed attempt wait this long
+constexpr uint32_t UPLOAD_HANDSHAKE_MS = 110000;  // [meas] TLS handshake limit: at idle priority the key exchange took 35 s on 2026-12-12 (tcpdump: server hello
+                                                  // 16:03:33.49, client key exchange 16:04:08.31), the 30 s limit dropped every attempt ("Generic error").
+                                                  // Below nginx's 120 s (client_header_timeout of vmrr-de.conf, which in nginx 1.20 also bounds the handshake)
 constexpr uint32_t UPLOAD_TIMEOUT_MS  = 30000;    // [est] socket timeout; the server builds the report in about a second
 constexpr size_t   UPLOAD_CHUNK       = 4096;     // [est] bytes per SD read; the SD lock is held for one chunk only (rawlog needs it)
 constexpr uint8_t  UPLOAD_MAX_FILES   = 12;       // [est] files per run directory (protocol, points, raw csv/json/md, name clashes -b)

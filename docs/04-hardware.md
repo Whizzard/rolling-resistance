@@ -2281,6 +2281,7 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `UPLOAD_HOST`, `UPLOAD_PORT` | `vmrr.de`, 443 | spec. HTTPS, Let's Encrypt roots ISRG X1 and X2 pinned in `upload_ca.h`; server side `tools/vmrr_api` |
 | `UPLOAD_CHECK_MS` | 10000 ms | est. Looks for a pending run this often |
 | `UPLOAD_RETRY_MS` | 120000 ms | est. Wait after a failed attempt |
+| `UPLOAD_HANDSHAKE_MS` | 110000 ms | meas. TLS handshake limit: at idle priority the key exchange took 35 s (tcpdump 2026-12-12), the 30 s limit dropped every attempt ("Generic error"). Below nginx 120 s (`client_header_timeout`, vmrr-de.conf) |
 | `UPLOAD_TIMEOUT_MS` | 30000 ms | est. Socket timeout |
 | `UPLOAD_CHUNK` | 4096 bytes | est. One SD read; the SD lock is held for one chunk only, the raw log's writer needs it |
 | `UPLOAD_MAX_FILES` | 12 | est. Files per run directory that are sent |

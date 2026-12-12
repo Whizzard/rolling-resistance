@@ -159,8 +159,11 @@ void uploadRun(storage::Media m, const char* id) {
   WiFiClientSecure c;
   c.setCACert(UPLOAD_CA_PEM);
   c.setTimeout(UPLOAD_TIMEOUT_MS / 1000);
-  c.setHandshakeTimeout(UPLOAD_TIMEOUT_MS / 1000);
-  if (!c.connect(UPLOAD_HOST, UPLOAD_PORT)) {
+  c.setHandshakeTimeout(UPLOAD_HANDSHAKE_MS / 1000);
+  const uint32_t hs0 = millis();
+  const bool up = c.connect(UPLOAD_HOST, UPLOAD_PORT);
+  evlog::add("upload connect %s after %lu ms", up ? "ok" : "failed", static_cast<unsigned long>(millis() - hs0));
+  if (!up) {
     char t[48] = ""; c.lastError(t, sizeof(t));   // the mbedTLS reason; heap: free / largest block
     char e[MSG_LEN]; snprintf(e, sizeof(e), "No connection: %.30s (%u/%u)", t, static_cast<unsigned>(ESP.getFreeHeap() / 1024), static_cast<unsigned>(ESP.getMaxAllocHeap() / 1024));
     evlog::add("upload connect failed: %s", t); net::internet(false); setErr(e); return; }
