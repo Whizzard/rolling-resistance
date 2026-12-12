@@ -742,7 +742,7 @@ void test_bleed_firmware_doses() {
   calc::bleedArm(b, 7.26f, 0.1f, t, static_cast<float>(V), NAN, 0.5f);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 8.261f));
   TEST_ASSERT_EQUAL(BLEED_PROBE_TURNS, b.turns);                       // probe
-  TEST_ASSERT_TRUE(t - 1000 >= BLEED_WAIT_MIN_MS);
+  TEST_ASSERT_TRUE(t - 1000 < BLEED_STABLE_MS);   // before the first dose: no wait for the AirSpy (2026-12-12)
   calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 8.111f));
   TEST_ASSERT_FLOAT_WITHIN(1e-8f, V / BLEED_PROBE_TURNS * std::log((8.261 + atm) / (8.111 + atm)), b.c);
@@ -756,6 +756,9 @@ void test_bleed_firmware_doses() {
   last = b.turns; calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 7.70f));
   TEST_ASSERT_EQUAL(fwPlan(b, 7.70, BLEED_GAIN, last), b.turns);            // the rest
+  last = b.turns; calc::bleedReleased(b, t);
+  TEST_ASSERT_EQUAL(calc::BLEED_PRESS, fwSettle(b, t, 7.46f));               // 0.2 above: near, half of the rest
+  TEST_ASSERT_EQUAL(fwPlan(b, 7.46, BLEED_GAIN_NEAR, last), b.turns);
   calc::bleedReleased(b, t);
   TEST_ASSERT_EQUAL(calc::BLEED_DONE, fwSettle(b, t, 7.27f));
 }

@@ -109,6 +109,8 @@ struct BleedCfg {
   float    atmBar;      // absolute = gauge + this
   float    cMin, cMax;  // plausible valve constant [m³ per turn]; outside: not learned
   float    learnW;      // weight of a dose's c in the series' c
+  float    nearWins;    // within this many windows above the target ...
+  float    gainNear;    // ... a dose aims at no more than this share of what is left (smaller steps near the target)
 };
 enum BleedOut : uint8_t { BLEED_WAIT, BLEED_PRESS, BLEED_DONE,   // the rest: give up
                           BLEED_TOO_MUCH, BLEED_NO_AIR, BLEED_TRIES, BLEED_UNSTEADY, BLEED_NO_SENSOR };
@@ -144,8 +146,10 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
   if (std::isnan(bar)) b.ref = NAN;
   else if (std::isnan(b.ref) || std::fabs(bar - b.ref) > c.stableBar) { b.ref = bar; b.refMs = now; }
   const uint32_t el = now - b.waitMs;
-  if (el < c.waitMinMs) return BLEED_WAIT;
-  if (std::isnan(b.ref) || now - b.refMs < c.stableMs)
+  // Before the first dose nothing has moved the pressure: one fresh value is enough, no wait for the
+  // AirSpy to settle (builder 2026-12-12). After a dose the wait and a steady value.
+  if (b.tries && el < c.waitMinMs) return BLEED_WAIT;
+  if (std::isnan(b.ref) || (b.tries && now - b.refMs < c.stableMs))
     return el < c.waitMaxMs ? BLEED_WAIT : std::isnan(b.ref) ? BLEED_NO_SENSOR : BLEED_UNSTEADY;
 
   b.settleMs = b.refMs - b.waitMs;
@@ -164,7 +168,9 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
   if (b.dry >= c.noDropMax)    return BLEED_NO_AIR;
   if (b.tries >= c.triesMax)   return BLEED_TRIES;
   const float most = static_cast<float>(c.turnsMax);
-  const float g = b.planned == 0 ? c.gainFirst : b.planned == 1 ? c.gainSecond : c.gain;
+  float g = b.planned == 0 ? c.gainFirst : b.planned == 1 ? c.gainSecond : c.gain;
+  // Near the target smaller steps (builder 2026-12-12: 3 to 4 passes at 0.2 bar above it were too bold).
+  if (bar - b.target <= c.nearWins * b.win) g = std::fmin(g, c.gainNear);
   float n = b.tries ? 1.0f : static_cast<float>(c.probeTurns);
   if (dry) n = std::fmin(most, b.turns * c.grow);
   else if (!std::isnan(b.vol) && !std::isnan(b.c)) {         // model
@@ -184,7 +190,8 @@ inline BleedOut bleedStep(Bleed& b, const BleedCfg& c, uint32_t now, float bar) 
 // The firmware's settings (config.h BLEED_*), for run.cpp and the host tests alike.
 constexpr BleedCfg BLEED_CFG = {TIRE_DROP_BAR, BLEED_MIN_DROP_BAR, BLEED_PROBE_TURNS, BLEED_GAIN_FIRST, BLEED_GAIN_SECOND, BLEED_GAIN, BLEED_GROW, BLEED_RAMP, BLEED_TURNS_MAX, BLEED_TRIES_MAX,
                                 BLEED_NO_DROP_MAX, BLEED_WAIT_MIN_MS, BLEED_WAIT_MAX_MS, BLEED_STABLE_MS, BLEED_STABLE_BAR,
-                                ATM_BAR, BLEED_C_MIN_M3, BLEED_C_MAX_M3, BLEED_C_LEARN_W};
+                                ATM_BAR, BLEED_C_MIN_M3, BLEED_C_MAX_M3, BLEED_C_LEARN_W,
+                                BLEED_NEAR_WINS, BLEED_GAIN_NEAR};
 // One valve pass (builder 2026-12-09): the window the servo pushes in, in wheel degrees after the magnet
 // pulse that starts it. offDeg: valve angle after the magnet (NAN = unknown: one whole turn from the
 // pulse, the valve passes once wherever it is); the push starts leadMs earlier (servo latency, turned
