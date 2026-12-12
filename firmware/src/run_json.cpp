@@ -39,7 +39,13 @@ float etaS() {
   float full[ST_N];
   full[ST_TARE]   = RUN_TARE_SETTLE_MS / 1000.0f + static_cast<float>(TARE_SAMPLES) / HX711_RATE_SPS;
   full[ST_BASE]   = g_r.baseTaken ? 0.0f : m.s[calc::TK_WIZUP] + calc::seqRemainS(m, WIZ_KMH, g_r.plateaus, g_r.plateauN, ppB, false, 0, NAN) + calc::stopS(m, last);
-  full[ST_WARM]   = m.s[calc::TK_WARMUP];
+  // The first warm-up lasts at least WARMUP_MIN_MS (the learned value held series stages too until
+  // 2026-12-12: 247 s estimated, 600 s run); a later stage of a series WARMUP_SERIES_MIN_MS. Before
+  // the first warm-up the pre-bleed to the start pressure, if one is due.
+  const float barNow = isnan(tirepressure::liveBar()) ? g_r.meta.bar : tirepressure::liveBar();
+  const bool preDue = g_r.seriesK == 0 && g_step <= S_READY && bleedAuto() && !isnan(g_r.startBar) && barNow > g_r.startBar + g_r.winBar;
+  full[ST_WARM]   = g_r.seriesK ? WARMUP_SERIES_MIN_MS / 1000.0f
+                  : fmaxf(m.s[calc::TK_WARMUP], WARMUP_MIN_MS / 1000.0f) + (preDue ? BLEED_EST_S : 0.0f);
   full[ST_MEAS]   = calc::seqRemainS(m, g_r.anchorKmh, g_r.seq, g_r.seqN, ppM, true, 0, NAN);
   full[ST_ANCHOR] = refOnly(g_r) ? 0.0f : calc::transS(m, lastSeq, g_r.anchorKmh, true) + ppM * calc::pointS(m, g_r.anchorKmh);
   // Pressures still to come in an automatic series: change, settle, measure.

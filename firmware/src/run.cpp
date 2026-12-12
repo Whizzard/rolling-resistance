@@ -1292,7 +1292,8 @@ void service() {
       if (g_sub == 1) {
         g_r.barWarm = tirepressure::bar(); g_r.tTireWarm = tirepressure::tempC();
         // Warm-up as a machine-time sample only when it ran by itself (not cut short).
-        if (!g_r.warmCut) calc::timeAdd(state::runTimes(), calc::TK_WARMUP, (millis() - g_r.warmStartMs) / 1000.0f);
+        // Only the first warm-up: a series' later stages are shorter by design (WARMUP_SERIES_MIN_MS).
+        if (!g_r.warmCut && g_r.seriesK == 0) calc::timeAdd(state::runTimes(), calc::TK_WARMUP, (millis() - g_r.warmStartMs) / 1000.0f);
         startPlateaus();
       }
       break;

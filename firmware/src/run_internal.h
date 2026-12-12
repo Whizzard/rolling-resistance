@@ -163,6 +163,7 @@ inline uint32_t warmStepMs(const Record& r) { return r.seriesK ? WARMUP_SERIES_S
 inline uint8_t warmStableN(const Record& r) { return r.seriesK ? WARMUP_SERIES_STABLE_N : WARMUP_STABLE_MIN; }
 float seriesNext();
 bool bleedPending();
+bool bleedAuto();       // automatic series: end pressure and the valve servo
 
 // Statistics of a record (calc/runstats.h) with the models and settings in use now.
 calc::RunData view(const Record& r);

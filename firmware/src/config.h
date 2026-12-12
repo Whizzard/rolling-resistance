@@ -480,7 +480,7 @@ constexpr uint32_t BLEED_WAIT_SET_MIN_MS = 5000;  // [est] range of the wait aft
 constexpr uint32_t BLEED_WAIT_SET_MAX_MS = 180000; // [est]
 constexpr uint32_t BLEED_STABLE_MS    = 3000;    // [meas] the value stands still this long (three AirSpy values; 10 s until 2026-12-10) ...
 constexpr float    BLEED_STABLE_BAR   = 0.02f;   // [est] ... within this
-constexpr float    BLEED_EST_S        = 240.0f;  // [est] one pressure change, for the remaining time only
+constexpr float    BLEED_EST_S        = 90.0f;   // [meas] one pressure change, for the remaining time only: 64 to 125 s, mean 82, in the series 2026-12-12 (SX-R 1250, Vittoria 1527; 240 until then)
 // Pressure model of the dose (calc/bleed.h, 2026-12-07): p_abs falls by exp(-c/V) per turn.
 constexpr float    BLEED_C_LEARN_W    = 0.5f;    // [est] weight of a dose's valve constant c in the series' c (exponential blend; c is learned per series only)
 constexpr float    BLEED_C_MIN_M3     = 1e-8f;   // [est] plausible valve constant, m³ per wheel turn; outside: not learned
