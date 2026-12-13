@@ -99,6 +99,12 @@ def _cfg(name):
     return int(m.group(1)) << int(m.group(2) or 0)
 
 
+def _cfgf(name):
+    """A float constant from config.h."""
+    m = re.search(r"\b" + name + r"\s*=\s*([0-9.]+)f?", (ROOT / "firmware/src/config.h").read_text())
+    return float(m.group(1))
+
+
 def _cfgs(name):
     """A string constant from config.h."""
     m = re.search(r"\b" + name + r'\[\]\s*=\s*"([^"]*)"', (ROOT / "firmware/src/config.h").read_text())
@@ -108,6 +114,7 @@ def _cfgs(name):
 MAX_BYTES = _cfg("UPLOAD_MAX_BYTES")
 UNKNOWN_TIRE = _cfgs("UNKNOWN_TIRE")
 PARTS_PUBLIC = WEBROOT / _cfgs("PARTS_PATH").lstrip("/")
+WHEEL_KG = (_cfgf("WHEEL_MASS_MIN_KG"), _cfgf("WHEEL_MASS_MAX_KG"))   # as the stand's input (2026-12-13: 1500 typed in grams)
 ID_RE = re.compile(r"^[a-z0-9-]{1,%d}$" % (_cfg("RUN_ID_LEN") - 1))
 FILE_RE = re.compile(r"^(protocol\.md|points\.csv|note\.md|raw_[a-z0-9-]+\.(csv|json|md))$")
 PATH_RE = re.compile(r"^/api/runs/([^/]+)/([^/]+)$")
@@ -451,6 +458,8 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
                         except ValueError:
                             return k + " is no number"
                         q[k] = v
+                    if q.get("m") and not WHEEL_KG[0] <= float(q["m"]) <= WHEEL_KG[1]:
+                        return f"mass {q['m']} kg outside {WHEEL_KG[0]:g} to {WHEEL_KG[1]:g} kg"
                     q["j"] = self.bifilar(q)
                     if all(q.get(k) for k in ("bif_d", "bif_l", "bif_n", "bif_t")) and not q["j"]:
                         return "bifilar readings give no plausible J"
@@ -524,6 +533,8 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
             miss = P.missing(w)
             if miss:
                 return "wheel incomplete: " + ", ".join(miss)
+            if not WHEEL_KG[0] <= float(w["m"]) <= WHEEL_KG[1]:
+                return f"wheel mass {w['m']} kg outside {WHEEL_KG[0]:g} to {WHEEL_KG[1]:g} kg"
             text = (src / "protocol.md").read_text()
             etrto = P.find("T", w["tire"])["etrto"]
             if self.proto_field(text, "ETRTO: ") != etrto:
