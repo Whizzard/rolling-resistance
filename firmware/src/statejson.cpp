@@ -6,6 +6,7 @@
 #include "upload.h"
 #include "ota.h"
 #include "calib.h"
+#include "uifile.h"
 #include "build_id.h"
 #include "statejson.h"
 #include "psram.h"
@@ -231,7 +232,7 @@ void build(char* buf, size_t len) {
   num(sNDrum, sizeof(sNDrum), nDrum * 60.0f, 1);
   num(sNWheel, sizeof(sNWheel), nWheel * 60.0f, 1);
   snprintf(buf, len,
-    "{\"build\":\"" FW_BUILD "\","
+    "{\"build\":\"%s\","
     "\"link\":%s,\"fault\":%u,\"faultTxt\":\"%s\",\"status\":%u,\"age\":%lu,"
     "\"fw\":\"%s\",\"note\":%s,\"noteBad\":%s,\"braking\":%s,"
     "\"kmh\":%s,\"target\":%.1f,\"ramp\":%.1f,\"duty\":%.3f,\"driving\":%s,"
@@ -252,7 +253,7 @@ void build(char* buf, size_t len) {
     "\"sfault\":%s,\"load\":%s,\"motorOpen\":%s,"
     "\"drumU\":%.4f,\"arm\":%.4f,\"npc\":%.8f,"
     "\"vmax\":%.0f,\"vmin\":%.0f,\"still\":%.1f,\"step\":%.0f,\"fsN\":%.1f,\"maxN\":%.1f,\"mMin\":%.2f,\"mMax\":%.2f,\"stopMin\":%.0f,\"stopMax\":%.0f,\"stopBar\":%.0f,\"rs\":%u,\"spin\":%s,\"seq\":%s,\"bleed\":%s}",
-    ok ? "true" : "false",
+    uifile::buildId(), ok ? "true" : "false",
     static_cast<unsigned>(v.fault), vesc::faultText(v.fault),
     static_cast<unsigned>(v.status), static_cast<unsigned long>(v.ageMs),
     vesc::fwKnown() ? String(String(vesc::fwMajor()) + "." + String(vesc::fwMinor())).c_str() : "",
@@ -473,7 +474,7 @@ void status(char* buf, size_t len) {
     "{\"build\":\"%s\",\"commit\":\"%s\",\"pollMs\":%lu,\"linkMs\":%lu,\"reqMs\":%lu,\"steps\":%s,\"cs\":{\"min\":%g,\"beta\":%g,\"d\":%g,\"hyst\":%g,\"reset\":%g},\"ws\":{\"port\":%u,\"aliveMs\":%lu,\"staleMs\":%lu,\"retryMs\":%lu},\"ms\":%lu,\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"kmh\":%s,\"target\":%s,\"driving\":%s,\"mot\":\"%s\",\"trend\":\"%s\",\"phase\":\"%s\","
     "%s,\"nDrum\":%s,\"nWheel\":%s,\"uWheel\":%s,\"uWheelMem\":%s,\"lift\":%s,\"bleed\":%s,\"spin\":%s,\"seq\":%s,\"still\":%.1f,"
     "\"tWarn\":[%g,%g],\"rec\":[%d,%lu,%d],\"err\":%s,\"run\":%s,\"up\":%s,\"ota\":%s,\"vsync\":[%lu,%lu],\"vsyncMs\":[%lu,%lu],%s}",
-    FW_BUILD, FW_COMMIT, static_cast<unsigned long>(WEBUI_VIEW_POLL_MS), static_cast<unsigned long>(LINK_TIMEOUT_MS),
+    uifile::buildId(), FW_COMMIT, static_cast<unsigned long>(WEBUI_VIEW_POLL_MS), static_cast<unsigned long>(LINK_TIMEOUT_MS),
     static_cast<unsigned long>(WEBUI_REQ_TIMEOUT_MS), steps, WEBUI_CS_MIN_HZ, WEBUI_CS_BETA, WEBUI_CS_D_HZ, WEBUI_CS_HYST_KG, WEBUI_CS_RESET_S,
     static_cast<unsigned>(WEBUI_WS_PORT), static_cast<unsigned long>(WEBUI_WS_ALIVE_MS), static_cast<unsigned long>(WEBUI_WS_STALE_MS),
     static_cast<unsigned long>(WEBUI_WS_RETRY_MS),

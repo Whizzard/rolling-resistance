@@ -2281,6 +2281,10 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `OTA_PULL_JSON_MAX` | 1024 bytes | est. latest.json is about 400 bytes |
 | `OTA_PULL_STACK` | 6144 bytes | est. Stack of the pull task (plain HTTP) |
 | `OTA_PULL_TASK_PRIO` | 1 | spec. As the web task, above the upload (idle priority) |
+| `UI_PULL_JSON` | `/firmware/ui.json` | spec. The web UI alone (2026-12-13, [10-firmware](10-firmware.md) §14.2), written by `tools/release_fw.py --ui`, pulled with the release check |
+| `UI_FILE` | `/ui.html.gz` | spec. The pulled UI in the flash (LittleFS), loaded at boot if it belongs to the running firmware and its SHA-256 matches |
+| `UI_EMBEDDED_PATH` | `/ui0` | spec. Always serves the UI built into the firmware, as a rescue from a broken pulled one |
+| `UI_MAX_BYTES` | 262144 bytes | est. The gzip UI was 82 KB on 2026-12-13 |
 | `PARTS_PATH` | `/firmware/parts.tsv` | spec. Parts list from vmrr.de (2026-12-13, [10-firmware](10-firmware.md) §8.1), pulled with the release check over plain HTTP; written by `tools/vmrr_api` |
 | `PARTS_MAX_BYTES` | 32768 bytes | est. The list was 3 KB on 2026-12-13 |
 | `UNKNOWN_TIRE` | `Unknown` | spec. Tire name of a run of a wheel not in the list (builder 2026-12-13); vmrr.de holds such a run back until a wheel is assigned |

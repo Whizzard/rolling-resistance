@@ -4,6 +4,13 @@
     python3 tools/release_fw.py              # build, sign, tag, upload, push branch and tag
     python3 tools/release_fw.py --dry-run    # build, sign, show the release note; nothing tagged or sent
     python3 tools/release_fw.py --no-push    # tag only locally, push nothing to GitHub
+    python3 tools/release_fw.py --ui         # the web UI alone, no restart (firmware/src/uifile.h)
+
+--ui (2026-12-13): firmware/web/index.html, gzip as embed.py bakes it, signed with OTA_KEY over
+"UI:<fw>:<version>:<size>:<sha256>" (calc/otapull.h), as /firmware/ui.json + ui-<version>.html.gz.
+fw = FW_EPOCH of the firmware release in latest.json: the stand takes the UI only when it runs that
+very build. Refused when firmware/ changed since that release in more than the UI itself: then the
+UI may need JSON the released firmware does not send, and the firmware has to go out instead.
 
 Only from a committed tree: the image carries its commit, and the release note is the commit
 subjects that touched firmware/ since the previous release tag.
@@ -31,12 +38,20 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from flash_wlan import IMAGE, PIO, ROOT, SRC, const, key  # noqa: E402
 
+sys.path.insert(0, os.path.join(ROOT, "firmware", "web"))
+from embed import compress  # noqa: E402
+
 HOST = os.environ.get("HOST", "root@machineum.com")
 WWW = "/var/www/vmrr/firmware"
 REPO = "https://github.com/Whizzard/rolling-resistance"
 LATEST = const("OTA_PULL_LATEST", os.path.join(SRC, "config.h"), r'"([^"]*)"')   # /firmware/latest.json
 DIR = os.path.dirname(LATEST)                                                    # /firmware
 FIRST_NOTES = 10   # without an earlier release: this many recent firmware commits
+CONFIG = os.path.join(SRC, "config.h")
+UI_JSON = const("UI_PULL_JSON", CONFIG, r'"([^"]*)"')        # /firmware/ui.json
+UI_MAX = int(const("UI_MAX_BYTES", CONFIG, r"(\d+)"))
+UI_SRC = "firmware/web/index.html"
+UI_ONLY = {UI_SRC, "firmware/src/webui_html.h"}   # what a UI release may differ in from the firmware release
 
 
 def git(*a, check=True):
@@ -77,14 +92,60 @@ def page(rel, de):
     return "\n".join(out)
 
 
+def put_atomic(path, data):
+    """Last and in one step: a stand never sees the index before the file it names is complete."""
+    ssh(f"cat > {WWW}/.tmp-index && mv {WWW}/.tmp-index {WWW}/{os.path.basename(path)}", data)
+
+
+def release_ui(a, k):
+    try:
+        fw = json.loads(ssh(f"cat {WWW}/{os.path.basename(LATEST)}"))
+    except (subprocess.CalledProcessError, ValueError) as e:
+        sys.exit(f"no firmware release on the server to bind the UI to: {e}")
+    if git("cat-file", "-t", fw["commit"], check=False) != "commit":
+        sys.exit(f"the released firmware's commit {fw['commit']} is not in this repository")
+    other = sorted(set(git("diff", "--name-only", fw["commit"], "HEAD", "--", "firmware/").split()) - UI_ONLY)
+    if other:
+        sys.exit(f"firmware/ changed since the release {fw['date']} ({fw['commit']}) in more than the UI; "
+                 "release the firmware instead (without --ui):\n  " + "\n  ".join(other))
+    gz = compress(open(os.path.join(ROOT, UI_SRC), "rb").read())
+    if len(gz) > UI_MAX:
+        sys.exit(f"UI is {len(gz)} bytes gzip, more than UI_MAX_BYTES {UI_MAX}")
+    version = int(time.time())
+    build = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(version))
+    sha = hashlib.sha256(gz).hexdigest()
+    mac = hmac.new(k, f"UI:{fw['version']}:{version}:{len(gz)}:{sha}".encode(), hashlib.sha256).hexdigest()
+    name = f"ui-{version}.html.gz"
+    subj = git("log", "--no-merges", "--format=%s", f"{fw['commit']}..HEAD", "--", UI_SRC).splitlines()
+    print(f"ui release {build}: {len(gz) / 1e3:.0f} KB gzip, for firmware {fw['date']} ({fw['commit']}, {fw['version']})")
+    for n in subj or ["no UI commits since the firmware release"]:
+        print(f"  - {n}")
+    if a.dry_run:
+        return
+    if not a.no_push:   # builder 2026-12-06: every release pushes the branch
+        git("push", "origin", "HEAD")
+    with tempfile.TemporaryDirectory() as tmp:
+        open(os.path.join(tmp, name), "wb").write(gz)
+        subprocess.run(["rsync", "-a", "--no-owner", "--no-group", "--chmod=F644", os.path.join(tmp, name), f"{HOST}:{WWW}/"], check=True)
+    meta = {"fw": fw["version"], "version": version, "build": build, "size": len(gz), "sha256": sha, "mac": mac,
+            "bin": f"{DIR}/{name}"}
+    put_atomic(UI_JSON, json.dumps(meta).encode())
+    ssh(f"find {WWW} -maxdepth 1 -name 'ui-*.html.gz' ! -name '{name}' -delete")   # only the current one stays
+    every = int(const("OTA_PULL_CHECK_MS", CONFIG, r"(\d+)")) // 1000
+    print(f"published: https://vmrr.de{UI_JSON}  (the stand takes it within {every} s while idle)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="build, sign and show; nothing tagged or sent")
     ap.add_argument("--no-push", action="store_true", help="push neither branch nor tag to GitHub")
+    ap.add_argument("--ui", action="store_true", help="the web UI alone, for the released firmware; no restart")
     a = ap.parse_args()
     if git("status", "--porcelain", "--untracked-files=no"):
         sys.exit("uncommitted changes: commit first, a release is built from a commit")
     k = key()
+    if a.ui:
+        return release_ui(a, k)
     subprocess.run([PIO, "run", "-e", "esp32s3"], cwd=os.path.join(ROOT, "firmware"), check=True)
     if git("status", "--porcelain", "--untracked-files=no"):   # the build re-embeds web/index.html into src/webui_html.h
         sys.exit("the build changed tracked files (src/webui_html.h): commit them, then release again")
@@ -121,8 +182,7 @@ def main():
         ssh(f"mkdir -p {WWW}")
         subprocess.run(["rsync", "-a", "--no-owner", "--no-group", "--chmod=D755,F644", tmp + "/", f"{HOST}:{WWW}/"], check=True)   # not the temp dir's 0700
         # latest.json last and in one step: a stand never sees it before its image is complete
-        ssh(f"cat > {WWW}/.latest.tmp && mv {WWW}/.latest.tmp {WWW}/{os.path.basename(LATEST)}",
-            json.dumps(latest).encode())
+        put_atomic(LATEST, json.dumps(latest).encode())
     print(f"published: https://vmrr.de{DIR}  (tag {tag}{'' if a.no_push else ', pushed'})")
 
 

@@ -1151,3 +1151,23 @@ Not yet tried on the stand. Besides the push above, the stand fetches releases i
   the controller answering: it can be updated again. Otherwise the bootloader falls back after
   `OTA_CONFIRM_MS`, and the old firmware notes that release as bad (NVS `ota/bad`) and never takes
   it again, so a broken release cannot loop.
+
+### 14.2 The web UI alone (2026-12-13)
+
+Not yet tried on the stand. A change of look or display only, without a firmware release and restart
+(builder 2026-12-13):
+
+- **Release:** `python3 tools/release_fw.py --ui` from a committed tree: `firmware/web/index.html`,
+  gzip as `embed.py` bakes it, signed with `OTA_KEY` over `UI:<fw>:<version>:<size>:<sha256>`
+  (`calc/otapull.h`, host test), uploaded as `ui-<version>.html.gz`, last `UI_PULL_JSON`. Pushes the
+  branch, no tag. Refused when `firmware/` changed since the released firmware's commit in more than
+  `index.html` and `webui_html.h`: then the UI may need JSON that firmware does not send.
+- **Binding:** `fw` = `FW_EPOCH` of the firmware release in `latest.json`. The stand takes the UI
+  only when it runs exactly that build; with the next firmware release its embedded UI is the newest
+  again and the pulled one is dropped at boot. No API number to keep up to date.
+- **Pull:** with the release check (§14.1) when no newer firmware is due. Signature, size and
+  SHA-256 checked, written to `UI_FILE` (temporary file, then renamed), NVS `ui` holds fw, version,
+  SHA-256 and build. The web task switches to it at once (`uifile.cpp`); the state JSON's `build`
+  then reads `<firmware build> · UI <ui build>`, and every open page reloads itself.
+- **Boot:** the stored UI is served only if NVS names this firmware and the file's SHA-256 matches;
+  otherwise the embedded one. `UI_EMBEDDED_PATH` always serves the embedded one.

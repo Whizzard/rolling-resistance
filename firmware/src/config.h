@@ -1237,6 +1237,13 @@ constexpr size_t   OTA_PULL_JSON_MAX  = 1024;     // [est] latest.json is about 
 constexpr uint32_t OTA_PULL_STACK     = 6144;     // [est] task stack: plain HTTP, no TLS
 constexpr uint8_t  OTA_PULL_TASK_PRIO = 1;        // [spec] as the web task, above the upload (idle priority)
 
+// Web UI alone from vmrr.de (uifile.h, 2026-12-13, builder): a look-only change without a firmware
+// release and restart. Signed like the firmware; taken only when released against the running build.
+constexpr char     UI_PULL_JSON[]     = "/firmware/ui.json";   // [spec] tools/release_fw.py --ui writes it
+constexpr char     UI_FILE[]          = "/ui.html.gz";         // [spec] in the flash (LittleFS), survives a restart
+constexpr char     UI_EMBEDDED_PATH[] = "/ui0";                // [spec] always the UI built into the firmware (rescue)
+constexpr uint32_t UI_MAX_BYTES       = 262144;   // [est] gzip UI was 82 KB on 2026-12-13
+
 // Parts list from vmrr.de (profiles.h, 2026-12-13, builder): tires, tubes, rims, hubs and wheels are
 // edited on vmrr.de (tools/vmrr_api /admin/parts), the stand pulls them with the release check.
 constexpr char     PARTS_PATH[]       = "/firmware/parts.tsv";   // [spec] plain HTTP as the releases; tools/vmrr_api writes it

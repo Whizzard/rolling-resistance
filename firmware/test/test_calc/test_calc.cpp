@@ -929,6 +929,27 @@ void test_ota_pull() {
   TEST_ASSERT_FALSE(calc::pullParse("{\"version\":1,\"size\":2,\"sha256\":\"00\",\"mac\":\"00\",\"bin\":\"/x\"}", bad));
 }
 
+// Web UI alone (2026-12-13): ui.json, the signed text, only for the running firmware.
+void test_ui_pull() {
+  const char* js = "{\"fw\": 1765620000, \"version\": 1765621000, \"build\": \"2026-12-13 11:00:00\", \"size\": 82452, "
+                   "\"sha256\": \"00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\", "
+                   "\"mac\": \"ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100\", \"bin\": \"/firmware/ui-1765621000.html.gz\"}";
+  calc::UiInfo r;
+  TEST_ASSERT_TRUE(calc::uiParse(js, r));
+  TEST_ASSERT_EQUAL_UINT32(1765620000UL, r.fw);
+  TEST_ASSERT_EQUAL_UINT32(1765621000UL, r.version);
+  TEST_ASSERT_EQUAL_STRING("2026-12-13 11:00:00", r.build);
+  TEST_ASSERT_EQUAL_STRING("/firmware/ui-1765621000.html.gz", r.bin);
+  char m[160]; calc::uiSigned(m, sizeof(m), r);
+  TEST_ASSERT_EQUAL_STRING("UI:1765620000:1765621000:82452:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff", m);
+  TEST_ASSERT_TRUE(calc::uiWanted(r, 1765620000UL, 0, 262144));
+  TEST_ASSERT_FALSE(calc::uiWanted(r, 1765625000UL, 0, 262144));            // another firmware keeps its own UI
+  TEST_ASSERT_FALSE(calc::uiWanted(r, 1765620000UL, 1765621000UL, 262144)); // already there
+  TEST_ASSERT_FALSE(calc::uiWanted(r, 1765620000UL, 0, 80000));             // too large
+  calc::UiInfo bad;
+  TEST_ASSERT_FALSE(calc::uiParse("{\"version\":1,\"size\":2,\"sha256\":\"00\",\"mac\":\"00\",\"bin\":\"/x\"}", bad));
+}
+
 void test_bleed_gives_up() {
   { calc::Bleed b; float real = 6.0f; TEST_ASSERT_EQUAL(calc::BLEED_NO_AIR, bleedRun(b, real, 0.0f, 5.0f)); TEST_ASSERT_EQUAL(4, b.tries); TEST_ASSERT_EQUAL(40, b.turns); }
   { calc::Bleed b; float real = 6.0f; TEST_ASSERT_EQUAL(calc::BLEED_TOO_MUCH, bleedRun(b, real, 1.3f, 5.0f)); TEST_ASSERT_EQUAL(1, b.tries); }
@@ -1882,6 +1903,7 @@ int main(int, char**) {
   RUN_TEST(test_refruns);
   RUN_TEST(test_anchor_for);
   RUN_TEST(test_ota_pull);
+  RUN_TEST(test_ui_pull);
   RUN_TEST(test_tacho_slip);
   RUN_TEST(test_missed_marks);
   return UNITY_END();

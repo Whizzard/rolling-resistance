@@ -5,6 +5,7 @@
 #include <Preferences.h>
 #include <Update.h>
 #include <WiFi.h>
+#include <esp_heap_caps.h>
 #include <esp_ota_ops.h>
 #include <mbedtls/md.h>
 #include <mbedtls/sha256.h>
@@ -27,6 +28,7 @@
 #include "state.h"
 #include "storage.h"
 #include "tirepressure.h"
+#include "uifile.h"
 #include "upload.h"
 #include "vesc/vesc.h"
 
@@ -249,14 +251,18 @@ long httpGet(WiFiClient& c, const char* path, const char** why) {
   return len;
 }
 
-bool pullMacOk(const calc::PullInfo& r) {
-  char msg[calc::OTA_HEX_LEN + 48];
-  const int n = calc::pullSigned(msg, sizeof(msg), r);
+// HMAC-SHA256 with OTA_KEY over the signed text (n = its snprintf length) equals want.
+bool macOk(const char* msg, int n, size_t cap, const uint8_t* want) {
   uint8_t mac[calc::OTA_SHA_LEN];
-  return n > 0 && static_cast<size_t>(n) < sizeof(msg)
+  return n > 0 && static_cast<size_t>(n) < cap
       && mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), reinterpret_cast<const uint8_t*>(OTA_KEY), sizeof(OTA_KEY) - 1,
                          reinterpret_cast<const uint8_t*>(msg), n, mac) == 0
-      && calc::otaSame(mac, r.mac, sizeof(mac));
+      && calc::otaSame(mac, want, sizeof(mac));
+}
+
+bool pullMacOk(const calc::PullInfo& r) {
+  char msg[calc::OTA_HEX_LEN + 48];
+  return macOk(msg, calc::pullSigned(msg, sizeof(msg), r), sizeof(msg), r.mac);
 }
 
 // Worth a look now? Only in the home WLAN with the drive off and no run, upload or update.
@@ -288,6 +294,34 @@ void partsPull() {
   else free(buf);
 }
 
+// The web UI alone (uifile.h, 2026-12-13): released against this firmware, newer, signed, intact.
+void uiPull() {
+  static char js[OTA_PULL_JSON_MAX];
+  calc::UiInfo r;
+  {
+    WiFiClient c; const char* why = "";
+    const long len = httpGet(c, UI_PULL_JSON, &why);
+    if (len < 0 || len >= static_cast<long>(sizeof(js))) { c.stop(); return; }   // none released: the usual case
+    const size_t got = netread::bytes(c, js, len, OTA_PULL_TIMEOUT_MS);
+    js[got] = '\0';
+    c.stop();
+    if (got != static_cast<size_t>(len) || !calc::uiParse(js, r)) { note("ui: unreadable"); return; }
+  }
+  if (!calc::uiWanted(r, FW_EPOCH, uifile::version(), UI_MAX_BYTES)) return;
+  char msg[calc::OTA_HEX_LEN + 64];
+  if (!macOk(msg, calc::uiSigned(msg, sizeof(msg), r), sizeof(msg), r.mac)) { note("ui %s: signature wrong", r.build); return; }
+  uint8_t* buf = static_cast<uint8_t*>(heap_caps_malloc(r.size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (!buf) { note("ui %s: no memory", r.build); return; }
+  WiFiClient c; const char* why = nullptr;
+  const long len = httpGet(c, r.bin, &why);
+  if (!why && len != static_cast<long>(r.size)) why = "size differs";
+  if (!why && netread::bytes(c, reinterpret_cast<char*>(buf), r.size, OTA_PULL_TIMEOUT_MS) != r.size) why = "incomplete";
+  c.stop();
+  if (why) { free(buf); note("ui %s: %s", r.build, why); return; }
+  if ((why = uifile::offer(buf, r.size, r))) note("ui %s: %s", r.build, why);
+  else evlog::add("ota pull ui %s (%lu bytes)", r.build, static_cast<unsigned long>(r.size));
+}
+
 // One check; when a newer signed release is there and the main loop grants it, the update.
 void pullOnce() {
   static char js[OTA_PULL_JSON_MAX];
@@ -304,7 +338,7 @@ void pullOnce() {
     if (got != static_cast<size_t>(len) || !calc::pullParse(js, r)) { note("check: unreadable"); return; }
   }
   partsPull();
-  if (!calc::pullWanted(r, FW_EPOCH, g_bad)) return;
+  if (!calc::pullWanted(r, FW_EPOCH, g_bad)) { if (!g_unconfirmed) uiPull(); return; }
   if (!pullMacOk(r)) { note("%s %lu: signature wrong", r.date, static_cast<unsigned long>(r.version)); return; }
   if (g_unconfirmed) return;
   if (const char* why = grant(false)) { note("%s waiting: %s", r.date, why); return; }

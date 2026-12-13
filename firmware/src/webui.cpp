@@ -1,3 +1,4 @@
+#include "uifile.h"
 #include "pendulum.h"
 #include "ota.h"
 #include "profiles.h"
@@ -67,8 +68,6 @@ CommandFn     g_cmd     = nullptr;
 StateJsonFn   g_state   = nullptr;
 StateJsonFn   g_runJson = nullptr;
 StateJsonFn   g_status  = nullptr;
-const uint8_t* g_html   = nullptr;
-size_t        g_htmlLen = 0;
 
 const IPAddress AP_IP(WEBUI_AP_IP[0], WEBUI_AP_IP[1], WEBUI_AP_IP[2], WEBUI_AP_IP[3]);
 
@@ -124,7 +123,7 @@ template <void (*Handler)()> void ctl() {
     // With the build id: a page from before an update, still polling /api/state, sees it and
     // reloads (2026-12-02: the iPad hung on "Updating" because it could not read the plain text).
     g_server.sendHeader("Cache-Control", "no-store");
-    g_server.send(403, "application/json; charset=utf-8", "{\"err\":\"No control\",\"build\":\"" FW_BUILD "\"}");
+    g_server.send(403, "application/json; charset=utf-8", String("{\"err\":\"No control\",\"build\":\"") + uifile::buildId() + "\"}");
     return;
   }
   if (g_byHolder) g_lease.seen(millis());
@@ -227,26 +226,29 @@ bool redirectedToName() {
   return true;
 }
 
-void sendIndex() {
+// The UI (uifile.h: pulled one or built-in), gzip as it is stored.
+void sendPage(const uint8_t* html, size_t htmlLen) {
   logReq("-> UI");
   g_server.sendHeader("Content-Encoding", "gzip");
   g_server.sendHeader("Cache-Control", "no-store");
   // charset MUST be included: without it iOS reads the page as Latin-1 and "±0.5 °C"
   // becomes "Â±0.5 Â°C". The <meta charset> in the document comes too late when the
   // header claims something else.
-  g_server.setContentLength(g_htmlLen);
+  g_server.setContentLength(htmlLen);
   g_server.send(200, "text/html; charset=utf-8", "");
   // Own loop instead of send_P: the library waits up to 10 s for a client that takes nothing
   // (phone at the edge of the WLAN), and the operator's polls would wait with it.
   WiFiClient c = g_server.client();
   const uint32_t t0 = millis();
-  for (size_t done = 0; done < g_htmlLen;) {
-    const int k = lwip_send(c.fd(), g_html + done, g_htmlLen - done, MSG_DONTWAIT);
+  for (size_t done = 0; done < htmlLen;) {
+    const int k = lwip_send(c.fd(), html + done, htmlLen - done, MSG_DONTWAIT);
     if (k > 0) { done += k; continue; }
     if ((errno != EAGAIN && errno != EWOULDBLOCK) || millis() - t0 > WEBUI_PAGE_SEND_MS) { c.stop(); return; }
     vTaskDelay(1);
   }
 }
+void sendIndex()    { const uint8_t* p; size_t n; uifile::page(&p, &n);     sendPage(p, n); }
+void sendEmbedded() { const uint8_t* p; size_t n; uifile::embedded(&p, &n); sendPage(p, n); }
 
 // Status for everybody: small, built at most once per WEBUI_VIEW_POLL_MS however many ask, no
 // SD or flash access, does not count as an operator.
@@ -1138,6 +1140,7 @@ void webTask(void*) {
   for (;;) {
     net::service();
     g_dns.processNextRequest();
+    uifile::service();   // a freshly pulled UI: from now on
     serveAll();
     ota::netService(serveAll);
     summary();
@@ -1180,8 +1183,7 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonF
   g_state   = state;
   g_runJson = runJson;
   g_status  = status;
-  g_html    = htmlGz;
-  g_htmlLen = htmlGzLen;
+  uifile::begin(htmlGz, htmlGzLen);   // the pulled UI from the flash, if it belongs to this firmware
   g_keep.restore(g_lease, g_ctlBy, sizeof(g_ctlBy), millis());
 
   net::begin();   // access point or home WLAN (net.h), mDNS included
@@ -1193,6 +1195,7 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonF
   // otherwise the UI right away. "/ui" is always the UI.
   g_server.on("/", []() { if (!redirectedToName()) sendIndex(); });
   g_server.on("/ui", sendIndex);   // always the UI, never redirected
+  g_server.on(UI_EMBEDDED_PATH, sendEmbedded);   // the UI built into the firmware (uifile.h)
   g_server.on("/api/status", handleStatus);
   g_server.on("/api/control", HTTP_POST, handleControl);
   g_server.on("/api/state", ctl<handleState>);
