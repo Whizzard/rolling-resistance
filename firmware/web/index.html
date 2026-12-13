@@ -751,7 +751,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <div class="sub" id="rollSub">—</div>
       </div></div>
     </div>
-    <div id="rollG"></div>
     <div class="note" id="airInfo" hidden></div>
 
     <h2>Load cell</h2>
@@ -2912,11 +2911,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (r.lvP !== null && r.lvP !== undefined && isFinite(r.lvP) && (!warmTr.length || t - warmTr[warmTr.length - 1][0] >= 2))
       warmTr.push([t, r.lvP, r.lvCrr]);
   }
-  function warmSvg(r, tr) {   /* tr: the live trace, the warm-up's by default (Manual passes its own) */
-    tr = tr || warmTr;
+  function warmSvg(r) {
     var w = r.warm || [], i, k, pts = [], tNow = r.subMs / 1000;
     for (i = 0; i < w.length; i++) if (w[i][1] !== null && isFinite(w[i][1])) pts.push([w[i][0] * 60, w[i][1], w[i][2]]);
-    var all = pts.concat(tr), live = r.lvP !== null && r.lvP !== undefined && isFinite(r.lvP);
+    var all = pts.concat(warmTr), live = r.lvP !== null && r.lvP !== undefined && isFinite(r.lvP);
     if (live) all.push([tNow, r.lvP, r.lvCrr]);
     if (!all.length) return "";
     var lo = Infinity, hi = -Infinity, cr = [];
@@ -2925,7 +2923,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var kc = cr.length ? cr[cr.length >> 1] : null;   /* Crr per W, median */
     var span = Math.max(hi - lo, 1), st = niceRange(span / 4);
     lo = Math.floor((lo - span * 0.15) / st) * st; hi = Math.ceil((hi + span * 0.15) / st) * st;
-    var tMax = Math.max(tNow, r.wMinMs / 1000, 1);
+    var tMax = Math.max(tNow, r.wMinMs / 1000);
     var W = 600, H = 204, L = 42, R = 62, T = 22, B = 20;
     var fx = function (t) { return L + (W - L - R) * t / tMax; }, fy = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
     var h = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Warm-up: power and Crr over time">'
@@ -2945,7 +2943,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     for (var m = 0; m <= tMax / 60; m += tMax > 1500 ? 5 : 2) if (fx(m * 60) < W - R - 24)
       h += '<text x="' + fx(m * 60) + '" y="' + (H - 5) + '" text-anchor="middle">' + m + '</text>';
     if (r.wMinMs) h += '<line x1="' + fx(r.wMinMs / 1000) + '" x2="' + fx(r.wMinMs / 1000) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#7d8a95" stroke-dasharray="4 3"/>';
-    var pl = ""; for (i = 0; i < tr.length; i++) pl += (i ? " " : "") + fx(tr[i][0]).toFixed(1) + "," + fy(tr[i][1]).toFixed(1);
+    var pl = ""; for (i = 0; i < warmTr.length; i++) pl += (i ? " " : "") + fx(warmTr[i][0]).toFixed(1) + "," + fy(warmTr[i][1]).toFixed(1);
     if (pl) h += '<polyline points="' + pl + '" fill="none" stroke="#9db8cc" stroke-width="1.2"/>';
     pl = ""; for (i = 0; i < pts.length; i++) pl += (i ? " " : "") + fx(pts[i][0]).toFixed(1) + "," + fy(pts[i][1]).toFixed(1);
     if (pts.length > 1) h += '<polyline points="' + pl + '" fill="none" stroke="#2f6f99" stroke-width="2"/>';
@@ -2955,18 +2953,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + (kc ? '<text x="' + (W - R + 4) + '" y="12" style="font-weight:700">Crr</text>' : "")
       + '<text x="' + (W - R) + '" y="' + (H - 5) + '" text-anchor="end">min</text></svg>';
     return '<div class="warmg">' + h + '</div>';
-  }
-  /* Manual (builder 2026-12-13): the same graph as in the warm-up over the current steady phase, one
-     live value per 2 s; a new steady phase starts a new trace, the last one stays until then. */
-  var manTr = [], manT0 = null, manT1 = 0;
-  function manRoll(j) {
-    var t = Date.now() / 1000, live = j.pw !== null && j.pw !== undefined && isFinite(j.pw);
-    if (live) {
-      if (manT0 === null) { manTr = []; manT0 = t; }
-      manT1 = t - manT0;
-      if (!manTr.length || manT1 - manTr[manTr.length - 1][0] >= 2) manTr.push([manT1, j.pw, j.crr]);
-    } else manT0 = null;
-    $("rollG").innerHTML = manTr.length ? warmSvg({ warm: [], subMs: manT1 * 1000, lvP: live ? j.pw : null, lvCrr: j.crr, wMinMs: 0, wStMin: 0 }, manTr) : "";
   }
   /* Pressure, valve temperature and the rolling diameter from the live circumference (wheel pulses
      against the drum), compact (builder 2026-11-30): a tire growing with warmth and pressure shows here. */
@@ -3473,7 +3459,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var rl = !(j.pw === null || j.pw === undefined);
     $("tilePw").classList.toggle("warn", !rl); $("tileCrr").classList.toggle("warn", !rl);
     $("pwSub").textContent = rl ? "steady speed" : "waiting for steady speed";
-    manRoll(j);
     $("rollSub").innerHTML = !rl ? "—" : j.corr ? "Approx.: last idle loss" : "Raw: no idle loss";
 
     /* Drive direction (A/B) and the slow test. Hints are rewritten completely -- NO access to an
