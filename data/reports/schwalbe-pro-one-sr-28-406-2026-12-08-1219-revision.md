@@ -1,6 +1,6 @@
 # Revision of run schwalbe-pro-one-sr-28-406-2026-12-08-1219
 
-Corrected 2026-12-08: rim entry, drum revision (the stand's evaluation otherwise unchanged).
+Corrected: rim entry, drum revision (the stand's evaluation otherwise unchanged).
 
 The stand's own evaluation of this run is kept; only what the stand wrote wrongly is corrected below. The stand's protocol.md and points.csv are unchanged.
 
@@ -8,7 +8,7 @@ Correction: the stand's parts list had the wrong rim entry for this wheel. Rim: 
 
 Correction: the stand revision in the protocol named the wrong drum. Drum: 2.0
 
-Evaluated with tools/report_pdf, commit fw-2026-12-08-1-g9b86060b-dirty.
+Evaluated with tools/report_pdf, commit fw-2026-12-13-dirty.
 
 ## Result per plateau
 u(Crr) with k = 1.

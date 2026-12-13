@@ -8,7 +8,7 @@ Correction: the stand's parts list had the wrong hub entry for this wheel. Hub: 
 
 Correction: the stand's parts list had the wrong tube entry for this wheel. Tube: Vittoria Latex (latex)
 
-Evaluated with tools/report_pdf, commit fw-2026-12-12-dirty.
+Evaluated with tools/report_pdf, commit fw-2026-12-13-dirty.
 
 ## Result per plateau
 u(Crr) with k = 1.

@@ -4,7 +4,7 @@ Revised: J_wheel 0.0400 kg·m² taken from the Schwalbe SX-R 42-406 on the same 
 
 J_wheel not measured on this wheel yet: taken from the Schwalbe SX-R 42-406 on the same rim, hub and tube (Alexrims MD25, Sturmey Archer 90, Vittoria Latex; bifilar, wheels.md, run 2026-11-30-1135) (builder: about as heavy). The spin-down fit gives A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now 0.010316 / 0.00002628. The stand's protocol.md and points.csv are unchanged.
 
-Evaluated with tools/report_pdf, commit fw-2026-12-12-dirty.
+Evaluated with tools/report_pdf, commit fw-2026-12-13-dirty.
 
 ## Result per plateau
 u(Crr) with k = 1.

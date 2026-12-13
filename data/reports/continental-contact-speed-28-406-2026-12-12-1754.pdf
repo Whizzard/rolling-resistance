@@ -858,7 +858,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
 endobj
 9 0 obj
-<< /Length 16131 >>
+<< /Length 16617 >>
 stream
 0.184 0.435 0.600 rg
 61.38 787.02 m 61.38 794.89 l 62.06 794.86 l 62.74 794.77 l 63.41 794.62 l 64.07 794.42 l 64.70 794.15 l 65.31 793.83 l 65.89 793.47 l 66.44 793.05 l 66.94 792.58 l 67.41 792.08 l 67.83 791.53 l 68.19 790.95 l 68.51 790.34 l 68.78 789.71 l 68.98 789.05 l 69.13 788.38 l 69.22 787.70 l 69.25 787.02 l h f
@@ -994,7 +994,7 @@ BT /F2 7.80 Tf 40.00 556.89 Td (Combined \(root sum of squares\)) Tj ET
 0.086 0.125 0.165 rg
 BT /F2 7.80 Tf 190.00 556.89 Td (Crr 4.42 %  \267  P 4.39 %) Tj ET
 0.357 0.420 0.471 rg
-BT /F1 7.20 Tf 392.80 556.89 Td (not included: drum surface, calibration above 9.8 N) Tj ET
+BT /F1 7.20 Tf 382.00 556.89 Td (not included: drum surface, force above the calibration) Tj ET
 0.357 0.420 0.471 rg
 BT /F1 6.80 Tf 40.00 544.89 Td (With J_wheel measured \(bifilar, 0.52 %\) the combined Crr uncertainty would be 2.74 %.) Tj ET
 0.184 0.435 0.600 rg
@@ -1262,21 +1262,29 @@ BT /F1 7.20 Tf 359.64 210.89 Td (12-12-1754) Tj ET
 0.184 0.435 0.600 rg
 BT /F2 7.20 Tf 306.64 185.89 Td (WARNINGS) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 171.89 Td (X1 Reconstructed from the raw stream: the measurement before the) Tj ET
+BT /F1 7.20 Tf 306.64 171.89 Td (N1 The tire lost all its air as soon as the drum reached 65 km/h \(6.5 to 0) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 323.44 162.89 Td (Repeat of run continental-contact-speed-28-406-2026-12-12-1754 \(the) Tj ET
+BT /F1 7.20 Tf 323.44 162.89 Td (bar in about 15 s; valve or tube, to be checked\); the plateaus below 65) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 323.44 153.89 Td (Repeat threw its points away\)) Tj ET
+BT /F1 7.20 Tf 323.44 153.89 Td (km/h were measured before. J_wheel not swung on this wheel: taken) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 143.39 Td (R1 Revised: J_wheel 0.0400 kg\267m\262 taken from the Schwalbe SX-R) Tj ET
+BT /F1 7.20 Tf 323.44 144.89 Td (from the SX-R wheel on the) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 323.44 134.39 Td (42-406 on the same rim and hub \(Alexrims MD25, Sturmey Archer 90;) Tj ET
+BT /F1 7.20 Tf 306.64 134.39 Td (X1 Reconstructed from the raw stream: the measurement before the) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 323.44 125.39 Td (bifilar, run 2026-11-30-1135\), not measured on this wheel \(was 0.0633) Tj ET
+BT /F1 7.20 Tf 323.44 125.39 Td (Repeat of run continental-contact-speed-28-406-2026-12-12-1754 \(the) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 323.44 116.39 Td (estimated\), wheel-loss model \3270.632) Tj ET
+BT /F1 7.20 Tf 323.44 116.39 Td (Repeat threw its points away\)) Tj ET
 0.086 0.125 0.165 rg
-BT /F1 7.20 Tf 306.64 105.89 Td (W03 Point 40.0 km/h #1 invalid: net dv/dt -0.022 km/h/s) Tj ET
+BT /F1 7.20 Tf 306.64 105.89 Td (R1 Revised: J_wheel 0.0400 kg\267m\262 taken from the Schwalbe SX-R) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 323.44 96.89 Td (42-406 on the same rim and hub \(Alexrims MD25, Sturmey Archer 90;) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 323.44 87.89 Td (bifilar, run 2026-11-30-1135\), not measured on this wheel \(was 0.0633) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 323.44 78.89 Td (estimated\), wheel-loss model \3270.632) Tj ET
+0.086 0.125 0.165 rg
+BT /F1 7.20 Tf 306.64 68.39 Td (W03 Point 40.0 km/h #1 invalid: net dv/dt -0.022 km/h/s) Tj ET
 0.835 0.863 0.886 RG
 0.60 w
 40.00 34.00 m 555.28 34.00 l S
@@ -1313,17 +1321,17 @@ endobj
 xref
 0 11
 0000000000 65535 f 
-0000045359 00000 n 
-0000045294 00000 n 
-0000045028 00000 n 
-0000045125 00000 n 
-0000045227 00000 n 
-0000045408 00000 n 
+0000045845 00000 n 
+0000045780 00000 n 
+0000045514 00000 n 
+0000045611 00000 n 
+0000045713 00000 n 
+0000045894 00000 n 
 0000000015 00000 n 
 0000028539 00000 n 
 0000028691 00000 n 
-0000044875 00000 n 
+0000045361 00000 n 
 trailer
 << /Size 11 /Root 1 0 R /Info 6 0 R >>
 startxref
-45575
+46061
