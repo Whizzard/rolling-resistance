@@ -737,10 +737,17 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <!-- Back on the manual page 2026-12-13 (builder), as in the warm-up: steady speed only, the stored
            idle-loss model of the last run and the wheel model of the profile subtracted, so an approximation;
            removed 2026-11-28 because without the zero and the idle loss it only showed offsets. -->
-      <div class="tile half" id="tileRoll"><div>
-        <div class="lab">Rolling resistance</div>
-        <div class="vals mid"><div class="val"><span id="pwLive">—</span><small>W</small></div>
-          <div class="val"><span id="crrLive">—</span><small>Crr</small></div></div>
+    </div>
+    <!-- Wide, the same two tiles as in the warm-up (builder 2026-12-13). -->
+    <div class="tiles">
+      <div class="tile half warn" id="tilePw"><div>
+        <div class="lab">P live</div>
+        <div class="val"><span id="pwLive">—</span><small>W</small></div>
+        <div class="sub" id="pwSub">waiting for steady speed</div>
+      </div></div>
+      <div class="tile half warn" id="tileCrr"><div>
+        <div class="lab">Crr live</div>
+        <div class="val"><span id="crrLive">—</span></div>
         <div class="sub" id="rollSub">—</div>
       </div></div>
     </div>
@@ -3449,7 +3456,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     show("wKmh",       wheelKmh(j),  1);
     show("pwLive",     j.pw,         1);
     show("crrLive",    j.crr,        5);
-    $("rollSub").innerHTML = (j.pw === null || j.pw === undefined) ? "Steady speed only" : j.corr ? "Approx.: last idle loss" : "Raw: no idle loss";
+    var rl = !(j.pw === null || j.pw === undefined);
+    $("tilePw").classList.toggle("warn", !rl); $("tileCrr").classList.toggle("warn", !rl);
+    $("pwSub").textContent = rl ? "steady speed" : "waiting for steady speed";
+    $("rollSub").innerHTML = !rl ? "—" : j.corr ? "Approx.: last idle loss" : "Raw: no idle loss";
 
     /* Drive direction (A/B) and the slow test. Hints are rewritten completely -- NO access to an
        element inside it: exactly that froze the page after the first poll
