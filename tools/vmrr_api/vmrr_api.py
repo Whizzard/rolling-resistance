@@ -578,7 +578,8 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
             work.chmod(0o755)
             work.rename(LOGS / new)
             shutil.rmtree(src)
-            if model and "pre-run of this run" in text:
+            k = re.search(r"^Pressure series \S+: pressure (\d+)", text, re.M)   # later pressures share the first's model (learn_model)
+            if model and "pre-run of this run" in text and not (k and k.group(1) != "1"):
                 P.set_model(w, model[0], model[1], model[2], model[4], new, epoch, rid)
                 P.save(PARTS_PUBLIC)
         sys.stderr.write(f"assigned {rid} -> {new}\n")
