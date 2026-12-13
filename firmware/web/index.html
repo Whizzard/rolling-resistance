@@ -1055,6 +1055,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <button type="button" id="runOk" hidden>Next &rarr;</button>
       <button type="button" class="plain" id="runAlt" hidden>—</button>
       <button type="button" class="plain" id="runRedo" hidden>Repeat</button>
+      <button type="button" class="plain" id="runAuto" hidden>Automatic</button>
+      <button type="button" class="plain" id="runBlip" hidden>Bleed</button>
       <button type="button" class="plain" id="runBack" hidden>&larr; Back</button>
     </div>
   </div>
@@ -3306,6 +3308,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("runOk").innerHTML = over ? "Close" : (r.ok ? r.ok + " \u2192" : ""); $("runOk").hidden = over ? false : !r.ok;
     $("runAlt").innerHTML = r.alt || ""; $("runAlt").hidden = !r.alt;
     $("runRedo").innerHTML = r.redo || ""; $("runRedo").hidden = !r.redo;
+    $("runAuto").innerHTML = r.auto || ""; $("runAuto").hidden = !r.auto;
+    $("runBlip").hidden = !r.blip;
     $("runBack").hidden = !r.back;
     $("runCancel").hidden = (s === ST.REPORT || s === ST.ABORT || s === ST.OFF);
     /* Page head: title, the steps of the run as segments, "Step k of N" and the time left. */
@@ -3380,6 +3384,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   $("runAlt").onclick  = function () {
     btnBusy("runAlt"); send("Rs"); setTimeout(pollRun, U.cmdRepollMs); };
   $("runRedo").onclick = function () { btnBusy("runRedo"); send("Rn"); setTimeout(pollRun, U.cmdRepollMs); };
+  /* Next pressure (builder 2026-12-13): the servo again (retry, or automatic from here after a step by hand),
+     and a short Bleed with the drum standing to try the valve (bleeder::blip, as Manual's Bleed) */
+  $("runAuto").onclick = function () { btnBusy("runAuto"); send("Ra"); setTimeout(pollRun, U.cmdRepollMs); };
+  $("runBlip").onclick = function () { send("Vo"); };
   $("runBack").onclick = function () { btnBusy("runBack"); send("Rb"); runShown = null; setTimeout(pollRun, U.cmdRepollMs); };
   $("runX").onclick = function () { send("Rk"); runClose(); tab(true); };
   $("runCancel").onclick = function () { send("Rx"); setTimeout(pollRun, U.cmdRepollMs); };

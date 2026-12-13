@@ -154,6 +154,8 @@ void json(char* buf, size_t len) {
   size_t p = 0;
   // Buttons per step: ok = main button, alt = secondary button, redo = Again; "" = hidden.
   const char *ok = "", *alt = "", *redo = "", *title = "", *txt = "";
+  const char* autoBtn = "";   // "Next pressure": the servo takes over again (pressureAuto, Ra)
+  bool blipBtn = false;      // "Next pressure", drum standing: a short Bleed to try the valve (Vo)
   const char* act = "";   // what to do now, shown large right above the buttons
   // Wheel position the operator has to set or confirm now: "up" lift, "down" lower or resting,
   // "" nothing to do with the wheel. The UI shows it as a large arrow (builder 2026-11-28: the
@@ -233,6 +235,8 @@ void json(char* buf, size_t len) {
       if (!isnan(t) && k < sizeof(tp)) snprintf(tp + k, sizeof(tp) - k, "Reduce pressure to %.2f bar. Wheel stays down.", t);
       else if (k < sizeof(tp)) snprintf(tp + k, sizeof(tp) - k, "Set the next pressure or end the series. Wheel stays down.");
       txt = tp; ok = "Pressure set, start"; alt = "End series";
+      if (!isnan(g_r.endBar)) autoBtn = "Automatic";
+      blipBtn = state::phase() == state::IDLE && bleeder::positionsKnown();
       break; }
     case S_REPORT: title = "Report"; ok = "Close"; break;
     case S_ABORT:  title = "Aborted"; txt = g_r.abortWhy; ok = "Close"; break;
@@ -275,7 +279,7 @@ void json(char* buf, size_t len) {
   if (g_step >= 1 && g_step < sizeof(BASE) / sizeof(BASE[0]) && strcmp(title, BASE[g_step]) == 0) title = "";
   J("{\"step\":%u,\"sub\":%u,\"id\":", static_cast<unsigned>(g_step), static_cast<unsigned>(g_sub)); JS(g_r.id);
   J(",\"title\":"); JS(title); J(",\"txt\":"); JS(txt); J(",\"act\":"); JS(act); J(",\"wheel\":"); JS(wheelCue);
-  J(",\"ok\":"); JS(ok); J(",\"alt\":"); JS(alt); J(",\"redo\":"); JS(redo); J(",\"back\":%s", canBack() ? "true" : "false");
+  J(",\"ok\":"); JS(ok); J(",\"alt\":"); JS(alt); J(",\"redo\":"); JS(redo); J(",\"auto\":"); JS(autoBtn); J(",\"blip\":%s", blipBtn ? "true" : "false"); J(",\"back\":%s", canBack() ? "true" : "false");
   J(",\"stopped\":%s,\"eta\":", g_r.stopped ? "true" : "false"); { const float e = etaS(); JN(e, 0); }
   J(",\"subMs\":%lu,\"warmMs\":%lu", static_cast<unsigned long>(inSubMs()), static_cast<unsigned long>(WARMUP_MS));
   // Step 1, wheel turned for the AirSpy: seconds rolling on the drum and the limit (Wake button, 2026-12-10).

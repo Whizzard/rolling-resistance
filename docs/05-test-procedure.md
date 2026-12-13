@@ -319,7 +319,10 @@ not from the reading; the last one is the end pressure. All letting-down and the
 **Given up (W28, push message)** when too much air went out (more than half a step below the target, or the floor), none after `BLEED_NO_DROP_MAX` doses,
 the target is not reached after `BLEED_TRIES_MAX`, the value does not settle, no AirSpy value or no
 wheel pulse comes, or on *By hand*. The drum stops, the finished pressures stay, and the series goes on
-by hand on the page *Next pressure* (B9a).
+by hand on the page *Next pressure* (B9a). There (builder 2026-12-13) *Automatic* hands the series back to
+the servo: a retry from where the tire is, or, after a step made by hand, automatic from here on (below
+the window the pressure counts as set). *Bleed* (drum standing) pushes the valve once for
+`BLEED_MANUAL_MS`, to try it.
 
 ### B10 What a change entails
 

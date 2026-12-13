@@ -403,10 +403,23 @@ void bleedGiveUp(const char* why) {
   warn("W28", "Automatic pressure change given up: %s (%.2f bar, target %.2f)", why, bar, calc::bleedNext(g_r.nomBar, g_r.endBar, g_r.stepBar, g_r.winBar));
   rawNote("event bleed_giveup why=%s", why);
   evlog::add("event bleed_giveup bar=%.2f why=%s", bar, why);
-  notify::send(notify::URGENT, "warning", "Pressure change given up", "%s. Set the next pressure by hand or end the series.", why);
+  notify::send(notify::URGENT, "warning", "Pressure change given up", "%s. Retry, set the next pressure by hand or end the series.", why);
   go(S_STOP); g_r.stopMs = millis();
   state::stopRun();
   logger::fail(g_r.bleedWhy);
+}
+// Automatic again on the page "Next pressure" (builder 2026-12-13): a retry after a give-up, or the series
+// automatic from here on after a step made by hand. Below the window the pressure counts as set (air
+// cannot be put back), else the servo takes the step from where the tire is.
+bool stillOrSay();
+void pressureAuto() {
+  if (g_step != S_PRESSURE || isnan(g_r.endBar)) { logger::fail("Automatic: only in a series with an end pressure"); return; }
+  if (!stillOrSay()) return;
+  g_r.bleedWhy[0] = '\0';
+  const float t = seriesNext(), bar = tirepressure::liveBar();
+  evlog::add("event bleed_auto bar=%.2f target=%.2f", bar, t);
+  if (!isnan(bar) && !isnan(t) && bar < t - g_r.winBar) { pressureSet(); return; }
+  startBleed();
 }
 void serviceBleed() {
   if (state::phase() != state::HOLD) { stepStop("STOP pressed"); return; }
@@ -1391,6 +1404,7 @@ bool command(const char* t) {
     case 'k': onOk(); return true;
     case 's': onAlt(); return true;
     case 'n': onRedo(); return true;
+    case 'a': pressureAuto(); return true;
     case 'w':   // Wake the AirSpy (step 1, lift on): the wheel turns on the drum until it reports
       if (g_step != S_META || g_sub != 0 || !settings::liftOn()) { logger::fail("Wake: only in step 1 with the lift"); return false; }
       if (state::phase() != state::IDLE) { logger::fail("Drum still turning: wait until it stands"); return false; }
