@@ -105,10 +105,8 @@ bool hallPcnt(); void setHallPcnt(bool on);   // Hall glitch filter on the pulse
 bool  liftOn();                 // chosen AND travel time set
 bool  liftChosen();
 float liftTravelS();            // NAN until set
-bool  liftReversed();           // relays swapped: raise drives the lower relay (Setup, builder 2026-12-09)
 bool  setLiftOn(bool on);       // false: travel time not set yet
 bool  setLiftTravelS(float s);  // LIFT_TRAVEL_MIN_S .. LIFT_TRAVEL_MAX_S
-void  setLiftReversed(bool r);
 // Servo positions of the valve bleeder [us] (bleeder.h, 2026-12-07): taught under Setup -> Valve
 // servo or with the console (Vz<us>, Vp<us>). Default config.h BLEED_ZERO_US / BLEED_PRESS_US
 // (0 = not taught); 0 or BLEED_US_MIN..BLEED_US_MAX, else false. reset() clears them.

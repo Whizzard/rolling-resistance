@@ -1069,8 +1069,10 @@ constexpr uint8_t PIN_BLEED_SERVO = 14;   // [spec]
 // bridge: one relay puts +12 V on the one wire, the other on the other; both released = both
 // wires on GND (actuator brakes). Never both: lift.cpp switches one off, waits LIFT_REVERSE_MS,
 // then the other.
-constexpr uint8_t PIN_LIFT_UP   = 41;   // [spec] relay "raise"
-constexpr uint8_t PIN_LIFT_DOWN = 42;   // [spec] relay "lower"
+// Roles as wired (builder 2026-12-13): the stand ran with "Reverse" ticked since 2026-12-09; that direction
+// is now the normal one (GPIO 42 raises); the checkbox is gone, the direction is fixed here.
+constexpr uint8_t PIN_LIFT_UP   = 42;   // [spec] relay "raise", IN2
+constexpr uint8_t PIN_LIFT_DOWN = 41;   // [spec] relay "lower", IN1
 // Relay board: RUNCCI-YUN 2-channel 5 V, optocoupler, SRD-05VDC-SL-C (10 A 30 V DC), trigger level
 // by jumper (builder 2026-12-08). Jumper on HIGH: a 3.3 V output cannot switch a low-trigger input
 // fed from 5 V off for sure (3.3 V leaves 1.7 V across its LED), and low = released also holds

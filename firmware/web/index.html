@@ -842,7 +842,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="spdsel"><label><input type="checkbox" id="fLiftOn"><span class="cb"></span>Lift and lower the wheel by actuator</label></div>
       <label>Travel time end to end, with margin</label>
       <div class="view"><input type="text" id="fLiftT" inputmode="decimal" placeholder="TBD"><small>s</small></div>
-      <div class="spdsel"><label><input type="checkbox" id="fLiftRev"><span class="cb"></span>Reverse direction</label></div>
       <button type="button" id="bLift">OK</button>
       <div class="liftBtns" id="liftTest"><button type="button" id="bLiftTU" title="Raise">&#8593;</button><button type="button" id="bLiftTD" title="Lower">&#8595;</button><button type="button" id="bLiftTS" title="Stop">&#9632;</button></div>
       <div class="hint" id="liftH">Used in every run: lifted for zero, idle loss and spin-down, lowered at speed, lifted after the run. Test: raise, lower, stop, also with the lift off; without a travel time it runs until stop or the end switch, the time shows below.</div>
@@ -2040,14 +2039,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   function paintLift(j) {
     var l = j.lift; if (!l) return;
-    $("fLiftRev").disabled = (l[1] === 3 || l[1] === 4) && !editing.Lift;
     $("liftRun").innerHTML = l[6] ? ((l[1] === 3 || l[1] === 4 ? "Moving " : "Last move ") + fm(l[6], 1) + " s") : "—";
     var on = l[0] === 1;
     liftIco($("liftIco"), l); $("liftBtns").hidden = !on;
     if (!editing.Lift) {
       $("fLiftOn").checked = on;
       $("fLiftT").value = l[2] === null ? "" : String(l[2]);
-      $("fLiftRev").checked = l[3] === 1;
     }
   }
   function paintValve(j) {
@@ -2204,16 +2201,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   $("bLift").onclick = function () {
     var on = $("fLiftOn").checked, t = $("fLiftT").value.replace(",", ".");
     editing.Lift = false;
-    var rev = $("fLiftRev").checked ? 1 : 0;
-    if (t === "" && !on) {   /* no travel time yet: off, and the direction on its own (Hr toggles) */
-      send("Ho0");
-      if (lastJ && lastJ.lift && rev !== lastJ.lift[3]) send("Hr");
-    } else send("Hs" + (on ? 1 : 0) + "," + t + "," + rev);
+    if (t === "" && !on) send("Ho0");   /* no travel time yet: off */
+    else send("Hs" + (on ? 1 : 0) + "," + t);
   };
   $("bLiftTU").onclick = function () { send("Hj+"); };   /* test: also with the lift off, no travel time needed */
   $("bLiftTD").onclick = function () { send("Hj-"); };
   $("bLiftTS").onclick = function () { send("H0"); };
-  ["fLiftOn", "fLiftT", "fLiftRev"].forEach(function (k) { $(k).oninput = $(k).onchange = function () { editing.Lift = true; }; });
+  ["fLiftOn", "fLiftT"].forEach(function (k) { $(k).oninput = $(k).onchange = function () { editing.Lift = true; }; });
   $("bDrumX").onclick = function () {
     if (confirm("Forget the inertia, marks and coast-down learned on this drum?")) send("dx");
   };

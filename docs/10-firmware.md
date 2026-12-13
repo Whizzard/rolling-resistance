@@ -523,12 +523,13 @@ UI's message line.
 
 ### 7.3 Wheel lift (2026-12-08)
 
-Optional (*Setup → Wheel lift*: on, travel time end to end with margin, *Reverse direction* checkbox, test
+Optional (*Setup → Wheel lift*: on, travel time end to end with margin, test
 buttons raise / lower / stop (`Hj+`, `Hj-`, `H0`; also with the lift off, without a travel time until
 stop or `LIFT_TRAVEL_MAX_S`; the relay's on-time shows as a stopwatch for the travel time, state JSON
-`lift[6]`); NVS `lift`, survives a settings reset; console `Hs<on>,<travel>[,<reversed>]`,
-`Ho`, `Ht`, `Hr` toggles the direction; reversing is refused while it moves: the two relays swap roles,
-instead of swapping the actuator's wires; builder 2026-12-09). Hardware [04-hardware](04-hardware.md) §17,
+`lift[6]`); NVS `lift`, survives a settings reset; console `Hs<on>,<travel>`,
+`Ho`, `Ht`. The direction is fixed by the pin roles in config.h (`PIN_LIFT_UP` GPIO 42 since 2026-12-13,
+builder: the direction run with the former *Reverse direction* checkbox ticked is the normal one; the
+checkbox and `Hr` are gone). Hardware [04-hardware](04-hardware.md) §17,
 relay logic `calc/lift.h` (host test `test_lift`), `lift.cpp`. Position by the clock: a move counts as
 done after the travel time (one time since 2026-12-09, an old buffer is added to it once); a move stopped half-way leaves the position unknown. Contact:
 with the drum at `LIFT_SEE_KMH` or more, the wheel rolls when it turns at a speed that makes a

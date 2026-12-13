@@ -135,8 +135,8 @@ that the firmware does not yet touch.
 | 21 | `PIN_DRIVE_RX` | UART1 RX ← controller | in | |
 | ~~39~~ | ~~`PIN_BTN_OK`~~ | ~~D-pad center~~ | — | **free since 2026-11-22** |
 | 40 | `PIN_BRAKE_RELEASE` | low-side transistor (2N5551) in the coil ground of the brake relays, in series with the emergency stop (§9.1) | out | **high = relays on = brake released.** 10 kΩ base–emitter: braked on reset. Wired and driven by `brake.cpp` since 2026-11-25 (`RELAY_BRAKE_WIRED`); sequence in §9.4 |
-| 41 | `PIN_LIFT_UP` | relay "raise" of the wheel lift (§17), IN1 | out | since 2026-12-08, not wired yet; high = pulled in (jumper H); 10 kΩ to GND |
-| 42 | `PIN_LIFT_DOWN` | relay "lower" of the wheel lift (§17), IN2 | out | since 2026-12-08, not wired yet; high = pulled in (jumper H); 10 kΩ to GND |
+| 41 | `PIN_LIFT_DOWN` | relay "lower" of the wheel lift (§17), IN1 (raise until 2026-12-13) | out | since 2026-12-08, not wired yet; high = pulled in (jumper H); 10 kΩ to GND |
+| 42 | `PIN_LIFT_UP` | relay "raise" of the wheel lift (§17), IN2 (lower until 2026-12-13) | out | since 2026-12-08, not wired yet; high = pulled in (jumper H); 10 kΩ to GND |
 | 48 | `PIN_STATUS_LED` | status LED | out | on DevKitC-1 **v1.0** this is the RGB LED, on v1.1 it is on GPIO 38 |
 
 ### Which GPIOs are blocked on this board
@@ -2923,14 +2923,15 @@ As of 2026-12-08, not fitted yet. Lifts and lowers the test wheel instead of the
   Two wires, direction by polarity; end switches built in (builder 2026-12-02). Speed, current and
   duty cycle: [TBD] from the part (the travel time is measured on the stand and set in Setup).
 - **Drive:** relay board RUNCCI-YUN 2-channel 5 V with optocoupler, relays SRD-05VDC-SL-C
-  (10 A 30 V DC), trigger level by jumper (builder 2026-12-08). IN1 = GPIO 41 (`PIN_LIFT_UP`),
-  IN2 = GPIO 42 (`PIN_LIFT_DOWN`), each with 10 kΩ to GND, **jumper on H** (`LIFT_RELAY_ACTIVE_LOW`
+  (10 A 30 V DC), trigger level by jumper (builder 2026-12-08). IN1 = GPIO 41 (`PIN_LIFT_DOWN`),
+  IN2 = GPIO 42 (`PIN_LIFT_UP`) since 2026-12-13 (the direction the stand ran with "Reverse" ticked
+  became the normal one, builder; before, 41 raised), each with 10 kΩ to GND, **jumper on H** (`LIFT_RELAY_ACTIVE_LOW`
   false): with the 5 V supply of the board a 3.3 V high on a low-trigger input leaves 1.7 V across
   the optocoupler LED and need not release; on H, low and reset both mean released. VCC 5 V and
   GND of the board from the 5 V of the stand.
-- **Bridge:** per relay COM to one actuator wire, NO to +12 V, NC to GND. Relay 1 (raise) on wire A,
+- **Bridge:** per relay COM to one actuator wire, NO to +12 V, NC to GND. Relay 1 (lower since 2026-12-13) on wire A,
   relay 2 (lower) on wire B; released, both wires are on GND, so the actuator stands and brakes.
-  Which wire raises: try once; if wrong, tick *Setup → Wheel lift → Reverse direction* (since 2026-12-09). The firmware never pulls both in
+  Which relay raises is fixed in `config.h` (`PIN_LIFT_UP`); the *Reverse direction* checkbox of 2026-12-09 is gone since 2026-12-13. The firmware never pulls both in
   and releases both for `LIFT_REVERSE_MS` before a reversal (`calc/lift.h`); the NC/NO bridge also
   short-circuits nothing if both did (both wires on +12 V).
 - **Supply:** 12 V of its own [TBD: power supply or converter, fuse by the actuator current]; GND in

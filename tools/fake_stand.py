@@ -409,15 +409,12 @@ class Stand:
             return 200, "ok"
         if c in ("gf1", "gf0"):   # Hall glitch filter (console.cpp)
             self.hallF = int(c[2]); return 200, "ok"
-        if c.startswith("H"):   # wheel lift (console.cpp): Hs<on>,<travel> Setup, Hr reverse, H+/H-/H0
+        if c.startswith("H"):   # wheel lift (console.cpp): Hs<on>,<travel> Setup, H+/H-/H0
             self.lift = getattr(self, "lift", [1, 1, 20.0, 0, -1, 0, 0.0])
-            m2 = re.match(r"^Hs([01]),([0-9.]+)(?:,([01]))?$", c)
+            m2 = re.match(r"^Hs([01]),([0-9.]+)$", c)
             if m2:
                 self.lift[0], self.lift[2] = int(m2.group(1)), float(m2.group(2))
-                if m2.group(3): self.lift[3] = int(m2.group(3))
                 return 200, "ok"
-            if c == "Hr":
-                self.lift[3] = 1 - self.lift[3]; return 200, "ok"
             return 200, "ok"
         if c.startswith("V"):   # valve servo (calc/bleed.h bleedServoParse): V<us> move, Vz/Vp<us> store
             m2 = re.match(r"^V([zp]?)([0-9]+)$", c)

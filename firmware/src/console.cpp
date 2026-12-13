@@ -754,7 +754,7 @@ void handleCommand(const String& cmd) {
       break;
     // --- Measurement speeds: h25 adds 25 km/h, h-25 removes it.
     //     The list stays sorted, settings.cpp takes care of that.
-    case 'H': {   // wheel lift (lift.h): H+ raise, H- lower, H0 stop; Ho1/Ho0 on/off, Ht<s> travel, Hr toggles the direction, Hs<on>,<travel>[,<reversed>] (Setup)
+    case 'H': {   // wheel lift (lift.h): H+ raise, H- lower, H0 stop; Ho1/Ho0 on/off, Ht<s> travel, Hs<on>,<travel> (Setup); direction fixed in config.h
       const char c = cmd.length() > 1 ? cmd[1] : '?';
       const float v = cmd.length() > 2 ? cmd.substring(2).toFloat() : NAN;
       if (c == '0') { lift::stop(); break; }
@@ -770,20 +770,11 @@ void handleCommand(const String& cmd) {
         if (c == '+' ? lift::raise() : lift::lower()) note(c == '+' ? "Lifting wheel" : "Lowering wheel");
         break;
       }
-      if (c == 'r') {   // the relays swap roles; refused while it moves (it would turn round under way)
-        if (lift::moving()) { fail("Lift moving"); break; }
-        settings::setLiftReversed(!settings::liftReversed());
-        note(settings::liftReversed() ? "Lift reversed" : "Lift normal");
-        break;
-      }
       bool ok = false;
       if (c == 's') {
-        int on = 0, rev = -1; float t = NAN;
-        if (sscanf(cmd.c_str() + 2, "%d,%f,%d", &on, &t, &rev) >= 2) {
-          const bool turn = rev >= 0 && (rev != 0) != settings::liftReversed();
-          if (turn && lift::moving()) { fail("Lift moving"); break; }   // before anything is applied
+        int on = 0; float t = NAN;
+        if (sscanf(cmd.c_str() + 2, "%d,%f", &on, &t) == 2) {
           if (!settings::setLiftTravelS(t)) { fail("Travel time implausible"); break; }
-          if (turn) settings::setLiftReversed(rev != 0);
           ok = settings::setLiftOn(on != 0);
         }
       }

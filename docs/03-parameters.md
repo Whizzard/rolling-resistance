@@ -823,7 +823,7 @@ driven via `neopixelWrite()`, which internally uses RMT.
 | Constant | Value | Unit | Origin | Note |
 |---|---|---|---|---|
 | `PIN_BLEED_SERVO` | 14 | – | spec | Servo of the valve bleeder, reserved 2026-12-03, not wired yet |
-| `PIN_LIFT_UP`, `PIN_LIFT_DOWN` | 41, 42 | – | spec | Relays of the wheel lift ([04-hardware](04-hardware.md) §17), 2026-12-08, not wired yet |
+| `PIN_LIFT_UP`, `PIN_LIFT_DOWN` | 42, 41 | – | spec | Relays of the wheel lift ([04-hardware](04-hardware.md) §17), 2026-12-08; swapped 2026-12-13 (the direction run with "Reverse" ticked is the normal one; the checkbox is gone) |
 | `LIFT_RELAY_ACTIVE_LOW` | false | – | spec | Relay board RUNCCI-YUN 2-channel 5 V with optocoupler, trigger by jumper: **jumper on H** (a 3.3 V output cannot switch a low-trigger input fed from 5 V off for sure; low = released through reset). [04-hardware](04-hardware.md) §17. |
 | `PIN_STATUS_LED` | 48 | – | **meas** | Confirmed on the installed board (2026-11-15). On DevKitC-1 v1.1 the LED would sit at GPIO 38 — this board has it at 48, as the Arduino core for the S3 also assumes (`RGB_BUILTIN`). |
 | `STATUS_LED_DIV` | 6 | – | spec | Brightness divider. At full drive the LED is blinding on the desk. |

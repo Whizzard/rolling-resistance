@@ -134,7 +134,7 @@ float   g_ldEmpty = LOAD_EMPTY_KG, g_ldWeight = LOAD_WEIGHT_KG, g_ldArm = LOAD_A
 float   g_ld0 = LOAD_NO_WHEEL_KG;   // load without wheel, measured (loadNoWheelKg)
 // rev sits in what was padding before 2026-12-09 (zero then); bufferS is only read to fold an old
 // buffer into the travel time (builder 2026-12-09: one time), same size so the record still loads.
-struct LiftCfg { uint8_t on, rev; float travelS, bufferS; };
+struct LiftCfg { uint8_t on, rev; float travelS, bufferS; };   // rev unused since 2026-12-13 (direction fixed in config.h), kept for the stored layout
 LiftCfg g_lift = {0, 0, NAN, 0.0f};   // travel TBD until set in Setup (no datasheet speed)
 struct BleedCfgN { uint32_t waitMs; float offDeg, leadMs; };
 BleedCfgN g_bleed = {BLEED_WAIT_MIN_MS, NAN, BLEED_LEAD_MS};
@@ -469,7 +469,6 @@ bool setAirspyPick(const char* t) {
 bool  liftOn()      { return g_lift.on && liftTravelS() > 0.0f; }
 bool  liftChosen()  { return g_lift.on; }
 float liftTravelS() { return g_lift.travelS; }
-bool  liftReversed() { return g_lift.rev != 0; }
 uint32_t bleedWaitMs() { return g_bleed.waitMs; }
 float bleedOffsetDeg() { return g_bleed.offDeg; }
 bool setBleedOffsetDeg(float d) {
@@ -492,9 +491,6 @@ bool setLiftOn(bool on) {
 bool setLiftTravelS(float s) {
   if (!(s >= LIFT_TRAVEL_MIN_S && s <= LIFT_TRAVEL_MAX_S)) return false;
   g_lift.travelS = s; mark(I_LIFT); return true;
-}
-void setLiftReversed(bool r) {
-  g_lift.rev = r ? 1 : 0; mark(I_LIFT);
 }
 bool hallPcnt() { return g_hallF != 0; }
 void setHallPcnt(bool on) { g_hallF = on ? 1 : 0; mark(I_HALLF); }

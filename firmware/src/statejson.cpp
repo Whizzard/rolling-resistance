@@ -75,7 +75,7 @@ void num(char* out, size_t n, float v, uint8_t nk) {
 static void liftFields(char* buf, size_t len) {
   char t[12]; num(t, sizeof(t), settings::liftTravelS(), 1);
   snprintf(buf, len, "[%d,%d,%s,%d,%d,%d,%.1f]", settings::liftChosen() ? 1 : 0, static_cast<int>(lift::pos()), t,
-           settings::liftReversed() ? 1 : 0, static_cast<int>(lift::contact()), state::liftStaging() ? 1 : 0, lift::runS());
+           0 /* was: reversed, until 2026-12-13 */, static_cast<int>(lift::contact()), state::liftStaging() ? 1 : 0, lift::runS());
 }
 
 // Bleeding (bleeder.h), operator and viewer alike: [mode, target bar]. mode 0 none, 1 dosing loop judging
