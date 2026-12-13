@@ -13,6 +13,7 @@
 #include "build_id.h"
 #include "calc/otaline.h"
 #include "calc/otapull.h"
+#include "profiles.h"
 #include "netread.h"
 #include "calib.h"
 #include "config.h"
@@ -271,6 +272,22 @@ void note(const char* fmt, ...) {
   if (strcmp(t, last)) { snprintf(last, sizeof(last), "%s", t); evlog::add("ota pull %s", t); }
 }
 
+// The parts list from vmrr.de (profiles.h, 2026-12-13): with every release check, taken over when it
+// changed. Plain HTTP as the release index; nothing in it is secret, and a forged list could only
+// name wrong wheels.
+void partsPull() {
+  if (run::busy()) return;
+  WiFiClient c; const char* why = "";
+  const long len = httpGet(c, PARTS_PATH, &why);
+  if (len <= 0 || len > static_cast<long>(PARTS_MAX_BYTES)) { c.stop(); if (len > 0) note("parts: too long"); return; }
+  char* buf = static_cast<char*>(malloc(len + 1));
+  if (!buf) { c.stop(); return; }
+  const size_t got = netread::bytes(c, buf, len, OTA_PULL_TIMEOUT_MS);
+  c.stop();
+  if (got == static_cast<size_t>(len) && !run::busy() && profiles::applyServer(buf, got)) evlog::add("parts list from vmrr.de taken over");
+  free(buf);
+}
+
 // One check; when a newer signed release is there and the main loop grants it, the update.
 void pullOnce() {
   static char js[OTA_PULL_JSON_MAX];
@@ -286,6 +303,7 @@ void pullOnce() {
     g_pullOk = true;   // vmrr.de reached: a new firmware may confirm itself (service())
     if (got != static_cast<size_t>(len) || !calc::pullParse(js, r)) { note("check: unreadable"); return; }
   }
+  partsPull();
   if (!calc::pullWanted(r, FW_EPOCH, g_bad)) return;
   if (!pullMacOk(r)) { note("%s %lu: signature wrong", r.date, static_cast<unsigned long>(r.version)); return; }
   if (g_unconfirmed) return;

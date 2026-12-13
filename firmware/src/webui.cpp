@@ -387,59 +387,12 @@ void handlePend() {
   g_server.send(200, "application/json; charset=utf-8", buf);
 }
 
-// Wheel profiles (profiles.h): GET = everything as JSON; with op= an edit from Setup,
-// answered with the new state or {"err":"..."}.
-//   op=ren&l=t|s|r|h&o=<old>&n=<new>   op=del&l=..&n=<name>   op=etrto&n=<tire>&e=<etrto>
-//   op=pdel&i=<index>   op=pclr&i=<index> (wheel model only)
+// Wheel profiles (profiles.h) as JSON for step 1. Read only since 2026-12-13: the list is edited on
+// vmrr.de and pulled from there.
 void handleProfiles() {
   touch();
   g_other++;
   String out;
-  if (g_server.hasArg("op")) {
-    if (refusedInUse()) return;
-    const String op = g_server.arg("op");
-    const String ls = g_server.arg("l");
-    const profiles::List l = ls == "s" ? profiles::TUBE : ls == "r" ? profiles::RIM : ls == "h" ? profiles::HUB : profiles::TIRE;
-    const char* why = "Unknown operation";
-    bool ok = false;
-    if (op == "ren")        ok = profiles::rename(l, g_server.arg("o").c_str(), g_server.arg("n").c_str(), &why);
-    else if (op == "del")   ok = profiles::remove(l, g_server.arg("n").c_str(), &why);
-    else if (op == "etrto") ok = profiles::setEtrto(g_server.arg("n").c_str(), g_server.arg("e").c_str(), &why);
-    else if (op == "pdel")  ok = profiles::removeProfile(g_server.arg("i").toInt(), &why);
-    else if (op == "pclr")  ok = profiles::clearModel(g_server.arg("i").toInt(), &why);
-    else if (op == "pmod") {   // i a1 b1 u bar run ep: put a wheel model back (correction, 2026-11-30)
-      auto f = [&](const char* k) { const String v = g_server.arg(k); return v.length() ? v.toFloat() : NAN; };
-      profiles::Profile pp;
-      ok = profiles::get(g_server.arg("i").toInt(), pp) && !isnan(f("a1")) && !isnan(f("b1"));
-      if (ok) profiles::setModel(g_server.arg("i").toInt(), f("a1"), f("b1"), f("u"), f("bar"), g_server.arg("run").c_str(),
-                                 static_cast<uint32_t>(strtoul(g_server.arg("ep").c_str(), nullptr, 10)));
-      else why = "Profile or model values missing";
-    }
-    else if (op == "pset") {   // create (i=-1) or change: t s r h e(ETRTO) m(kg) bd bl bn bt j
-      auto f = [&](const char* k) { const String v = g_server.arg(k); return v.length() ? v.toFloat() : NAN; };
-      ok = profiles::save(g_server.hasArg("i") ? g_server.arg("i").toInt() : -1,
-                          g_server.arg("t").c_str(), g_server.arg("e").c_str(), g_server.arg("s").c_str(),
-                          g_server.arg("r").c_str(), g_server.arg("h").c_str(), f("m"),
-                          f("bd"), f("bl"), f("bn"), f("bt"), f("j"), &why) >= 0;
-    }
-    else if (op == "attr") {   // l=s|r n(name) a0..a3: tube or rim details
-      profiles::Attr at;
-      for (uint8_t k = 0; k < profiles::ATTR_N; k++) { char key[4]; snprintf(key, sizeof(key), "a%u", k); at.a[k] = g_server.arg(key); }
-      ok = profiles::setAttr(l, g_server.arg("n").c_str(), at, &why);
-    }
-    else if (op == "hub") {    // n(name) sp ax br dr(1/0) co
-      profiles::Hub h;
-      h.spokes = g_server.arg("sp").toInt(); h.axle = g_server.arg("ax"); h.brake = g_server.arg("br");
-      h.drive = g_server.arg("dr").length() ? static_cast<int8_t>(g_server.arg("dr").toInt()) : -1; h.colour = g_server.arg("co");
-      ok = profiles::setHub(g_server.arg("n").c_str(), h, &why);
-    }
-    if (!ok) {
-      char b[96]; snprintf(b, sizeof(b), "{\"err\":\"%s\"}", why);
-      g_server.sendHeader("Cache-Control", "no-store");
-      g_server.send(200, "application/json; charset=utf-8", b);
-      return;
-    }
-  }
   profiles::json(out);
   g_server.sendHeader("Cache-Control", "no-store");
   g_server.send(200, "application/json; charset=utf-8", out);

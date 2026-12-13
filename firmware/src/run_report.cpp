@@ -74,7 +74,7 @@ void writeMd(Print& o, const Record& r) {
   if (!isnan(r.meta.load0Kg) && !isnan(r.meta.wheelKg)) {
     char t[24]; const uint32_t e = settings::loadNoWheelEpoch(); fmtTime(e == UINT32_MAX ? 0 : e, t, sizeof(t), false);
     o.print(" = "); pf(o, r.meta.load0Kg, 2); o.print(" kg without wheel, measured "); o.print(t);
-    o.print(" + wheel "); pf(o, r.meta.wheelKg, 3); o.print(" kg, weighed");
+    o.print(" + wheel "); pf(o, r.meta.wheelKg, 3); o.print(r.profile == profiles::UNKNOWN ? " kg, unknown wheel (UNKNOWN_WHEEL_KG)" : " kg, weighed");
   } else o.print(", entered");
   if (r.meta.posMm) { o.print(" · sliding weight at "); o.print(r.meta.posMm); o.print(" mm"); }
   o.println("  ");

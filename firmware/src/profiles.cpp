@@ -82,19 +82,10 @@ int split(const String& line, String* f, int n) {
   return k;
 }
 
-void load() {
-  fs::FS* fs = storage::fs(storage::FLASH);
-  if (!fs) return;
-  if (!storage::recoverTmp(*fs, FILE_NAME, FILE_TMP)) { g_loaded = true; return; }   // none yet: empty is right
-  File f = fs->open(FILE_NAME, "r");
-  if (!f) return;
-  const String magic = f.readStringUntil('\n');
-  if (magic != "RRP1" && magic != "RRP2") { f.close(); Serial.println("# Profiles: unknown file format, ignored"); return; }
-  g_loaded = true;
-  String fl[17];
-  while (f.available()) {
-    String line = f.readStringUntil('\n');
-    if (!line.length()) continue;
+// One line of the file format (above) into lists and profiles; "S <crc>" is the server list's CRC.
+void parseLine(const String& line, std::vector<Item>* lists, std::vector<Profile>& prof, uint32_t& srvCrc) {
+    String fl[17];
+    if (!line.length()) return;
     const int n = split(line, fl, 17);
     const char tag = fl[0].length() ? fl[0][0] : 0;
     if (tag == 'P' && n >= 13) {
@@ -104,7 +95,9 @@ void load() {
       p.mWheel = parseNum(fl[8]); p.jWheel = parseNum(fl[9]); p.bar = parseNum(fl[10]);
       p.run = fl[11]; p.epoch = strtoul(fl[12].c_str(), nullptr, 10);
       if (n >= 17) { p.bifD = parseNum(fl[13]); p.bifL = parseNum(fl[14]); p.bifN = parseNum(fl[15]); p.bifT = parseNum(fl[16]); }
-      g_prof.push_back(p);
+      prof.push_back(p);
+    } else if (tag == 'S' && n >= 2) {
+      srvCrc = strtoul(fl[1].c_str(), nullptr, 16);
     } else {
       for (uint8_t l = 0; l < LIST_N; l++) if (tag == LIST_TAG[l] && n >= 2) {
         Item it; it.name = fl[1];
@@ -120,10 +113,23 @@ void load() {
           it.epoch = strtoul(fl[2 + c].c_str(), nullptr, 10);
         }
         else it.epoch = n >= 3 ? strtoul(fl[2].c_str(), nullptr, 10) : 0;
-        g_list[l].push_back(it);
+        lists[l].push_back(it);
       }
     }
-  }
+}
+
+uint32_t g_srvCrc = 0;   // CRC of the list last taken from vmrr.de (0 = none yet)
+
+void load() {
+  fs::FS* fs = storage::fs(storage::FLASH);
+  if (!fs) return;
+  if (!storage::recoverTmp(*fs, FILE_NAME, FILE_TMP)) { g_loaded = true; return; }   // none yet: empty is right
+  File f = fs->open(FILE_NAME, "r");
+  if (!f) return;
+  const String magic = f.readStringUntil('\n');
+  if (magic != "RRP1" && magic != "RRP2") { f.close(); Serial.println("# Profiles: unknown file format, ignored"); return; }
+  g_loaded = true;
+  while (f.available()) parseLine(f.readStringUntil('\n'), g_list, g_prof, g_srvCrc);
   f.close();
 }
 
@@ -133,6 +139,7 @@ bool save() {
   if (!fs) return false;
   return storage::replaceFile(*fs, FILE_NAME, FILE_TMP, [](File& f) {
     f.print("RRP2\n");
+    if (g_srvCrc) { f.print("S\t"); f.print(g_srvCrc, HEX); f.print('\n'); }
     for (uint8_t l = 0; l < LIST_N; l++)
       for (auto& it : g_list[l]) {
         f.print(LIST_TAG[l]); f.print('\t'); f.print(it.name);
@@ -242,12 +249,9 @@ String dateText(uint32_t e) {
 }
 String mdText() {
   String o;
-  o += "# Wheel parts\n\nTires, tubes, rims and hubs as the test stand knows them (Setup, wheel profiles).\n"
-       "Edit the tables on a computer and put the card back: the stand reads this file when\n"
-       "the card is mounted. A new row is a new entry, a removed row deletes the entry unless\n"
-       "a profile uses it. \"Changed\" is set by the stand. The section \"Wheels\" at the end is\n"
-       "only a copy of the profiles in the stand's flash (edit them in Setup); changes there\n"
-       "are not taken over.\n";
+  o += "# Wheel parts\n\nTires, tubes, rims, hubs and wheels as the test stand knows them: a copy of the\n"
+       "list on vmrr.de (edited at https://vmrr.de/admin/parts, pulled by the stand). Read only:\n"
+       "changes here are not taken over.\n";
   for (uint8_t l = 0; l < LIST_N; l++) {
     o += "\n## "; o += MD_HEAD[l]; o += "\n\n"; o += MD_COLS[l];
     for (auto& it : g_list[l]) {
@@ -331,59 +335,43 @@ bool applyRow(List l, String* c, int n) {
   g_dirty = true;
   return true;
 }
-void importMd() {
-  fs::FS* f = storage::fs(storage::SD_CARD);
-  if (!f) return;
-  if (!storage::recoverTmp(*f, MD_NAME, MD_TMP)) { g_mdDirty = true; return; }   // new or empty card: write the copy from the flash
-  File in = f->open(MD_NAME, "r");
-  if (!in) return;
-  if (in.size() > PROFILE_MD_MAX) { in.close(); Serial.println("# Parts: wheels.md too large, ignored"); return; }
-  String text = in.readString();
-  in.close();
-  text.replace("\r", "");
-  const int st = text.lastIndexOf(MD_STAMP);
-  if (st >= 0) {
-    const String body = text.substring(0, st > 0 && text[st - 1] == '\n' ? st - 1 : st);
-    const uint32_t want = strtoul(text.c_str() + st + strlen(MD_STAMP), nullptr, 16);
-    if (crcOf(body) == want) return;   // as written by the stand: nothing to take over
-  }
-  int sec = -1, added = 0, changed = 0, removed = 0;
-  std::vector<String> seen[LIST_N];
-  bool had[LIST_N] = {false, false, false, false};
-  int from = 0;
-  while (from < static_cast<int>(text.length())) {
-    int nl = text.indexOf('\n', from); if (nl < 0) nl = text.length();
-    String line = text.substring(from, nl); from = nl + 1;
-    line.trim();
-    if (line.startsWith("## ")) {
-      String h = line.substring(3); h.trim(); h.toLowerCase();
-      sec = h.startsWith("tire") ? TIRE : h.startsWith("tube") ? TUBE : h.startsWith("rim") ? RIM : h.startsWith("hub") ? HUB : -1;
-      if (sec >= 0) had[sec] = true;
-      continue;
-    }
-    if (sec < 0) continue;
-    String c[MD_CELLS + 2];
-    const int n = mdCells(line, c, MD_CELLS + 2);
-    if (n < 1) continue;
-    const List l = static_cast<List>(sec);
-    const bool isNew = indexOf(l, c[0].c_str()) < 0;
-    if (applyRow(l, c, n)) { if (isNew) added++; else changed++; }
-    seen[sec].push_back(clean(c[0].c_str()));
-  }
-  for (uint8_t l = 0; l < LIST_N; l++) {
-    if (!had[l]) continue;   // a section missing from the file deletes nothing
-    for (size_t i = g_list[l].size(); i-- > 0;) {
-      bool keep = false;
-      for (auto& s : seen[l]) if (g_list[l][i].name.equalsIgnoreCase(s)) keep = true;
-      if (keep || usedBy(static_cast<List>(l), g_list[l][i].name.c_str())) continue;
-      g_list[l].erase(g_list[l].begin() + i); removed++; g_dirty = true;
-    }
-  }
-  g_mdDirty = true;
-  Serial.printf("# Parts: wheels.md taken over, %d new, %d changed, %d removed\n", added, changed, removed);
-}
-
 }  // namespace
+
+bool applyServer(const char* text, size_t n) {
+  const uint32_t crc = calc::crc32(0, reinterpret_cast<const uint8_t*>(text), n);
+  if (n < 4 || strncmp(text, "RRP", 3)) return false;
+  Lock l;
+  if (crc == g_srvCrc) return false;
+  std::vector<Item> lists[LIST_N];
+  std::vector<Profile> prof;
+  uint32_t dummy = 0;
+  size_t from = 0;
+  bool first = true;
+  while (from < n) {
+    const char* nl = static_cast<const char*>(memchr(text + from, '\n', n - from));
+    const size_t to = nl ? static_cast<size_t>(nl - text) : n;
+    String line; line.concat(text + from, to - from); line.replace("\r", "");
+    from = to + 1;
+    if (first) { first = false; if (line != "RRP1" && line != "RRP2") return false; continue; }
+    parseLine(line, lists, prof, dummy);
+  }
+  // A wheel model this stand measured in a run vmrr.de has not had yet stays (newer, another run,
+  // still fitting the J and mass of the list's entry; calc/wheelmodel.h).
+  int kept = 0;
+  for (auto& np : prof)
+    for (auto& op : g_prof)
+      if (same(op.tire, np.tire.c_str()) && same(op.tube, np.tube.c_str()) && same(op.rim, np.rim.c_str()) && same(op.hub, np.hub.c_str())) {
+        if (op.hasModel() && op.epoch > np.epoch && op.run != np.run && !calc::wheelModelStale(op.jWheel, np.jWheel, op.mWheel, np.mWheel)) {
+          np.a1 = op.a1; np.b1 = op.b1; np.uWheel = op.uWheel; np.bar = op.bar; np.run = op.run; np.epoch = op.epoch; kept++;
+        }
+        break;
+      }
+  for (uint8_t k = 0; k < LIST_N; k++) g_list[k].swap(lists[k]);
+  g_prof.swap(prof);
+  g_srvCrc = crc; g_dirty = true; g_loaded = true;
+  Serial.printf("# Parts: list from vmrr.de, %u wheels, %d own models kept\n", static_cast<unsigned>(g_prof.size()), kept);
+  return true;
+}
 
 bool addRow(char tag, const char* row, const char** why) {
   const char* const T = "TURH";
@@ -416,14 +404,12 @@ void begin() {
 }
 
 void service() {
-  // SD copy: on (re)mount take over edits first, then write when something changed.
-  // Only at standstill, like the flash (no SD traffic in the middle of a run).
+  // SD copy: written when something changed, and once after every (re)mount. Only at standstill,
+  // like the flash (no SD traffic in the middle of a run). Read only since 2026-12-13: the list is
+  // edited on vmrr.de.
   const bool sdOk = storage::info(storage::SD_CARD).state == storage::READY;
   if (!sdOk || storage::sdMounts() != g_sdMountSeen) g_sdSeen = false;
-  // The SD lock is only tried (storage.h): held by a web download or a format, next round.
-  if (sdOk && !g_sdSeen && storage::flashWritable() && storage::tryLockSd()) {
-    Lock l; importMd(); storage::unlockSd(); g_sdSeen = true; g_sdMountSeen = storage::sdMounts();
-  }
+  if (sdOk && !g_sdSeen) { g_mdDirty = true; g_sdSeen = true; g_sdMountSeen = storage::sdMounts(); }
   if (!g_dirty && !g_mdDirty) return;
   if (!storage::flashWritable()) return;
   Lock l;

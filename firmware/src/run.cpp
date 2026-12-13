@@ -772,6 +772,14 @@ void setMeta(char key, const char* val) {
     case 'h': strncpy(m.hub, val, sizeof(m.hub) - 1); m.hub[sizeof(m.hub) - 1] = 0; break;     // hub
     case 'q': {   // wheel profile by index (profiles.h): takes over its four parts and the ETRTO
       if (g_step != S_META) break;   // the wheel is fixed once the run is past step 1
+      if (atoi(val) == profiles::UNKNOWN) {   // a wheel not in the list (builder 2026-12-13): the ETRTO came with 'r'
+        g_r.profile = profiles::UNKNOWN;
+        snprintf(m.tire, sizeof(m.tire), "%s", UNKNOWN_TIRE); m.tube[0] = m.rim[0] = m.hub[0] = '\0';
+        m.load0Kg = settings::loadNoWheelKg(); m.wheelKg = UNKNOWN_WHEEL_KG;   // placeholder, vmrr.de puts the weighed mass in
+        if (!isnan(m.load0Kg)) { m.loadMeasKg = NAN; m.loadKg = m.load0Kg + m.wheelKg; g_r.loadN = m.loadKg * GRAVITY_MS2; state::setLoadN(g_r.loadN); }
+        key = 't';
+        break;
+      }
       profiles::Profile p;
       if (!profiles::get(atoi(val), p)) { g_r.profile = -1; break; }
       g_r.profile = atoi(val);
@@ -846,6 +854,17 @@ bool storedBaselineUsable() {
   for (uint8_t i = 0; i < g_r.plateauN; i++)
     if (g_r.plateaus[i] < lo - IDLE_ONE_SPEED_TOL_KMH || g_r.plateaus[i] > hi + IDLE_ONE_SPEED_TOL_KMH) return false;
   return true;
+}
+// What the wheel of step 1 still lacks, "" if nothing: a profile's missing parts, or for an unknown
+// wheel a readable ETRTO ("<width>-<bead seat>").
+const char* wheelMissing() {
+  static String m;
+  if (g_r.profile == profiles::UNKNOWN) {
+    int w = 0, d = 0; char extra = 0;
+    return sscanf(g_r.meta.etrto, "%d-%d%c", &w, &d, &extra) == 2 && w > 0 && d > 0 ? "" : "ETRTO (width-diameter)";
+  }
+  m = profiles::missing(g_r.profile);
+  return m.c_str();
 }
 bool storedWheelUsable() {
   profiles::Profile p;
@@ -945,7 +964,7 @@ void onOk() {
       if (tirepressure::fresh()) g_r.meta.bar = tirepressure::liveBar();
       // Wheel profile (2026-11-26): chosen in step 1, everything about the wheel was
       // entered beforehand in Setup. Only a complete profile goes on.
-      if (profiles::missing(g_r.profile).length()) break;
+      if (wheelMissing()[0]) break;
       // Entries the run cannot do without (moved here from the system check, 2026-11-29).
       if (isnan(g_r.loadN) || g_r.loadN <= 0.0f) { logger::fail("Wheel load missing"); break; }
       // The AirSpy reports only while the wheel turns: with the lift the stand turns it (wheel
@@ -970,7 +989,7 @@ void onOk() {
         if (p.hasModel()) { g_r.a1Old = p.a1; g_r.b1Old = p.b1; g_r.woOld = profileOrigin(p); g_r.prevSame = true; }
         else { g_r.a1Old = g_r.b1Old = NAN; g_r.prevSame = false; }
         // Mass and J of THIS wheel into use; without a measured J none (estimated from the mass).
-        settings::setWheelMassKg(p.mWheel);
+        settings::setWheelMassKg(g_r.profile == profiles::UNKNOWN ? UNKNOWN_WHEEL_KG : p.mWheel);
         settings::setWheelJKgm2(isnan(p.jWheel) ? 0.0f : p.jWheel); }
       // Run id from tire type, date and time (builder 2026-11-28); the raw log starts in
       // step 2, so its directory already carries this name.

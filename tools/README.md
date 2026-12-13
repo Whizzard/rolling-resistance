@@ -69,6 +69,14 @@ python3 tools/reconstruct_run.py --raw data/sd/vmrr/<series>/raw_<series>.csv \
     --template data/sd/vmrr/<a run of the series> --stage <id> [--stage <id> ...] [--before-repeat]
 ```
 
+## `vmrr_api/` — upload API, admin area and parts list of vmrr.de
+
+`vmrr_api.py` (systemd on the server, `deploy.sh`) takes the runs the stand uploads and publishes
+them. Since 2026-12-13 it also owns the parts list (`parts.py`, `/admin/parts`), which the stand
+pulls, and holds runs of an unknown wheel back until a wheel is assigned in `/admin`. `calc_cli.cpp`
+gives it the firmware's run id, bifilar J and wheel-model check. Endpoints in the head of
+`vmrr_api.py`. First deploy of the list: `PARTS=<the stand's /profiles.tsv> tools/vmrr_api/deploy.sh`.
+
 ## `record_ui.py` — record the web UI for a video of a run
 
 For a video of a whole run (builder 2026-12-08): a camera films the stand, this records every

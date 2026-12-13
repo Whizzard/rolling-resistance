@@ -403,23 +403,15 @@ button { touch-action: manipulation; }
 .pdrop .pcard:after { content: "\25BE"; position: absolute; right: 12px; top: 50%; -webkit-transform: translateY(-50%); transform: translateY(-50%); color: #64737f; font-size: 18px; }
 .plist { border-left: 3px solid #d4dbe1; padding-left: 8px; }
 a.link { display: inline-block; margin-top: 6px; color: #2f6f99; font-weight: 700; text-decoration: none; }
-/* Wheel profile form: dropdowns as large as the inputs, the "New..." field below them,
-   Save/Cancel always in view at the bottom while the form is open. */
-#profForm select, .field select { -webkit-appearance: none; appearance: none; border: 1px solid #c3ccd4; border-radius: 5px;
+/* Dropdowns as large as the inputs. */
+.field select { -webkit-appearance: none; appearance: none; border: 1px solid #c3ccd4; border-radius: 5px;
   padding: 11px 34px 11px 10px; font-family: inherit; font-size: 21px; width: 100%; color: #16202a;
   background: #fbfcfd url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0h12L6 8z' fill='%2364737f'/%3E%3C/svg%3E") no-repeat right 12px center; }
-#profForm .field input { width: 100%; box-sizing: border-box; }
 /* Inputs and dropdowns: the same box everywhere (2026-11-26). Fixed height, border-box,
    so a select is never taller than a text field next to it. */
 .field input, .field select { box-sizing: border-box; height: 48px; font-size: 19px; line-height: normal; padding-top: 0; padding-bottom: 0; }
 .wiz .field input, .wiz .field select { height: 44px; font-size: 17px; padding: 0 8px; }
 .wiz .field select { padding-right: 30px; background-position: right 10px center; }
-#profForm .pbar { position: -webkit-sticky; position: sticky; bottom: 0; background: #fff; padding: 8px 0; border-top: 1px solid #e4e9ed; display: -webkit-flex; display: flex; }
-#profForm .pbar button { -webkit-flex: 1; flex: 1; float: none; margin: 0 4px;
-  -webkit-appearance: none; border: 0; cursor: pointer; font-family: inherit; font-size: 19px; font-weight: 700;
-  border-radius: 8px; padding: 16px 0; background: #2f6f99; color: #fff; }   /* as the run buttons (2026-11-28) */
-#profForm .pbar button.plain { background: #c3ccd4; color: #16202a; }
-#profForm .pbar button svg { vertical-align: -3px; margin-right: 6px; }
 svg.bi { width: 15px; height: 15px; margin: 0 6px -2px 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .pgroup > label svg.bi { width: 20px; height: 20px; margin: 0 8px -5px 0; stroke: #2f6f99; stroke-width: 1.4; }
 /* ---- File browser (Setup -> Storage) and viewer, 2026-11-26 ---- */
@@ -934,11 +926,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <div class="hint">At the axle, wheel off. A run adds its weighed wheel.</div>
     </div>
 
-    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg>Wheels</h2>
-    <div class="hint" style="margin-top:0">Lists from step 1 of the runs. A profile is one tire + tube + rim + hub
-      and keeps its own wheel model, mass and J.</div>
-    <div id="profEd">—</div>
-
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3"/></svg>Drive direction</h2>
     <div class="field">
       <label>Direction</label>
@@ -1227,7 +1214,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       history.replaceState(null, "", mess ? location.pathname : "#setup");
   }
   $("tabMess").onclick  = function () { tab(true); };
-  $("tabSetup").onclick = function () { tab(false); profLoad(profEdit); };
+  $("tabSetup").onclick = function () { tab(false); };
   /* After a refresh: back into the tab of the URL. "Measure" needs no entry: an active
      run reopens its overlay by itself, and a refresh must not start a new run. */
   if (location.hash === "#setup") setTimeout(function () { $("tabSetup").onclick(); }, 0);
@@ -2669,10 +2656,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      parts (dropdowns of earlier entries plus "New..."), the hub details, the mass and
      the bifilar pendulum. Step 1 of a run only chooses a complete profile; "Measure"
      at a profile starts the run with it. iOS 12 has no datalist: select + text field. */
-  var profData = null, NEWV = "\u0001", profEditIdx = null;
-  var AXLES = ["12 mm thru-axle", "15 mm thru-axle", "19 mm thru-axle", "quick release", "nutted axle"];
-  var BRAKES = ["none", "drum", "drum with cooling fins", "disc"];
-  var MATERIALS = ["latex", "butyl", "TPU", "tubeless"];
+  var profData = null;
   /* Small line icons ahead of the button texts (2026-11-26), inline SVG in the text colour. */
   function ico(d) { return '<svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '"/></svg>'; }
   /* Larger file-type icons for the file browser (2026-11-26). */
@@ -2714,22 +2698,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     x.onload = function () { try { profData = JSON.parse(x.responseText); } catch (e) {} if (done) done(); };
     x.send();
   }
-  /* POST one or several edits one after the other; stops at the first refusal. */
-  function profOps(qs, done) {
-    var i = 0;
-    function next() {
-      if (i >= qs.length) { profEdit(); if (done) done(); return; }
-      var x = new XMLHttpRequest();
-      x.open("POST", "/api/profiles?" + qs[i++], true);
-      x.onload = function () {
-        var d = null; try { d = JSON.parse(x.responseText); } catch (e) {}
-        if (d && d.err) { profEdit(); $("profErr").innerHTML = esc(d.err); $("profErr").hidden = false; return; }
-        if (d) profData = d; next();
-      };
-      x.send();
-    }
-    next();
-  }
   /* Commands to the stand one after another (keeps the order), then done. */
   /* One after the other; stops at the first refusal and shows it. Going on after a lost entry
      started runs without the series tick (2026-12-03). */
@@ -2747,216 +2715,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     next();
   }
   function epTxt(ep) { return ep ? new Date(ep * 1000).toISOString().substr(0, 16).replace("T", " ") : "date unknown"; }
-  function profLabel(p) { return [p.t, p.s || "no tube", p.r || "?", p.h || "?"].join(" · "); }
   function findItem(list, n) { var a = (profData && profData[list]) || [], i; for (i = 0; i < a.length; i++) if (a[i].n.toLowerCase() === String(n || "").toLowerCase()) return a[i]; return null; }
-  function opts(arr, val, empty) {
-    var h = empty ? '<option value="">' + empty + '</option>' : "", i;
-    for (i = 0; i < arr.length; i++) h += '<option' + (arr[i] === val ? ' selected' : '') + '>' + esc(arr[i]) + '</option>';
-    return h;
-  }
-  function pickField(id, label, list, val, ph) {
-    var items = (profData && profData[list]) || [], h = '<select id="' + id + 'S">', i, hit = false;
-    for (i = 0; i < items.length; i++) {
-      var sel = val && items[i].n.toLowerCase() === String(val).toLowerCase();
-      if (sel) hit = true;
-      h += '<option' + (sel ? ' selected' : '') + ' value="' + esc(items[i].n) + '">' + esc(items[i].n) + '</option>';
-    }
-    var nw = !hit;
-    h += '<option value="' + NEWV + '"' + (nw ? ' selected' : '') + '>New…</option></select>';
-    return '<div class="field"><label>' + label + '</label>' + h
-      + '<input id="' + id + '" placeholder="' + esc(ph || "new entry") + '" value="' + esc(nw ? (val || "") : "") + '"' + (nw ? '' : ' hidden') + ' style="margin-top:6px"></div>';
-  }
-  function fv(id) { var s = $(id + "S"); return (s && s.value !== NEWV) ? s.value : $(id).value; }
-  function fnum(id) { var v = parseFloat(String($(id).value).replace(",", ".")); return isNaN(v) ? "" : v; }
-  /* Profile form (Setup): parts, hub details, mass, bifilar pendulum. */
-  function profForm(p) {
-    p = p || {};
-    var tire = findItem("tire", p.t), hub = findItem("hub", p.h) || {};
-    var ta = itemA("tube", p.s), ra = itemA("rim", p.r);
-    var col = hub.co || "", colStd = col === "silver" || col === "black" || col === "";
-    return '<div class="panel" id="profForm"><div class="step">' + (profEditIdx < 0 ? "New profile" : "Edit profile") + '</div><div class="cols">'
-      + pickField("pTire", "Tire", "tire", p.t, "")
-      + '<div class="field"><label>ETRTO</label><input id="pEtrto" placeholder="42-406" value="' + esc(tire ? tire.e : "") + '"></div>'
-      + pickField("pTube", "Tube", "tube", p.s, "name, empty = maker + model")
-      + '<div class="field"><label>Tube maker</label><input id="pUa0" value="' + esc(ta[0] || "") + '"></div>'
-      + '<div class="field"><label>Tube model</label><input id="pUa1" value="' + esc(ta[1] || "") + '"></div>'
-      + '<div class="field"><label>Tube material</label><select id="pUa2">' + opts(MATERIALS, ta[2], "\u2014") + '</select></div>'
-      + pickField("pRim", "Rim", "rim", p.r, "name, empty = maker + model")
-      + '<div class="field"><label>Rim maker</label><input id="pRa0" value="' + esc(ra[0] || "") + '"></div>'
-      + '<div class="field"><label>Rim model</label><input id="pRa1" value="' + esc(ra[1] || "") + '"></div>'
-      + '<div class="field"><label>Rim inner width mm</label><input id="pRa2" inputmode="decimal" value="' + esc(ra[2] || "") + '"></div>'
-      + '<div class="field"><label>Rim diameter (BSD) mm</label><input id="pRa3" inputmode="numeric" placeholder="622" value="' + esc(ra[3] || "") + '"></div>'
-      + pickField("pHub", "Hub", "hub", p.h, "")
-      + '<div class="field"><label>Spokes</label><input id="pSp" inputmode="numeric" value="' + (hub.sp > 0 ? hub.sp : "") + '"></div>'
-      + '<div class="field"><label>Axle</label><select id="pAx">' + opts(AXLES, hub.ax, "—") + '</select></div>'
-      + '<div class="field"><label>Brake</label><select id="pBr">' + opts(BRAKES, hub.br, "—") + '</select></div>'
-      + '<div class="field"><label>Drive wheel</label><select id="pDr"><option value="">—</option><option value="1"' + (hub.dr === 1 ? " selected" : "") + '>yes</option><option value="0"' + (hub.dr === 0 ? " selected" : "") + '>no</option></select></div>'
-      + '<div class="field"><label>Colour</label><select id="pCoS">' + opts(["silver", "black"], colStd ? col : "", "—") + '<option value="' + NEWV + '"' + (colStd ? "" : " selected") + '>other…</option></select>'
-      + '<input id="pCo" value="' + esc(colStd ? "" : col) + '"' + (colStd ? " hidden" : "") + ' style="margin-top:6px"></div>'
-      + '<div class="field"><label>Wheel incl. tire g</label><input id="pM" inputmode="decimal" value="' + (p.m !== null && p.m !== undefined ? de(p.m * 1000, 0) : "") + '"></div>'
-      + '</div><h3>J_wheel · bifilar pendulum (optional)</h3><div class="cols">'
-      + '<div class="field"><label>Thread spacing 2·b mm</label><input id="pBD" inputmode="decimal" value="' + (p.bd !== null && p.bd !== undefined ? p.bd : "") + '"></div>'
-      + '<div class="field"><label>Thread length L mm</label><input id="pBL" inputmode="decimal" value="' + (p.bl !== null && p.bl !== undefined ? p.bl : "") + '"></div>'
-      + '<div class="field"><label>Oscillations n</label><input id="pBN" inputmode="numeric" value="' + (p.bn !== null && p.bn !== undefined ? p.bn : (lastJ ? lastJ.ui.bifN : "")) + '"></div>'
-      + '<div class="field"><label>Time for n s</label><input id="pBT" inputmode="decimal" value="' + (p.bt !== null && p.bt !== undefined ? p.bt : "") + '"></div>'
-      + '</div><div class="hint" id="pBJ"></div>'
-      + '<div class="pbar"><button type="button" class="plain" id="pImu">IMU</button><button type="button" class="plain" id="pImuClr" hidden>Clear</button>'
-      + '<button type="button" id="pImuUse" hidden>Use</button></div><div class="hint" id="pImuT"></div><svg id="pImuW" viewBox="0 0 600 120" style="width:100%;max-width:600px" hidden></svg>'
-      + '<div class="hint">Wheel horizontal on two threads of equal length, suspension points opposite each other on the rim, '
-      + 'same spacing at top and bottom. Twist about the vertical axis by less than 10°, release, time n full oscillations. '
-      + 'Without pendulum J is estimated from the mass (±' + (lastJ ? de(lastJ.uncWEst * 100, 1) : "—") + ' %). Changing a part drops the stored wheel model.</div>'
-      + '<div class="pbar"><button type="button" class="plain" id="pCancel">' + IC.cross + 'Cancel</button><button type="button" id="pSave">' + IC.check + 'Save profile</button></div></div>';
-  }
-  /* J from the bifilar readings (docs/09-measurement-theory.md §9.2); null if incomplete. */
-  function bifJ() {
-    var m = fnum("pM") / 1000, d = fnum("pBD") / 1000, L = fnum("pBL") / 1000, n = fnum("pBN"), t = fnum("pBT");
-    var k = lastJ || {}, b = d / 2, T = t / n, J = m * k.g * b * b * T * T / (4 * Math.PI * Math.PI * L);
-    var good = m > 0 && d > 0 && L > 0 && n >= 1 && t > 0 && J > k.jMin && J < k.jMax;   /* config.h WHEEL_J_*, BIFILAR_T_* */
-    $("pBJ").innerHTML = !(d > 0 && L > 0 && t > 0) ? "" : (good ? "T = " + de(T, 3) + " s · b = " + de(b * 1000, 1) + " mm → <b>J = " + de(J, 4) + " kg·m²</b>"
-      + (T < k.bifTMin || T > k.bifTMax ? " — unusual period, check time and n" : "") : "J outside " + k.jMin + " to " + k.jMax + " kg·m² — check inputs and mass");
-    return good ? J : null;
-  }
-  /* IMU pendulum (pendulum.cpp, /api/pend): asked once a second while the form is open and IMU is on;
-     the stand switches it off by itself when nobody asks. */
-  var pendOn = false, pendGen = 0;
-  function pendAsk(op) {
-    var gen = op ? ++pendGen : pendGen, x = new XMLHttpRequest();
-    x.open("GET", "/api/pend" + (op ? "?op=" + op : ""), true);
-    x.onload = function () { if (gen === pendGen) { var d = null; try { d = JSON.parse(x.responseText); } catch (e) {} if (d && $("pImu")) pendShow(d); } pendNext(gen); };
-    x.onerror = function () { pendNext(gen); };
-    x.send();
-  }
-  function pendNext(gen) {
-    if (gen !== pendGen) return;
-    if (!$("pImu")) { if (pendOn) { pendOn = false; pendAsk("off"); } return; }
-    if (pendOn) setTimeout(function () { if (gen === pendGen) pendAsk(""); }, 1000);
-  }
-  function pendShow(d) {
-    var on = pendOn, t = "", i, m = 0, pts = "", w = d.wave;
-    $("pImu").innerHTML = on ? "IMU off" : "IMU";
-    $("pImuClr").hidden = !on || !d.n; $("pImuUse").hidden = !on || d.T0 === null; $("pImuW").setAttribute("hidden", "");
-    if (!on) { $("pImuT").innerHTML = ""; return; }
-    if (!d.on) t = "Off — not during a run";
-    else if (!d.conn) t = "Searching";
-    else t = (d.mv / 1000).toFixed(2) + " V · about " + d.pct + " %" + (d.chg ? " · charging" : d.low ? " · <b>charge</b>" : "") + (d.imu ? "" : " · <b>IMU fault</b>")
-      + (d.raw ? " · raw data on" : "") + (d.lost ? " · " + d.lost + " lost" : "") + (d.rest ? " · at rest" : d.bias ? "" : " · hold still first");
-    if (d.n) t += "<br>" + d.n + " swings · last T = " + d.cyc[d.n - 1][0].toFixed(4) + " s at " + d.cyc[d.n - 1][1].toFixed(1) + "°";
-    if (d.T0 !== null) t += "<br><b>T₀ = " + d.T0.toFixed(4) + " s ± " + d.u.toFixed(4) + "</b> · " + d.fitN + " swings, " + d.ppMin.toFixed(0) + " to " + d.ppMax.toFixed(0) + "°"
-      + (d.extrap ? ", at zero amplitude" : ", mean (amplitudes too similar)");
-    $("pImuT").innerHTML = t;
-    if (w.length > 1) {
-      for (i = 0; i < w.length; i++) m = Math.max(m, Math.abs(w[i]));
-      for (i = 0; i < w.length; i++) pts += (600 * i / (w.length - 1)).toFixed(1) + "," + (60 - 55 * w[i] / (m || 1)).toFixed(1) + " ";
-      $("pImuW").innerHTML = '<polyline fill="none" stroke="currentColor" stroke-width="1.5" points="' + pts + '"/>';
-      $("pImuW").removeAttribute("hidden");
-    }
-    $("pImuUse").onclick = function () { $("pBN").value = d.fitN; $("pBT").value = (d.T0 * d.fitN).toFixed(3); bifJ(); };
-  }
-  function profFormBind() {
-    pendOn = false;
-    $("pImu").onclick = function () { pendOn = !pendOn; pendAsk(pendOn ? "on" : "off"); };
-    $("pImuClr").onclick = function () { pendAsk("clear"); };
-    var ids = ["pTire", "pTube", "pRim", "pHub"], i;
-    for (i = 0; i < ids.length; i++) (function (id) {
-      $(id + "S").onchange = function () {
-        $(id).hidden = this.value !== NEWV;
-        if (id === "pTire") { var t = findItem("tire", this.value); $("pEtrto").value = t ? (t.e || "") : ""; }
-        if (id === "pTube" || id === "pRim") {
-          var pre = id === "pTube" ? "pUa" : "pRa", a = this.value === NEWV ? [] : itemA(id === "pTube" ? "tube" : "rim", this.value), k;
-          for (k = 0; k < (id === "pTube" ? 3 : 4); k++) $(pre + k).value = a[k] || "";
-        }
-        if (id === "pHub") {
-          var h = findItem("hub", this.value) || {};
-          $("pSp").value = h.sp > 0 ? h.sp : ""; $("pAx").value = h.ax || ""; $("pBr").value = h.br || "";
-          $("pDr").value = (h.dr === 0 || h.dr === 1) ? String(h.dr) : "";
-          var c = h.co || ""; if (c === "" || c === "silver" || c === "black") { $("pCoS").value = c; $("pCo").hidden = true; } else { $("pCoS").value = NEWV; $("pCo").value = c; $("pCo").hidden = false; }
-        }
-      };
-    })(ids[i]);
-    $("pCoS").onchange = function () { $("pCo").hidden = this.value !== NEWV; };
-    var bi = ["pM", "pBD", "pBL", "pBN", "pBT"];
-    for (i = 0; i < bi.length; i++) $(bi[i]).oninput = bifJ;
-    bifJ();
-    $("pCancel").onclick = function () { profEditIdx = null; profEdit(); };
-    $("pSave").onclick = function () {
-      /* A new tube or rim without a name gets "maker model". */
-      var auto = function (id, pre) { if ($(id + "S").value === NEWV && !$(id).value.trim()) $(id).value = ($(pre + "0").value + " " + $(pre + "1").value).trim(); };
-      auto("pTube", "pUa"); auto("pRim", "pRa");
-      var hub = fv("pHub"), J = bifJ(), co = $("pCoS").value === NEWV ? $("pCo").value : $("pCoS").value, q = [];
-      var at = function (l, name, pre, n) { var s2 = "op=attr&l=" + l + "&n=" + encodeURIComponent(name), k; for (k = 0; k < n; k++) s2 += "&a" + k + "=" + encodeURIComponent(String($(pre + k).value).replace(",", ".")); return s2; };
-      if (fv("pTube")) q.push(at("s", fv("pTube"), "pUa", 3));
-      if (fv("pRim")) q.push(at("r", fv("pRim"), "pRa", 4));
-      if (hub) q.push("op=hub&n=" + encodeURIComponent(hub) + "&sp=" + encodeURIComponent($("pSp").value) + "&ax=" + encodeURIComponent($("pAx").value)
-        + "&br=" + encodeURIComponent($("pBr").value) + "&dr=" + $("pDr").value + "&co=" + encodeURIComponent(co));
-      var m = fnum("pM");
-      q.push("op=pset&i=" + profEditIdx + "&t=" + encodeURIComponent(fv("pTire")) + "&e=" + encodeURIComponent($("pEtrto").value)
-        + "&s=" + encodeURIComponent(fv("pTube")) + "&r=" + encodeURIComponent(fv("pRim")) + "&h=" + encodeURIComponent(hub)
-        + "&m=" + (m === "" ? "" : m / 1000) + "&bd=" + fnum("pBD") + "&bl=" + fnum("pBL") + "&bn=" + fnum("pBN") + "&bt=" + fnum("pBT") + "&j=" + (J === null ? "" : J));
-      profOps(q, function () { profEditIdx = null; profEdit(); });
-    };
-  }
-  /* Start a run with profile i (Setup -> Measure). */
-  function profMeasure(i) {
-    /* A run put aside for Setup (still in step 1) gets the profile; otherwise a new run. */
-    var active = lastJ && lastJ.rs > 0;
-    runParked = false; runOpen = true; $("run").hidden = false; runShown = "";
-    cmdSeq(active ? ["Rmq=" + i] : ["R", "Rmq=" + i], pollRun);
-  }
-  /* Setup -> Wheels: profiles (edit, measure, delete), then the four lists. */
-  function profEdit() {
-    if (!profData) { $("profEd").innerHTML = "—"; return; }
-    var L = [["tire", "t", "Tires", "tire"], ["tube", "s", "Tubes", "tube"], ["rim", "r", "Rims", "rim"]]   /* hubs: details are edited in the profile (2026-11-26) */, h = '<div class="txt bad" id="profErr" hidden></div>', k, i;
-    var ps = profData.prof || [];
-    /* Each group in a white box like the other Setup fields (2026-11-26); text on top,
-       the buttons in a row underneath. The open form follows below the profiles box. */
-    h += '<div class="field pgroup"><label>' + IC.wheel + 'Profiles</label>';
-    if (!ps.length) h += '<div class="sub">none yet</div>';
-    for (i = 0; i < ps.length; i++) {
-      var p = ps[i];
-      h += '<div class="prow' + (profEditIdx === i ? ' on' : '') + '"><div><b>' + esc(profLabel(p)) + '</b><div class="sub">'
-        + (p.miss ? '<span class="bad">missing: ' + esc(p.miss) + '</span> · ' : '')
-        + (p.a1 !== null ? "wheel model " + epTxt(p.ep) + (p.run ? ", run " + esc(p.run) : "") : "no wheel model")
-        + (p.m !== null ? " · " + de(p.m * 1000, 0) + " g" : "") + (p.j !== null ? " · J " + de(p.j, 4) + " kg·m²" : " · J estimated") + '</div></div><div class="pbtns">'
-        + '<button type="button" class="plain" data-edit="' + i + '">' + IC.edit + 'Edit</button>'
-        + '<button type="button" class="plain" data-meas="' + i + '"' + (p.miss ? ' disabled' : '') + '>' + IC.play + 'Measure</button>'
-        + (p.a1 !== null ? '<button type="button" class="plain" data-op="pclr&i=' + i + '" data-ask="Delete the wheel model of this profile?">' + IC.erase + 'Delete model</button>' : '')
-        + '</div></div>';   /* no Delete: profiles and list entries are removed or archived by hand (builder 2026-12-04) */
-    }
-    if (profEditIdx !== -1) h += '<button type="button" class="plain" id="pNew" style="float:none;width:100%;margin:10px 0 0 0">' + IC.plus + 'New profile</button>';
-    h += '</div>';
-    if (profEditIdx !== null && profEditIdx >= 0) h += profForm(ps[profEditIdx]);
-    if (profEditIdx === -1) h += profForm(null);
-    for (k = 0; k < L.length; k++) {
-      var it = profData[L[k][0]] || [];
-      h += '<div class="field pgroup"><label>' + IC[L[k][3]] + L[k][2] + '</label>';
-      if (!it.length) h += '<div class="sub">none yet</div>';
-      for (i = 0; i < it.length; i++) {
-        var q = "l=" + L[k][1] + "&n=" + encodeURIComponent(it[i].n);
-        var det = k === 0 ? (it[i].e || "no ETRTO")
-          : k === 1 ? (it[i].a || []).filter(function (x) { return x; }).join(", ")
-          : k === 2 ? [(it[i].a || [])[0], (it[i].a || [])[1], (it[i].a || [])[2] ? it[i].a[2] + " mm inner" : "", (it[i].a || [])[3] ? "BSD " + it[i].a[3] : ""].filter(function (x) { return x; }).join(", ")
-          : k === 3 ? [it[i].sp > 0 ? it[i].sp + " spokes" : "", it[i].ax, it[i].br ? "brake " + it[i].br : "", it[i].dr === 1 ? "drive wheel" : "", it[i].co].filter(function (x) { return x; }).join(", ") : "";
-        h += '<div class="prow"><div><b>' + esc(it[i].n) + '</b>' + (det ? ' <span class="sub">' + esc(det) + '</span>' : '')
-          + '<div class="sub">' + (it[i].use ? "in " + it[i].use + " profile" + (it[i].use > 1 ? "s" : "") : "unused") + '</div></div><div class="pbtns">'
-          + '<button type="button" class="plain" data-ren="' + L[k][1] + '" data-n="' + esc(it[i].n) + '">' + IC.rename + 'Rename</button></div></div>';
-      }
-      h += '</div>';
-    }
-    var ed = $("profEd"); ed.innerHTML = h;
-    var b = ed.getElementsByTagName("button");
-    for (i = 0; i < b.length; i++) b[i].onclick = function () {
-      var t = this;
-      if (t.getAttribute("data-op")) { if (confirm(t.getAttribute("data-ask"))) profOps(["op=" + t.getAttribute("data-op")]); }
-      else if (t.getAttribute("data-edit") !== null) { profEditIdx = +t.getAttribute("data-edit"); profEdit(); }
-      else if (t.getAttribute("data-meas") !== null) profMeasure(+t.getAttribute("data-meas"));
-      else if (t.getAttribute("data-ren")) {
-        var o = t.getAttribute("data-n"), n = prompt("New name", o);
-        if (n && n !== o) profOps(["op=ren&l=" + t.getAttribute("data-ren") + "&o=" + encodeURIComponent(o) + "&n=" + encodeURIComponent(n)]);
-      }
-    };
-    if ($("pNew")) $("pNew").onclick = function () { profEditIdx = -1; profEdit(); };
-    if ($("profForm")) { profFormBind(); fitIn($("profForm"), null, false); }
-  }
   /* Step 1: choose the profile; pressure, load and note are per run. */
   function runForm(r) {
     var m = (r && r.meta) || {}, ps = (profData && profData.prof) || [], i;
@@ -2965,10 +2724,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     /* One card per profile, several lines (a native select shows only one short line). */
     /* Dropdown of its own (2026-11-26): closed it shows the chosen wheel on several lines,
        tapped it opens the list of cards; choosing one closes it again. */
-    var cur = (m.q >= 0 && m.q < ps.length && !ps[m.q].miss) ? m.q : -1;
-    var sel = '<input type="hidden" id="rProf" value="' + (cur >= 0 ? cur : "") + '">'
-      + '<div class="pdrop" id="rProfD">' + (cur >= 0 ? profCard(ps[cur], cur, false) : '<div class="pcard">Choose a wheel</div>') + '</div>'
-      + '<div class="plist" id="rProfL" hidden>';
+    /* The wheels come from vmrr.de (builder 2026-12-13): only complete ones are offered, and "Unknown"
+       (the default) with the ETRTO alone; everything else is entered on vmrr.de after the run. */
+    var cur = (m.q >= 0 && m.q < ps.length && !ps[m.q].miss) ? m.q : -2;
+    var et = String(m.r || "").split("-");
+    var sel = '<input type="hidden" id="rProf" value="' + cur + '">'
+      + '<div class="pdrop" id="rProfD">' + (cur >= 0 ? profCard(ps[cur], cur, false) : unkCard(false)) + '</div>'
+      + '<div class="plist" id="rProfL" hidden>' + unkCard(cur < 0);
     /* Newest first (builder 2026-11-29): by the time of the wheel model, profiles without one
        (just created) on top, among equals the later created first. */
     var ord = [];
@@ -2976,11 +2738,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     ord.sort(function (a, b) { var ea = ps[a].ep || 0, eb = ps[b].ep || 0;
       if (!ea !== !eb) return ea ? 1 : -1;
       return (eb - ea) || (b - a); });
-    for (i = 0; i < ord.length; i++) sel += profCard(ps[ord[i]], ord[i], cur === ord[i]);
-    if (!ps.length) sel += '<div class="sub">No wheel profile yet.</div>';
+    for (i = 0; i < ord.length; i++) if (!ps[ord[i]].miss) sel += profCard(ps[ord[i]], ord[i], cur === ord[i]);
     sel += '</div>';
-    return '<div class="field"><label>Wheel profile</label>' + sel + '<div class="sub" id="profInfo"></div>'
-      + '<a href="#" class="link" id="rToSetup">Edit wheels in Setup \u2192</a></div>'
+    return '<div class="field"><label>Wheel</label>' + sel + '<div class="sub" id="profInfo"></div></div>'
+      + '<div class="cols" id="rUnk"' + (cur < 0 ? '' : ' hidden') + '>'
+      + '<div class="field"><label>Tire width mm</label><input id="rEtW" inputmode="numeric" value="' + esc(et.length === 2 ? et[0] : "") + '"></div>'
+      + '<div class="field"><label>Bead seat \u00f8 mm</label><input id="rEtD" inputmode="numeric" value="' + esc(et.length === 2 ? et[1] : "") + '"></div></div>'
       + '<div class="cols">'
       + '<div class="field"><label>Pressure bar' + (live ? ' (AirSpy)' : '') + '</label><input id="rBar" inputmode="decimal" value="' + bar + '" oninput="this.setAttribute(\'data-typed\', 1)"></div>'
       + '<div class="field"><label>Wheel load</label><div class="view"><span id="rLoad">—</span><small>kg</small></div></div>'
@@ -3002,8 +2765,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       + (r && r.serOk ? '' : '<div class="sub">valve servo not set up</div>') + '</div>'
       + '<div class="field"><label>Step bar</label><input id="rStep" inputmode="decimal" value="' + (r && r.serStep ? de(r.serStep, 2) : '') + '"></div>'
       + '<div class="field"><label>Window \u00b1 bar</label><input id="rWin" inputmode="decimal" value="' + (r && r.serWin ? de(r.serWin, 2) : '') + '"></div></div></div>'
-      + '<div class="field"><label>Note</label><input id="rNote" value="' + esc(m.n) + '"></div>'
-      + '<div class="sub">Everything about the wheel comes from its profile; missing values are entered in Setup → Wheels.</div>';
+      + '<div class="field"><label>Note</label><input id="rNote" value="' + esc(m.n) + '"></div>';
   }
   /* Speeds of this run: all Setup speeds, the run's own ticked (default all). */
   function spdChoice(r) {
@@ -3017,6 +2779,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     for (i = 0; i < cs.length; i++) if (cs[i].checked) m += Math.pow(2, +cs[i].value);
     return m;
   }
+  function unkCard(on) { return '<div class="pcard' + (on ? ' on' : '') + '" data-i="-2"><b>Unknown wheel</b><div class="sub">ETRTO only; the rest on vmrr.de after the run</div></div>'; }
   /* Card text: tire (ETRTO) · tube / rim · hub with details / mass, J, wheel model. */
   function profCard(p, i, on) {
     var t = findItem("tire", p.t), h = findItem("hub", p.h) || {};
@@ -3029,13 +2792,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
             + " \u00b7 " + (p.a1 !== null ? "wheel model " + epTxt(p.ep) + (p.bar !== null ? ", " + de(p.bar, 2) + " bar" : "") : "no wheel model yet")) + '</div></div>';
   }
   function profInfo() {
-    var v = $("rProf").value, p = v === "" ? null : profData.prof[+v];
+    var v = +$("rProf").value, p = v >= 0 && profData ? profData.prof[v] : null;
     /* wheel load = load without wheel (Setup) + this wheel, weighed (2026-11-30) */
-    $("rLoad").innerHTML = p && p.m !== null && lastJ && lastJ.ld0 ? de(lastJ.ld0 + p.m, 2) : "—";
-    var ps = (profData && profData.prof) || [], any = false, i;
-    for (i = 0; i < ps.length; i++) if (!ps[i].miss) any = true;
-    $("profInfo").innerHTML = !p ? (any ? "Tap a wheel." : "No complete profile yet: create one in Setup \u2192 Wheels.")
-      : (p.a1 !== null ? "Stored wheel model from " + (p.run ? "run " + esc(p.run) : "spin-down wizard") + ": usable in a pressure series." : "Wheel model is measured in step 6.");
+    $("rLoad").innerHTML = p && p.m !== null && lastJ && lastJ.ld0 ? de(lastJ.ld0 + p.m, 2) : (lastJ && lastJ.ld0 ? de(lastJ.ld0, 2) + " + wheel" : "—");
+    $("rUnk").hidden = v >= 0;
+    $("profInfo").innerHTML = !p ? "" : (p.a1 !== null ? "Stored wheel model from " + (p.run ? "run " + esc(p.run) : "spin-down wizard") + ": usable in a pressure series." : "Wheel model is measured in step 6.");
   }
   function profBind() {
     var cs = $("rProfL").getElementsByTagName("div"), i;
@@ -3050,11 +2811,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var sp = document.getElementsByClassName("rSpd");
     for (i = 0; i < sp.length; i++) sp[i].onchange = function () { if (!spdMask()) this.checked = true; };   /* never none */
     $("rSer").onchange = function () { $("rSerBox").hidden = !this.checked; };
-    $("rToSetup").onclick = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); formKept = formSave(lastRunId); runParked = true; runShown = null; runOpen = false; $("run").hidden = true; tab(false); profLoad(function () { profEdit(); fitIn($("profEd"), null, false); }); };
     profInfo();
   }
   /* Entries of step 1 over a redraw: the profiles arrive late, or Setup was open in between. */
-  var FORM_IDS = ["rBar", "rNew", "rNote", "rStart", "rEnd", "rStep", "rWin"], formKept = null, lastRunId = null;
+  var FORM_IDS = ["rBar", "rNew", "rNote", "rEtW", "rEtD", "rStart", "rEnd", "rStep", "rWin"], formKept = null, lastRunId = null;
   function formSave(id) {
     if (!$("rSer")) return null;
     var k = { id: id, ser: $("rSer").checked, spd: spdMask(), v: {} };
@@ -3077,6 +2837,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var local = Math.round((now.getTime() - now.getTimezoneOffset() * 60000) / 1000);
     btnBusy("runOk");
     cmdSeq([
+      "Rmr=" + (+$("rProf").value < 0 ? $("rEtW").value.trim() + "-" + $("rEtD").value.trim() : ""),
       "Rmq=" + $("rProf").value,
       "Rmb=" + $("rBar").value.replace(",", "."),
       "Rmu=" + $("rNew").value,

@@ -376,7 +376,6 @@ constexpr uint16_t STAND_REV_LEN = 160;
 // [spec] Profiles (profiles.cpp): longest part name (longer is cut; display, run header) and the
 // largest /vmrr/wheels.md that is read.
 constexpr size_t   PROFILE_NAME_MAX_LEN = 40;
-constexpr size_t   PROFILE_MD_MAX       = 32768;
 
 // [meas 2026-11-23] Default factor, N at the cell per count: certified 1-kg weight at 330 mm,
 // cell arm 84 mm, i.e. 38.53 N at the cell; lever calibration via the web UI (command k,
@@ -1237,6 +1236,15 @@ constexpr size_t   OTA_PULL_JSON_MAX  = 1024;     // [est] latest.json is about 
 constexpr uint32_t OTA_PULL_STACK     = 6144;     // [est] task stack: plain HTTP, no TLS
 constexpr uint8_t  OTA_PULL_TASK_PRIO = 1;        // [spec] as the web task, above the upload (idle priority)
 
+// Parts list from vmrr.de (profiles.h, 2026-12-13, builder): tires, tubes, rims, hubs and wheels are
+// edited on vmrr.de (tools/vmrr_api /admin/parts), the stand pulls them with the release check.
+constexpr char     PARTS_PATH[]       = "/firmware/parts.tsv";   // [spec] plain HTTP as the releases; tools/vmrr_api writes it
+constexpr size_t   PARTS_MAX_BYTES    = 32768;    // [est] the list was 3 KB on 2026-12-13
+// A run of a wheel the list does not know yet (builder 2026-12-13): only the ETRTO is entered at the
+// stand, the rest on vmrr.de afterwards; vmrr_api holds such a run back until a wheel is assigned.
+constexpr char     UNKNOWN_TIRE[]     = "Unknown";  // [spec] tire name of such a run, the run id starts "unknown-"
+constexpr float    UNKNOWN_WHEEL_KG   = 1.4f;     // [spec] placeholder mass for wheel load and estimated J during the run; replaced on
+                                                  // vmrr.de by the weighed mass (report_pdf --wheel-kg) before the run is published
 constexpr char     UPLOAD_HOST[]      = "vmrr.de";        // [spec] tools/vmrr_api, behind nginx
 constexpr uint16_t UPLOAD_PORT        = 443;              // [spec] HTTPS only; CA pinned in upload_ca.h
 constexpr uint32_t UPLOAD_CHECK_MS    = 10000;    // [est] look for a pending run this often

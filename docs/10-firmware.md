@@ -589,27 +589,34 @@ Via the serial console, single-line, and included in the CSV header.
 
 ### 8.1 Wheel profiles (since 2026-11-26)
 
-As of 2026-11-26. `profiles.h`. Four lists — **tires** (with ETRTO), **tubes**, **rims**,
+As of 2026-12-13. `profiles.h`. Four lists — **tires** (with ETRTO), **tubes**, **rims**,
 **hubs** — and the **profiles**, each one combination tire + tube + rim + hub. A profile
 holds what belongs to exactly that wheel: the wheel model A₁, B₁ with its origin (run id,
 pressure, date), the wheel circumference, the mass and the measured J_wheel. The wheel
 model depends on all four parts (the hub bearings carry most of it), so it is never
 carried over to another combination.
 
-- **Setup → Wheels** (everything is entered here, beforehand): per profile the four
-  parts (dropdowns of earlier entries plus "New…"), the ETRTO with the tire, for the tube
-  maker, model and material (latex, butyl, TPU, tubeless), for the rim maker, model, inner
-  width and bead seat diameter (BSD, must match the tire's ETRTO), for the hub
-  spokes, axle (12 / 15 / 19 mm thru-axle, quick release, nutted axle), brake (none, drum,
-  drum with cooling fins, disc), drive wheel yes/no and colour (silver, black, free
-  text), the wheel mass and the bifilar pendulum readings (J computed and stored with
-  them). Required: parts, ETRTO, tube material, rim inner width and BSD, hub details except
-  colour, mass; the pendulum is
-  optional (J then estimated). Changing a part drops the profile's wheel model. A
-  *Measure* button per complete profile starts the run with it.
-- **Step 1 of the run:** only the profile (incomplete ones cannot be chosen; a button
-  leads to Setup → Wheels), plus pressure, wheel load and note. Mass and J of the profile
-  go into use; without a measured J none (estimated), never the J of the wheel before.
+- **vmrr.de owns the list (since 2026-12-13, builder):** tires, tubes, rims, hubs and the wheels
+  (parts, mass, bifilar pendulum readings, J computed from them with `calc/bifilar.h`) are edited
+  at `https://vmrr.de/admin/parts` (form, HTTP Basic as the rest of `/admin`; the same form posts work
+  as API with curl, `GET /api/parts` gives the list as JSON). The server keeps it in the file format
+  of `/profiles.tsv`; the stand pulls `PARTS_PATH` (plain HTTP) with every release check
+  (`OTA_PULL_CHECK_MS`) while no run is set up and takes it over whole when its CRC changed
+  (`profiles::applyServer`). A wheel model the stand measured in a run the server has not had yet
+  stays (newer, another run, and still fitting the entry's J and mass, `calc::wheelModelStale`).
+  The server takes the wheel model from every published run that measured it (first pressure of a
+  series only) and drops it when J or mass of the wheel change, as the stand did. The Setup pages
+  for wheels (and with them the IMU pendulum form) are gone.
+- **Step 1 of the run:** the complete wheels of the list, and **Unknown wheel** (the default): a
+  wheel not in the list yet, only tire width and bead seat diameter entered (ETRTO, `Rmr=<w>-<d>`
+  before `Rmq=-2`, `profiles::UNKNOWN`). The run is named `unknown-<etrto>-<time>` (tire
+  `UNKNOWN_TIRE`), wheel load and estimated J use `UNKNOWN_WHEEL_KG` as a placeholder, the wheel
+  model is measured in step 6. On upload vmrr.de holds such a run back (not public, listed in
+  `/admin` under *Waiting for the wheel*); once its wheel is complete in the list it is assigned
+  there: the parts go into the head of `protocol.md`, `report_pdf --wheel-kg` (and `--j-wheel` with a
+  measured J) re-evaluates load and wheel model, the run gets the id the stand would have given it
+  and is published. `tools/sync_runs.py` leaves `unknown-*` runs to the server.
+  Mass and J of a known wheel go into use; without a measured J none (estimated), never the J of the wheel before.
 - **Step 6:** the wheel model is measured in every run. "Use stored" only if this
   profile has a model (pressure series on the same wheel); see [11-review](11-review.md) §3.
   Since 2026-11-30 also only if the stored idle-loss model was measured on the current stand
@@ -618,20 +625,14 @@ carried over to another combination.
   are never adopted (the one in the stand still came from drum 0.1). With the pre-run skipped the
   post-run is compared with the stored model per plateau: W08 and the idle-loss share of u work
   as with a pre-run (before, both silently came out as zero).
-- **Setup → Wheels, lists:** rename and delete entries (refused while a profile uses
-  them), delete a profile or only its wheel model.
 - **Storage:** `/profiles.tsv` in the flash (LittleFS), text, one record per line;
   written only at standstill (`storage::flashWritable()`), via a temporary file. No fixed
-  number of entries. HTTP: `GET /api/profiles`, edits as `POST /api/profiles?op=…`
-  (`pset`, `hub`, `ren`, `del`, `pdel`, `pclr`); the run takes a profile with `Rmq=<index>`.
-- **Mirror on the SD (since 2026-11-26):** the four lists (tires, tubes, rims, hubs) are
-  also kept as Markdown tables in `/vmrr/wheels.md`, editable on any computer. The flash
-  stays the master. Every change in Setup is written to both; when a card is mounted the
-  stand reads `wheels.md` and takes over edits made elsewhere (a CRC stamp in the last
-  line tells an edited file from one the stand wrote): new rows become entries, changed
-  rows update them, removed rows delete the entry unless a profile uses it. Profiles and
-  wheel models stay in the flash only. Console: `P<T|U|R|H>| name | ... |` adds or
-  changes one entry (empty cells keep the old value), `Dwheels.md` prints the file.
+  number of entries; a line `S <crc>` holds the CRC of the list last taken from vmrr.de. HTTP:
+  `GET /api/profiles` (read only since 2026-12-13); the run takes a profile with `Rmq=<index>`.
+- **Mirror on the SD (since 2026-11-26):** lists and wheels as Markdown tables in
+  `/vmrr/wheels.md`, read only since 2026-12-13 (edits there were taken over until then). Console:
+  `P<T|U|R|H>| name | ... |` still changes one entry locally (overwritten by the next list from
+  vmrr.de), `Dwheels.md` prints the file.
 - **Speeds per run (since 2026-11-26):** step 1 ticks which Setup speeds this run measures
   (default only the reference speed `WARMUP_KMH` = 28.8 km/h since 2026-11-30, the others optional;
   all if no Setup speed is the reference; never none; meta key `Rmv=<bitmask>`). Pre-run idle loss, plateaus and

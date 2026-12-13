@@ -43,6 +43,13 @@
 // (LOAD_NO_WHEEL_KG, measured with the hanging scale) + the wheel mass of the protocol. The stand
 // had 49.8 kg entered for every wheel until then. F_roll, M and P are measured and stay; Crr and
 // its u scale with load_old / load_new.
+//
+// --wheel-kg <kg> (2026-12-13) replaces the wheel mass the run was evaluated with: a run of an unknown
+// wheel (the stand used UNKNOWN_WHEEL_KG) gets the mass entered on vmrr.de afterwards (tools/vmrr_api).
+// The wheel load becomes load without wheel + this mass, Crr scales as with --load0; an ESTIMATED
+// J_wheel (WHEEL_J_FACTOR m r^2) scales with the mass unless --j-wheel gives a measured one.
+// --model-out <file> writes the wheel model as finally used, one line "a1 b1 u_wheel j_wheel bar"
+// (vmrr_api stores it in the wheel's entry of the parts list).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -105,7 +112,7 @@ static std::vector<std::string> cells(const std::string& row) {
 
 int main(int argc, char** argv) {
   if (argc < 2) { fprintf(stderr, "usage: report_pdf <run dir> [--id <id>] [--out <file>]\n"); return 2; }
-  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix, rimFix, tubeFix, tempFix, drumFix, jSrc; float jNew = NAN, load0 = NAN, wheelKg = NAN; bool idleOne = false; float idleTol = NAN;
+  std::string dir = argv[1], idOver, out, revOut, noteAdd, hubFix, rimFix, tubeFix, tempFix, drumFix, jSrc; float jNew = NAN, load0 = NAN, wheelKg = NAN, wheelNew = NAN; bool jEst = false; std::string modelOut; bool idleOne = false; float idleTol = NAN;
   bool uniform = false;
   std::vector<std::string> photoFiles, photoData; std::string photoCaption;
   for (int i = 2; i < argc; i++) if (!strcmp(argv[i], "--uniform")) { uniform = true; for (int j = i; j + 1 < argc; j++) argv[j] = argv[j + 1]; argc--; i--; }
@@ -119,6 +126,8 @@ int main(int argc, char** argv) {
     if (!strcmp(argv[i], "--photo-caption")) photoCaption = argv[i + 1];
     if (!strcmp(argv[i], "--id")) idOver = argv[i + 1]; else if (!strcmp(argv[i], "--out")) out = argv[i + 1];
     else if (!strcmp(argv[i], "--load0")) load0 = static_cast<float>(atof(argv[i + 1]));
+    else if (!strcmp(argv[i], "--wheel-kg")) wheelNew = static_cast<float>(atof(argv[i + 1]));
+    else if (!strcmp(argv[i], "--model-out")) modelOut = argv[i + 1];
     else if (!strcmp(argv[i], "--j-wheel")) jNew = static_cast<float>(atof(argv[i + 1]));
     else if (!strcmp(argv[i], "--j-src")) jSrc = argv[i + 1];   // J taken from another wheel, not measured on this one (2026-12-12)
     else if (!strcmp(argv[i], "--revision")) revOut = argv[i + 1];
@@ -291,6 +300,19 @@ int main(int argc, char** argv) {
       d.loadN = nNew; d.loadKg = load0 + wheelKg; d.loadMeasured = true;
     }
   }
+  if (!std::isnan(wheelNew)) {
+    if (!(wheelKg > 0) || !(wheelNew > 0) || !(d.loadKg > wheelKg)) { fprintf(stderr, "--wheel-kg: no wheel mass or load in the protocol\n"); return 1; }
+    const float l0 = d.loadKg - wheelKg, nNew = (l0 + wheelNew) * GRAVITY_MS2, s = d.loadN / nNew;
+    for (int i = 0; i < d.plN; i++) { d.pl[i].cRaw *= s; d.pl[i].cCorr *= s; d.pl[i].u *= s; }
+    for (int i = 0; i < d.warmN; i++) d.warm[i].crr *= s;
+    char t[240];
+    snprintf(t, sizeof(t), "Wheel load: %.2f kg = %.2f kg without wheel + wheel %.3f kg, weighed after the run (the run had %.3f kg for the unknown wheel)",
+             l0 + wheelNew, l0, wheelNew, wheelKg);
+    loadFix = t;
+    d.loadN = nNew; d.loadKg = l0 + wheelNew; d.loadMeasured = true;
+    if (!d.jMeasured && std::isnan(jNew) && d.jWheel > 0) { jNew = d.jWheel * wheelNew / wheelKg; jEst = true; }   // J = WHEEL_J_FACTOR m r^2
+    wheelKg = wheelNew;
+  }
   if (uniform) {
     // R3 step 1: inertia correction with the measured drum inertia, before anything uses M.
     if (d.jDrum > 0 && std::fabs(CELL_INERTIA_KGM2 / d.jDrum - 1.0f) > 1e-4f) {
@@ -364,18 +386,22 @@ int main(int argc, char** argv) {
       w.m += dF * d.rDrum; w.crr += dF / d.loadN; w.p += dF * d.refKmh / 3.6f;
     }
     char t[320];
-    if (jSrc.empty()) snprintf(t, sizeof(t), "R1 Revised 2026-11-28: J_wheel %.4f kg·m² bifilar (was %.4f estimated), wheel-loss model ×%.3f", jNew, d.jWheel, k);
+    if (jEst) snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² estimated from the weighed mass (was %.4f), wheel-loss model ×%.3f", jNew, d.jWheel, k);
+    else if (jSrc.empty()) snprintf(t, sizeof(t), "R1 Revised 2026-11-28: J_wheel %.4f kg·m² bifilar (was %.4f estimated), wheel-loss model ×%.3f", jNew, d.jWheel, k);
     else if (ownJ) snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² bifilar of this wheel, %s (was %.4f %s), wheel-loss model ×%.3f",
                             jNew, src.c_str(), d.jWheel, was, k);
     else snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² taken from %s, not measured on this wheel (was %.4f %s), wheel-loss model ×%.3f",
                   jNew, src.c_str(), d.jWheel, was, k);
     if (!uniform) revNote = t;
     d.a1 *= k; d.b1 *= k; d.jWheel = jNew;
-    if (jSrc.empty() || ownJ) { d.jMeasured = true; d.uncWheel = UNC_WHEEL_REL; }   // a borrowed J keeps the run's uncertainty
+    if (!jEst && (jSrc.empty() || ownJ)) { d.jMeasured = true; d.uncWheel = UNC_WHEEL_REL; }   // a borrowed J keeps the run's uncertainty
     if (!uniform) warnFirst(revNote);
     char w[600];
-    if (ownJ) snprintf(w, sizeof(w), "J_wheel of this wheel measured with the bifilar pendulum (%s); the run had used the J of another wheel's profile. The spin-down fit gives "
-             "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", src.c_str(), d.a1, d.b1);
+    if (jEst) snprintf(w, sizeof(w), "J_wheel still estimated (WHEEL_J_FACTOR m r²), now from the wheel mass weighed after the run. The spin-down fit gives "
+             "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's points.csv is unchanged.", d.a1, d.b1);
+    else if (ownJ) snprintf(w, sizeof(w), "J_wheel of this wheel measured with the bifilar pendulum (%s); the run had used %s. The spin-down fit gives "
+             "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", src.c_str(),
+             !strcmp(was, "estimated") ? "an estimate (WHEEL_J_FACTOR m r²)" : "the J of another wheel's profile", d.a1, d.b1);
     else if (!jSrc.empty()) snprintf(w, sizeof(w), "J_wheel not measured on this wheel yet: taken from %s (builder: about as heavy). The spin-down fit gives "
              "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", src.c_str(), d.a1, d.b1);
     else snprintf(w, sizeof(w), "J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, "
@@ -467,7 +493,7 @@ int main(int argc, char** argv) {
   }
   // Corrections of what the stand wrote (sidecar files in data/reports), with or without --uniform:
   // a run on a drum the uniform evaluation does not cover is corrected without it (2026-12-08).
-  if (!uniform && !std::isnan(load0) && !loadFix.empty()) revWhy += (revWhy.empty() ? "" : "\n\n") + std::string("Correction: ") + loadFix + ".";
+  if (!uniform && (!std::isnan(load0) || !std::isnan(wheelNew)) && !loadFix.empty()) revWhy += (revWhy.empty() ? "" : "\n\n") + std::string("Correction: ") + loadFix + ".";
   if (!uniform && (!hubFix.empty() || !rimFix.empty() || !tubeFix.empty() || !tempFix.empty() || !drumFix.empty() || !loadFix.empty()) && revNote.empty()) {
     std::string what;
     if (!hubFix.empty()) what += ", hub entry";
@@ -520,6 +546,12 @@ int main(int argc, char** argv) {
                               + d.uncBearing * d.uncBearing + ui * ui + wr * wr + uj * uj + rm * rm + rd * rd);
     p.u = p.cCorr * rel;
     p.nuEff = calc::nuEff(rel, ar, p.dof, rm, UNC_REMOUNT_DOF);
+  }
+  if (!modelOut.empty()) {
+    FILE* f = fopen(modelOut.c_str(), "w");
+    if (!f || !d.wheelUsed) { fprintf(stderr, "--model-out: %s\n", f ? "no wheel model in the run" : "cannot write"); if (f) fclose(f); return 1; }
+    fprintf(f, "%.6f %.9f %.4f %.5f %.2f\n", d.a1, d.b1, d.uWheel, d.jWheel, d.barCold);
+    fclose(f);
   }
   if (!revOut.empty() && !revNote.empty()) {
     FILE* r = fopen(revOut.c_str(), "w");

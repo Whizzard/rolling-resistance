@@ -794,6 +794,9 @@ class Run:
                 except ValueError:
                     v = 0 if k == "p" else (-1 if k == "u" else None)
             if k == "q":
+                if v == "-2":   # unknown wheel (run.cpp, profiles::UNKNOWN): ETRTO came with "r"
+                    self.meta.update({"q": -2, "t": _cfg_text("UNKNOWN_TIRE"), "s": "", "w": "", "h": ""})
+                    return 200, "ok"
                 try:
                     i = int(v); p = PROFILES.d["prof"][i]
                     self.meta.update({"q": i, "t": p["t"], "s": p["s"], "w": p["r"], "h": p["h"]})
@@ -894,7 +897,10 @@ class Run:
         # Rk: the main button
         if st == ST.META:
             q = self.meta.get("q", -1)
-            if q is None or q < 0 or PROFILES.miss(PROFILES.d["prof"][q]):
+            if q == -2:   # as run.cpp wheelMissing(): an unknown wheel needs a readable ETRTO
+                if not re.match(r"^[0-9]+-[0-9]+$", self.meta.get("r") or ""):
+                    return 200, "ok"
+            elif q is None or q < 0 or PROFILES.miss(PROFILES.d["prof"][q]):
                 return 200, "ok"
             load = S.set.get("load_n") or 0   # as run.cpp: g_r.loadN (profile or lever), not meta "l" (hanging scale)
             if load <= 0 or self.meta.get("b") is None:   # as run.cpp: load and pressure needed
@@ -1241,9 +1247,6 @@ class H(BaseHTTPRequestHandler):
         api = not self.headers.get("X-Ctl") and (u.path != "/api/cmd" or cmd[:1] in "CPYAWQBhdalpnwytgi?" or cmd in ("e1", "e-1"))
         if not mine and not api and cmd != "s" and not cmd.startswith("!"):   # "!": simulation commands of this tool
             return self.out(403, "No control", "text/plain")
-        if u.path == "/api/profiles":
-            with LOCK:
-                return self.out(200, json.dumps(PROFILES.op(parse_qs(u.query))))
         if u.path == "/api/ota-cancel":
             STAND.ota_t0 = 0
             return self.out(200, "ok", "text/plain")

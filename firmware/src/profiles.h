@@ -19,10 +19,15 @@
 // turns is written as soon as it stands. No fixed number of entries: the limit is
 // the flash (a few hundred bytes per profile).
 //
-// SD COPY (2026-11-26): the four lists are also kept as Markdown tables in
-// /vmrr/wheels.md on the SD card, editable on any computer; edits are taken over when the
-// card is mounted (CRC stamp at the end of the file tells an edited file from one the
-// stand wrote). Profiles stay in the flash only. Details in profiles.cpp.
+// SD COPY (2026-11-26): the four lists and the wheels are also kept as Markdown tables in
+// /vmrr/wheels.md on the SD card. Read only since 2026-12-13.
+//
+// SINCE 2026-12-13 (builder) vmrr.de owns the list: tires, tubes, rims, hubs and wheels are edited
+// there (tools/vmrr_api /admin/parts), the stand pulls PARTS_PATH with every release check (ota.cpp)
+// and takes it over whole (applyServer). The Setup pages for wheels are gone; step 1 offers the
+// complete wheels and UNKNOWN: a wheel not in the list yet, only its ETRTO entered, the run waits
+// on vmrr.de until its wheel is filled in there. The wheel model a run measures goes to vmrr.de
+// with the run's protocol; until it is back in the list the stand keeps its own (applyServer).
 //
 // Format, one record per line, fields separated by TAB:
 //   T <name> <etrto> <epoch>        tire
@@ -42,6 +47,7 @@
 namespace profiles {
 
 enum List : uint8_t { TIRE = 0, TUBE, RIM, HUB, LIST_N };
+constexpr int UNKNOWN = -2;   // "profile" of a run of an unknown wheel (step 1, run.cpp)
 
 // Hub attributes (choices as in the UI; "" = not entered).
 struct Hub {
@@ -78,6 +84,9 @@ struct Profile {
 String missing(int i);
 
 void begin();      // after storage::begin()
+// The list from vmrr.de (file format above). false if unchanged since the last one or unreadable.
+// Not while a run uses a profile index (the caller checks run::busy()).
+bool applyServer(const char* text, size_t n);
 // Add or change one list entry from a Markdown table row as in wheels.md, e.g.
 // tag 'T', "| Schwalbe One | 28-406 |" (console P<tag><row>). false + why on bad input.
 bool addRow(char tag, const char* row, const char** why);

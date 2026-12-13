@@ -2281,6 +2281,10 @@ Home WLAN and upload (2026-11-30, `net.h`, `upload.h`):
 | `OTA_PULL_JSON_MAX` | 1024 bytes | est. latest.json is about 400 bytes |
 | `OTA_PULL_STACK` | 6144 bytes | est. Stack of the pull task (plain HTTP) |
 | `OTA_PULL_TASK_PRIO` | 1 | spec. As the web task, above the upload (idle priority) |
+| `PARTS_PATH` | `/firmware/parts.tsv` | spec. Parts list from vmrr.de (2026-12-13, [10-firmware](10-firmware.md) §8.1), pulled with the release check over plain HTTP; written by `tools/vmrr_api` |
+| `PARTS_MAX_BYTES` | 32768 bytes | est. The list was 3 KB on 2026-12-13 |
+| `UNKNOWN_TIRE` | `Unknown` | spec. Tire name of a run of a wheel not in the list (builder 2026-12-13); vmrr.de holds such a run back until a wheel is assigned |
+| `UNKNOWN_WHEEL_KG` | 1.4 kg | spec. Placeholder mass of an unknown wheel for wheel load and estimated J during the run; replaced on vmrr.de by the weighed mass (`report_pdf --wheel-kg`) before the run is published |
 | `UPLOAD_HOST`, `UPLOAD_PORT` | `vmrr.de`, 443 | spec. HTTPS, Let's Encrypt roots ISRG X1 and X2 pinned in `upload_ca.h`; server side `tools/vmrr_api` |
 | `UPLOAD_CHECK_MS` | 10000 ms | est. Looks for a pending run this often |
 | `UPLOAD_RETRY_MS` | 120000 ms | est. Wait after a failed attempt |

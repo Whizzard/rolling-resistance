@@ -61,8 +61,11 @@ RECON = os.path.join(ROOT, "data", "reconstructed")
 
 
 def run_dirs():
-    """Run directory names of the SD mirror and the reconstructed runs."""
-    return sorted(set(os.listdir(RUNS)) | (set(os.listdir(RECON)) if os.path.isdir(RECON) else set()))
+    """Run directory names of the SD mirror and the reconstructed runs. Runs of an unknown wheel
+    ("unknown-...", UNKNOWN_TIRE) are left to vmrr.de: it holds them back, puts the wheel in and
+    renames them (tools/vmrr_api /admin, 2026-12-13)."""
+    names = set(os.listdir(RUNS)) | (set(os.listdir(RECON)) if os.path.isdir(RECON) else set())
+    return sorted(n for n in names if not n.startswith("unknown-"))
 
 
 def run_dir(d):
