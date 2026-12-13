@@ -214,6 +214,11 @@ the literature for it. **Will not be guessed.**
 
 Until then: comparisons between tires are valid, absolute values only with this caveat.
 
+**2026-12-13:** the chart on vmrr.de converts to a flat road by default with Clark and Dodge,
+`Crr_flat = Crr_drum / sqrt(1 + r/R)` (r/R = wheel / drum circumference of the run; drum 2.0 with a
+406 wheel: factor 0.81), marked there as purely theoretical and not confirmed by measurements. The
+stand's protocols and reports keep the drum values; the open question stays open.
+
 ### C2 Reference tire — **deferred**
 First establish repeatability, then procure a tire with a published Crr as an anchor.
 Candidate remains Marathon Plus (0.00764, 25.5 W) — far enough above the noise that a
