@@ -38,6 +38,14 @@ A run whose tire is UNKNOWN_TIRE goes to PENDING on upload instead of /logs: not
 /admin until a wheel is assigned. A published run that measured its wheel model (spin-down in the
 run) gives it to its wheel in the list.
 
+Admin login (2026-12-13, auth.py): HTTP Basic (curl), or the session cookie of
+  GET  /admin/login             form for the password manager; POST /admin/login sets the cookie
+  GET  /admin/logout            ends the session
+  GET  /admin/passkey/login     options for navigator.credentials.get; POST it with the assertion
+  GET  /admin/passkey/add       (logged in) options for navigator.credentials.create; POST it with the key
+  POST /admin/passkey/remove    form: id
+A browser without a login is sent to /admin/login instead of the Basic prompt.
+
 Auth: "Authorization: Bearer <token>", the token in TOKEN_FILE equals UPLOAD_TOKEN in the
 firmware's secrets.h. Python 3.9 standard library only (AlmaLinux 9). Listens on localhost,
 nginx forwards /api/ (sites/vmrr.de/vmrr-de.conf in the hosts repo).
@@ -57,9 +65,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import threading
 import urllib.parse
 
+import auth
 import parts as partslib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent   # repo layout under /opt/vmrr
@@ -77,6 +87,8 @@ PARTS_FILE = os.environ.get("VMRR_PARTS", "/var/lib/vmrr/parts.tsv")
 WEBROOT = pathlib.Path(os.environ.get("VMRR_WEBROOT", "/var/www/vmrr"))
 CALC = ROOT / "tools/vmrr_api/calc_cli"
 REPORT = ROOT / "tools/report_pdf/report_pdf"
+SESSIONS_FILE = os.environ.get("VMRR_SESSIONS", "/var/lib/vmrr/sessions.json")   # auth.py
+PASSKEYS_FILE = os.environ.get("VMRR_PASSKEYS", "/var/lib/vmrr/passkeys.json")
 LOCK = threading.Lock()   # parts list and pending runs: one change at a time
 
 
@@ -99,6 +111,39 @@ PARTS_PUBLIC = WEBROOT / _cfgs("PARTS_PATH").lstrip("/")
 ID_RE = re.compile(r"^[a-z0-9-]{1,%d}$" % (_cfg("RUN_ID_LEN") - 1))
 FILE_RE = re.compile(r"^(protocol\.md|points\.csv|note\.md|raw_[a-z0-9-]+\.(csv|json|md))$")
 PATH_RE = re.compile(r"^/api/runs/([^/]+)/([^/]+)$")
+
+
+# Browser side of the passkeys (WebAuthn), shared by the login page and /admin.
+PASSKEY_JS = r"""
+function b64u(buf) { var s = "", b = new Uint8Array(buf), i; for (i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function unb64u(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+  var b = atob(s), a = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; }
+function getJson(u) { return fetch(u, {credentials: "same-origin"}).then(function (r) { if (!r.ok) throw new Error("server " + r.status); return r.json(); }); }
+function post(u, o) { return fetch(u, {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify(o)})
+  .then(function (r) { return r.text().then(function (t) { if (!r.ok) throw new Error(t); return t; }); }); }
+function pkLogin() {
+  return getJson("/admin/passkey/login").then(function (o) {
+    o.challenge = unb64u(o.challenge);
+    return navigator.credentials.get({publicKey: o});
+  }).then(function (c) {
+    return post("/admin/passkey/login", {id: c.id, clientDataJSON: b64u(c.response.clientDataJSON),
+      authenticatorData: b64u(c.response.authenticatorData), signature: b64u(c.response.signature)});
+  });
+}
+function pkAdd(name) {
+  return getJson("/admin/passkey/add").then(function (o) {
+    o.challenge = unb64u(o.challenge); o.user.id = unb64u(o.user.id);
+    o.excludeCredentials.forEach(function (x) { x.id = unb64u(x.id); });
+    return navigator.credentials.create({publicKey: o});
+  }).then(function (c) {
+    var r = c.response;
+    if (!r.getPublicKey) throw new Error("This browser cannot hand over the key (needs Safari 17 / Chrome 85 or newer)");
+    return post("/admin/passkey/add", {id: c.id, name: name, clientDataJSON: b64u(r.clientDataJSON),
+      authenticatorData: b64u(r.getAuthenticatorData()), publicKey: b64u(r.getPublicKey()), alg: r.getPublicKeyAlgorithm()});
+  });
+}
+"""
 
 
 def token():
@@ -172,6 +217,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def admin_ok(self):
         if self.admin_login():
             return True
+        if "text/html" in self.headers.get("Accept", ""):   # a browser: the login page (password manager, passkey)
+            self.redirect("/admin/login?next=" + urllib.parse.quote(self.path))
+            return False
         body = b"login\n"
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="vmrr.de admin", charset="UTF-8"')
@@ -181,13 +229,84 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return False
 
     def admin_login(self):
+        if auth.session_ok(SESSIONS_FILE, self.headers.get("Cookie")):
+            return True
+        return self.basic_ok()
+
+    def password_ok(self, user, pw):
+        secret = pathlib.Path(ADMIN_FILE).read_text().strip()
+        return user == "admin" and hmac.compare_digest(pw.encode(), secret.encode())
+
+    def basic_ok(self):
         auth = self.headers.get("Authorization", "")
         try:
             user, _, pw = base64.b64decode(auth[6:]).decode().partition(":") if auth.startswith("Basic ") else ("", "", "")
         except ValueError:
             user, pw = "", ""
-        secret = pathlib.Path(ADMIN_FILE).read_text().strip()
-        return user == "admin" and hmac.compare_digest(pw.encode(), secret.encode())
+        return self.password_ok(user, pw)
+
+    # ---- login page and passkeys (2026-12-13)
+
+    def login_page(self, err=""):
+        nxt = (urllib.parse.parse_qs(self.path.partition("?")[2]).get("next") or ["/admin"])[0]
+        if not nxt.startswith("/admin") or nxt.startswith("/admin/log"):
+            nxt = "/admin"
+        e = html.escape
+        body = f"""<h1>vmrr.de admin</h1>{f'<p class="err">{e(err)}</p>' if err else ""}
+<p><button id="pk" type="button">Sign in with passkey</button></p>
+<form method="post" action="/admin/login" style="max-width:320px">
+<input type="hidden" name="next" value="{e(nxt)}">
+<p><label>User<br><input name="username" autocomplete="username webauthn" value="admin"></label></p>
+<p><label>Password<br><input name="password" type="password" autocomplete="current-password" autofocus></label></p>
+<p><button>Sign in</button></p></form>
+<script>{PASSKEY_JS}
+document.getElementById("pk").onclick = function () {{
+  pkLogin().then(function () {{ location.href = {json.dumps(nxt)}; }}).catch(function (x) {{ alert(x.message || x); }});
+}};
+</script>"""
+        self.send_page("vmrr login", body)
+
+    def json_body(self, form):
+        try:
+            return json.loads(form)
+        except ValueError:
+            return {}
+
+    def login_post(self, what, form):
+        if self.headers.get("Origin", ORIGIN) != ORIGIN:
+            return self.reply(403, "origin")
+        if what == "login":
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(form, keep_blank_values=True).items()}
+            nxt = q.get("next", "/admin")
+            if not nxt.startswith("/admin") or nxt.startswith("/admin/log"):
+                nxt = "/admin"
+            if not self.password_ok(q.get("username", ""), q.get("password", "")):
+                time.sleep(1)   # slows guessing down
+                return self.login_page("Wrong user or password")
+            self.send_response(303)
+            self.send_header("Set-Cookie", auth.set_cookie(auth.session_new(SESSIONS_FILE)))
+            self.send_header("Location", nxt)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if what == "passkey/login":
+            try:
+                why = auth.login(PASSKEYS_FILE, self.json_body(form))
+            except (KeyError, ValueError, TypeError) as ex:
+                why = "bad request " + type(ex).__name__
+            if why:
+                time.sleep(1)
+                sys.stderr.write(f"passkey login refused: {why}\n")
+                return self.reply(403, why)
+            body = b"ok\n"
+            self.send_response(200)
+            self.send_header("Set-Cookie", auth.set_cookie(auth.session_new(SESSIONS_FILE)))
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        return self.reply(404, "path")
 
     def send_body(self, body, ctype):
         self.send_response(200)
@@ -463,6 +582,22 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             return
+        if path == "/admin/login":
+            return self.login_page()
+        if path == "/admin/logout":
+            auth.session_end(SESSIONS_FILE, self.headers.get("Cookie"))
+            self.send_response(303)
+            self.send_header("Set-Cookie", auth.set_cookie("", 0))
+            self.send_header("Location", "/admin/login")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path == "/admin/passkey/login":
+            return self.send_body(json.dumps(auth.login_options()).encode(), "application/json")
+        if path == "/admin/passkey/add":
+            if not self.admin_ok():
+                return
+            return self.send_body(json.dumps(auth.register_options(PASSKEYS_FILE)).encode(), "application/json")
         if path == "/api/parts":
             P = partslib.Parts(PARTS_FILE)
             js = {partslib.LISTS[t].lower(): P.items[t] for t in partslib.FIELDS}
@@ -505,10 +640,18 @@ body{{font:15px system-ui,sans-serif;margin:16px;max-width:900px}} table{{border
 td{{padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:middle}} td:first-child{{word-break:break-all}}
 button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
 </style></head><body><h1>vmrr.de runs</h1>
-<p><a href="/admin/parts">Parts and wheels</a> · access statistics: <a href="/admin/stats">14 days</a> · <a href="/admin/stats/all">all</a></p>
+<p><a href="/admin/parts">Parts and wheels</a> · <a href="/admin/logout">Sign out</a> · access statistics: <a href="/admin/stats">14 days</a> · <a href="/admin/stats/all">all</a></p>
 {{err}}<h2>Waiting for the wheel</h2><p>Runs of an unknown wheel: not public until a wheel of the parts list is assigned.</p><table>{self.pending_rows()}</table>
 <h2>Published</h2><table>{rows(self.runs(LOGS), "hide", "Hide")}</table>
 <h2>Hidden</h2><table>{rows(self.runs(HIDDEN), "show", "Show")}</table>
+<h2>Passkeys</h2><p>Sign in with Face ID or Touch ID instead of the password (stored in the iCloud Keychain).</p>
+<table>{self.passkey_rows()}</table><p><input id="pkName" placeholder="Name, e.g. iPad" style="max-width:240px">
+<button id="pkAdd" type="button">Add passkey</button></p>
+<script>{PASSKEY_JS}
+document.getElementById("pkAdd").onclick = function () {{
+  pkAdd(document.getElementById("pkName").value).then(function () {{ location.reload(); }}).catch(function (x) {{ alert(x.message || x); }});
+}};
+</script>
 </body></html>"""
         err = (urllib.parse.parse_qs(self.path.partition("?")[2]).get("err") or [""])[0]
         page = page.replace("{err}", f'<p class="err">{html.escape(err)}</p>' if err else "")
@@ -542,6 +685,15 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
                        f'<input type="hidden" name="id" value="{i}"><button class="del">Delete</button></form></td></tr>')
         return "".join(out)
 
+    def passkey_rows(self):
+        out = []
+        for cid, k in auth.passkeys(PASSKEYS_FILE).items():
+            t = time.strftime("%Y-%m-%d", time.localtime(k.get("added", 0)))
+            out.append(f'<tr><td>{html.escape(k.get("name") or "passkey")}</td><td>{t}</td>'
+                       f'<td><form method="post" action="/admin/passkey/remove" onsubmit="return confirm(\'Remove this passkey?\')">'
+                       f'<input type="hidden" name="id" value="{html.escape(cid)}"><button class="del">Remove</button></form></td></tr>')
+        return "".join(out) or "<tr><td>none yet</td></tr>"
+
     def redirect(self, where):
         self.send_response(303)
         self.send_header("Location", where)
@@ -554,6 +706,17 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
         # Same-origin only: a foreign page must not trigger hide/delete with the stored login.
         if self.headers.get("Origin", ORIGIN) != ORIGIN:
             return self.reply(403, "origin")
+        if what == "passkey/add":
+            try:
+                b = self.json_body(form)
+                why = auth.register(PASSKEYS_FILE, b, str(b.get("name") or "passkey"))
+            except (KeyError, ValueError, TypeError) as ex:
+                why = "bad request " + type(ex).__name__
+            sys.stderr.write(f"passkey add: {why or 'ok'}\n")
+            return self.reply(400 if why else 200, why or "ok")
+        if what == "passkey/remove":
+            auth.passkey_remove(PASSKEYS_FILE, (urllib.parse.parse_qs(form).get("id") or [""])[0])
+            return self.redirect("/admin")
         if what == "parts":
             why = self.parts_post(form)
             lst = (urllib.parse.parse_qs(form).get("list") or [""])[0]
@@ -591,8 +754,11 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
         if self.path.startswith("/admin/"):
-            form = self.rfile.read(n).decode(errors="replace") if 0 < n < 4096 else ""
-            return self.admin_post(self.path[7:], form)
+            form = self.rfile.read(n).decode(errors="replace") if 0 < n < 8192 else ""
+            what = self.path[7:].split("?")[0]
+            if what in ("login", "passkey/login"):
+                return self.login_post(what, form)
+            return self.admin_post(what, form)
         self.drain(n)
         r = self.route()
         if not r:

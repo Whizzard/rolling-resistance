@@ -12,7 +12,7 @@ set -eu
 HOST=${HOST:-root@machineum.com}
 cd "$(dirname "$0")/../.."
 rsync -a --delete -R tools/build_run.sh tools/report_pdf/build.sh tools/report_pdf/report_pdf.cpp \
-  tools/vmrr_api/vmrr_api.py tools/vmrr_api/parts.py tools/vmrr_api/calc_cli.cpp tools/vmrr_api/vmrr-api.service firmware/src/calc firmware/src/config.h firmware/src/secrets.example.h firmware/lib/qrcodegen/src "$HOST:/opt/vmrr/"
+  tools/vmrr_api/vmrr_api.py tools/vmrr_api/auth.py tools/vmrr_api/parts.py tools/vmrr_api/calc_cli.cpp tools/vmrr_api/vmrr-api.service firmware/src/calc firmware/src/config.h firmware/src/secrets.example.h firmware/lib/qrcodegen/src "$HOST:/opt/vmrr/"
 if [ -n "${PARTS:-}" ]; then
   ssh "$HOST" 'mkdir -p /var/lib/vmrr; test ! -e /var/lib/vmrr/parts.tsv' && scp -q "$PARTS" "$HOST:/var/lib/vmrr/parts.tsv"
 fi
