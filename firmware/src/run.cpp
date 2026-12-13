@@ -857,14 +857,13 @@ bool storedBaselineUsable() {
 }
 // What the wheel of step 1 still lacks, "" if nothing: a profile's missing parts, or for an unknown
 // wheel a readable ETRTO ("<width>-<bead seat>").
-const char* wheelMissing() {
-  static String m;
+// By value: called from the main loop and the web task alike.
+String wheelMissing() {
   if (g_r.profile == profiles::UNKNOWN) {
     int w = 0, d = 0; char extra = 0;
     return sscanf(g_r.meta.etrto, "%d-%d%c", &w, &d, &extra) == 2 && w > 0 && d > 0 ? "" : "ETRTO (width-diameter)";
   }
-  m = profiles::missing(g_r.profile);
-  return m.c_str();
+  return profiles::missing(g_r.profile);
 }
 bool storedWheelUsable() {
   profiles::Profile p;
@@ -964,7 +963,7 @@ void onOk() {
       if (tirepressure::fresh()) g_r.meta.bar = tirepressure::liveBar();
       // Wheel profile (2026-11-26): chosen in step 1, everything about the wheel was
       // entered beforehand in Setup. Only a complete profile goes on.
-      if (wheelMissing()[0]) break;
+      if (wheelMissing().length()) break;
       // Entries the run cannot do without (moved here from the system check, 2026-11-29).
       if (isnan(g_r.loadN) || g_r.loadN <= 0.0f) { logger::fail("Wheel load missing"); break; }
       // The AirSpy reports only while the wheel turns: with the lift the stand turns it (wheel

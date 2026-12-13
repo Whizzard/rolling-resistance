@@ -3,6 +3,8 @@
 #include <vector>
 #include <ctype.h>
 #include "storage.h"
+#include "evlog.h"
+#include "run.h"
 #include "wallclock.h"
 #include "calc/json.h"
 #include "calc/crc32.h"
@@ -337,6 +339,9 @@ bool applyRow(List l, String* c, int n) {
 }
 }  // namespace
 
+char*  g_offer = nullptr;   // list from vmrr.de waiting for service() (offerServer)
+size_t g_offerN = 0;
+
 bool applyServer(const char* text, size_t n) {
   const uint32_t crc = calc::crc32(0, reinterpret_cast<const uint8_t*>(text), n);
   if (n < 4 || strncmp(text, "RRP", 3)) return false;
@@ -403,7 +408,19 @@ void begin() {
   Serial.print(g_list[RIM].size()); Serial.print(" rims, "); Serial.print(g_list[HUB].size()); Serial.println(" hubs");
 }
 
+void offerServer(char* text, size_t n) {
+  char* old;
+  { Lock l; old = g_offer; g_offer = text; g_offerN = n; }
+  free(old);
+}
+
 void service() {
+  if (g_offer && !run::busy()) {
+    char* t; size_t n;
+    { Lock l; t = g_offer; n = g_offerN; g_offer = nullptr; }
+    if (applyServer(t, n)) evlog::add("parts list from vmrr.de taken over");
+    free(t);
+  }
   // SD copy: written when something changed, and once after every (re)mount. Only at standstill,
   // like the flash (no SD traffic in the middle of a run). Read only since 2026-12-13: the list is
   // edited on vmrr.de.

@@ -84,9 +84,10 @@ struct Profile {
 String missing(int i);
 
 void begin();      // after storage::begin()
-// The list from vmrr.de (file format above). false if unchanged since the last one or unreadable.
-// Not while a run uses a profile index (the caller checks run::busy()).
-bool applyServer(const char* text, size_t n);
+// The list from vmrr.de (file format above), as downloaded by the pull task (ota.cpp): takes over
+// the malloc'd buffer and frees it. service() applies it in the main loop (its stack; the pull
+// task's is small, fw of 2026-12-13 09:43 panicked parsing there) when no run uses a profile index.
+void offerServer(char* text, size_t n);
 // Add or change one list entry from a Markdown table row as in wheels.md, e.g.
 // tag 'T', "| Schwalbe One | 28-406 |" (console P<tag><row>). false + why on bad input.
 bool addRow(char tag, const char* row, const char** why);

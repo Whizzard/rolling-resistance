@@ -155,7 +155,7 @@ void originText(const settings::WheelOrigin& o, char* out, size_t n);
 settings::WheelOrigin profileOrigin(const profiles::Profile& p);
 bool storedBaselineUsable();
 bool storedWheelUsable();
-const char* wheelMissing();   // what the wheel of step 1 lacks, "" = nothing
+String wheelMissing();   // what the wheel of step 1 lacks, "" = nothing
 bool autoStarts();          // steps 4 and 5 start by themselves with the lift (run.cpp)
 bool wheelCompare(float& mNew, float& mOld);
 bool checksBlock();

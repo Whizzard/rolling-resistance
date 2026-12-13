@@ -161,7 +161,7 @@ void json(char* buf, size_t len) {
   const char* wheelCue = "";
   switch (g_step) {
     case S_META:   title = "Create run"; ok = "Next";   // refused in onOk without a complete profile
-      if ((g_r.profile >= 0 || g_r.profile == profiles::UNKNOWN) && wheelMissing()[0]) { static char tm[120]; snprintf(tm, sizeof(tm), "Missing: %s", wheelMissing()); txt = tm; }
+      if (g_r.profile >= 0 || g_r.profile == profiles::UNKNOWN) { const String w = wheelMissing(); if (w.length()) { static char tm[120]; snprintf(tm, sizeof(tm), "Missing: %s", w.c_str()); txt = tm; } }
       break;
     case S_CHECKS: title = "System check";
       // Next always shown (builder 2026-11-29); with red it needs the Acknowledge tick in the UI,
@@ -320,7 +320,7 @@ void json(char* buf, size_t len) {
     J(",\"blTry\":%u,\"blTurns\":%u", on && g_sub ? g_dose.b.tries : 0, on && g_sub ? g_dose.b.turns : 0); }
   J(",\"meta\":{\"t\":"); JS(g_r.meta.tire); J(",\"w\":"); JS(g_r.meta.rim); J(",\"h\":"); JS(g_r.meta.hub);
   J(",\"u\":%d,\"k\":", g_r.meta.tireNew); JN(g_r.meta.treadMm, 2);
-  J(",\"q\":%d,\"qmiss\":", g_r.profile); JS(wheelMissing()); J(",\"n\":"); JS(g_r.meta.note);
+  J(",\"q\":%d,\"qmiss\":", g_r.profile); JS(wheelMissing().c_str()); J(",\"n\":"); JS(g_r.meta.note);
   J(",\"r\":"); JS(g_r.meta.etrto); J(",\"s\":"); JS(g_r.meta.tube);
   J(",\"b\":"); JN(g_r.meta.bar, 2); J(",\"c\":"); JN(g_r.meta.tempC, 1); J(",\"l\":"); JN(g_r.meta.loadMeasKg, 1); J(",\"lc\":"); JN(g_r.meta.loadCalcKg, 1); J(",\"p\":%d}", g_r.meta.posMm);
   J(",\"checks\":[");

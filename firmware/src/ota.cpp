@@ -284,8 +284,8 @@ void partsPull() {
   if (!buf) { c.stop(); return; }
   const size_t got = netread::bytes(c, buf, len, OTA_PULL_TIMEOUT_MS);
   c.stop();
-  if (got == static_cast<size_t>(len) && !run::busy() && profiles::applyServer(buf, got)) evlog::add("parts list from vmrr.de taken over");
-  free(buf);
+  if (got == static_cast<size_t>(len)) profiles::offerServer(buf, got);   // parsed in the main loop
+  else free(buf);
 }
 
 // One check; when a newer signed release is there and the main loop grants it, the update.
