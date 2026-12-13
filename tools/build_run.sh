@@ -23,5 +23,6 @@ Z=$(mktemp -d)
 ln -s "$(cd "$DIR" && pwd)" "$Z/$ID"
 rm -f "$DIR/$ID.zip"
 (cd "$Z" && find -L "$ID/" -maxdepth 1 -type f ! -name '*.zip' | sort | zip -qX -9 "$Z/$ID.zip" -@)
-mv "$Z/$ID.zip" "$DIR/$ID.zip"
+# cp, not mv: a moved file keeps the SELinux label of /tmp and nginx answers 403 (2026-12-13, 31 files)
+cp "$Z/$ID.zip" "$DIR/$ID.zip"
 rm -rf "$Z"
