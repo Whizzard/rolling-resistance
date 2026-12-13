@@ -1,0 +1,1 @@
+The tire lost all its air as soon as the drum reached 65 km/h (6.5 to 0 bar in about 15 s; valve or tube, to be checked); the plateaus below 65 km/h were measured before. J_wheel not swung on this wheel: taken from the SX-R wheel on the same rim and hub (see Revision).

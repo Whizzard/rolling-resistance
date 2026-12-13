@@ -335,7 +335,7 @@ The reference is the target from [01-requirements](01-requirements.md) M1:
 | **Remounting the wheel**, s of one repeat pair (1.15 %, ν = 1) | 0.0177 N | 8.5 % | 1.15 % | `UNC_REMOUNT_REL` |
 | Drift normalisation, half the correction \|k − 1\| (typically 0.1 to 1.3 %) | ≤ 0.02 N | ≤ 9.6 % | ≤ 1.3 % | `UNC_DRIFT_FRAC` |
 
-Added 2026-11-30 after the review of vmrr.de ([11-review](11-review.md) §8). With them u(Crr) is about 2 % (k = 1) at 28.8 km/h; the protocol states ν_eff after Welch-Satterthwaite (type A with its ν, remounting with ν = 1, the rest as exactly known), 7 to 32 so far. **Not in the budget:** the drum surface (re-screwing the tread plate on 2026-11-29 lowered every value by 11 to 16 %: results compare only within one drum revision) and the calibration above 9.8 N (direct calibration up to 1 kg, the cell sees 14 to 23 N in a run; TBD with the 2 kg weight).
+Added 2026-11-30 after the review of vmrr.de ([11-review](11-review.md) §8). With them u(Crr) is about 2 % (k = 1) at 28.8 km/h; the protocol states ν_eff after Welch-Satterthwaite (type A with its ν, remounting with ν = 1, the rest as exactly known), 7 to 32 so far. **Not in the budget:** the drum surface (re-screwing the tread plate on 2026-11-29 lowered every value by 11 to 16 %: results compare only within one drum revision) and forces above the largest calibration load (direct calibration up to 1 kg until 2026-12-02, up to 2 kg = 19.6 N since, factor confirmed; the cell sees 14 to 23 N at about 49 kg wheel load, about 6 to 19 N on stand revision 0.4: [06-open-questions](06-open-questions.md) C8).
 
 \* relative to a good racing tire (1.543 N)
 

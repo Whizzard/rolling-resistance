@@ -485,8 +485,8 @@ int main(int argc, char** argv) {
              "(W12, calc/loss.h idleOneSpeed); drift normalisation with the reference points (calc/drift.h; runs before "
              "2026-11-28 only have the reference before and after the plateaus, so the drift is interpolated linearly in time); "
              "type B budget incl. remounting (UNC_REMOUNT_REL) and the drift normalisation (UNC_DRIFT_FRAC · |k − 1|); "
-             "ν_eff after Welch-Satterthwaite. Not included: the drum surface (compare only within one drum revision) and the "
-             "calibration above 9.8 N (TBD). Replaces earlier revisions of this run. The stand's protocol.md and points.csv are unchanged.";
+             "ν_eff after Welch-Satterthwaite. Not included: the drum surface (compare only within one stand revision) and "
+             "forces above the largest calibration load (calibration book). Replaces earlier revisions of this run. The stand's protocol.md and points.csv are unchanged.";
     if (!w08.empty()) revWhy += "\n\n" + w08 + ". The pre-run and post-run idle loss differ systematically (post-run lower at every "
                                 "speed: the bearings run warm), not by noise; docs/09-measurement-theory.md §8.8 of the stand repository.";
     if (!loadFix.empty()) revWhy += "\n\nCorrection: " + loadFix + ".";

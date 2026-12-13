@@ -227,10 +227,15 @@ real measurements based on the scatter.
 Drum aerodynamics dominate the idle losses at high speed. How strongly do they react to
 doors, ventilation, position in the room? Try it out deliberately once.
 
-### C8 Calibration over the measuring range — **open (review 2026-11-30)**
-The direct calibration reaches 1 kg (9.8 N), the cell sees 14 to 23 N in a run, so the factor is
-extrapolated by up to 2.3 times. Not in the uncertainty budget until a calibration with the 2 kg
-weight (ordered) shows the linearity up there ([11-review](11-review.md) §8).
+### C8 Calibration over the measuring range — **done 2026-12-02 (review 2026-11-30)**
+The direct calibration reached 1 kg (9.8 N), the cell saw 14 to 23 N in a run at about 49 kg wheel
+load, so the factor was extrapolated by up to 2.3 times ([11-review](11-review.md) §8). Calibrated
+with 2 kg (19.6 N) on 2026-12-02 17:27: 23.695 µN/count, before 23.696, linearity 0.022 % of the
+load; the factor holds up to 2 kg ([12-logbook](12-logbook.md) 2026-12-02,
+[../data/sd/vmrr/calibration.md](../data/sd/vmrr/calibration.md)). On stand revision 0.4 (34.4 kg)
+the cell sees about 6 to 19 N at the plateaus (M 0.53 to 1.60 Nm over the 85 mm arm, protocols of
+2026-12-12 under data/sd/vmrr/), inside the calibrated range. Still outside the budget: the runs
+at about 49 kg up to 23 N.
 
 ### C9 Repeatability after remounting — **open (review 2026-11-30)**
 `UNC_REMOUNT_REL` rests on one valid repeat pair (1 degree of freedom), so ν_eff is only 7 to 32.

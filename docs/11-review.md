@@ -360,7 +360,7 @@ what was done:
 | P5 | One wheel load (49.8 kg, entered) for every wheel, sliding-weight position not recorded. | Open: [06-open-questions](06-open-questions.md) E4. |
 | P6 | "Tire temperature" is the AirSpy on the valve, about the air temperature (builder), 1 K steps. | Called air temperature in protocol, PDF and on vmrr.de; [06-open-questions](06-open-questions.md) C10. |
 | P7 | Seven aborted runs not published, no publication rule. | All runs published (builder), aborted and invalid ones marked; rule in [05-test-procedure](05-test-procedure.md) B9. |
-| P8 | Calibration only up to 9.8 N, the cell sees 14 to 23 N. | Open: [06-open-questions](06-open-questions.md) C8. |
+| P8 | Calibration only up to 9.8 N, the cell sees 14 to 23 N. | Calibrated up to 2 kg (19.6 N) on 2026-12-02, factor confirmed: [06-open-questions](06-open-questions.md) C8. |
 | P9 | Protocol inconsistent: drum J 1.940 (calculated) under "Stand build", 1.820 (measured) under "Calibration state"; hub with 36 spokes on the MD25 wheel since 2026-11-28 21:11, the wheel has 32 (builder). | Stand build row shows the measured J; hub corrected in the revisions (`--hub`, `data/reports/<id>-hub.md`), for aborted runs in the note. The stand's parts list still needs the fix in Setup. |
 | P10 | No daily reference tire; rankings within u. | Open: [06-open-questions](06-open-questions.md) C2, C9. |
 

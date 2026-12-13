@@ -1,0 +1,1 @@
+The tire lost its air going up to 65 km/h (W23); 15 to 40 km/h were measured before it, at 3.63 to 3.65 bar. The cancel dropped the series' first three pressures (W27); they are rebuilt from the raw stream (runs -1937, -1959, -2007, marked reconstructed). J_wheel not swung on this wheel: taken from the SX-R wheel on the same rim and hub (see Revision).

@@ -972,8 +972,9 @@ constexpr float    UNC_WHEEL_EST_REL = 0.035f;      // [calc] J_wheel only from 
 constexpr float    UNC_REMOUNT_REL = 0.0115f;      // [meas] reproducibility after remounting the wheel: s of the valid repeat pair 1319/1806 (docs/03)
 constexpr unsigned UNC_REMOUNT_DOF = 1;            // [meas] its degrees of freedom: one pair
 constexpr float    UNC_DRIFT_FRAC  = 0.5f;         // [est] u of the drift normalisation as a fraction of |k - 1| (correction known to about half)
-// [TBD] Calibration range: the direct calibration reaches 9.8 N (1 kg), the cell sees 14-23 N in a
-// run. Not in the budget until a calibration with the 2 kg weight shows the linearity up there.
+// Calibration range (docs/06-open-questions.md C8): direct calibration up to 2 kg = 19.6 N since
+// 2026-12-02 (1 kg before), factor confirmed. The cell sees 14-23 N at about 49 kg wheel load, about
+// 6-19 N on stand revision 0.4. Forces above the largest calibration load are not in the budget.
 // DESCENT IN THE RUN. [spec, builder 2026-11-25] Brake fully or not at all, the
 // controller never brakes (regeneration, fault 1). If the actual value is SPEEDCTL_COAST_ABOVE_KMH
 // above the setpoint, the controller is released, and then:

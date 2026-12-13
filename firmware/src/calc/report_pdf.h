@@ -484,7 +484,7 @@ inline bool write(const Data& d, pdf::Sink sink, void* ctx) {
     c.strokeColor(INK); c.lineWidth(0.8f); c.line(kML, yy + 8, kMR, yy + 8);
     c.text(kML, yy - 3, "Combined (root sum of squares)", 7.8f, true, INK);
     c.text(kML + 150, yy - 3, ("Crr " + f(tot * 100, 2) + " %  ·  P " + f(uPowerRel(*ref, d) * 100, 2) + " %").c_str(), 7.8f, true, INK);
-    c.text(kMR, yy - 3, "not included: drum surface, calibration above 9.8 N", 7.2f, false, MUT, 'r');
+    c.text(kMR, yy - 3, "not included: drum surface, force above the calibration", 7.2f, false, MUT, 'r');
     if (d.wheelUsed && !d.jMeasured) {
       const float alt = std::sqrt(std::fmax(0.0f, tot * tot - d.uncWheel * d.uncWheel + 0.0052f * 0.0052f));
       char s[160]; snprintf(s, sizeof(s), "With J_wheel measured (bifilar, 0.52 %%) the combined Crr uncertainty would be %s %%.", f(alt * 100, 2).c_str());
