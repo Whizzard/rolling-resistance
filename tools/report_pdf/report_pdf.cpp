@@ -402,7 +402,7 @@ int main(int argc, char** argv) {
     else if (ownJ) snprintf(w, sizeof(w), "J_wheel of this wheel measured with the bifilar pendulum (%s); the run had used %s. The spin-down fit gives "
              "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", src.c_str(),
              !strcmp(was, "estimated") ? "an estimate (WHEEL_J_FACTOR m r²)" : "the J of another wheel's profile", d.a1, d.b1);
-    else if (!jSrc.empty()) snprintf(w, sizeof(w), "J_wheel not measured on this wheel yet: taken from %s (builder: about as heavy). The spin-down fit gives "
+    else if (!jSrc.empty()) snprintf(w, sizeof(w), "J_wheel not measured on this wheel yet: taken from %s. The spin-down fit gives "
              "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", src.c_str(), d.a1, d.b1);
     else snprintf(w, sizeof(w), "J_wheel measured with the bifilar pendulum on the same wheel; the spin-down fit gives A1/J and B1/J, "
              "so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged. "

@@ -1,1 +1,1 @@
-0.0335 the Michelin Blue Flange 44-406 on the same rim and hub (Alexrims MD25, Sturmey Archer 90 silver 32 spokes; bifilar, run michelin-blue-flange-44-406-2026-12-13-1204)
+0.0283 the Michelin Blue Flange 44-406 wheel on the same rim and hub (bifilar 0.0335, run michelin-blue-flange-44-406-2026-12-13-1204) with the tire swapped by mass: Blue Flange 218 g out, Erlkönig 120 g in, each at the mean of bead and rolling radius (0.0269 to 0.0295 for all at the tread or all at the bead; tubes taken as equal)
