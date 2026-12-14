@@ -16,7 +16,7 @@ line the epoch is the time of the wheel model (a1, b1, u_wheel, bar, run): the s
 model of a wheel when it is newer than the one here (it measured it in a run not published yet).
 
 TAIL fields stand after the epoch: vmrr.de only, the stand reads up to the epoch and ignores the rest
-(tire abbreviation, builder 2026-12-14).
+(tire abbreviation, builder 2026-12-14: no spaces, ends with the tire width, "SX-R42").
 """
 
 import calendar
@@ -154,6 +154,12 @@ class Parts:
         other = self.find(tag, new["name"])
         if other is not None and other is not d:
             return "name exists"
+        if tag == "T" and new["abbr"]:
+            w = new["etrto"].partition("-")[0]
+            if " " in new["abbr"]:
+                return "abbreviation without spaces"
+            if not w or not new["abbr"].endswith(w):
+                return f"abbreviation must end with the width {w or '(ETRTO missing)'}"
         if new.get("abbr") and any(x is not d and same(x.get("abbr", ""), new["abbr"]) for x in self.items[tag]):
             return "abbreviation exists"
         if d is None:
