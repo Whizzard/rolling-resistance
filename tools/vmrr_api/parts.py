@@ -5,7 +5,7 @@ vmrr_api.py) and the stand pulls it (firmware/src/profiles.h, PARTS_PATH). The f
 one the stand keeps in its flash (profiles.h), so the stand takes it as it is:
 
   RRP2
-  T <name> <etrto> <epoch>
+  T <name> <etrto> <epoch> <abbr>
   U <name> <maker> <model> <material> <epoch>
   R <name> <maker> <model> <inner_width_mm> <bsd_mm> <epoch>
   H <name> <spokes> <axle> <brake> <drive> <colour> <epoch>
@@ -14,6 +14,9 @@ one the stand keeps in its flash (profiles.h), so the stand takes it as it is:
 TAB separated, empty = unknown, epoch = local wall-clock seconds (as the stand counts them). In a P
 line the epoch is the time of the wheel model (a1, b1, u_wheel, bar, run): the stand keeps its own
 model of a wheel when it is newer than the one here (it measured it in a run not published yet).
+
+TAIL fields stand after the epoch: vmrr.de only, the stand reads up to the epoch and ignores the rest
+(tire abbreviation, builder 2026-12-14).
 """
 
 import calendar
@@ -33,6 +36,13 @@ FIELDS = {
     "R": ["name", "maker", "model", "width", "bsd"],
     "H": ["name", "spokes", "axle", "brake", "drive", "colour"],
 }
+TAIL = {"T": ["abbr"]}   # after the epoch, vmrr.de only
+
+
+def names_of(tag):
+    return FIELDS[tag] + TAIL.get(tag, [])
+
+
 P_FIELDS = ["tire", "tube", "rim", "hub", "a1", "b1", "u", "m", "j", "bar", "run", "epoch", "bif_d", "bif_l", "bif_n", "bif_t"]
 LISTS = {"T": "Tires", "U": "Tubes", "R": "Rims", "H": "Hubs"}
 P_KEY = ["tire", "tube", "rim", "hub"]
@@ -75,13 +85,17 @@ class Parts:
                 f += [""] * (2 + len(names) - len(f))
                 d = dict(zip(names, f[1:1 + len(names)]))
                 d["epoch"] = f[1 + len(names)] or "0"
+                tail = TAIL.get(tag, [])
+                f += [""] * (2 + len(names) + len(tail) - len(f))
+                d.update(zip(tail, f[2 + len(names):2 + len(names) + len(tail)]))
                 self.items[tag].append(d)
 
     def text(self):
         out = ["RRP2"]
         for tag, names in FIELDS.items():
             for d in self.items[tag]:
-                out.append("\t".join([tag] + [d.get(n, "") for n in names] + [d.get("epoch", "0")]))
+                out.append("\t".join([tag] + [d.get(n, "") for n in names] + [d.get("epoch", "0")]
+                                     + [d.get(n, "") for n in TAIL.get(tag, [])]).rstrip("\t"))
         for w in self.wheels:
             out.append("\t".join(["P"] + [w.get(n, "") for n in P_FIELDS]))
         return "\n".join(out) + "\n"
@@ -133,14 +147,15 @@ class Parts:
     # ---- edits (False + reason on refusal)
 
     def set_item(self, tag, old, values):
-        names = FIELDS[tag]
-        new = {n: clean(values.get(n, "")) for n in names}
+        new = {n: clean(values.get(n, "")) for n in names_of(tag)}
         if not new["name"]:
             return "name missing"
         d = self.find(tag, old) if old else None
         other = self.find(tag, new["name"])
         if other is not None and other is not d:
             return "name exists"
+        if new.get("abbr") and any(x is not d and same(x.get("abbr", ""), new["abbr"]) for x in self.items[tag]):
+            return "abbreviation exists"
         if d is None:
             d = {}
             self.items[tag].append(d)

@@ -30,7 +30,7 @@
 // with the run's protocol; until it is back in the list the stand keeps its own (applyServer).
 //
 // Format, one record per line, fields separated by TAB:
-//   T <name> <etrto> <epoch>        tire
+//   T <name> <etrto> <epoch> [<abbr>]   tire (abbr: vmrr.de only, ignored here, 2026-12-14)
 //   U <name> <maker> <model> <material> <epoch>                    tube
 //   R <name> <maker> <model> <inner_width_mm> <bsd_mm> <epoch>     rim
 // (U/R lines with only <name> <epoch> are read too: before the details, 2026-11-26)

@@ -374,7 +374,7 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
                f'(<a href="{e(_cfgs("PARTS_PATH"))}">{e(_cfgs("PARTS_PATH"))}</a>) and offers the complete wheels.</p>']
         if err:
             out.append(f'<p class="err">{e(err)}</p>')
-        hdr = {"name": "Name", "etrto": "ETRTO", "maker": "Maker", "model": "Model", "material": "Material",
+        hdr = {"name": "Name", "abbr": "Abbr.", "etrto": "ETRTO", "maker": "Maker", "model": "Model", "material": "Material",
                "width": "Inner width mm", "bsd": "Bead seat mm", "spokes": "Spokes", "axle": "Axle", "brake": "Brake",
                "drive": "Drive wheel (1/0)", "colour": "Colour"}
 
@@ -386,11 +386,11 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
             return f'<input form="{fid}" name="{name}" value="{e(val)}">'
 
         for tag, title in partslib.LISTS.items():
-            names = partslib.FIELDS[tag]
+            names = partslib.names_of(tag)
             out.append(f'<h2 id="{tag}">{title}</h2><table><tr>' + "".join(f"<th>{hdr[n]}</th>" for n in names) + "<th></th><th></th></tr>")
             for i, d in enumerate(P.items[tag] + [None]):
                 fid, dfid = f"{tag}{i}", f"{tag}{i}d"
-                cells = "".join(f"<td>{inp(fid, n, d[n] if d else '')}</td>" for n in names)
+                cells = "".join(f"<td>{inp(fid, n, d.get(n, '') if d else '')}</td>" for n in names)
                 btn = f'<button form="{fid}">{"Save" if d else "Add"}</button>'
                 dl = (f'<button form="{dfid}" class="del">Delete</button>' if d else "")
                 out.append(f"<tr>{cells}<td>{btn}</td><td>{dl}</td></tr>")
