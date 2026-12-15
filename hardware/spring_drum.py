@@ -10,7 +10,7 @@ stainless 301, strip 25.40 x 0.30 mm, Di 23.25 mm, De 30.50 mm, 35.40 N (sodeman
               centre the strip and keep it from walking off. Both turn with the drum (no rubbing).
     Bearings  two ball bearings 6800 (10 x 19 x 5 mm, the velomobile's idler pulley bearing, knowledge base
               "Ersatzteile", 2026-12-11), one in each end, on a 10 mm axle. Each seat ends in a flat shoulder
-              for the OUTER ring; the bore between the seats clears the inner rings (builder 2026-12-11), so
+              for the OUTER ring (seat A's, printed over air, a 45 deg cone, builder 2026-12-15); the bore between the seats clears the inner rings (builder 2026-12-11), so
               the drum touches only the outer rings. The inner rings are held on the axle from outside
               (washers or the frame cheeks against the inner rings only).
     Two parts the spring has to go on over one end: body = flank A + drum + spigot, flank B a ring pressed
@@ -18,7 +18,7 @@ stainless 301, strip 25.40 x 0.30 mm, Di 23.25 mm, De 30.50 mm, 35.40 N (sodeman
               (lift the inner end, turn the drum the way that opens it, push).
 
 PRINT  both flat, no support: the body standing on flank A (the cone of A rises towards the drum, the
-lower seat's shoulder is a short overhang), flank B lying on its outer face. PETG (PLA creeps
+lower seat's shoulder a 45 deg cone), flank B lying on its outer face. PETG (PLA creeps
 under the constant press fit and the strip's grip; ABS warps).
 
 Frame: z = drum axis, z = 0 the outer face of flank A.
@@ -81,7 +81,10 @@ spigot = cyl(p.spigot_d, h - z_b + p.chamfer, z_b - p.chamfer)
 body = flank_a.fuse(drum).fuse(spigot)
 seat = p.brg_od - p.brg_fit
 bore = p.shoulder_d                         # through the drum between the seats: clear of the inner rings
-body = body.cut(cyl(seat, p.brg_w, -0.01))                                       # seat A, on the bed side, flat shoulder at its end
+body = body.cut(cyl(seat, p.brg_w, -0.01))                                       # seat A, on the bed side
+# seat A's shoulder is printed over air: 45 deg from the seat down to the bore (builder 2026-12-15: the flat
+# ledge sagged); the outer ring bears on the cone's edge
+body = body.cut(cone(seat, bore, (seat - bore) / 2, p.brg_w - 0.01))
 body = body.cut(cyl(bore, h + 2, -1))
 body = body.cut(cyl(seat, p.brg_w + 1, h - p.brg_w))                             # seat B, open at the top
 body = body.removeSplitter()
