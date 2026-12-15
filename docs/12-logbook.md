@@ -10,12 +10,6 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-14
 
-**More tires in, among them rarer pieces.** A boot full of tires and a box of wheels and rims,
-among them a 622 wheel and a new rim 30 mm wide for the Michelin Radial.
-
-![Tires in the boot](img/2026-12-14-tires-boot.jpg)
-![Wheels and rims](img/2026-12-14-rims.jpg)
-
 **How to get J_wheel quickly, comfortably and reliably.** After the Erlkönig of 2026-12-13 the
 open question again. Three options: (1) the bifilar pendulum as so far
 ([08-stand](08-stand.md) §6.2), perhaps helped by an Arduino with an IMU, but still threads and
@@ -24,6 +18,12 @@ read by the wheel Hall; (3) the wheel turning freely, driven from the drum by a 
 torque from the load cell. 2 and 3 are being weighed and may be tried.
 
 ## 2026-12-13
+
+**More tires in, among them rarer pieces.** A boot full of tires and a box of wheels and rims,
+among them a 622 wheel and a new rim 30 mm wide for the Michelin Radial.
+
+![Tires in the boot](img/2026-12-13-tires-boot.jpg)
+![Wheels and rims](img/2026-12-13-rims.jpg)
 
 **More tires measured** on drum 2.0: Michelin Blue Flange 44-406, Marathon Plus 47-406,
 Schwalbe One 28-406, Continental GrandPrix Erlkönig 28-406 (six pressures, 8.1 to 3.6 bar) and
