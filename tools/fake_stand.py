@@ -1311,7 +1311,7 @@ def fake_pend(op, q):
     return {"on": PEND["on"], "conn": PEND["on"], "mv": 3900, "pct": 67, "low": 0, "chg": 0, "imu": 1, "rest": 0, "bias": 1,
             "smp": int(el * _cfg("PEND_ODR_HZ")), "lost": 0, "raw": 1, "n": len(cyc), "fitN": max(0, len(cyc) - 1), "extrap": 1,
             "T0": 2.1 if ok else None, "u": 0.0002, "ppMin": min(pp or [0]), "ppMax": max(pp or [0]),
-            "ph": ph, "first": 2, "okN": min(max(0, len(cyc) - 2), need), "okNeed": need, "why": cyc[-1][3] if cyc and PEND["meas"] else -1,
+            "ph": ph, "rdy": int(ph == 3 or (ph == 2 and len(cyc) - 2 >= need + 5)), "first": 2, "okN": min(max(0, len(cyc) - 2), need), "okNeed": need, "why": cyc[-1][3] if cyc and PEND["meas"] else -1,
             "sway": cyc[-1][2] if cyc else None, "L": PEND["L"], "D": PEND["D"], "mkg": PEND["m"], **a,
             "J": round(J, 5) if J else None, "uJ": round(2 * J * a["aU"] / a["aT0"], 5) if J else None,
             "cyc": cyc, "waveHz": hz,

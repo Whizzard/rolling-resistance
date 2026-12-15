@@ -2871,7 +2871,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      T0 is certain and stops by itself; then old and new J, Use / Retry / Cancel. Asked once a second
      while the panel is open; the stand switches the pendulum off when nobody asks. */
   var pendOn = false, pendGen = 0, pendLast = null;
-  var PEND_WHY = ["", "Swaying", "Too wide", "Period?", "Unsteady"];
+  var PEND_WHY = ["", "Swaying", "Too wide", "Period?", "Unsteady", "Pushed"];
   function pendPanel() {
     return '<div class="field pend" id="rPend" hidden><label>Bifilar pendulum</label><div class="cols">'
       + '<div class="field"><label>Thread length mm</label><input id="rPL" inputmode="decimal"></div>'
@@ -2932,12 +2932,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var tt = d.aT0 !== null ? "T\u2080 " + de(d.aT0, 4) + " s \u00b7 " + d.aN + " swings" : "";
     if (!d.conn) t = "";
     else if (d.ph === 1) t = d.rest ? "Twist the wheel" : (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Clean " + d.okN + "/" + d.okNeed;
-    else if (d.ph === 2) t = "Measuring \u00b7 " + tt + (Jt ? " \u00b7 " + Jt : "");
+    else if (d.ph === 2) t = (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Measuring \u00b7 " + tt
+      + (d.rdy ? "<br>Old J " + (oldJ() !== null ? de(oldJ(), 4) : "estimated") + "<br><b>New " + Jt + "</b>" : (Jt ? " \u00b7 " + Jt : ""));
     else if (d.ph === 3) t = "Old J " + (oldJ() !== null ? de(oldJ(), 4) : "estimated") + "<br><b>New " + (Jt || "J \u2014") + "</b> \u00b7 " + tt;
     else if (d.ph === 4) t = '<span class="bad">No result</span>' + (tt ? " \u00b7 " + tt : "");
     else t = "";
     $("rPM").innerHTML = t;
-    $("rPUse").hidden = !(d.ph === 3 && d.J !== null);
+    $("rPUse").hidden = !((d.ph === 3 || d.rdy) && d.J !== null);
   }
   /* Send the fields one after another, then Next. Time as local time in seconds.
      Decimal comma or point accepted; the firmware gets a point. */

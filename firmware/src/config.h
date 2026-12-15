@@ -1792,6 +1792,8 @@ constexpr float    PEND_SPAN_MIN_M      = 0.02f;   // [est] thread spacing accep
 constexpr float    PEND_SPAN_MAX_M      = 1.0f;    // [est]
 constexpr float    PEND_SWAY_MAX        = 0.5f;    // [est] (0.25 before the gyro offsets came off, 2026-12-15) rms rate about horizontal axes / rms rate about the vertical over a swing: above = swaying
 constexpr float    PEND_T_STEP_REL      = 0.01f;   // [est] period of a swing within this of the one before
+constexpr float    PEND_PP_GROW_REL     = 0.02f;   // [est] a swing this much wider than the one before was pushed (a free one only loses)
+constexpr uint8_t  PEND_BAD_RESTART     = 3;       // [est] unclean swings in a row while measuring: the measurement starts over (single ones are left out)
 constexpr uint8_t  PEND_OK_START        = 2;       // [est] clean swings in a row before the measurement starts (short damped threads, builder 2026-12-15)
 constexpr float    PEND_DONE_REL_U      = 0.001f;  // [est] T0 this certain (standard error / T0; J: twice that): done; kept short (builder 2026-12-15)
 constexpr float    PEND_ACCEPT_REL_U    = 0.003f;  // [est] the swing died out before PEND_DONE_REL_U: still a result up to this

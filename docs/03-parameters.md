@@ -813,6 +813,8 @@ fits the period over the amplitude and extrapolates to zero amplitude ([09-measu
 | `PEND_SPAN_MAX_M` | 1.0 | est | Largest thread spacing accepted, m. |
 | `PEND_SWAY_MAX` | 0.5 | est | A swing is clean when the rms rate about horizontal axes stays below this fraction of the rms rate about the vertical (no sway); gyro offsets removed per swing. |
 | `PEND_T_STEP_REL` | 0.01 | est | A clean swing's period is within this of the swing before. |
+| `PEND_PP_GROW_REL` | 0.02 | est | A swing this much wider than the one before was pushed by hand (a free one only loses): left out. |
+| `PEND_BAD_RESTART` | 3 | est | Unclean swings in a row while measuring: the measurement starts over; single ones are only left out (builder 2026-12-15). |
 | `PEND_OK_START` | 2 | est | Clean swings in a row before the measurement starts. |
 | `PEND_DONE_REL_U` | 0.001 | est | Measurement done once the standard error of T0 is this fraction of T0 (J: twice that); kept short for damped, short threads (builder 2026-12-15). |
 | `PEND_ACCEPT_REL_U` | 0.003 | est | Swing died out or PEND_MEAS_MAX_CYCLES reached first: still a result up to this. |

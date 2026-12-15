@@ -42,7 +42,7 @@ std::atomic<bool>     g_rest{false}, g_haveBias{false};
 // its state copied for the web task under g_autoMux.
 std::atomic<bool>  g_startReq{false}, g_stopReq{false};
 std::atomic<float> g_massKg{NAN};      // wheel mass for J, sent with the start
-struct AutoView { uint8_t phase = calc::pend::P_IDLE; calc::pend::Fault why = calc::pend::Fault::Ok; int first = 0, okRun = 0; calc::pend::T0Fit fit; float sway = NAN; bool any = false; };
+struct AutoView { uint8_t phase = calc::pend::P_IDLE; bool ready = false; calc::pend::Fault why = calc::pend::Fault::Ok; int first = 0, okRun = 0; calc::pend::T0Fit fit; float sway = NAN; bool any = false; };
 AutoView g_av;
 portMUX_TYPE g_autoMux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -135,9 +135,8 @@ void sample(const Item& it) {
     g_cyc[n] = c; g_nCyc.store(n + 1);
     const calc::pend::Phase before = g_auto.phase();
     const calc::pend::Fault why = g_auto.feed(g_cyc, static_cast<int>(n + 1));
-    g_cyc[n].why = static_cast<uint8_t>(why);
     if (g_auto.phase() != before) evlog::add("pendulum phase %u -> %u at swing %lu", static_cast<unsigned>(before), static_cast<unsigned>(g_auto.phase()), static_cast<unsigned long>(n + 1));
-    AutoView v; v.phase = g_auto.phase(); v.first = g_auto.first(); v.okRun = g_auto.okRun(); v.fit = g_auto.fit(); v.why = why; v.sway = c.sway; v.any = true;
+    AutoView v; v.phase = g_auto.phase(); v.ready = g_auto.ready(); v.first = g_auto.first(); v.okRun = g_auto.okRun(); v.fit = g_auto.fit(); v.why = why; v.sway = c.sway; v.any = true;
     portENTER_CRITICAL(&g_autoMux); g_av = v; portEXIT_CRITICAL(&g_autoMux);
   }
 }
@@ -230,7 +229,7 @@ void json(char* b, size_t len) {
   AutoView v;
   portENTER_CRITICAL(&g_autoMux); v = g_av; portEXIT_CRITICAL(&g_autoMux);
   const float L = settings::pendLenM(), D = settings::pendSpanM(), mk = g_massKg;
-  add(",\"ph\":%u,\"first\":%d,\"okN\":%d,\"okNeed\":%u,\"why\":%d", v.phase, v.first, v.okRun, PEND_OK_START, v.any ? static_cast<int>(v.why) : -1);
+  add(",\"ph\":%u,\"rdy\":%d,\"first\":%d,\"okN\":%d,\"okNeed\":%u,\"why\":%d", v.phase, v.ready ? 1 : 0, v.first, v.okRun, PEND_OK_START, v.any ? static_cast<int>(v.why) : -1);
   if (!isnan(v.sway)) add(",\"sway\":%.3f", v.sway); else add(",\"sway\":null");
   if (!isnan(L)) add(",\"L\":%.1f", L * 1000.0f); else add(",\"L\":null");
   if (!isnan(D)) add(",\"D\":%.1f", D * 1000.0f); else add(",\"D\":null");

@@ -1438,19 +1438,30 @@ void test_pendulum_auto() {
   TEST_ASSERT_TRUE(n < static_cast<int>(cy.size()));                  // stopped by itself before the swing died out
   TEST_ASSERT_TRUE(a.fit().u <= PEND_DONE_REL_U * a.fit().T0);
   TEST_ASSERT_FLOAT_WITHIN(Td * 1e-3, Td, a.fit().T0);
-  // a swaying swing while measuring: back to waiting, then measured again from later swings
+  // single unclean swings while measuring are only left out (a push by hand); PEND_BAD_RESTART in a row start over
+  for (auto& c : cy) c.why = 0;
   calc::pend::Auto b; b.start(0);
   int k = 0;
   while (b.phase() != calc::pend::P_MEAS) b.feed(cy.data(), ++k);
   cy[k].sway = 1.0f;
   TEST_ASSERT_TRUE(b.feed(cy.data(), ++k) == calc::pend::Fault::Sway);
-  TEST_ASSERT_EQUAL(calc::pend::P_WAIT, b.phase());
+  TEST_ASSERT_EQUAL(calc::pend::P_MEAS, b.phase());
+  cy[k].pp *= 1.5f;
+  TEST_ASSERT_TRUE(b.feed(cy.data(), ++k) == calc::pend::Fault::Pushed);
+  TEST_ASSERT_EQUAL(calc::pend::P_MEAS, b.phase());
+  const int first = b.first();
   while (k < static_cast<int>(cy.size()) && b.phase() != calc::pend::P_DONE) b.feed(cy.data(), ++k);
   TEST_ASSERT_EQUAL(calc::pend::P_DONE, b.phase());
-  TEST_ASSERT_TRUE(b.first() > k - static_cast<int>(PEND_MEAS_MAX_CYCLES));
+  TEST_ASSERT_EQUAL(first, b.first());                                 // kept going, not started over
+  TEST_ASSERT_TRUE(b.ready());
   TEST_ASSERT_FLOAT_WITHIN(Td * 1e-3, Td, b.fit().T0);
+  calc::pend::Auto r; r.start(0);
+  for (auto& c : cy) c.why = 0;
+  k = 0;
+  while (r.phase() != calc::pend::P_MEAS) r.feed(cy.data(), ++k);
+  for (int i = 0; i < PEND_BAD_RESTART; i++) { cy[k].sway = 1.0f; r.feed(cy.data(), ++k); }
+  TEST_ASSERT_EQUAL(calc::pend::P_WAIT, r.phase());
 }
-// Gyro offsets on all axes must not look like sway (2026-12-15): a turn about z only, offsets on x, y, z.
 void test_pendulum_swingstats() {
   calc::pend::SwingStats s;
   const float a[3] = {0, 0, 9.81f};

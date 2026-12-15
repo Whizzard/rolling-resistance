@@ -161,7 +161,7 @@ class Detector {
 };
 
 // Period at zero amplitude from the swings: T = T0 + k * theta0^2, theta0 = pp / 2.
-// Uses swings PEND_SKIP_CYCLES on with PEND_FIT_PP_MIN_DEG <= pp <= PEND_FIT_PP_MAX_DEG.
+// Uses swings PEND_SKIP_CYCLES on with PEND_FIT_PP_MIN_DEG <= pp <= PEND_FIT_PP_MAX_DEG, not marked unclean (why).
 // Too little spread in amplitude (max/min < PEND_EXTRAP_PP_RATIO): the mean period, extrap false.
 struct T0Fit { float T0 = NAN, u = NAN, k = NAN, ppMin = NAN, ppMax = NAN; int n = 0; bool extrap = false; };
 
@@ -171,7 +171,7 @@ inline T0Fit fitT0(const Cycle* cy, int nc) {
   float lo = INFINITY, hi = 0;
   for (int i = PEND_SKIP_CYCLES; i < nc; i++) {
     const Cycle& c = cy[i];
-    if (!(c.pp >= PEND_FIT_PP_MIN_DEG && c.pp <= PEND_FIT_PP_MAX_DEG && c.T > 0)) continue;
+    if (!(c.pp >= PEND_FIT_PP_MIN_DEG && c.pp <= PEND_FIT_PP_MAX_DEG && c.T > 0) || c.why) continue;
     const double th = c.pp * 0.5 * M_PI / 180.0, x = th * th, y = c.T;
     sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y; n++;
     lo = std::fmin(lo, c.pp); hi = std::fmax(hi, c.pp);
@@ -221,9 +221,12 @@ class SwingStats {
 
 // ---- Measurement from step 1 (builder 2026-12-15) ----
 // Clean bifilar swing: turns about the vertical without swaying, not wider than the fit takes, period
-// plausible and steady. prevT: period of the swing before, NAN = none. The first reason it is not, 0 = clean.
-enum class Fault : uint8_t { Ok = 0, Sway, Wide, Period, Unsteady };
-inline Fault fault(const Cycle& c, float prevT) {
+// plausible and steady, and no wider than the swing before (a free swing never gains: a push by hand,
+// builder 2026-12-15). prevT: period of the last clean swing, prevPp: amplitude of the swing before, NAN =
+// none. The first reason it is not, 0 = clean.
+enum class Fault : uint8_t { Ok = 0, Sway, Wide, Period, Unsteady, Pushed };
+inline Fault fault(const Cycle& c, float prevT, float prevPp = NAN) {
+  if (!std::isnan(prevPp) && c.pp > prevPp * (1.0f + PEND_PP_GROW_REL)) return Fault::Pushed;
   if (!(c.sway <= PEND_SWAY_MAX)) return Fault::Sway;
   if (!(c.pp <= PEND_FIT_PP_MAX_DEG)) return Fault::Wide;
   if (!(c.T >= BIFILAR_T_MIN_S && c.T <= BIFILAR_T_MAX_S)) return Fault::Period;
@@ -240,31 +243,42 @@ inline bool certain(const T0Fit& f, float rel) {
 
 enum Phase : uint8_t { P_IDLE = 0, P_WAIT, P_MEAS, P_DONE, P_FAIL };
 
-// Waits for PEND_OK_START clean swings in a row, then fits the swings from the first of them on. Done
+// Waits for PEND_OK_START clean swings in a row, then fits the clean swings from the first of them on. Done
 // when T0 is certain (PEND_DONE_REL_U); when the swing dies out (narrower than PEND_FIT_PP_MIN_DEG) or
-// after PEND_MEAS_MAX_CYCLES it ends with what it has (PEND_ACCEPT_REL_U, else P_FAIL). A swing that is
-// not clean while measuring throws the measurement away: it waits for clean swings again.
+// after PEND_MEAS_MAX_CYCLES it ends with what it has (PEND_ACCEPT_REL_U, else P_FAIL). ready(): already
+// certain to PEND_ACCEPT_REL_U while it goes on (the UI offers the result, builder 2026-12-15).
+// A swing that is not clean while measuring is only left out (a push by hand keeps the swing going,
+// builder 2026-12-15); PEND_BAD_RESTART unclean ones in a row throw the measurement away.
 class Auto {
  public:
-  void start(int n) { phase_ = P_WAIT; ok_ = 0; first_ = n; prevT_ = NAN; fit_ = T0Fit(); }
+  void start(int n) { phase_ = P_WAIT; ok_ = bad_ = 0; first_ = n; prevT_ = prevPp_ = NAN; fit_ = T0Fit(); }
+  bool ready() const { return phase_ == P_DONE || (phase_ == P_MEAS && certain(fit_, PEND_ACCEPT_REL_U)); }
   void stop() { phase_ = P_IDLE; }
   Phase phase() const { return phase_; }
   int first() const { return first_; }
   int okRun() const { return ok_; }
   const T0Fit& fit() const { return fit_; }
-  // A new swing: cy[0..n-1] are all swings so far, cy[n-1] the new one. Returns why it was not clean (Fault::Ok: it was).
-  Fault feed(const Cycle* cy, int n) {
+  // A new swing: cy[0..n-1] are all swings so far, cy[n-1] the new one; its why is set here. Returns why it
+  // was not clean (Fault::Ok: it was).
+  Fault feed(Cycle* cy, int n) {
     if (n <= 0) return Fault::Ok;
-    const Cycle& c = cy[n - 1];
-    const Fault why = fault(c, prevT_);
+    Cycle& c = cy[n - 1];
+    if (phase_ != P_WAIT && phase_ != P_MEAS) return Fault::Ok;
+    const Fault why = fault(c, prevT_, prevPp_);
     const bool ok = why == Fault::Ok;
-    prevT_ = c.T;
+    c.why = static_cast<uint8_t>(why);
+    prevPp_ = c.pp;
     if (phase_ == P_WAIT) {
+      prevT_ = c.T;
       ok_ = ok ? ok_ + 1 : 0;
-      if (ok_ >= PEND_OK_START) { phase_ = P_MEAS; first_ = n - ok_; fit_ = fitT0(cy + first_, n - first_); }
-    } else if (phase_ == P_MEAS) {
+      if (ok_ >= PEND_OK_START) { phase_ = P_MEAS; bad_ = 0; first_ = n - ok_; fit_ = fitT0(cy + first_, n - first_); }
+    } else {
       if (c.pp < PEND_FIT_PP_MIN_DEG) { finish(fitT0(cy + first_, n - 1 - first_), PEND_ACCEPT_REL_U); return why; }
-      if (!ok) { phase_ = P_WAIT; ok_ = 0; fit_ = T0Fit(); return why; }
+      if (!ok) {
+        if (++bad_ >= PEND_BAD_RESTART) { phase_ = P_WAIT; ok_ = 0; prevT_ = c.T; fit_ = T0Fit(); }
+        return why;
+      }
+      bad_ = 0; prevT_ = c.T;
       fit_ = fitT0(cy + first_, n - first_);
       if (certain(fit_, PEND_DONE_REL_U)) phase_ = P_DONE;
       else if (n - first_ >= PEND_MEAS_MAX_CYCLES) finish(fit_, PEND_ACCEPT_REL_U);
@@ -274,8 +288,8 @@ class Auto {
 
  private:
   Phase phase_ = P_IDLE;
-  int ok_ = 0, first_ = 0;
-  float prevT_ = NAN;
+  int ok_ = 0, bad_ = 0, first_ = 0;
+  float prevT_ = NAN, prevPp_ = NAN;
   T0Fit fit_;
   void finish(const T0Fit& f, float rel) { fit_ = f; phase_ = certain(f, rel) ? P_DONE : P_FAIL; }
 };
