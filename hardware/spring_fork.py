@@ -6,9 +6,9 @@ the profile.
 
     Cheek   a plate on the profile's side face with a plain rib that sits in the side slot's 8 mm opening
             without play (builder 2026-12-15: the earlier claw never reached behind the lip, and a T-nut fits
-            under a plain rib). The rib is shallower than the lip, so the T-nut bears on the lip's back, not
-            on the rib. An M6 through the rib's middle into the T-nut holds the cheek; the rib takes the
-            spring's pull on the lip edges.
+            under a plain rib). The rib is 2.5 deep, deeper than the lip (builder 2026-12-15): the T-nut
+            bears on the rib's end, not on the lip. An M6 through the rib's middle into the T-nut holds the
+            cheek; the rib takes the spring's pull on the lip edges.
     Axle    an M6 bolt through both cheeks (builder 2026-12-11: "then M6 is enough"). Each cheek carries a
             10 mm stub for its bearing's inner ring, with a shoulder (spacer) that presses the INNER ring
             only. The stubs stop just short of each other: tightening the M6 pulls both cheeks onto the
@@ -42,7 +42,7 @@ P = dict(
     slot_z=-20.0,                  # [spec] slot in the middle of the side face
     lip_t=2.2,                     # TBD: wall (lip) thickness at the slot opening, measure on the profile; assumed
     slot_fit=0.0,                  # [est] the rib as high as the opening: no play (builder 2026-12-11)
-    rib_d=1.5,                     # [est] rib depth into the opening, less than the lip: the T-nut bears on the lip
+    rib_d=2.5,                     # [spec] rib depth into the opening, as the claw's stem was (builder 2026-12-15)
     m6_washer=12.0,                # [spec] M6 washer DIN 125 outside diameter, must fit on the plate below the axle eye
     t=6.0,                         # [est] cheek thickness
     w=30.0,                        # [est] cheek width along the profile
@@ -75,10 +75,9 @@ assert xd < xi, "the drum fits between the cheeks"
 
 plate = box(xi, xi + p.t, -p.w / 2, p.w / 2, z0, za)
 plate = plate.fuse(cylx(2 * p.eye_r, xi, xi + p.t, 0, za).common(box(xi, xi + p.t, -p.w / 2, p.w / 2, za, z1)))
-# rib: fills the slot opening at the face, shallower than the lip; M6 through its middle into a T-nut
+# rib: fills the slot opening at the face, 2.5 deep; M6 through its middle into a T-nut
 zt = p.slot_z + (p.slot_w - p.slot_fit) / 2    # upper edge of the opening
 zb = p.slot_z - (p.slot_w - p.slot_fit) / 2    # lower edge
-assert p.rib_d < p.lip_t, "the T-nut bears on the lip, not on the rib"
 rib = box(xi - p.rib_d, xi + 0.01, -p.w / 2, p.w / 2, zb, zt)
 shoulder = cylx(p.shoulder_d, xd, xi + 0.01, 0, za)
 stub = cylx(d.axle_d - p.stub_fit, p.stub_gap, xd + 0.01, 0, za)
