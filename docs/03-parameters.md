@@ -811,11 +811,11 @@ fits the period over the amplitude and extrapolates to zero amplitude ([09-measu
 | `PEND_LEN_MAX_M` | 5.0 | est | Longest thread length accepted, m. |
 | `PEND_SPAN_MIN_M` | 0.02 | est | Smallest thread spacing accepted, m. |
 | `PEND_SPAN_MAX_M` | 1.0 | est | Largest thread spacing accepted, m. |
-| `PEND_SWAY_MAX` | 0.25 | est | A swing is clean when the rms rate about horizontal axes stays below this fraction of the rms rate about the vertical (no sway). |
+| `PEND_SWAY_MAX` | 0.5 | est | A swing is clean when the rms rate about horizontal axes stays below this fraction of the rms rate about the vertical (no sway); gyro offsets removed per swing. |
 | `PEND_T_STEP_REL` | 0.01 | est | A clean swing's period is within this of the swing before. |
-| `PEND_OK_START` | 3 | est | Clean swings in a row before the measurement starts. |
-| `PEND_DONE_REL_U` | 0.0005 | est | Measurement done once the standard error of T0 is this fraction of T0 (J: twice that). |
-| `PEND_ACCEPT_REL_U` | 0.002 | est | Swing died out or PEND_MEAS_MAX_CYCLES reached first: still a result up to this. |
+| `PEND_OK_START` | 2 | est | Clean swings in a row before the measurement starts. |
+| `PEND_DONE_REL_U` | 0.001 | est | Measurement done once the standard error of T0 is this fraction of T0 (J: twice that); kept short for damped, short threads (builder 2026-12-15). |
+| `PEND_ACCEPT_REL_U` | 0.003 | est | Swing died out or PEND_MEAS_MAX_CYCLES reached first: still a result up to this. |
 | `PEND_NOEXTRAP_PP_DEG` | 10 | calc | Without extrapolation to zero amplitude only swings up to this (end to end) count: the period is then at most about 0.04 % long (+0.17 % at 20°, grows with the square). |
 | `PEND_MEAS_MAX_CYCLES` | 200 | est | The measurement ends after this many swings, result or not. |
 | `AIRSPY_CONNECT_TIMEOUT_MS` | 5000 | est | Connection attempt only if the sensor was heard in the last 3 s — then it answers in under a second. |

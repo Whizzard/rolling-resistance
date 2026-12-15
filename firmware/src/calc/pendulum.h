@@ -195,6 +195,30 @@ inline T0Fit fitT0(const Cycle* cy, int nc) {
   return r;
 }
 
+// Gyro over one swing (2026-12-15): a whole swing averages the motion out, so the mean of each axis is
+// its offset -- no rest needed (short, damped threads hardly come to rest). sway(): rms of the rate about
+// horizontal axes / rms about the vertical, both with the means removed; meanVertical(): offset of the
+// rate about the vertical (w as verticalRate gives it, offset in).
+class SwingStats {
+ public:
+  void add(const float g[3], float w) {
+    for (int k = 0; k < 3; k++) { s1_[k] += g[k]; s2_[k] += static_cast<double>(g[k]) * g[k]; }
+    w1_ += w; w2_ += static_cast<double>(w) * w; n_++;
+  }
+  void reset() { *this = SwingStats(); }
+  unsigned n() const { return n_; }
+  float meanVertical() const { return n_ ? static_cast<float>(w1_ / n_) : NAN; }
+  float sway() const {
+    if (n_ < 2) return NAN;
+    double all = 0;
+    for (int k = 0; k < 3; k++) all += s2_[k] - s1_[k] * s1_[k] / n_;
+    const double v = w2_ - w1_ * w1_ / n_, h = all - v;
+    return v > 0 ? static_cast<float>(std::sqrt((h > 0 ? h : 0) / v)) : NAN;
+  }
+ private:
+  double s1_[3] = {}, s2_[3] = {}, w1_ = 0, w2_ = 0; unsigned n_ = 0;
+};
+
 // ---- Measurement from step 1 (builder 2026-12-15) ----
 // Clean bifilar swing: turns about the vertical without swaying, not wider than the fit takes, period
 // plausible and steady. prevT: period of the swing before, NAN = none. The first reason it is not, 0 = clean.

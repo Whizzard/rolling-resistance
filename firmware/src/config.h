@@ -1790,11 +1790,11 @@ constexpr float    PEND_LEN_MIN_M       = 0.1f;    // [est] thread length accept
 constexpr float    PEND_LEN_MAX_M       = 5.0f;    // [est]
 constexpr float    PEND_SPAN_MIN_M      = 0.02f;   // [est] thread spacing accepted, m
 constexpr float    PEND_SPAN_MAX_M      = 1.0f;    // [est]
-constexpr float    PEND_SWAY_MAX        = 0.25f;   // [est] rms rate about horizontal axes / rms rate about the vertical over a swing: above = swaying
+constexpr float    PEND_SWAY_MAX        = 0.5f;    // [est] (0.25 before the gyro offsets came off, 2026-12-15) rms rate about horizontal axes / rms rate about the vertical over a swing: above = swaying
 constexpr float    PEND_T_STEP_REL      = 0.01f;   // [est] period of a swing within this of the one before
-constexpr uint8_t  PEND_OK_START        = 3;       // [est] clean swings in a row before the measurement starts
-constexpr float    PEND_DONE_REL_U      = 0.0005f; // [est] T0 this certain (standard error / T0; J: twice that): done
-constexpr float    PEND_ACCEPT_REL_U    = 0.002f;  // [est] the swing died out before PEND_DONE_REL_U: still a result up to this
+constexpr uint8_t  PEND_OK_START        = 2;       // [est] clean swings in a row before the measurement starts (short damped threads, builder 2026-12-15)
+constexpr float    PEND_DONE_REL_U      = 0.001f;  // [est] T0 this certain (standard error / T0; J: twice that): done; kept short (builder 2026-12-15)
+constexpr float    PEND_ACCEPT_REL_U    = 0.003f;  // [est] the swing died out before PEND_DONE_REL_U: still a result up to this
 constexpr float    PEND_NOEXTRAP_PP_DEG = 10.0f;   // [calc] without extrapolation only swings up to this (end to end): the period
                                                    // is then at most about 0.04 % long (+0.17 % at 20 deg, grows with the square)
 constexpr uint16_t PEND_MEAS_MAX_CYCLES = 200;     // [est] measurement ends after this many swings, result or not

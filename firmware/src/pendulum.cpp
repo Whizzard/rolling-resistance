@@ -98,13 +98,12 @@ bool connect(NimBLEClient* c, const NimBLEAddress& a) {
 calc::pend::Detector     g_det;
 calc::pend::StillTracker g_still;
 calc::pend::Auto         g_auto;
-double g_swH = 0, g_swV = 0;         // squares of the rate about horizontal axes and about the vertical since the last swing
-float  g_gb[3] = {0, 0, 0};          // gyro offset per axis, followed at rest (the sway is small, an offset would look like one)
+calc::pend::SwingStats   g_sw;        // gyro since the last swing: sway and the offset about the vertical
 uint32_t g_lastUs = 0, g_wraps = 0, g_decim = 0;
 bool     g_first = true, g_rawOurs = false, g_rawTried = false;
 
 void reset() {
-  g_det.reset(); g_still = calc::pend::StillTracker(); g_first = true; g_wraps = 0; g_rest = false;
+  g_det.reset(); g_still = calc::pend::StillTracker(); g_sw.reset(); g_first = true; g_wraps = 0; g_rest = false;
 }
 
 void sample(const Item& it) {
@@ -116,10 +115,7 @@ void sample(const Item& it) {
   float g[3], a[3]; calc::pend::toSI(it.r, g, a);
   const float w = calc::pend::verticalRate(g, a);
   if (isnan(w)) return;
-  if (g_rest) for (int k = 0; k < 3; k++) g_gb[k] += (g[k] - g_gb[k]) * (1000.0f / (PEND_ODR_HZ * PEND_STILL_MS));
-  { float gc[3]; for (int k = 0; k < 3; k++) gc[k] = g[k] - g_gb[k];
-    const float wv = calc::pend::verticalRate(gc, a), h2 = gc[0] * gc[0] + gc[1] * gc[1] + gc[2] * gc[2] - wv * wv;
-    g_swV += wv * wv; g_swH += h2 > 0 ? h2 : 0; }
+  g_sw.add(g, w);
   if (g_still.feed(t, w)) { g_det.setBias(g_still.mean()); g_haveBias = true; }
   g_rest = g_still.still();
   if (++g_decim >= PEND_WAVE_DECIM) {
@@ -131,8 +127,11 @@ void sample(const Item& it) {
   Cycle c;
   const uint32_t n = g_nCyc.load();
   if (g_det.feed(t, w, c) && n < PEND_MAX_CYCLES) {
-    c.sway = g_swV > 0 ? static_cast<float>(std::sqrt(g_swH / g_swV)) : NAN;
-    g_swH = g_swV = 0;
+    c.sway = g_sw.sway();
+    // Offset about the vertical from this swing's mean (2026-12-15: the wheel hardly ever hangs still for
+    // the StillTracker); a rest taken later still overrides it.
+    if (!g_haveBias && g_sw.n()) g_det.setBias(g_sw.meanVertical());
+    g_sw.reset();
     g_cyc[n] = c; g_nCyc.store(n + 1);
     const calc::pend::Phase before = g_auto.phase();
     const calc::pend::Fault why = g_auto.feed(g_cyc, static_cast<int>(n + 1));
@@ -185,7 +184,7 @@ void session() {
 void service() {
   if (g_req && (!run::pendulumOk() || millis() - g_askMs >= PEND_REQ_TIMEOUT_MS)) g_req = false;
   const bool start = g_startReq.exchange(false);
-  if (g_clear.exchange(false) || start) { g_nCyc = 0; g_nWave = 0; g_total = 0; g_lost = 0; g_det.reset(); g_swH = g_swV = 0; }
+  if (g_clear.exchange(false) || start) { g_nCyc = 0; g_nWave = 0; g_total = 0; g_lost = 0; g_det.reset(); g_sw.reset(); }
   if (start) g_auto.start(0);
   if (g_stopReq.exchange(false) || !g_req) g_auto.stop();
   if (start || g_auto.phase() == calc::pend::P_IDLE) {

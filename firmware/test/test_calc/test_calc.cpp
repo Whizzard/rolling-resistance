@@ -1450,6 +1450,23 @@ void test_pendulum_auto() {
   TEST_ASSERT_TRUE(b.first() > k - static_cast<int>(PEND_MEAS_MAX_CYCLES));
   TEST_ASSERT_FLOAT_WITHIN(Td * 1e-3, Td, b.fit().T0);
 }
+// Gyro offsets on all axes must not look like sway (2026-12-15): a turn about z only, offsets on x, y, z.
+void test_pendulum_swingstats() {
+  calc::pend::SwingStats s;
+  const float a[3] = {0, 0, 9.81f};
+  for (int i = 0; i < 130; i++) {
+    const float wz = 0.3f * std::sin(2 * M_PI * i / 130.0), g[3] = {0.08f, -0.05f, wz + 0.04f};
+    s.add(g, calc::pend::verticalRate(g, a));
+  }
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, s.sway());
+  TEST_ASSERT_FLOAT_WITHIN(0.002f, 0.04f, s.meanVertical());
+  calc::pend::SwingStats w;   // real sway: rate about x half the vertical one
+  for (int i = 0; i < 130; i++) {
+    const float wz = 0.3f * std::sin(2 * M_PI * i / 130.0), g[3] = {0.5f * wz, 0, wz};
+    w.add(g, calc::pend::verticalRate(g, a));
+  }
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, w.sway());
+}
 void test_pendulum_packet() {
   calc::pend::Raw in[3] = {{0, {1, -2, 3}, {-4, 5, -32768}}, {0, {7, 8, 9}, {10, 11, 32767}}, {0, {0, 0, 0}, {0, 0, 0}}};
   in[0].us = 4294967196u; in[1].us = in[0].us + 9615u; in[2].us = in[1].us + 9615u;   // across the micros() wrap
@@ -1907,6 +1924,7 @@ int main(int, char**) {
   RUN_TEST(test_nu_eff);
   RUN_TEST(test_pendulum_t0);
   RUN_TEST(test_pendulum_auto);
+  RUN_TEST(test_pendulum_swingstats);
   RUN_TEST(test_pendulum_vertical);
   RUN_TEST(test_pendulum_packet);
   RUN_TEST(test_pendulum_still);
