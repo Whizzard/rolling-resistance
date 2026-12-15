@@ -14,6 +14,9 @@ the profile.
             only. The stubs stop just short of each other: tightening the M6 pulls both cheeks onto the
             profile's side faces (clamp) instead of onto each other, and never loads the bearings (drum:
             outer rings on their shoulders, a little axial play).
+            Second version (builder 2026-12-15: the stub's wall round the 6.4 clearance is thin): the axle
+            hole a 5.0 core hole, M6 tapped; the bolt comes through the plain cheek on the other side and
+            screws into it, no nut there. Rib, T-nut hole and outline as the plain cheek.
     Fit     the profile is 40 wide, the drum 33 long: 3.5 mm per side, the shoulder bridges it.
 
 PRINT  lying on the outer face, rib, shoulder and stub up, no support. PETG.
@@ -21,7 +24,7 @@ PRINT  lying on the outer face, rib, shoulder and stub up, no support. PETG.
 Frame: x across the profile = drum axis, x = 0 the profile's (and drum's) middle; y along the profile;
 z up, z = 0 the profile's top face; the cheek on the +x side face (the other one is the same part).
 Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/spring_fork.py
-Produces hardware/spring-fork.FCStd and spring-fork-cheek.step
+Produces hardware/spring-fork.FCStd and spring-fork-cheek{,-m6}.step
 """
 import os
 import sys
@@ -53,6 +56,7 @@ P = dict(
     stub_fit=0.15,                 # [est] stub under 10 mm by this: the inner ring slides on it (printed outside diameters come out large)
     stub_gap=0.2,                  # [est] each stub stops this short of the middle: the M6 clamps the cheeks onto the profile
     m6_hole=6.4,                   # [spec] M6 clearance through cheek and stub
+    m6_core=5.0,                   # [spec] M6 tap drill (ISO 261 coarse): the second version's axle hole, tapped
     eye_r=9.0,                     # [est] material round the axle at the top
 )
 p = type('P', (), P)
@@ -82,8 +86,9 @@ rib = box(xi - p.rib_d, xi + 0.01, -p.w / 2, p.w / 2, zb, zt)
 shoulder = cylx(p.shoulder_d, xd, xi + 0.01, 0, za)
 stub = cylx(d.axle_d - p.stub_fit, p.stub_gap, xd + 0.01, 0, za)
 cheek = plate.fuse(rib).fuse(shoulder).fuse(stub)
-cheek = cheek.cut(cylx(p.m6_hole, 0, xi + p.t + 1, 0, za))
-cheek = cheek.cut(cylx(p.m6_hole, xi - p.rib_d - 1, xi + p.t + 1, 0, p.slot_z))
+blank = cheek.cut(cylx(p.m6_hole, xi - p.rib_d - 1, xi + p.t + 1, 0, p.slot_z))
+cheek = blank.cut(cylx(p.m6_hole, 0, xi + p.t + 1, 0, za))
+cheek_m6 = blank.cut(cylx(p.m6_core, 0, xi + p.t + 1, 0, za)).removeSplitter()
 assert p.slot_z - p.m6_washer / 2 >= z0, "washer on the plate"
 cheek = cheek.removeSplitter()
 
@@ -94,12 +99,13 @@ print("cheek %.0f x %.0f, %.0f thick; rib %.1f high (opening %.1f), %.1f deep (l
 print("shoulder %.0f, %.2f high (drum %.1f long, %.1f play per side); stub 10 x %.1f, %.1f gap in the middle; M6 bolt: %.0f mm grip, about %.0f to %.0f long with washer and nut"
       % (p.shoulder_d, xi - xd, drum_len, p.boss_play, xd - p.stub_gap, 2 * p.stub_gap, bolt, bolt + 8, bolt + 12))
 bb = cheek.BoundBox
-print("cheek %.1f x %.1f x %.1f mm, %.2f cm3, print 2" % (bb.XLength, bb.YLength, bb.ZLength, cheek.Volume / 1000))
+print("cheek %.1f x %.1f x %.1f mm, %.2f cm3; print 2 plain, or 1 plain + 1 M6 (stub wall %.2f, tapped %.2f)" % (bb.XLength, bb.YLength, bb.ZLength, cheek.Volume / 1000,
+      (d.axle_d - p.stub_fit - p.m6_hole) / 2, (d.axle_d - p.stub_fit - p.m6_core) / 2))
 
 out = os.path.dirname(os.path.abspath(__file__))
 doc = App.newDocument('SpringFork')
 o = doc.addObject('Part::Feature', 'Cheek'); o.Shape = cheek
-doc.addObject('Part::Feature', 'Cheek_mirrored').Shape = cheek.mirror(V(0, 0, 0), V(1, 0, 0))
+o6 = doc.addObject('Part::Feature', 'Cheek_M6'); o6.Shape = cheek_m6.mirror(V(0, 0, 0), V(1, 0, 0))
 # not printed: the profile, the M6 and the drum, for the eye
 ref = box(-p.prof / 2, p.prof / 2, -40, 40, -p.prof, 0)
 for s in (-1, 1):
@@ -110,3 +116,4 @@ doc.addObject('Part::Feature', 'Drum_reference').Shape = cylx(d.flank_d, -drum_l
 doc.recompute()
 doc.saveAs(os.path.join(out, 'spring-fork.FCStd'))
 Part.export([o], os.path.join(out, 'spring-fork-cheek.step'))
+cheek_m6.exportStep(os.path.join(out, 'spring-fork-cheek-m6.step'))
