@@ -43,6 +43,8 @@ constexpr char K_RM_BAR[] = "rm_bar"; constexpr char K_RM_TEMP[] = "rm_temp"; co
 constexpr char K_ARMCAL[] = "arm_at_cal"; // cell arm at calibration
 constexpr char K_REV[] = "stand_rev";       // stand revision, free text (2026-11-26)
 constexpr char K_AIRSPY[] = "airspy";       // chosen AirSpy name (2026-11-29); hardware, survives a reset
+constexpr char K_PEND_L[] = "pend_len";      // bifilar pendulum: thread length, m (builder 2026-12-15: the last one is kept)
+constexpr char K_PEND_D[] = "pend_span";     // bifilar pendulum: thread spacing, m
 constexpr char K_HALLF[] = "hall_pcnt";      // Hall glitch filter on the pulse counters (speed.h, 2026-12-10); survives a reset
 constexpr char K_NET[] = "net_mode";        // network mode (net.h, 2026-11-30); survives a reset
 constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)
@@ -96,13 +98,13 @@ void writeStamp(const char* k) {
 // Until then wheel.cpp stored the wheel circumference every WHEEL_CIRC_STORE_MS while driving.
 enum Item : uint8_t { I_DRUM, I_ARM, I_NPC, I_DIR, I_PLAT, I_TARE, I_LOAD, I_BASE, I_WMODEL,
                       I_MWHEEL, I_UWHEEL, I_JWHEEL, I_LD_EMPTY, I_LD_WEIGHT, I_LD_ARM, I_LD0,
-                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_BL_ZERO, I_BL_PRESS, I_JDRUM, I_LOSS, I_MARKS, I_LIFT, I_BLEED, I_HALLF, I_N };
+                      I_REV, I_AIR, I_NET, I_CALREC, I_TIMING, I_WORG, I_RUNMETA, I_BL_ZERO, I_BL_PRESS, I_JDRUM, I_LOSS, I_MARKS, I_LIFT, I_BLEED, I_HALLF, I_PEND, I_N };
 static_assert(I_N <= 32, "one bit per item in g_dirty");
 const char* const ITEM_NAME[I_N] = {"drum circumference", "cell arm", "calibration factor", "direction",
   "measuring speeds", "tare", "load", "no-load model", "wheel model", "wheel mass", "wheel circumference",
   "J_wheel", "lever scale empty", "lever scale weight", "lever scale arm", "load without wheel",
   "stand revision", "AirSpy choice", "network mode", "calibration record", "run timing",
-  "wheel model origin", "run inputs", "servo rest", "servo press", "drum inertia", "coast-down loss", "drum marks", "wheel lift", "valve timing", "Hall glitch filter"};
+  "wheel model origin", "run inputs", "servo rest", "servo press", "drum inertia", "coast-down loss", "drum marks", "wheel lift", "valve timing", "Hall glitch filter", "pendulum"};
 std::atomic<uint32_t> g_dirty{0};
 std::atomic<bool>     g_clearReq{false};   // reset(): clear the namespace before the next writes
 void mark(Item i) { g_dirty.fetch_or(1UL << i); }
@@ -126,6 +128,7 @@ char    g_rev[STAND_REV_LEN + 1] = "";
 char    g_air[AIRSPY_NAME_LEN + 1] = "";
 uint8_t g_net = NET_MODE_DEFAULT;
 uint8_t g_hallF = HALL_PCNT_DEFAULT ? 1 : 0;
+float   g_pendL = NAN, g_pendD = NAN;   // bifilar pendulum length and spacing, m; NAN = not entered
 CalRecord g_calRec = {};
 calc::Timing g_timing;           // learned run times (calc/runtime.h), start values while empty
 RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
@@ -220,6 +223,8 @@ void begin() {
     if (g_nvs.isKey(K_REV))    g_nvs.getString(K_REV, g_rev, sizeof(g_rev));
     if (g_nvs.isKey(K_AIRSPY)) g_nvs.getString(K_AIRSPY, g_air, sizeof(g_air));
     if (g_nvs.isKey(K_NET)) g_net = g_nvs.getUChar(K_NET, NET_MODE_DEFAULT);
+    if (g_nvs.isKey(K_PEND_L)) g_pendL = g_nvs.getFloat(K_PEND_L, NAN);
+    if (g_nvs.isKey(K_PEND_D)) g_pendD = g_nvs.getFloat(K_PEND_D, NAN);
     if (g_nvs.isKey(K_HALLF)) g_hallF = g_nvs.getUChar(K_HALLF, HALL_PCNT_DEFAULT ? 1 : 0) ? 1 : 0;
     if (g_nvs.isKey(K_CALREC)) {
       // The record before 2026-11-28 ended before linPctLoad; read it as far as it goes.
@@ -370,6 +375,7 @@ bool writeItem(Item i) {
     }
     case I_NET:       return g_nvs.putUChar(K_NET, g_net) > 0;
     case I_HALLF:     return g_nvs.putUChar(K_HALLF, g_hallF) > 0;
+    case I_PEND:      return (isnan(g_pendL) || g_nvs.putFloat(K_PEND_L, g_pendL) > 0) && (isnan(g_pendD) || g_nvs.putFloat(K_PEND_D, g_pendD) > 0);
     case I_CALREC:    return g_nvs.putBytes(K_CALREC, &g_calRec, sizeof(CalRecord)) == sizeof(CalRecord);
     case I_TIMING:    return g_nvs.putBytes(K_TIMING, &g_timing, sizeof(calc::Timing)) == sizeof(calc::Timing);
     case I_WORG: {
@@ -491,6 +497,14 @@ bool setLiftOn(bool on) {
 bool setLiftTravelS(float s) {
   if (!(s >= LIFT_TRAVEL_MIN_S && s <= LIFT_TRAVEL_MAX_S)) return false;
   g_lift.travelS = s; mark(I_LIFT); return true;
+}
+float pendLenM() { return g_pendL; }
+float pendSpanM() { return g_pendD; }
+bool setPendGeometry(float lenM, float spanM) {
+  if (!(lenM >= PEND_LEN_MIN_M && lenM <= PEND_LEN_MAX_M && spanM >= PEND_SPAN_MIN_M && spanM <= PEND_SPAN_MAX_M)) return false;
+  if (lenM == g_pendL && spanM == g_pendD) return true;
+  g_pendL = lenM; g_pendD = spanM; mark(I_PEND);
+  return true;
 }
 bool hallPcnt() { return g_hallF != 0; }
 void setHallPcnt(bool on) { g_hallF = on ? 1 : 0; mark(I_HALLF); }
@@ -704,6 +718,7 @@ void reset() {
   if (g_net != NET_MODE_DEFAULT) mark(I_NET);
   mark(I_LIFT);   // hardware: survives
   if (g_hallF != (HALL_PCNT_DEFAULT ? 1 : 0)) mark(I_HALLF);   // survives, as the network mode
+  if (!isnan(g_pendL)) mark(I_PEND);   // the pendulum's geometry: survives
 }
 
 size_t stampsJson(char* out, size_t n) {

@@ -1423,6 +1423,33 @@ void test_pendulum_t0() {
     TEST_ASSERT_TRUE(cy[1].T > Td * 1.01f);                         // the wide swings are slower
   }
 }
+// Measurement from step 1 (2026-12-15): the simulated swings, clean, end in P_DONE with the right T0; a
+// swaying swing in the middle throws the measurement away and it starts over.
+void test_pendulum_auto() {
+  const double Td = 2.4 / std::sqrt(1 - 0.004 * 0.004);
+  calc::pend::Detector d; d.setBias(0);
+  std::vector<calc::pend::Cycle> cy;
+  simPendulum(0.0f, cy, d);
+  for (auto& c : cy) c.sway = 0.05f;
+  calc::pend::Auto a; a.start(0);
+  int n = 0;
+  while (n < static_cast<int>(cy.size()) && a.phase() != calc::pend::P_DONE && a.phase() != calc::pend::P_FAIL) a.feed(cy.data(), ++n);
+  TEST_ASSERT_EQUAL(calc::pend::P_DONE, a.phase());
+  TEST_ASSERT_TRUE(n < static_cast<int>(cy.size()));                  // stopped by itself before the swing died out
+  TEST_ASSERT_TRUE(a.fit().u <= PEND_DONE_REL_U * a.fit().T0);
+  TEST_ASSERT_FLOAT_WITHIN(Td * 1e-3, Td, a.fit().T0);
+  // a swaying swing while measuring: back to waiting, then measured again from later swings
+  calc::pend::Auto b; b.start(0);
+  int k = 0;
+  while (b.phase() != calc::pend::P_MEAS) b.feed(cy.data(), ++k);
+  cy[k].sway = 1.0f;
+  TEST_ASSERT_TRUE(b.feed(cy.data(), ++k) == calc::pend::Fault::Sway);
+  TEST_ASSERT_EQUAL(calc::pend::P_WAIT, b.phase());
+  while (k < static_cast<int>(cy.size()) && b.phase() != calc::pend::P_DONE) b.feed(cy.data(), ++k);
+  TEST_ASSERT_EQUAL(calc::pend::P_DONE, b.phase());
+  TEST_ASSERT_TRUE(b.first() > k - static_cast<int>(PEND_MEAS_MAX_CYCLES));
+  TEST_ASSERT_FLOAT_WITHIN(Td * 1e-3, Td, b.fit().T0);
+}
 void test_pendulum_packet() {
   calc::pend::Raw in[3] = {{0, {1, -2, 3}, {-4, 5, -32768}}, {0, {7, 8, 9}, {10, 11, 32767}}, {0, {0, 0, 0}, {0, 0, 0}}};
   in[0].us = 4294967196u; in[1].us = in[0].us + 9615u; in[2].us = in[1].us + 9615u;   // across the micros() wrap
@@ -1879,6 +1906,7 @@ int main(int, char**) {
   RUN_TEST(test_idle_one_speed);
   RUN_TEST(test_nu_eff);
   RUN_TEST(test_pendulum_t0);
+  RUN_TEST(test_pendulum_auto);
   RUN_TEST(test_pendulum_vertical);
   RUN_TEST(test_pendulum_packet);
   RUN_TEST(test_pendulum_still);

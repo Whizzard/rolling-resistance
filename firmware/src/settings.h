@@ -99,6 +99,9 @@ void airspyPickCopy(char* out, size_t n);   // consistent copy for another task 
 // Network mode (net.h, 2026-11-30): 0 autark (own access point), 1 home WLAN with fallback.
 // Hardware choice like the AirSpy: survives reset().
 uint8_t netMode(); bool setNetMode(uint8_t m);
+// Bifilar pendulum geometry (builder 2026-12-15): thread length and spacing in m, the last entered kept.
+// NAN until entered; false if outside PEND_LEN_* / PEND_SPAN_*.
+float pendLenM(); float pendSpanM(); bool setPendGeometry(float lenM, float spanM);
 bool hallPcnt(); void setHallPcnt(bool on);   // Hall glitch filter on the pulse counters (speed.h, builder 2026-12-10)
 // Wheel lift (lift.h, 2026-12-08): chosen in Setup, travel time of the actuator end to end,
 // margin included (the actuator stops on its own end switches), direction reversed or not. Survives a reset (hardware).

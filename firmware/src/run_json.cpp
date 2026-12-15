@@ -326,6 +326,7 @@ void json(char* buf, size_t len) {
   J(",\"u\":%d,\"k\":", g_r.meta.tireNew); JN(g_r.meta.treadMm, 2);
   J(",\"q\":%d,\"qmiss\":", g_r.profile); JS(wheelMissing().c_str()); J(",\"n\":"); JS(g_r.meta.note);
   J(",\"r\":"); JS(g_r.meta.etrto); J(",\"s\":"); JS(g_r.meta.tube);
+  J(",\"tn\":"); JS(g_r.meta.tireNote); J(",\"mw\":"); JN(g_r.meta.wheelKg, 3); J(",\"me\":%d,\"jw\":", g_r.meta.massEntered ? 1 : 0); JN(g_r.meta.jWheel, 5);
   J(",\"b\":"); JN(g_r.meta.bar, 2); J(",\"c\":"); JN(g_r.meta.tempC, 1); J(",\"l\":"); JN(g_r.meta.loadMeasKg, 1); J(",\"lc\":"); JN(g_r.meta.loadCalcKg, 1); J(",\"p\":%d}", g_r.meta.posMm);
   J(",\"checks\":[");
   for (uint8_t i = 0; i < g_r.checkN; i++) { J("%s[", i ? "," : ""); JS(g_r.checks[i].name); J(",%d,", g_r.checks[i].res); JS(g_r.checks[i].val); J(",%d]", g_r.checks[i].ack ? 1 : 0); }

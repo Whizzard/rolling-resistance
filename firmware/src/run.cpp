@@ -789,6 +789,7 @@ void setMeta(char key, const char* val) {
         g_r.profile = profiles::UNKNOWN;
         snprintf(m.tire, sizeof(m.tire), "%s", UNKNOWN_TIRE); m.tube[0] = m.rim[0] = m.hub[0] = '\0';
         m.load0Kg = settings::loadNoWheelKg(); m.wheelKg = UNKNOWN_WHEEL_KG;   // placeholder, vmrr.de puts the weighed mass in
+        m.massEntered = false; m.jWheel = NAN;
         if (!isnan(m.load0Kg)) { m.loadMeasKg = NAN; m.loadKg = m.load0Kg + m.wheelKg; g_r.loadN = m.loadKg * GRAVITY_MS2; state::setLoadN(g_r.loadN); }
         key = 't';
         break;
@@ -800,13 +801,22 @@ void setMeta(char key, const char* val) {
       snprintf(m.rim, sizeof(m.rim), "%s", p.rim.c_str()); snprintf(m.hub, sizeof(m.hub), "%s", p.hub.c_str());
       snprintf(m.etrto, sizeof(m.etrto), "%s", profiles::etrto(p.tire.c_str()).c_str());
       // Wheel load = load without wheel (measured once) + this wheel, weighed (builder 2026-11-30).
-      m.load0Kg = settings::loadNoWheelKg(); m.wheelKg = p.mWheel;
+      m.load0Kg = settings::loadNoWheelKg(); m.wheelKg = p.mWheel; m.massEntered = false; m.jWheel = NAN; m.tireNote[0] = '\0';
       if (!isnan(m.load0Kg) && !isnan(m.wheelKg)) {
         m.loadMeasKg = NAN; m.loadKg = m.load0Kg + m.wheelKg; g_r.loadN = m.loadKg * GRAVITY_MS2; state::setLoadN(g_r.loadN);
       }
       key = 't';   // saved as the last run's header below
       break; }
     case 'n': strncpy(m.note, val, sizeof(m.note) - 1); break;
+    // Step 1, after 'q' (2026-12-15): tire comment (unknown wheel), wheel mass kg, J_wheel kg m^2 (pendulum). Empty or
+    // out of range = the profile's (the placeholder for an unknown wheel).
+    case 'o': if (g_step == S_META && g_r.profile == profiles::UNKNOWN) snprintf(m.tireNote, sizeof(m.tireNote), "%s", val); break;
+    case 'm':
+      if (g_step != S_META || !(f >= WHEEL_MASS_MIN_KG && f <= WHEEL_MASS_MAX_KG)) break;
+      m.wheelKg = f; m.massEntered = true;
+      if (!isnan(m.load0Kg)) { m.loadMeasKg = NAN; m.loadKg = m.load0Kg + m.wheelKg; g_r.loadN = m.loadKg * GRAVITY_MS2; state::setLoadN(g_r.loadN); }
+      break;
+    case 'i': if (g_step == S_META) m.jWheel = (f > WHEEL_J_MIN_KGM2 && f < WHEEL_J_MAX_KGM2) ? f : NAN; break;
     case 'u': m.tireNew = val[0] == '1' ? 1 : val[0] == '0' ? 0 : -1; break;      // tire new / ridden
     case 'k': m.treadMm = (f > TREAD_MIN_MM && f < TREAD_MAX_MM) ? f : NAN; break;              // thickness mm
     case 'r': strncpy(m.etrto, val, sizeof(m.etrto) - 1); break;
@@ -1001,8 +1011,10 @@ void onOk() {
         if (p.hasModel()) { g_r.a1Old = p.a1; g_r.b1Old = p.b1; g_r.woOld = profileOrigin(p); g_r.prevSame = true; }
         else { g_r.a1Old = g_r.b1Old = NAN; g_r.prevSame = false; }
         // Mass and J of THIS wheel into use; without a measured J none (estimated from the mass).
-        settings::setWheelMassKg(g_r.profile == profiles::UNKNOWN ? UNKNOWN_WHEEL_KG : p.mWheel);
-        settings::setWheelJKgm2(isnan(p.jWheel) ? 0.0f : p.jWheel); }
+        // Entered in step 1 (2026-12-15): the mass and the pendulum's J go before the profile's.
+        settings::setWheelMassKg(g_r.meta.massEntered ? g_r.meta.wheelKg : g_r.profile == profiles::UNKNOWN ? UNKNOWN_WHEEL_KG : p.mWheel);
+        const float j = !isnan(g_r.meta.jWheel) ? g_r.meta.jWheel : p.jWheel;
+        settings::setWheelJKgm2(isnan(j) ? 0.0f : j); }
       // Run id from tire type, date and time (builder 2026-11-28); the raw log starts in
       // step 2, so its directory already carries this name.
       // No browser time yet: the stand's own clock (NTP at home, 2026-11-30).
@@ -1424,6 +1436,7 @@ bool command(const char* t) {
 bool active() { return g_step != S_OFF; }
 bool bleeding() { return g_step == S_BLEED && !g_r.stopped; }
 bool busy()   { return g_step != S_OFF && g_step != S_REPORT && g_step != S_ABORT; }
+bool pendulumOk() { return !busy() || g_step == S_META; }
 const char* id() { return g_step != S_OFF ? g_r.id : ""; }
 void refsJson(char* buf, size_t n) {
   const storage::Media m = storage::protocolMedia();

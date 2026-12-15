@@ -19,7 +19,10 @@
 
 namespace calc { namespace pend {
 
-struct Cycle { float t, T, pp; };   // end of the swing [s], period [s], amplitude end to end [deg]
+// end of the swing [s], period [s], amplitude end to end [deg]; sway: rms rate about horizontal axes over
+// the swing / rms rate about the vertical (0 = a clean bifilar turn, NAN = not known); why: Fault of the swing
+// in the measurement from step 1 (0 = clean or not judged)
+struct Cycle { float t, T, pp, sway = NAN; uint8_t why = 0; };
 
 // ---- raw packet (PEND_PKT_HDR + n * PEND_SAMPLE_BYTES, little endian)
 struct Raw { uint32_t us; int16_t g[3], a[3]; };   // micros() of the XIAO, raw counts
@@ -191,5 +194,66 @@ inline T0Fit fitT0(const Cycle* cy, int nc) {
   }
   return r;
 }
+
+// ---- Measurement from step 1 (builder 2026-12-15) ----
+// Clean bifilar swing: turns about the vertical without swaying, not wider than the fit takes, period
+// plausible and steady. prevT: period of the swing before, NAN = none. The first reason it is not, 0 = clean.
+enum class Fault : uint8_t { Ok = 0, Sway, Wide, Period, Unsteady };
+inline Fault fault(const Cycle& c, float prevT) {
+  if (!(c.sway <= PEND_SWAY_MAX)) return Fault::Sway;
+  if (!(c.pp <= PEND_FIT_PP_MAX_DEG)) return Fault::Wide;
+  if (!(c.T >= BIFILAR_T_MIN_S && c.T <= BIFILAR_T_MAX_S)) return Fault::Period;
+  if (!std::isnan(prevT) && !(std::fabs(c.T - prevT) <= PEND_T_STEP_REL * c.T)) return Fault::Unsteady;
+  return Fault::Ok;
+}
+inline bool clean(const Cycle& c, float prevT) { return fault(c, prevT) == Fault::Ok; }
+// T0 certain enough: enough swings, standard error within rel of T0, and either extrapolated to zero
+// amplitude or all swings small (PEND_NOEXTRAP_PP_DEG).
+inline bool certain(const T0Fit& f, float rel) {
+  return f.n >= PEND_FIT_MIN_N && !std::isnan(f.T0) && !std::isnan(f.u) && f.u <= rel * f.T0
+      && f.T0 >= BIFILAR_T_MIN_S && f.T0 <= BIFILAR_T_MAX_S && (f.extrap || f.ppMax <= PEND_NOEXTRAP_PP_DEG);
+}
+
+enum Phase : uint8_t { P_IDLE = 0, P_WAIT, P_MEAS, P_DONE, P_FAIL };
+
+// Waits for PEND_OK_START clean swings in a row, then fits the swings from the first of them on. Done
+// when T0 is certain (PEND_DONE_REL_U); when the swing dies out (narrower than PEND_FIT_PP_MIN_DEG) or
+// after PEND_MEAS_MAX_CYCLES it ends with what it has (PEND_ACCEPT_REL_U, else P_FAIL). A swing that is
+// not clean while measuring throws the measurement away: it waits for clean swings again.
+class Auto {
+ public:
+  void start(int n) { phase_ = P_WAIT; ok_ = 0; first_ = n; prevT_ = NAN; fit_ = T0Fit(); }
+  void stop() { phase_ = P_IDLE; }
+  Phase phase() const { return phase_; }
+  int first() const { return first_; }
+  int okRun() const { return ok_; }
+  const T0Fit& fit() const { return fit_; }
+  // A new swing: cy[0..n-1] are all swings so far, cy[n-1] the new one. Returns why it was not clean (Fault::Ok: it was).
+  Fault feed(const Cycle* cy, int n) {
+    if (n <= 0) return Fault::Ok;
+    const Cycle& c = cy[n - 1];
+    const Fault why = fault(c, prevT_);
+    const bool ok = why == Fault::Ok;
+    prevT_ = c.T;
+    if (phase_ == P_WAIT) {
+      ok_ = ok ? ok_ + 1 : 0;
+      if (ok_ >= PEND_OK_START) { phase_ = P_MEAS; first_ = n - ok_; fit_ = fitT0(cy + first_, n - first_); }
+    } else if (phase_ == P_MEAS) {
+      if (c.pp < PEND_FIT_PP_MIN_DEG) { finish(fitT0(cy + first_, n - 1 - first_), PEND_ACCEPT_REL_U); return why; }
+      if (!ok) { phase_ = P_WAIT; ok_ = 0; fit_ = T0Fit(); return why; }
+      fit_ = fitT0(cy + first_, n - first_);
+      if (certain(fit_, PEND_DONE_REL_U)) phase_ = P_DONE;
+      else if (n - first_ >= PEND_MEAS_MAX_CYCLES) finish(fit_, PEND_ACCEPT_REL_U);
+    }
+    return why;
+  }
+
+ private:
+  Phase phase_ = P_IDLE;
+  int ok_ = 0, first_ = 0;
+  float prevT_ = NAN;
+  T0Fit fit_;
+  void finish(const T0Fit& f, float rel) { fit_ = f; phase_ = certain(f, rel) ? P_DONE : P_FAIL; }
+};
 
 }  }  // namespace calc::pend

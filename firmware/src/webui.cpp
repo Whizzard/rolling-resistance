@@ -7,6 +7,7 @@
 #include "ff.h"
 #include "revsrc.h"
 #include "run.h"
+#include "settings.h"
 #include "rest.h"
 #include "wallclock.h"
 
@@ -374,7 +375,7 @@ void handleRefs() {
   g_server.send(200, "application/json; charset=utf-8", buf);
 }
 
-// IMU pendulum (pendulum.h). GET = state as JSON; op=on|off|clear. Asking keeps it on.
+// IMU pendulum (pendulum.h). GET = state as JSON; op=on|off|clear|geo|meas|stop. Asking keeps it on.
 void handlePend() {
   touch();
   g_other++;
@@ -383,6 +384,10 @@ void handlePend() {
   if (op == "on") pendulum::request(true);
   else if (op == "off") pendulum::request(false);
   else if (op == "clear") pendulum::clear();
+  // Step 1 (2026-12-15): geometry in mm (kept on the stand), measure with the wheel mass in kg, stop.
+  else if (op == "geo") { settings::setPendGeometry(g_server.arg("l").toFloat() / 1000.0f, g_server.arg("d").toFloat() / 1000.0f); pendulum::setMass(g_server.arg("m").toFloat()); }
+  else if (op == "meas") { pendulum::request(true); pendulum::measure(g_server.arg("m").toFloat()); }
+  else if (op == "stop") pendulum::stopMeasure();
   static auto& buf = psram<char[16384]>();
   pendulum::json(buf, sizeof(buf));
   g_server.sendHeader("Cache-Control", "no-store");

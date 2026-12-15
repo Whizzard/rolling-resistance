@@ -41,6 +41,11 @@ struct Meta {
   int posMm = 0;
   int8_t tireNew = -1;                 // 1 new, 0 already ridden, -1 not stated (since 2026-11-26)
   float treadMm = NAN;                 // measured thickness of the tire (casing + tread), mm, optional
+  // Step 1 (builder 2026-12-15): a comment on an unknown wheel's tire, the wheel mass entered (overrides the
+  // profile's or UNKNOWN_WHEEL_KG) and J from the bifilar pendulum (overrides the profile's).
+  char  tireNote[64] = "";
+  bool  massEntered = false;
+  float jWheel = NAN;
   uint32_t epoch = 0, epochMs = 0;   // Unix time from the browser and millis() at that moment
 };
 // res 1 ok, 0 due, -1 missing, 2 recorded (no limit yet); ack: a red one may be acknowledged (W24)

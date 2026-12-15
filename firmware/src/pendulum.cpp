@@ -2,12 +2,14 @@
 #include <NimBLEDevice.h>
 #include "blelink.h"
 #include <atomic>
+#include "calc/bifilar.h"
 #include "calc/pendulum.h"
 #include "config.h"
 #include "evlog.h"
 #include "psram.h"
 #include "rawlog.h"
 #include "run.h"
+#include "settings.h"
 #include "tirepressure.h"
 
 namespace pendulum {
@@ -35,6 +37,14 @@ auto& g_cyc = psram<Cycle[PEND_MAX_CYCLES]>();
 auto& g_wave = psram<float[PEND_WAVE_N]>();
 std::atomic<uint32_t> g_nCyc{0}, g_nWave{0};
 std::atomic<bool>     g_rest{false}, g_haveBias{false};
+
+// Measurement from step 1 (2026-12-15): asked for by the web task, run by the main loop (calc::pend::Auto),
+// its state copied for the web task under g_autoMux.
+std::atomic<bool>  g_startReq{false}, g_stopReq{false};
+std::atomic<float> g_massKg{NAN};      // wheel mass for J, sent with the start
+struct AutoView { uint8_t phase = calc::pend::P_IDLE; calc::pend::Fault why = calc::pend::Fault::Ok; int first = 0, okRun = 0; calc::pend::T0Fit fit; float sway = NAN; bool any = false; };
+AutoView g_av;
+portMUX_TYPE g_autoMux = portMUX_INITIALIZER_UNLOCKED;
 
 void onRaw(NimBLERemoteCharacteristic*, uint8_t* d, size_t len, bool) {
   Raw r[PEND_PKT_SAMPLES]; uint16_t seq = 0;
@@ -87,6 +97,9 @@ bool connect(NimBLEClient* c, const NimBLEAddress& a) {
 // Main loop only.
 calc::pend::Detector     g_det;
 calc::pend::StillTracker g_still;
+calc::pend::Auto         g_auto;
+double g_swH = 0, g_swV = 0;         // squares of the rate about horizontal axes and about the vertical since the last swing
+float  g_gb[3] = {0, 0, 0};          // gyro offset per axis, followed at rest (the sway is small, an offset would look like one)
 uint32_t g_lastUs = 0, g_wraps = 0, g_decim = 0;
 bool     g_first = true, g_rawOurs = false, g_rawTried = false;
 
@@ -103,6 +116,10 @@ void sample(const Item& it) {
   float g[3], a[3]; calc::pend::toSI(it.r, g, a);
   const float w = calc::pend::verticalRate(g, a);
   if (isnan(w)) return;
+  if (g_rest) for (int k = 0; k < 3; k++) g_gb[k] += (g[k] - g_gb[k]) * (1000.0f / (PEND_ODR_HZ * PEND_STILL_MS));
+  { float gc[3]; for (int k = 0; k < 3; k++) gc[k] = g[k] - g_gb[k];
+    const float wv = calc::pend::verticalRate(gc, a), h2 = gc[0] * gc[0] + gc[1] * gc[1] + gc[2] * gc[2] - wv * wv;
+    g_swV += wv * wv; g_swH += h2 > 0 ? h2 : 0; }
   if (g_still.feed(t, w)) { g_det.setBias(g_still.mean()); g_haveBias = true; }
   g_rest = g_still.still();
   if (++g_decim >= PEND_WAVE_DECIM) {
@@ -113,19 +130,32 @@ void sample(const Item& it) {
   }
   Cycle c;
   const uint32_t n = g_nCyc.load();
-  if (g_det.feed(t, w, c) && n < PEND_MAX_CYCLES) { g_cyc[n] = c; g_nCyc.store(n + 1); }
+  if (g_det.feed(t, w, c) && n < PEND_MAX_CYCLES) {
+    c.sway = g_swV > 0 ? static_cast<float>(std::sqrt(g_swH / g_swV)) : NAN;
+    g_swH = g_swV = 0;
+    g_cyc[n] = c; g_nCyc.store(n + 1);
+    const calc::pend::Phase before = g_auto.phase();
+    const calc::pend::Fault why = g_auto.feed(g_cyc, static_cast<int>(n + 1));
+    g_cyc[n].why = static_cast<uint8_t>(why);
+    if (g_auto.phase() != before) evlog::add("pendulum phase %u -> %u at swing %lu", static_cast<unsigned>(before), static_cast<unsigned>(g_auto.phase()), static_cast<unsigned long>(n + 1));
+    AutoView v; v.phase = g_auto.phase(); v.first = g_auto.first(); v.okRun = g_auto.okRun(); v.fit = g_auto.fit(); v.why = why; v.sway = c.sway; v.any = true;
+    portENTER_CRITICAL(&g_autoMux); g_av = v; portEXIT_CRITICAL(&g_autoMux);
+  }
 }
 
 }  // namespace
 
 void request(bool on) {
-  if (on && run::busy()) return;
+  if (on && !run::pendulumOk()) return;
   g_askMs = millis();
   g_req = on;
 }
 bool wanted() { return g_req && !tirepressure::pauseRequested(); }
 bool requested() { return g_req; }
 void clear() { g_clear = true; }
+void setMass(float massKg) { g_massKg = massKg > 0 ? massKg : NAN; }
+void measure(float massKg) { setMass(massKg); g_startReq = true; }
+void stopMeasure() { g_stopReq = true; }
 
 void session() {
   blelink::up(&g_scanCB);
@@ -153,8 +183,15 @@ void session() {
 }
 
 void service() {
-  if (g_req && (run::busy() || millis() - g_askMs >= PEND_REQ_TIMEOUT_MS)) g_req = false;
-  if (g_clear.exchange(false)) { g_nCyc = 0; g_nWave = 0; g_total = 0; g_lost = 0; g_det.reset(); }
+  if (g_req && (!run::pendulumOk() || millis() - g_askMs >= PEND_REQ_TIMEOUT_MS)) g_req = false;
+  const bool start = g_startReq.exchange(false);
+  if (g_clear.exchange(false) || start) { g_nCyc = 0; g_nWave = 0; g_total = 0; g_lost = 0; g_det.reset(); g_swH = g_swV = 0; }
+  if (start) g_auto.start(0);
+  if (g_stopReq.exchange(false) || !g_req) g_auto.stop();
+  if (start || g_auto.phase() == calc::pend::P_IDLE) {
+    AutoView v; v.phase = g_auto.phase();
+    portENTER_CRITICAL(&g_autoMux); if (start || g_av.phase == calc::pend::P_WAIT || g_av.phase == calc::pend::P_MEAS) g_av = v; portEXIT_CRITICAL(&g_autoMux);
+  }
   static bool was = false;
   const bool conn = g_conn;
   if (conn != was) {
@@ -190,8 +227,23 @@ void json(char* b, size_t len) {
   add(",\"n\":%d,\"fitN\":%d,\"extrap\":%d", n, f.n, f.extrap ? 1 : 0);
   if (!isnan(f.T0)) add(",\"T0\":%.5f,\"u\":%.5f,\"ppMin\":%.1f,\"ppMax\":%.1f", f.T0, f.u, f.ppMin, f.ppMax);
   else add(",\"T0\":null");
+  // Measurement from step 1: phase, the clean swings, J from the stand's geometry and the mass sent with the start.
+  AutoView v;
+  portENTER_CRITICAL(&g_autoMux); v = g_av; portEXIT_CRITICAL(&g_autoMux);
+  const float L = settings::pendLenM(), D = settings::pendSpanM(), mk = g_massKg;
+  add(",\"ph\":%u,\"first\":%d,\"okN\":%d,\"okNeed\":%u,\"why\":%d", v.phase, v.first, v.okRun, PEND_OK_START, v.any ? static_cast<int>(v.why) : -1);
+  if (!isnan(v.sway)) add(",\"sway\":%.3f", v.sway); else add(",\"sway\":null");
+  if (!isnan(L)) add(",\"L\":%.1f", L * 1000.0f); else add(",\"L\":null");
+  if (!isnan(D)) add(",\"D\":%.1f", D * 1000.0f); else add(",\"D\":null");
+  if (!isnan(mk)) add(",\"mkg\":%.3f", mk); else add(",\"mkg\":null");
+  const float aT = v.fit.T0, J = calc::bifilarJ(mk, D * 1000.0f, L * 1000.0f, 1.0f, aT);
+  if (!isnan(aT)) add(",\"aT0\":%.5f,\"aU\":%.5f,\"aN\":%d,\"aExt\":%d", aT, v.fit.u, v.fit.n, v.fit.extrap ? 1 : 0); else add(",\"aT0\":null");
+  if (!isnan(J)) add(",\"J\":%.5f,\"uJ\":%.5f", J, 2.0f * J * v.fit.u / aT); else add(",\"J\":null");
   add(",\"cyc\":[");
-  for (int i = 0; i < n; i++) add("%s[%.4f,%.1f]", i ? "," : "", g_cyc[i].T, g_cyc[i].pp);
+  for (int i = 0; i < n; i++) {
+    if (isnan(g_cyc[i].sway)) add("%s[%.4f,%.1f,null,%u]", i ? "," : "", g_cyc[i].T, g_cyc[i].pp, g_cyc[i].why);
+    else add("%s[%.4f,%.1f,%.3f,%u]", i ? "," : "", g_cyc[i].T, g_cyc[i].pp, g_cyc[i].sway, g_cyc[i].why);
+  }
   add("],\"waveHz\":%.1f,\"wave\":[", static_cast<double>(PEND_ODR_HZ) / PEND_WAVE_DECIM);
   const uint32_t w = g_nWave.load(), m = w < PEND_WAVE_N ? w : PEND_WAVE_N;
   for (uint32_t i = 0; i < m; i++) add("%s%.2f", i ? "," : "", g_wave[(w - m + i) % PEND_WAVE_N]);

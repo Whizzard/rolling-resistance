@@ -399,6 +399,11 @@ button { touch-action: manipulation; }
 .pcard { border: 2px solid #d4dbe1; border-radius: 8px; padding: 10px 12px; margin: 0 0 8px 0; line-height: 1.4; cursor: pointer; }
 .pcard.on { border-color: #2f6f99; background: #eaf2f8; }
 .pcard.off { opacity: .55; cursor: default; }
+/* Bifilar pendulum in step 1 (2026-12-15): live curve, one dot per swing, result buttons. */
+.pend svg { width: 100%; height: 90px; display: block; margin-top: 6px; color: #2f6f99; }
+.pend .bad { color: #c0392b; font-weight: 700; }
+.pend .pst { font-size: 17px; margin-top: 6px; line-height: 1.4; }
+.field .svSteps button.go { background: #2f6f99; color: #fff; }
 .pdrop .pcard { position: relative; padding-right: 34px; margin-bottom: 6px; }
 .pdrop .pcard:after { content: "\25BE"; position: absolute; right: 12px; top: 50%; -webkit-transform: translateY(-50%); transform: translateY(-50%); color: #64737f; font-size: 18px; }
 .plist { border-left: 3px solid #d4dbe1; padding-left: 8px; }
@@ -2752,7 +2757,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     return '<div class="field"><label>Wheel</label>' + sel + '<div class="sub" id="profInfo"></div></div>'
       + '<div class="cols" id="rUnk"' + (cur < 0 ? '' : ' hidden') + '>'
       + '<div class="field"><label>Tire width mm</label><input id="rEtW" inputmode="numeric" value="' + esc(et.length === 2 ? et[0] : "") + '"></div>'
-      + '<div class="field"><label>Bead seat \u00f8 mm</label><input id="rEtD" inputmode="numeric" value="' + esc(et.length === 2 ? et[1] : "") + '"></div></div>'
+      + '<div class="field"><label>Bead seat \u00f8 mm</label><input id="rEtD" inputmode="numeric" value="' + esc(et.length === 2 ? et[1] : "") + '"></div>'
+      + '<div class="field"><label>Tire note</label><input id="rTn" value="' + esc(m.tn) + '"></div></div>'
+      /* Wheel mass and J (builder 2026-12-15): the profile's, changeable; J from the bifilar pendulum. */
+      + '<div class="cols">'
+      + '<div class="field"><label>Wheel g</label><input id="rMg" inputmode="decimal" value="' + (m.me && m.mw !== null ? de(m.mw * 1000, 0) : "") + '"' + (m.me ? ' data-typed="1"' : '') + ' oninput="this.setAttribute(\'data-typed\', 1)"></div>'
+      + '<div class="field"><label>J kg\u00b7m\u00b2</label><button type="button" class="plain" id="rPendB">Pendulum</button>'
+      + '<div class="view"><span id="rJv">\u2014</span></div><input type="hidden" id="rJ" value="' + (m.jw !== null && m.jw !== undefined ? m.jw : "") + '"></div></div>'
+      + pendPanel()
       + '<div class="cols">'
       + '<div class="field"><label>Pressure bar' + (live ? ' (AirSpy)' : '') + '</label><input id="rBar" inputmode="decimal" value="' + bar + '" oninput="this.setAttribute(\'data-typed\', 1)"></div>'
       + '<div class="field"><label>Wheel load</label><div class="view"><span id="rLoad">—</span><small>kg</small></div></div>'
@@ -2800,10 +2812,24 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
           : (p.m !== null ? de(p.m * 1000, 0) + " g \u00b7 " : "") + (p.j !== null ? "J " + de(p.j, 4) + " kg\u00b7m\u00b2" : "J estimated")
             + " \u00b7 " + (p.a1 !== null ? "wheel model " + epTxt(p.ep) + (p.bar !== null ? ", " + de(p.bar, 2) + " bar" : "") : "no wheel model yet")) + '</div></div>';
   }
+  /* Wheel mass of step 1 in kg: entered, else the profile's; null if neither. */
+  function wheelKg() {
+    var g = parseFloat(String($("rMg").value).replace(",", ".")), v = +$("rProf").value, p = v >= 0 && profData ? profData.prof[v] : null;
+    return g > 0 ? g / 1000 : (p && p.m !== null ? p.m : null);
+  }
+  /* J before the pendulum: one taken from it in this step, else the profile's; null = estimated. */
+  function oldJ() {
+    var j = parseFloat($("rJ").value), v = +$("rProf").value, p = v >= 0 && profData ? profData.prof[v] : null;
+    return j > 0 ? j : (p && p.j !== null ? p.j : null);
+  }
   function profInfo() {
-    var v = +$("rProf").value, p = v >= 0 && profData ? profData.prof[v] : null;
+    var v = +$("rProf").value, p = v >= 0 && profData ? profData.prof[v] : null, kg;
+    if (!$("rMg").getAttribute("data-typed")) { $("rMg").value = p && p.m !== null ? de(p.m * 1000, 0) : ""; $("rMg").placeholder = v < 0 ? "weigh" : ""; }
+    kg = wheelKg();
+    $("rJv").innerHTML = oldJ() !== null ? de(oldJ(), 4) + (parseFloat($("rJ").value) > 0 ? "<small>pendulum</small>" : "") : "estimated";
+    $("rPendB").innerHTML = oldJ() !== null ? "Again" : "Pendulum";
     /* wheel load = load without wheel (Setup) + this wheel, weighed (2026-11-30) */
-    $("rLoad").innerHTML = p && p.m !== null && lastJ && lastJ.ld0 ? de(lastJ.ld0 + p.m, 2) : (lastJ && lastJ.ld0 ? de(lastJ.ld0, 2) + " + wheel" : "—");
+    $("rLoad").innerHTML = kg !== null && lastJ && lastJ.ld0 ? de(lastJ.ld0 + kg, 2) : (lastJ && lastJ.ld0 ? de(lastJ.ld0, 2) + " + wheel" : "—");
     $("rUnk").hidden = v >= 0;
     $("profInfo").innerHTML = !p ? "" : (p.a1 !== null ? "Stored wheel model from " + (p.run ? "run " + esc(p.run) : "spin-down wizard") + ": usable in a pressure series." : "Wheel model is measured in step 6.");
   }
@@ -2813,29 +2839,105 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       if (this.className.indexOf(" off") >= 0) return;
       var all = $("rProfL").getElementsByTagName("div"), k;
       for (k = 0; k < all.length; k++) if (all[k].className.indexOf("pcard") === 0) all[k].className = all[k].className.replace(" on", "");
-      this.className += " on"; $("rProf").value = this.getAttribute("data-i");
+      this.className += " on"; $("rProf").value = this.getAttribute("data-i"); $("rJ").value = "";
       $("rProfD").innerHTML = this.outerHTML.replace(" on", ""); $("rProfL").hidden = true; profInfo();
     };
     $("rProfD").onclick = function () { $("rProfL").hidden = !$("rProfL").hidden; };
     var sp = document.getElementsByClassName("rSpd");
     for (i = 0; i < sp.length; i++) sp[i].onchange = function () { if (!spdMask()) this.checked = true; };   /* never none */
     $("rSer").onchange = function () { $("rSerBox").hidden = !this.checked; };
+    $("rMg").onchange = function () { profInfo(); if (pendOn) pendGeo(); };
+    pendBind();
     profInfo();
   }
   /* Entries of step 1 over a redraw: the profiles arrive late, or Setup was open in between. */
-  var FORM_IDS = ["rBar", "rNew", "rNote", "rEtW", "rEtD", "rStart", "rEnd", "rStep", "rWin"], formKept = null, lastRunId = null;
+  var FORM_IDS = ["rBar", "rNew", "rNote", "rEtW", "rEtD", "rTn", "rMg", "rJ", "rStart", "rEnd", "rStep", "rWin"], formKept = null, lastRunId = null;
   function formSave(id) {
     if (!$("rSer")) return null;
     var k = { id: id, ser: $("rSer").checked, spd: spdMask(), v: {} };
-    FORM_IDS.forEach(function (n) { if ((n !== "rBar" && n !== "rStart") || $(n).getAttribute("data-typed")) k.v[n] = $(n).value; });
+    FORM_IDS.forEach(function (n) { if ((n !== "rBar" && n !== "rStart" && n !== "rMg") || $(n).getAttribute("data-typed")) k.v[n] = $(n).value; });
     return k;
   }
   function formRestore(k) {
     if (!k) return;
-    for (var n in k.v) { $(n).value = k.v[n]; if (n === "rBar" || n === "rStart") $(n).setAttribute("data-typed", 1); }
+    for (var n in k.v) { $(n).value = k.v[n]; if (n === "rBar" || n === "rStart" || n === "rMg") $(n).setAttribute("data-typed", 1); }
     var cs = document.getElementsByClassName("rSpd"), i;
     for (i = 0; i < cs.length; i++) cs[i].checked = Math.floor(k.spd / Math.pow(2, +cs[i].value)) % 2 === 1;
     $("rSer").checked = k.ser; $("rSerBox").hidden = !k.ser;
+    profInfo();
+  }
+  /* ---------- Bifilar pendulum in step 1 (builder 2026-12-15, pendulum.cpp /api/pend) ----------
+     Length and spacing are kept on the stand; the measurement waits for clean swings, measures until
+     T0 is certain and stops by itself; then old and new J, Use / Retry / Cancel. Asked once a second
+     while the panel is open; the stand switches the pendulum off when nobody asks. */
+  var pendOn = false, pendGen = 0, pendLast = null;
+  var PEND_WHY = ["", "Swaying", "Too wide", "Period?", "Unsteady"];
+  function pendPanel() {
+    return '<div class="field pend" id="rPend" hidden><label>Bifilar pendulum</label><div class="cols">'
+      + '<div class="field"><label>Thread length mm</label><input id="rPL" inputmode="decimal"></div>'
+      + '<div class="field"><label>Thread spacing mm</label><input id="rPD" inputmode="decimal"></div></div>'
+      + '<div class="pst" id="rPS"></div><svg id="rPW" viewBox="0 0 600 90" preserveAspectRatio="none"></svg><div class="pst" id="rPM"></div>'
+      + '<div class="svSteps"><button type="button" class="go" id="rPUse" hidden>Use</button><button type="button" id="rPRe">Retry</button><button type="button" id="rPX">Cancel</button></div></div>';
+  }
+  function pendNum(id) { var v = parseFloat(String($(id).value).replace(",", ".")); return v > 0 ? v : ""; }
+  function pendGeo() { pendAsk("geo&l=" + pendNum("rPL") + "&d=" + pendNum("rPD") + "&m=" + (wheelKg() || "")); }
+  function pendAsk(op) {
+    var gen = op ? ++pendGen : pendGen, x = new XMLHttpRequest();
+    x.open("GET", "/api/pend" + (op ? "?op=" + op : ""), true);
+    x.onload = function () { var d = null; try { d = JSON.parse(x.responseText); } catch (e) {} if (d && gen === pendGen && pendOn && $("rPend")) pendShow(d); pendNext(gen); };
+    x.onerror = function () { pendNext(gen); };
+    x.send();
+  }
+  function pendNext(gen) {
+    if (gen !== pendGen) return;
+    if (!$("rPend")) { if (pendOn) { pendOn = false; pendAsk("off"); } return; }
+    if (pendOn) setTimeout(function () { if (gen === pendGen) pendAsk(""); }, 1000);
+  }
+  function pendClose(off) { pendOn = false; $("rPend").hidden = true; $("rPendB").disabled = false; if (off) pendAsk("off"); }
+  function pendBind() {
+    $("rPend").hidden = !pendOn; $("rPendB").disabled = pendOn;
+    $("rPendB").onclick = function () {
+      pendOn = true; pendLast = null; $("rPend").hidden = false; this.disabled = true;
+      $("rPS").innerHTML = ""; $("rPM").innerHTML = ""; $("rPW").innerHTML = "";
+      pendAsk("meas&m=" + (wheelKg() || ""));
+    };
+    $("rPL").onchange = $("rPD").onchange = pendGeo;
+    $("rPRe").onclick = function () { pendLast = null; pendAsk("meas&m=" + (wheelKg() || "")); };
+    $("rPX").onclick = function () { pendClose(true); };
+    $("rPUse").onclick = function () {
+      if (!pendLast || pendLast.J === null) return;
+      $("rJ").value = pendLast.J; pendClose(true); profInfo();
+    };
+  }
+  function pendShow(d) {
+    var t, i, m = 0, pts = "", w = d.wave, dots = "", n = d.cyc.length, from = Math.max(0, n - 40);
+    pendLast = d;
+    /* the stand's length and spacing into empty fields */
+    if (!$("rPL").value && d.L !== null) $("rPL").value = de(d.L, 0);
+    if (!$("rPD").value && d.D !== null) $("rPD").value = de(d.D, 0);
+    if (!d.on) t = '<span class="bad">Off</span>';
+    else if (!d.conn) t = "Searching";
+    else t = "Connected \u00b7 " + de(d.mv / 1000, 2) + " V \u00b7 " + d.pct + " %" + (d.chg ? " \u00b7 charging" : d.low ? ' \u00b7 <span class="bad">charge</span>' : "")
+      + (d.imu ? "" : ' \u00b7 <span class="bad">IMU fault</span>') + (d.lost ? " \u00b7 " + d.lost + " lost" : "");
+    $("rPS").innerHTML = t;
+    /* live rate about the vertical, one dot per swing: green measured, blue clean, orange not clean */
+    for (i = 0; i < w.length; i++) m = Math.max(m, Math.abs(w[i]));
+    for (i = 0; i < w.length; i++) pts += (600 * i / Math.max(1, w.length - 1)).toFixed(1) + "," + (40 - 36 * w[i] / (m || 1)).toFixed(1) + " ";
+    for (i = from; i < n; i++) {
+      var c = d.cyc[i], col = c[3] > 0 ? "#d98b00" : (d.ph >= 2 && d.ph <= 3 && i >= d.first) ? "#1f8a5c" : "#2f6f99";
+      dots += '<circle cx="' + (8 + 14.7 * (i - from)).toFixed(1) + '" cy="84" r="5" fill="' + col + '"/>';
+    }
+    $("rPW").innerHTML = (w.length > 1 ? '<polyline fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" points="' + pts + '"/>' : "") + dots;
+    var Jt = d.J !== null ? "J " + de(d.J, 4) + " \u00b1 " + de(100 * d.uJ / d.J, 2) + " %" : (d.L === null || d.D === null ? '<span class="bad">length, spacing?</span>' : d.mkg === null ? '<span class="bad">mass?</span>' : "");
+    var tt = d.aT0 !== null ? "T\u2080 " + de(d.aT0, 4) + " s \u00b7 " + d.aN + " swings" : "";
+    if (!d.conn) t = "";
+    else if (d.ph === 1) t = d.rest ? "Twist the wheel" : (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Clean " + d.okN + "/" + d.okNeed;
+    else if (d.ph === 2) t = "Measuring \u00b7 " + tt + (Jt ? " \u00b7 " + Jt : "");
+    else if (d.ph === 3) t = "Old J " + (oldJ() !== null ? de(oldJ(), 4) : "estimated") + "<br><b>New " + (Jt || "J \u2014") + "</b> \u00b7 " + tt;
+    else if (d.ph === 4) t = '<span class="bad">No result</span>' + (tt ? " \u00b7 " + tt : "");
+    else t = "";
+    $("rPM").innerHTML = t;
+    $("rPUse").hidden = !(d.ph === 3 && d.J !== null);
   }
   /* Send the fields one after another, then Next. Time as local time in seconds.
      Decimal comma or point accepted; the firmware gets a point. */
@@ -2848,6 +2950,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     cmdSeq([
       "Rmr=" + (+$("rProf").value < 0 ? $("rEtW").value.trim() + "-" + $("rEtD").value.trim() : ""),
       "Rmq=" + $("rProf").value,
+      "Rmo=" + (+$("rProf").value < 0 ? $("rTn").value : ""),
+      "Rmm=" + ($("rMg").getAttribute("data-typed") && wheelKg() !== null ? wheelKg() : ""),
+      "Rmi=" + $("rJ").value,
       "Rmb=" + $("rBar").value.replace(",", "."),
       "Rmu=" + $("rNew").value,
       "Rmn=" + $("rNote").value, "Rmz=" + ($("rSer") && $("rSer").checked ? 1 : 0),

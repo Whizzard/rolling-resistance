@@ -67,17 +67,19 @@ void writeMd(Print& o, const Record& r) {
     if (profiles::attr(profiles::TUBE, r.meta.tube, a) && a.a[2].length()) { o.print(" · tube material "); o.print(a.a[2]); }
     if (profiles::attr(profiles::RIM, r.meta.rim, a)) { o.print(" · rim inner width "); o.print(a.a[2]); o.print(" mm, BSD "); o.print(a.a[3]); o.print(" mm"); } }
   o.print(" · Wheel mass "); pf(o, settings::wheelMassKg() * 1000.0f, 0); o.print(" g · J_wheel ");
-  if (wheel::jWheelMeasured()) { pf(o, settings::wheelJKgm2(), 4); o.print(" kg·m² (bifilar)"); } else o.print("estimated");
+  if (wheel::jWheelMeasured()) { pf(o, settings::wheelJKgm2(), 4); o.print(!isnan(r.meta.jWheel) ? " kg·m² (bifilar, pendulum in step 1)" : " kg·m² (bifilar)"); } else o.print("estimated");
   o.print(" · Pressure cold: "); pf(o, r.meta.bar, 2); o.print(" bar · after warm-up: "); pf(o, r.barWarm, 2); o.print(" bar");
   o.print(" · Wheel load: "); pf(o, r.meta.loadKg, 1);
   o.print(" kg ("); pf(o, r.loadN, 1); o.print(" N)");
   if (!isnan(r.meta.load0Kg) && !isnan(r.meta.wheelKg)) {
     char t[24]; const uint32_t e = settings::loadNoWheelEpoch(); fmtTime(e == UINT32_MAX ? 0 : e, t, sizeof(t), false);
     o.print(" = "); pf(o, r.meta.load0Kg, 2); o.print(" kg without wheel, measured "); o.print(t);
-    o.print(" + wheel "); pf(o, r.meta.wheelKg, 3); o.print(r.profile == profiles::UNKNOWN ? " kg, unknown wheel (UNKNOWN_WHEEL_KG)" : " kg, weighed");
+    o.print(" + wheel "); pf(o, r.meta.wheelKg, 3);
+    o.print(r.meta.massEntered ? " kg, entered in step 1" : r.profile == profiles::UNKNOWN ? " kg, unknown wheel (UNKNOWN_WHEEL_KG)" : " kg, weighed");
   } else o.print(", entered");
   if (r.meta.posMm) { o.print(" · sliding weight at "); o.print(r.meta.posMm); o.print(" mm"); }
   o.println("  ");
+  if (r.meta.tireNote[0]) { o.print("Tire note: "); o.print(r.meta.tireNote); o.println("  "); }
   o.print("AirSpy temperature start: "); pf(o, r.meta.tempC, 1); o.print(" °C · end: "); pf(o, r.meta.tempEndC, 1);
   o.print(" °C · after warm-up: "); pf(o, r.tTireWarm, 1); o.print(" °C · start ");
   fmtTime(r.meta.epoch, t, sizeof(t), true); o.print(t); o.print(" · end ");

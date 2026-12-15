@@ -519,7 +519,8 @@ class Run:
     def reset(self):
         self.step, self.sub, self.t_sub = ST.OFF, 0, time.time()
         self.id = ""
-        self.meta = {"q": -1, "u": -1, "k": None, "t": "", "w": "", "h": "", "n": "", "r": "", "s": "", "b": None, "c": None, "l": None, "lc": None, "p": 0}
+        self.meta = {"q": -1, "u": -1, "k": None, "t": "", "w": "", "h": "", "n": "", "r": "", "s": "", "b": None, "c": None, "l": None, "lc": None, "p": 0,
+                     "tn": "", "mw": None, "me": 0, "jw": None}
         self.checks, self.pre, self.post, self.warm = [], [], [], []
         self.anchor_pre, self.pts, self.anchor, self.stat, self.warns = [], [], [], [], []
         self.mid, self.seq_done = [], 0
@@ -793,13 +794,25 @@ class Run:
                     v = int(v) if k in ("p", "u") else v
                 except ValueError:
                     v = 0 if k == "p" else (-1 if k == "u" else None)
+            if k in ("o", "m", "i"):   # step 1 (2026-12-15): tire note, wheel mass kg, J from the pendulum
+                try:
+                    f = float(v.replace(",", "."))
+                except ValueError:
+                    f = None
+                if k == "o":
+                    self.meta["tn"] = v
+                elif k == "m" and f is not None and _cfg("WHEEL_MASS_MIN_KG") <= f <= _cfg("WHEEL_MASS_MAX_KG"):
+                    self.meta.update({"mw": f, "me": 1})
+                elif k == "i":
+                    self.meta["jw"] = f if f is not None and _cfg("WHEEL_J_MIN_KGM2") < f < _cfg("WHEEL_J_MAX_KGM2") else None
+                return 200, "ok"
             if k == "q":
                 if v == "-2":   # unknown wheel (run.cpp, profiles::UNKNOWN): ETRTO came with "r"
-                    self.meta.update({"q": -2, "t": _cfg_text("UNKNOWN_TIRE"), "s": "", "w": "", "h": ""})
+                    self.meta.update({"q": -2, "t": _cfg_text("UNKNOWN_TIRE"), "s": "", "w": "", "h": "", "mw": _cfg("UNKNOWN_WHEEL_KG"), "me": 0, "jw": None})
                     return 200, "ok"
                 try:
                     i = int(v); p = PROFILES.d["prof"][i]
-                    self.meta.update({"q": i, "t": p["t"], "s": p["s"], "w": p["r"], "h": p["h"]})
+                    self.meta.update({"q": i, "t": p["t"], "s": p["s"], "w": p["r"], "h": p["h"], "mw": p.get("m"), "me": 0, "jw": None, "tn": ""})
                 except (ValueError, IndexError):
                     self.meta["q"] = -1
                 return 200, "ok"
@@ -1214,7 +1227,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/profiles":
                 return self.out(200, json.dumps(PROFILES.out()))
             if u.path == "/api/pend":
-                return self.out(200, json.dumps(fake_pend(q.get("op", [""])[0])))
+                return self.out(200, json.dumps(fake_pend(q.get("op", [""])[0], q)))
             if u.path == "/api/files":
                 return self.out(200, json.dumps(FILES.listing(q.get("m", ["sd"])[0], q.get("p", ["/vmrr"])[0])))
             if u.path.startswith("/fs/"):
@@ -1260,22 +1273,48 @@ class H(BaseHTTPRequestHandler):
         self.out(404, "not found", "text/plain")
 
 
-PEND = {"on": 0, "t0": 0.0}
+PEND = {"on": 0, "t0": 0.0, "meas": 0, "m": None, "L": None, "D": None}
 
 
-def fake_pend(op):
-    """IMU pendulum (/api/pend, pendulum.cpp): invented swings, 2.1 s at zero amplitude."""
+def fake_pend(op, q):
+    """IMU pendulum (/api/pend, pendulum.cpp): invented swings, 2.1 s at zero amplitude. With "meas"
+    (step 1, 2026-12-15) the first two swings sway, then they are clean and it ends after a dozen."""
+    num = lambda k: float(q[k][0]) if q.get(k) and q[k][0] not in ("", "NaN") else None
     if op in ("on", "off"):
         PEND["on"] = int(op == "on")
-    if op in ("on", "clear"):
+    if op == "geo":
+        L, D = num("l"), num("d")
+        if L and D and _cfg("PEND_LEN_MIN_M") <= L / 1000 <= _cfg("PEND_LEN_MAX_M") and _cfg("PEND_SPAN_MIN_M") <= D / 1000 <= _cfg("PEND_SPAN_MAX_M"):
+            PEND.update({"L": L, "D": D})
+        PEND["m"] = num("m")
+    if op == "meas":
+        PEND.update({"on": 1, "meas": 1, "m": num("m")})
+    if op == "stop" or op == "off":
+        PEND["meas"] = 0
+    if op in ("on", "clear", "meas"):
         PEND["t0"] = time.time()
     el, hz = time.time() - PEND["t0"], _cfg("PEND_ODR_HZ") / _cfg("PEND_WAVE_DECIM")
     pp = [50 * math.exp(-i / 10) for i in range(int(el / 2.1))] if PEND["on"] else []
-    cyc = [[round(2.1 * (1 + 0.057 * math.radians(a / 2) ** 2), 4), round(a, 1)] for a in pp]
+    need = int(_cfg("PEND_OK_START"))
+    cyc = [[round(2.1 * (1 + 0.057 * math.radians(a / 2) ** 2), 4), round(a, 1), 0.6 if i < 2 else 0.05, 1 if i < 2 and PEND["meas"] else 0]
+           for i, a in enumerate(pp)]
     ok = len(cyc) > _cfg("PEND_FIT_MIN_N")
+    ph, a = 0, {"aT0": None}
+    if PEND["meas"]:
+        k = len(cyc) - 2   # clean swings so far
+        ph = 1 if k < need else 2 if k < need + 10 else 3
+        if ph >= 2:
+            a = {"aT0": 2.1, "aU": 0.0004 if ph == 2 else 0.0009, "aN": k - 1, "aExt": 1}
+    J = None
+    if a["aT0"] and PEND["m"] and PEND["L"] and PEND["D"]:
+        J = PEND["m"] * _cfg("GRAVITY_MS2") * (PEND["D"] / 2000) ** 2 * a["aT0"] ** 2 / (4 * math.pi ** 2 * PEND["L"] / 1000)
     return {"on": PEND["on"], "conn": PEND["on"], "mv": 3900, "pct": 67, "low": 0, "chg": 0, "imu": 1, "rest": 0, "bias": 1,
             "smp": int(el * _cfg("PEND_ODR_HZ")), "lost": 0, "raw": 1, "n": len(cyc), "fitN": max(0, len(cyc) - 1), "extrap": 1,
-            "T0": 2.1 if ok else None, "u": 0.0002, "ppMin": min(pp or [0]), "ppMax": max(pp or [0]), "cyc": cyc, "waveHz": hz,
+            "T0": 2.1 if ok else None, "u": 0.0002, "ppMin": min(pp or [0]), "ppMax": max(pp or [0]),
+            "ph": ph, "first": 2, "okN": min(max(0, len(cyc) - 2), need), "okNeed": need, "why": cyc[-1][3] if cyc and PEND["meas"] else -1,
+            "sway": cyc[-1][2] if cyc else None, "L": PEND["L"], "D": PEND["D"], "mkg": PEND["m"], **a,
+            "J": round(J, 5) if J else None, "uJ": round(2 * J * a["aU"] / a["aT0"], 5) if J else None,
+            "cyc": cyc, "waveHz": hz,
             "wave": [round(math.sin(2 * math.pi * (el + i / hz) / 2.1), 2) for i in range(int(_cfg("PEND_WAVE_N")))] if PEND["on"] else []}
 
 

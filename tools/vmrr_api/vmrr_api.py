@@ -682,14 +682,17 @@ document.getElementById("pkAdd").onclick = function () {{
             if not d.is_dir():
                 continue
             try:
-                et = self.proto_field((d / "protocol.md").read_text(errors="replace"), "ETRTO: ")
+                text = (d / "protocol.md").read_text(errors="replace")
             except OSError:
-                et = ""
+                text = ""
+            et = self.proto_field(text, "ETRTO: ")
+            m = re.search(r"^Tire note: (.*?)\s*$", text, re.M)   # the stand's comment on the tire (step 1, 2026-12-15)
+            note = f'<div class="sub">{html.escape(m.group(1))}</div>' if m else ""
             i = html.escape(d.name)
             opts = "".join(f'<option value="{k}">{html.escape(" · ".join(P.wheel_key(w)))}</option>'
                            for k, w in enumerate(P.wheels)
                            if not P.missing(w) and (P.find("T", w["tire"]) or {}).get("etrto") == et)
-            out.append(f'<tr><td><a href="/logs/{i}">{i}</a></td><td>{html.escape(et)}</td>'
+            out.append(f'<tr><td><a href="/logs/{i}">{i}</a>{note}</td><td>{html.escape(et)}</td>'
                        f'<td><form method="post" action="/admin/assign"><input type="hidden" name="id" value="{i}">'
                        f'<select name="wheel">{opts}</select> <button>Publish</button></form>'
                        f'{"" if opts else "<span class=sub>no complete wheel with this ETRTO: <a href=/admin/parts>add it</a></span>"}</td>'
