@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" font-family="Helvetica,Arial" font-size="14">
+<rect width="900" height="560" fill="white"/>
+<line x1="80" x2="680" y1="500.0" y2="500.0" stroke="#ddd"/><text x="72" y="505.0" text-anchor="end">0.000</text>
+<line x1="80" x2="680" y1="410.0" y2="410.0" stroke="#ddd"/><text x="72" y="415.0" text-anchor="end">0.001</text>
+<line x1="80" x2="680" y1="320.0" y2="320.0" stroke="#ddd"/><text x="72" y="325.0" text-anchor="end">0.002</text>
+<line x1="80" x2="680" y1="230.0" y2="230.0" stroke="#ddd"/><text x="72" y="235.0" text-anchor="end">0.003</text>
+<line x1="80" x2="680" y1="140.0" y2="140.0" stroke="#ddd"/><text x="72" y="145.0" text-anchor="end">0.004</text>
+<line x1="80" x2="680" y1="50.0" y2="50.0" stroke="#ddd"/><text x="72" y="55.0" text-anchor="end">0.005</text>
+<line x1="208.6" x2="208.6" y1="50" y2="500" stroke="#eee"/><text x="208.6" y="520" text-anchor="middle">15</text>
+<line x1="326.9" x2="326.9" y1="50" y2="500" stroke="#eee"/><text x="326.9" y="520" text-anchor="middle">28.8</text>
+<line x1="422.9" x2="422.9" y1="50" y2="500" stroke="#eee"/><text x="422.9" y="520" text-anchor="middle">40</text>
+<line x1="637.1" x2="637.1" y1="50" y2="500" stroke="#eee"/><text x="637.1" y="520" text-anchor="middle">65</text>
+<rect x="80" y="50" width="600" height="450" fill="none" stroke="#444"/>
+<text x="380.0" y="548" text-anchor="middle">v (km/h)</text>
+<text transform="translate(22,275.0) rotate(-90)" text-anchor="middle">Crr corr.</text>
+<text x="80" y="30" font-size="17" font-weight="bold">GrandPrix Erlkönig 28-406, 2026-12-13: J_wheel estimated vs. 0.0283 kg·m²</text>
+<polyline points="208.6,233.6 326.9,226.4 422.9,248.9 637.1,364.1" fill="none" stroke="#1f5fa8" stroke-width="2.2" stroke-dasharray="6 5"/>
+<circle cx="208.6" cy="233.6" r="3.5" fill="#1f5fa8"/>
+<circle cx="326.9" cy="226.4" r="3.5" fill="#1f5fa8"/>
+<circle cx="422.9" cy="248.9" r="3.5" fill="#1f5fa8"/>
+<circle cx="637.1" cy="364.1" r="3.5" fill="#1f5fa8"/>
+<polyline points="208.6,204.8 326.9,167.9 422.9,160.7 637.1,161.6" fill="none" stroke="#1f5fa8" stroke-width="2.2"/>
+<circle cx="208.6" cy="204.8" r="3.5" fill="#1f5fa8"/>
+<circle cx="326.9" cy="167.9" r="3.5" fill="#1f5fa8"/>
+<circle cx="422.9" cy="160.7" r="3.5" fill="#1f5fa8"/>
+<circle cx="637.1" cy="161.6" r="3.5" fill="#1f5fa8"/>
+<line x1="700" x2="730" y1="65" y2="65" stroke="#1f5fa8" stroke-width="3"/><text x="738" y="70">8.08 bar</text>
+<polyline points="208.6,235.4 326.9,230.0 422.9,261.5 637.1,395.6" fill="none" stroke="#2a9d8f" stroke-width="2.2" stroke-dasharray="6 5"/>
+<circle cx="208.6" cy="235.4" r="3.5" fill="#2a9d8f"/>
+<circle cx="326.9" cy="230.0" r="3.5" fill="#2a9d8f"/>
+<circle cx="422.9" cy="261.5" r="3.5" fill="#2a9d8f"/>
+<circle cx="637.1" cy="395.6" r="3.5" fill="#2a9d8f"/>
+<polyline points="208.6,211.1 326.9,183.2 422.9,179.6 637.1,188.6" fill="none" stroke="#2a9d8f" stroke-width="2.2"/>
+<circle cx="208.6" cy="211.1" r="3.5" fill="#2a9d8f"/>
+<circle cx="326.9" cy="183.2" r="3.5" fill="#2a9d8f"/>
+<circle cx="422.9" cy="179.6" r="3.5" fill="#2a9d8f"/>
+<circle cx="637.1" cy="188.6" r="3.5" fill="#2a9d8f"/>
+<line x1="700" x2="730" y1="89" y2="89" stroke="#2a9d8f" stroke-width="3"/><text x="738" y="94">8.03 bar</text>
+<polyline points="208.6,224.6 326.9,217.4 422.9,250.7 637.1,382.1" fill="none" stroke="#6a994e" stroke-width="2.2" stroke-dasharray="6 5"/>
+<circle cx="208.6" cy="224.6" r="3.5" fill="#6a994e"/>
+<circle cx="326.9" cy="217.4" r="3.5" fill="#6a994e"/>
+<circle cx="422.9" cy="250.7" r="3.5" fill="#6a994e"/>
+<circle cx="637.1" cy="382.1" r="3.5" fill="#6a994e"/>
+<polyline points="208.6,198.5 326.9,166.1 422.9,159.8 637.1,172.4" fill="none" stroke="#6a994e" stroke-width="2.2"/>
+<circle cx="208.6" cy="198.5" r="3.5" fill="#6a994e"/>
+<circle cx="326.9" cy="166.1" r="3.5" fill="#6a994e"/>
+<circle cx="422.9" cy="159.8" r="3.5" fill="#6a994e"/>
+<circle cx="637.1" cy="172.4" r="3.5" fill="#6a994e"/>
+<line x1="700" x2="730" y1="113" y2="113" stroke="#6a994e" stroke-width="3"/><text x="738" y="118">7.12 bar</text>
+<polyline points="208.6,207.5 326.9,203.0 422.9,230.9 637.1,362.3" fill="none" stroke="#e9a03b" stroke-width="2.2" stroke-dasharray="6 5"/>
+<circle cx="208.6" cy="207.5" r="3.5" fill="#e9a03b"/>
+<circle cx="326.9" cy="203.0" r="3.5" fill="#e9a03b"/>
+<circle cx="422.9" cy="230.9" r="3.5" fill="#e9a03b"/>
+<circle cx="637.1" cy="362.3" r="3.5" fill="#e9a03b"/>
+<polyline points="208.6,180.5 326.9,149.0 422.9,140.0 637.1,150.8" fill="none" stroke="#e9a03b" stroke-width="2.2"/>
+<circle cx="208.6" cy="180.5" r="3.5" fill="#e9a03b"/>
+<circle cx="326.9" cy="149.0" r="3.5" fill="#e9a03b"/>
+<circle cx="422.9" cy="140.0" r="3.5" fill="#e9a03b"/>
+<circle cx="637.1" cy="150.8" r="3.5" fill="#e9a03b"/>
+<line x1="700" x2="730" y1="137" y2="137" stroke="#e9a03b" stroke-width="3"/><text x="738" y="142">6.14 bar</text>
+<polyline points="208.6,176.9 326.9,172.4 422.9,196.7 637.1,327.2" fill="none" stroke="#d1495b" stroke-width="2.2" stroke-dasharray="6 5"/>
+<circle cx="208.6" cy="176.9" r="3.5" fill="#d1495b"/>
+<circle cx="326.9" cy="172.4" r="3.5" fill="#d1495b"/>
+<circle cx="422.9" cy="196.7" r="3.5" fill="#d1495b"/>
+<circle cx="637.1" cy="327.2" r="3.5" fill="#d1495b"/>
+<polyline points="208.6,149.0 326.9,117.5 422.9,105.8 637.1,113.9" fill="none" stroke="#d1495b" stroke-width="2.2"/>
+<circle cx="208.6" cy="149.0" r="3.5" fill="#d1495b"/>
+<circle cx="326.9" cy="117.5" r="3.5" fill="#d1495b"/>
+<circle cx="422.9" cy="105.8" r="3.5" fill="#d1495b"/>
+<circle cx="637.1" cy="113.9" r="3.5" fill="#d1495b"/>
+<line x1="700" x2="730" y1="161" y2="161" stroke="#d1495b" stroke-width="3"/><text x="738" y="166">4.79 bar</text>
+<polyline points="208.6,131.9 326.9,126.5 422.9,150.8 637.1,276.8" fill="none" stroke="#7b2d8b" stroke-width="2.2" stroke-dasharray="6 5"/>
+<circle cx="208.6" cy="131.9" r="3.5" fill="#7b2d8b"/>
+<circle cx="326.9" cy="126.5" r="3.5" fill="#7b2d8b"/>
+<circle cx="422.9" cy="150.8" r="3.5" fill="#7b2d8b"/>
+<circle cx="637.1" cy="276.8" r="3.5" fill="#7b2d8b"/>
+<polyline points="208.6,106.7 326.9,75.2 422.9,60.8 637.1,63.5" fill="none" stroke="#7b2d8b" stroke-width="2.2"/>
+<circle cx="208.6" cy="106.7" r="3.5" fill="#7b2d8b"/>
+<circle cx="326.9" cy="75.2" r="3.5" fill="#7b2d8b"/>
+<circle cx="422.9" cy="60.8" r="3.5" fill="#7b2d8b"/>
+<circle cx="637.1" cy="63.5" r="3.5" fill="#7b2d8b"/>
+<line x1="700" x2="730" y1="185" y2="185" stroke="#7b2d8b" stroke-width="3"/><text x="738" y="190">3.60 bar</text>
+<line x1="700" x2="730" y1="225" y2="225" stroke="#444" stroke-width="2.2" stroke-dasharray="6 5"/><text x="738" y="230">J est. 0.0616/0.0638</text><line x1="700" x2="730" y1="249" y2="249" stroke="#444" stroke-width="2.2"/><text x="738" y="254">J 0.0283</text>
+</svg>
