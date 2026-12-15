@@ -74,6 +74,7 @@ struct Record {
   float    a0 = NAN, b0 = NAN, a0Old = NAN, b0Old = NAN;   // idle-loss model of this run and the one before
   bool     baseTaken = false;   // adopted instead of driven
   bool     wheelUsed = false;
+  bool     rolled = false;                // the drum turned in this run: an abort lifts the wheel (builder 2026-12-15)
   bool     wheelFresh = false;           // wheel model from the pre-run of this run (step 6)
   float    a1Old = NAN, b1Old = NAN;      // wheel model stored before this run, and where it came from
   settings::WheelOrigin woOld = {};

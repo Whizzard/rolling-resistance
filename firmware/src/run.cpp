@@ -111,7 +111,8 @@ void go(Step s, uint8_t sub = 0) {
   state::tireWatch(s == S_WARMUP || s == S_PLATEAUS || s == S_ANCHOR);   // wheel on the driven drum
   // Wheel lift (lift.h): up for the zero, after the plateaus and at every end of a run (builder
   // 2026-12-08). Lowering is state.cpp's, at LIFT_LOWER_KMH when a drive wants the wheel.
-  if (settings::liftOn() && ((s == S_TARE && sub == 0) || s == S_STOP || s == S_POST || s == S_REPORT || s == S_ABORT)) lift::raise();
+  // An abort lifts only when the wheel ran on the drum (builder 2026-12-15: a cancel in step 1 left it alone).
+  if (settings::liftOn() && ((s == S_TARE && sub == 0) || s == S_STOP || s == S_POST || s == S_REPORT || (s == S_ABORT && g_r.rolled))) lift::raise();
 }
 // With the lift the stand lifts and waits by itself where the operator would lift and press OK:
 // up, settled, drum still.
@@ -1214,6 +1215,7 @@ void service() {
   const bool spinNew = live::spin().seq != spinSeq;
   spinSeq = live::spin().seq;
   if (g_step == S_OFF || g_step == S_ABORT || g_step == S_REPORT) return;
+  if (!revsrc::standing()) g_r.rolled = true;
   histSample();
   if (g_r.lost) { if (state::phase() == state::IDLE) pressureLost(); return; }
   // A fault of the state machine aborts, whatever the step.

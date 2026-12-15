@@ -560,7 +560,8 @@ When it is on, it is used everywhere:
   once per run), then lifts. The *Wake* button beside the AirSpy line (`Rw`) does the same any time
   in step 1 and returns to the form; meanwhile the line shows lift, wheel speed and seconds rolling.
   `events.log` gets `airspy wake ok|timeout|drive ended` with the seconds.
-- **After the plateaus, at the end and on every stop of a step:** lifted.
+- **After the plateaus, at the end and on every stop of a step:** lifted. A cancelled run only when the drum
+  turned in it (builder 2026-12-15): a cancel in step 1 leaves the lift where it is.
 - **Learn drum:** lifts first, the first run-up waits for it.
 
 UI: symbol at the wheel tile (↑ up, ↓ down, pulsing while moving or while a drive lowers it, ‖
