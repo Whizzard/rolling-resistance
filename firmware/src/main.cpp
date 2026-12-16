@@ -54,6 +54,7 @@
 #include "storage.h"
 #include "rawlog.h"
 #include "pendulum.h"
+#include "armpend.h"
 #include "upload.h"
 #include "notify.h"
 #include "ota.h"
@@ -146,6 +147,7 @@ void loop() {
     settings::service();      // pending settings into NVS, at standstill
     profiles::service();      // pending profile changes, written at standstill
     pendulum::service();      // IMU pendulum: swings, raw samples
+    armpend::service();       // arm pendulum: wheel Hall passes, swings
     rawlog::service(fresh);   // raw data: edges, cell, controller, pressure, setpoints
   });
 

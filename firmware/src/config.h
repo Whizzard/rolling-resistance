@@ -1801,6 +1801,23 @@ constexpr float    PEND_NOEXTRAP_PP_DEG = 10.0f;   // [calc] without extrapolati
                                                    // is then at most about 0.04 % long (+0.17 % at 20 deg, grows with the square)
 constexpr uint16_t PEND_MEAS_MAX_CYCLES = 200;     // [est] measurement ends after this many swings, result or not
 
+// ARM PENDULUM (builder 2026-12-16, calc/armpend.h, armpend.h): an arm with a weight on its own bearing about the
+// wheel axis, the wheel clamped to it. A magnet on the arm passes the wheel Hall (PIN_WHEEL) at rest; the input
+// then takes both edges. Mid-pass to mid-pass of the same direction = period, the time at the sensor tau gives
+// the amplitude (theta0 = alpha / sin(pi tau / T), alpha = half the Hall zone, from the fit). Torque from a
+// scale under the arm held horizontal: M = m_scale g r. J_arm = M T0^2 / 4 pi^2 from the empty arm; the wheel
+// valve down and valve up, 1/T^2 averaged (the wheel's imbalance cancels).
+constexpr uint16_t ARM_RING            = 256;      // [spec] Hall edges between the ISR and the main loop, power of two
+constexpr uint32_t ARM_GLITCH_US       = 500;      // [est] a level held shorter than this is a spike (lift actuator: a few us), the edge pair is dropped
+constexpr float    ARM_AMP_MIN_REL     = 1.5f;     // [est] swings narrower than this many Hall half-zones are not used, the swing has died out
+constexpr float    ARM_EXTRAP_RATIO    = 1.5f;     // [est] widest / narrowest swing at least this: T extrapolated to zero amplitude (else no result: the amplitude is only relative)
+constexpr float    ARM_T_MIN_S         = 0.5f;     // [est] plausible period of the arm, s
+constexpr float    ARM_T_MAX_S         = 10.0f;    // [est]
+constexpr float    ARM_SCALE_G_MIN     = 10.0f;    // [est] scale reading accepted, g
+constexpr float    ARM_SCALE_G_MAX     = 20000.0f; // [est]
+constexpr float    ARM_SCALE_R_MIN_M   = 0.01f;    // [est] scale point from the axis accepted, m
+constexpr float    ARM_SCALE_R_MAX_M   = 1.0f;     // [est]
+
 
 inline float omegaFromRevPerSec(float rps) { return rps * 2.0f * PI_F; }
 

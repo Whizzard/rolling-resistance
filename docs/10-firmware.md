@@ -846,7 +846,7 @@ type; the number of fields depends on the type (that is intended):
 |---|---|---|
 | `S` | unix_s (s, local wall clock), micros (µs, `micros()` of the ESP32) | sync: time anchor, first line, then every `RAWLOG_SYNC_MS` |
 | `D` | echo (1 = rejected as echo, 2 = withdrawn as crosstalk from a wheel edge, `MARK_WHEEL_COUPLE_US`, since 2026-12-08; a late withdrawal repeats the `t_us` of the accepted line) | drum mark edge (`marks_per_rev` per drum revolution) |
-| `W` | echo | test wheel edge (`wheel_marks_per_rev` per revolution) |
+| `W` | echo (3/4 = arm pendulum: magnet arrives/leaves, since 2026-12-16) | test wheel edge (`wheel_marks_per_rev` per revolution) |
 | `H` | echo | motor Hall edge (`motor_pole_pairs` per motor revolution) |
 | `T` | raw_counts (HX711 counts) | torque load cell, HX711 raw |
 | `M` | erpm (1/min electrical), tacho (steps), duty (0..1), i_motor_A (A), i_in_A (A), v_in_V (V), t_fet_C (°C), t_motor_C (°C), fault (code), status (code) | motor controller (VESC) packet as received |
@@ -1103,6 +1103,19 @@ As of 2026-12-02. Builds and passes the host tests; **not yet tried on hardware*
 - **Raw data:** type `B` in the raw stream, recorded automatically while the XIAO is connected.
 - **Open:** the swing is drawn live in Setup, not yet in the test report. The added mass of board
   and battery is not corrected.
+
+## 13a Arm Pendulum
+
+As of 2026-12-16. Builds and passes the host tests; **not yet tried on the stand**. Theory:
+[09-measurement-theory](09-measurement-theory.md) §9.2a.
+
+- **Stand** (`src/armpend.cpp`, `calc/armpend.h`, `GET /api/parm`): while asked for (`PEND_REQ_TIMEOUT_MS`), only
+  outside a run or in step 1, the wheel input takes both edges (`speed::armCapture`) instead of counting wheel
+  revolutions. Passes → swings → the bifilar pendulum's measurement (`calc::pend::Auto` with `calc::arm::LIMITS`).
+- **Setup → Pendulum arm:** scale reading g and its distance mm (arm horizontal), "Swing" measures the empty arm,
+  "Use" stores its T₀ (NVS, survives a reset); J_arm follows from the current scale entry.
+- **Step 1:** J switch Bifilar / Arm. Arm: "Valve down", "Valve up", then old and new J, "Use".
+- **Raw data:** wheel edges `W` with echo 3 (magnet arrives) / 4 (leaves), recorded in a run's log or a manual one.
 
 ## 14 Firmware Update over WLAN
 

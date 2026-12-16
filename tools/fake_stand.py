@@ -1228,6 +1228,9 @@ class H(BaseHTTPRequestHandler):
                 return self.out(200, json.dumps(PROFILES.out()))
             if u.path == "/api/pend":
                 return self.out(200, json.dumps(fake_pend(q.get("op", [""])[0], q)))
+            if u.path == "/api/parm":
+                a = fake_parm(q.get("op", [""])[0], q)
+                return self.out(*a) if isinstance(a, tuple) else self.out(200, json.dumps(a))
             if u.path == "/api/files":
                 return self.out(200, json.dumps(FILES.listing(q.get("m", ["sd"])[0], q.get("p", ["/vmrr"])[0])))
             if u.path.startswith("/fs/"):
@@ -1316,6 +1319,57 @@ def fake_pend(op, q):
             "J": round(J, 5) if J else None, "uJ": round(2 * J * a["aU"] / a["aT0"], 5) if J else None,
             "cyc": cyc, "waveHz": hz,
             "wave": [round(math.sin(2 * math.pi * (el + i / hz) / 2.1), 2) for i in range(int(_cfg("PEND_WAVE_N")))] if PEND["on"] else []}
+
+
+ARM = {"on": 0, "t0": 0.0, "slot": -1, "g": None, "r": None, "T0arm": None, "uArm": None, "res": [None, None, None]}
+ARM_T0 = [1.20, 1.95, 1.97]   # invented periods: empty arm, wheel valve down, valve up
+
+
+def fake_parm(op, q):
+    """Arm pendulum (/api/parm, armpend.cpp): invented swings, one per ARM_T0 of the slot, the amplitude
+    decaying from 12 deg; clean from the start, done after a dozen. Hall zone 2.3 deg."""
+    num = lambda k: float(q[k][0]) if q.get(k) and q[k][0] not in ("", "NaN") else None
+    if op in ("on", "off"):
+        ARM["on"] = int(op == "on")
+    if op == "clear":
+        ARM.update({"on": 1, "res": [ARM["res"][0], None, None]})
+    if op == "scale":
+        g, rr = num("g"), num("r")
+        if not (g and rr and _cfg("ARM_SCALE_G_MIN") <= g <= _cfg("ARM_SCALE_G_MAX") and _cfg("ARM_SCALE_R_MIN_M") <= rr / 1000 <= _cfg("ARM_SCALE_R_MAX_M")):
+            return 400, "Out of range", "text/plain"
+        ARM.update({"g": g, "r": rr})
+    if op == "meas":
+        s = int(num("s") or 0)
+        ARM.update({"on": 1, "slot": s, "t0": time.time()})
+        ARM["res"][s] = None
+    if op == "use":
+        if not ARM["res"][0]:
+            return 409, "No result", "text/plain"
+        ARM["T0arm"], ARM["uArm"] = ARM["res"][0]
+    s, el = ARM["slot"], time.time() - ARM["t0"]
+    T0 = ARM_T0[s] if s >= 0 else 1.0
+    alpha, need = 2.3, int(_cfg("PEND_OK_START"))
+    amps = [12 * math.exp(-i / 15) for i in range(int(el / T0))] if s >= 0 and ARM["on"] else []
+    cyc = [[round(T0 * (1 + math.radians(a) ** 2 / 16), 4), round(2 * a / alpha, 2), 0] for a in amps]
+    k = len(cyc)
+    ph = 0 if s < 0 else 1 if k < need else 2 if k < need + 10 else 3
+    fit = {"aT0": T0, "aU": 0.0004 if ph == 2 else 0.0008, "aN": k - need, "aExt": 1} if ph >= 2 else {"aT0": None}
+    if ph >= 2 and k >= need + 5:
+        ARM["res"][s] = [T0, fit["aU"]]
+    M = ARM["g"] / 1000 * _cfg("GRAVITY_MS2") * ARM["r"] / 1000 if ARM["g"] and ARM["r"] else None
+    jof = lambda T: M * T * T / (4 * math.pi ** 2) if M and T else None
+    J = uJ = None
+    if M and ARM["T0arm"] and ARM["res"][1] and ARM["res"][2]:
+        ta, tb = ARM["res"][1][0], ARM["res"][2][0]
+        J = round(M / (4 * math.pi ** 2) * (2 / (ta ** -2 + tb ** -2) - ARM["T0arm"] ** 2), 5)
+        uJ = round(J * 0.004, 5)
+    return {"on": ARM["on"], "cap": ARM["on"], "at": int(ARM["on"] and int(el * 4) % 3 == 0), "lost": 0, "raw": 1, "n": k,
+            "cur": s, "ph": ph, "rdy": int(ph == 3 or (ph == 2 and k >= need + 5)), "first": 0, "okN": min(k, need), "okNeed": need, "why": 0 if k else -1,
+            **fit, "alpha": alpha if ph >= 2 else None, "amp": round(amps[-1], 1) if amps and ph >= 2 else None,
+            "g": ARM["g"], "r": ARM["r"], "M": round(M, 4) if M else None,
+            "T0arm": ARM["T0arm"], "uArm": ARM["uArm"], "Jarm": round(jof(ARM["T0arm"]), 5) if jof(ARM["T0arm"]) else None,
+            "res": ARM["res"], "Jnew": round(jof(ARM["res"][0][0]), 5) if ARM["res"][0] and M else None,
+            "J": J, "uJ": uJ, "cyc": cyc}
 
 
 class Files:

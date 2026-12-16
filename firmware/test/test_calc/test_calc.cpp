@@ -36,6 +36,7 @@
 #include "calc/drumlearn.h"
 #include "calc/lift.h"
 #include "calc/pendulum.h"
+#include "calc/armpend.h"
 #include "calc/otaline.h"
 #include "calc/lease.h"
 #include "calc/start.h"
@@ -1462,6 +1463,72 @@ void test_pendulum_auto() {
   for (int i = 0; i < PEND_BAD_RESTART; i++) { cy[k].sway = 1.0f; r.feed(cy.data(), ++k); }
   TEST_ASSERT_EQUAL(calc::pend::P_WAIT, r.phase());
 }
+// Arm pendulum (2026-12-16): a damped physical pendulum (theta'' = -w0^2 sin theta - 2 zeta w0 theta') whose magnet
+// passes a Hall with hysteresis (on within 2.0 deg, off beyond 2.6 deg), 0.5 deg off the rest position, plus a few
+// spikes; passes, swings and the shared measurement must give the small-amplitude period and about the Hall zone.
+static void simArm(std::vector<calc::pend::Cycle>& out, calc::pend::Auto* a = nullptr) {
+  const double T0 = 1.8, w0 = 2 * M_PI / T0, zeta = 0.004, h = 2e-5, off = 0.5 * M_PI / 180, aOn = 2.0 * M_PI / 180, aOff = 2.6 * M_PI / 180;
+  double th = 25 * M_PI / 180, om = 0, t = 0;
+  bool low = false;
+  calc::arm::PassFinder pf; calc::arm::Swings sw;
+  auto f = [&](double x, double v) { return -w0 * w0 * std::sin(x) - 2 * zeta * w0 * v; };
+  auto onPass = [&](double tc, double tau) {
+    calc::pend::Cycle c;
+    if (!sw.feed(tc, tau, c)) return;
+    out.push_back(c);
+    if (a) a->feed(out.data(), static_cast<int>(out.size()));
+  };
+  double tc, tau;
+  int spikes = 0;
+  while (t < 120) {
+    const double d = std::fabs(th - off);
+    const bool now = low ? d < aOff : d < aOn;
+    if (now != low) { low = now; if (pf.feed(t, low, tc, tau)) onPass(tc, tau); }
+    if (std::fmod(t, 7.0) < h && t > 1) {   // a spike of 5 us every 7 s, at the sensor or away from it
+      if (pf.feed(t + 1e-6, !low, tc, tau)) onPass(tc, tau);
+      if (pf.feed(t + 6e-6, low, tc, tau)) onPass(tc, tau);
+      spikes++;
+    }
+    if (pf.tick(t, tc, tau)) onPass(tc, tau);
+    const double k1a = om, k1b = f(th, om), k2a = om + h / 2 * k1b, k2b = f(th + h / 2 * k1a, om + h / 2 * k1b);
+    const double k3a = om + h / 2 * k2b, k3b = f(th + h / 2 * k2a, om + h / 2 * k2b), k4a = om + h * k3b, k4b = f(th + h * k3a, om + h * k3b);
+    th += h / 6 * (k1a + 2 * k2a + 2 * k3a + k4a); om += h / 6 * (k1b + 2 * k2b + 2 * k3b + k4b); t += h;
+  }
+  TEST_ASSERT_TRUE(spikes > 10);
+}
+void test_armpend_t0() {
+  const double Td = 1.8 / std::sqrt(1 - 0.004 * 0.004);
+  std::vector<calc::pend::Cycle> cy;
+  simArm(cy);
+  TEST_ASSERT_TRUE(cy.size() > 50);
+  TEST_ASSERT_TRUE(cy[1].T > Td * 1.005f);                           // the wide swings are slower
+  for (size_t i = 1; i < cy.size(); i++) TEST_ASSERT_FLOAT_WITHIN(Td * 0.02, Td, cy[i].T);   // no spike split a pass
+  const auto r = calc::pend::fitT0(cy.data(), static_cast<int>(cy.size()), calc::arm::LIMITS);
+  TEST_ASSERT_TRUE(r.extrap);
+  TEST_ASSERT_FLOAT_WITHIN(Td * 3e-4, Td, r.T0);                     // within 0.03 %
+  TEST_ASSERT_FLOAT_WITHIN(0.5f, 2.3f, calc::arm::alphaDeg(r));       // about half the Hall zone
+  // the measurement stops by itself with the right T0
+  std::vector<calc::pend::Cycle> c2; c2.reserve(400);
+  calc::pend::Auto a(calc::arm::LIMITS); a.start(0);
+  simArm(c2, &a);
+  TEST_ASSERT_TRUE(a.ready());
+  TEST_ASSERT_FLOAT_WITHIN(Td * 1e-3, Td, a.fit().T0);
+}
+// Amplitude from the time at the sensor: theta0 / alpha = 1 / sin(pi tau / T); J of arm and wheel; the wheel's
+// imbalance (torque +-d in the two valve positions) cancels in the 1/T^2 mean.
+void test_armpend_j() {
+  TEST_ASSERT_FLOAT_WITHIN(1e-9, 2.0, calc::arm::Swings::ampRel(1.0 / 6.0 * 2.0, 2.0));   // sin(pi/6) = 1/2
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, static_cast<float>(calc::arm::Swings::ampRel(1.5, 2.0)));
+  TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.5f * 9.80665f * 0.1f, calc::arm::torqueNm(500.0f, 0.1f));
+  TEST_ASSERT_TRUE(std::isnan(calc::arm::torqueNm(1.0f, 0.1f)));
+  const float M = 1.0f, Jarm = calc::arm::inertia(M, 1.0f), Jw = 0.05f, d = 0.03f;
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.0f / (4 * M_PI * M_PI), Jarm);
+  const float Ta = 2 * M_PI * std::sqrt((Jarm + Jw) / (M + d)), Tb = 2 * M_PI * std::sqrt((Jarm + Jw) / (M - d));
+  const calc::arm::WheelJ w = calc::arm::wheelJ(M, 1.0f, 0.0005f, Ta, 0.0005f, Tb, 0.0005f);
+  TEST_ASSERT_FLOAT_WITHIN(1e-6f, Jw, w.J);
+  TEST_ASSERT_TRUE(w.u > 0 && w.u < 0.001f);
+  TEST_ASSERT_TRUE(std::isnan(calc::arm::wheelJ(M, 1.0f, 0.0f, Ta, 0.0f, NAN, 0.0f).J));
+}
 void test_pendulum_swingstats() {
   calc::pend::SwingStats s;
   const float a[3] = {0, 0, 9.81f};
@@ -1936,6 +2003,8 @@ int main(int, char**) {
   RUN_TEST(test_pendulum_t0);
   RUN_TEST(test_pendulum_auto);
   RUN_TEST(test_pendulum_swingstats);
+  RUN_TEST(test_armpend_t0);
+  RUN_TEST(test_armpend_j);
   RUN_TEST(test_pendulum_vertical);
   RUN_TEST(test_pendulum_packet);
   RUN_TEST(test_pendulum_still);

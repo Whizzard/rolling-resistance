@@ -820,6 +820,16 @@ fits the period over the amplitude and extrapolates to zero amplitude ([09-measu
 | `PEND_ACCEPT_REL_U` | 0.003 | est | Swing died out or PEND_MEAS_MAX_CYCLES reached first: still a result up to this. |
 | `PEND_NOEXTRAP_PP_DEG` | 10 | calc | Without extrapolation to zero amplitude only swings up to this (end to end) count: the period is then at most about 0.04 % long (+0.17 % at 20°, grows with the square). |
 | `PEND_MEAS_MAX_CYCLES` | 200 | est | The measurement ends after this many swings, result or not. |
+| `ARM_RING` | 256 | spec | Arm pendulum (2026-12-16, [09-measurement-theory](09-measurement-theory.md) §9.2a): wheel Hall edges between the ISR and the main loop; power of two. |
+| `ARM_GLITCH_US` | 500 | est | A Hall level held shorter than this is a spike (lift actuator: a few µs); both edges are dropped. A real pass lasts tens of ms. |
+| `ARM_AMP_MIN_REL` | 1.5 | est | Swings narrower than this many Hall half-zones are not used; the swing has died out. |
+| `ARM_EXTRAP_RATIO` | 1.5 | est | Widest / narrowest swing at least this: T extrapolated to zero amplitude. Without it no result (the amplitude is only known relative to the Hall zone). |
+| `ARM_T_MIN_S` | 0.5 | est | Shortest plausible period of the arm, s. |
+| `ARM_T_MAX_S` | 10 | est | Longest plausible period of the arm, s. |
+| `ARM_SCALE_G_MIN` | 10 | est | Smallest scale reading under the horizontal arm accepted, g. |
+| `ARM_SCALE_G_MAX` | 20000 | est | Largest scale reading accepted, g. |
+| `ARM_SCALE_R_MIN_M` | 0.01 | est | Smallest distance of the scale point from the axis accepted, m. |
+| `ARM_SCALE_R_MAX_M` | 1.0 | est | Largest distance accepted, m. |
 | `AIRSPY_CONNECT_TIMEOUT_MS` | 5000 | est | Connection attempt only if the sensor was heard in the last 3 s — then it answers in under a second. |
 
 **[INFERRED]** The pressure is gauge pressure (0.2 to 0.8 bar on a tube that was let bleed),

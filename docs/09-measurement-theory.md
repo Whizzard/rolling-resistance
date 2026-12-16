@@ -835,6 +835,27 @@ b = half the distance between the suspension points, L = thread length, T = peri
 20 oscillations. Deflection < 10°, tire mounted and inflated. Achievable **1.2–1.4 %**
 ([08-stand](08-stand.md) §6.2).
 
+### 9.2a Arm Pendulum — Yields J_wheel
+
+As of 2026-12-16 (builder): the alternative to the bifilar pendulum, chosen in step 1. Built and host-tested,
+**not yet tried on the stand**. An arm with a weight swings on its own bearing about the wheel axis; the wheel is
+clamped to it (a pin in the spokes). A magnet on the arm passes the wheel Hall at rest
+([10-firmware](10-firmware.md) §13a).
+
+```
+(16a) M = m_scale · g · r                       arm held horizontal on a scale at r from the axis
+(16b) J_arm = M · T₀,arm² / (4 π²)              empty arm, once (Setup)
+(16c) 1/T² = (1/T_down² + 1/T_up²) / 2          wheel valve down and valve up
+(16d) J_wheel = M · T² / (4 π²) − J_arm
+```
+
+The wheel's own imbalance adds a torque of opposite sign in the two valve positions; averaging 1/T² cancels it
+exactly. Neither the wheel mass nor its size enters. Period from the Hall: middle to middle of the passes in the same
+direction, the two directions averaged. Amplitude from the time τ the magnet stays at the sensor:
+θ₀ / α = 1 / sin(π τ / T) for a sine swing, α = half the Hall zone. The period grows as T₀ (1 + θ₀²/16), a line in
+(θ₀/α)²; the fit gives T₀ at zero amplitude and α from its slope, so the amplitude in degrees is shown.
+Uncertainty shown: from the periods only, not from the scale reading.
+
 ### 9.3 Wheel Spin-Down Test — Yields A₁, B₁
 
 Once per wheel:

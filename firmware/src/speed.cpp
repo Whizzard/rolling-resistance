@@ -76,6 +76,13 @@ volatile uint32_t g_wheelLastUs = 0;
 volatile uint32_t g_wheelDtUs = 0;      // last accepted wheel interval (echo filter)
 volatile uint32_t g_wheelPrevDtUs = 0;  // the one before (missed pulses, calc/missedmark.h)
 volatile uint32_t g_wheelEchoes = 0;
+// Arm pendulum (armCapture): both wheel edges with the level after them, ISR -> main loop.
+static_assert((ARM_RING & (ARM_RING - 1)) == 0, "ARM_RING: power of two");
+volatile bool     g_armOn = false;
+volatile uint32_t g_armUs[ARM_RING];
+volatile bool     g_armLow[ARM_RING];
+volatile uint32_t g_armHead = 0;
+uint32_t g_armTail = 0;   // main loop
 constexpr uint8_t CH_PIN[CH_N] = {PIN_MARK, PIN_WHEEL, PIN_MOTOR_HALL};
 const char* const CH_NAME[CH_N] = {"Marks", "Wheel", "Motor"};
 
@@ -202,7 +209,19 @@ void IRAM_ATTR wheelEdge(uint32_t now) {
 }
 
 void IRAM_ATTR onMark()  { if (!g_pcntOn) markEdge(micros()); }
-void IRAM_ATTR onWheel() { if (!g_pcntOn) wheelEdge(micros()); }
+void IRAM_ATTR onWheel() { if (!g_pcntOn && !g_armOn) wheelEdge(micros()); }
+// Arm pendulum: both edges, attached with CHANGE in place of onWheel. The wiring test counts the arrivals.
+void IRAM_ATTR onArmEdge() {
+  const uint32_t now = micros();
+  const bool low = digitalRead(PIN_WHEEL) == LOW;
+  portENTER_CRITICAL_ISR(&g_mux);
+  const uint32_t h = g_armHead;
+  g_armUs[h & (ARM_RING - 1)] = now; g_armLow[h & (ARM_RING - 1)] = low;
+  g_armHead = h + 1;
+  if (low) { g_chCount[CH_WHEEL]++; g_chLastUs[CH_WHEEL] = now; }
+  edge(CH_WHEEL | 0x20 | (low ? 0 : 0x10), now);
+  portEXIT_CRITICAL_ISR(&g_mux);
+}
 
 // One interrupt for all counter units: each counts falling edges up to 1 and fires (high limit,
 // the unit resets itself to 0). Drum before wheel, as the crosstalk check expects.
@@ -217,7 +236,7 @@ void IRAM_ATTR onPcnt(void*) {
   PCNT.int_clr.val = st;
   if (!g_pcntOn) return;
   if (st & BIT(PCNT_MARK))  markEdge(now);
-  if (st & BIT(PCNT_WHEEL)) wheelEdge(now);
+  if ((st & BIT(PCNT_WHEEL)) && !g_armOn) wheelEdge(now);
 }
 
 void pcntUnit(pcnt_unit_t u, int pin) {
@@ -276,6 +295,30 @@ void setGlitchFilter(bool on) {
   g_pcntOn = on;
 }
 bool glitchFilter() { return g_pcntOn; }
+
+void armCapture(bool on) {
+  if (on == g_armOn) return;
+  detachInterrupt(digitalPinToInterrupt(PIN_WHEEL));
+  if (on) {
+    portENTER_CRITICAL(&g_mux); g_armTail = g_armHead; portEXIT_CRITICAL(&g_mux);
+    g_armOn = true;
+    attachInterrupt(digitalPinToInterrupt(PIN_WHEEL), onArmEdge, CHANGE);
+  } else {
+    g_armOn = false;
+    attachInterrupt(digitalPinToInterrupt(PIN_WHEEL), onWheel, FALLING);
+  }
+}
+bool armCapturing() { return g_armOn; }
+int armEdges(uint32_t* us, bool* low, int max, uint32_t* lost) {
+  portENTER_CRITICAL(&g_mux);
+  const uint32_t head = g_armHead;
+  *lost = 0;
+  if (head - g_armTail > ARM_RING) { *lost = head - g_armTail - ARM_RING; g_armTail = head - ARM_RING; }
+  int n = 0;
+  while (g_armTail != head && n < max) { us[n] = g_armUs[g_armTail & (ARM_RING - 1)]; low[n] = g_armLow[g_armTail & (ARM_RING - 1)]; g_armTail++; n++; }
+  portEXIT_CRITICAL(&g_mux);
+  return n;
+}
 
 // Revolutions and mark number from the timestamps. Two cases:
 //   intermediate magnet     two short intervals (~22.5° each) -- the pulse in between

@@ -100,7 +100,8 @@ calc::pend::StillTracker g_still;
 calc::pend::Auto         g_auto;
 calc::pend::SwingStats   g_sw;        // gyro since the last swing: sway and the offset about the vertical
 uint32_t g_lastUs = 0, g_wraps = 0, g_decim = 0;
-bool     g_first = true, g_rawOurs = false, g_rawTried = false;
+bool     g_first = true;
+rawlog::Borrow g_raw;   // raw stream with the pendulum; without an SD only the live result
 
 void reset() {
   g_det.reset(); g_still = calc::pend::StillTracker(); g_sw.reset(); g_first = true; g_wraps = 0; g_rest = false;
@@ -194,19 +195,9 @@ void service() {
   const bool conn = g_conn;
   if (conn != was) {
     was = conn;
-    if (conn) { reset(); g_rawTried = false; }
+    if (conn) reset();
   }
-  if (conn && !g_rawTried && !run::busy()) {   // raw stream with the pendulum; without an SD only the live result
-    g_rawTried = true;
-    if (!rawlog::active()) g_rawOurs = rawlog::start();
-  }
-  // Our manual log ends with the pendulum, and AT ONCE when a run becomes busy: a manual log
-  // keeps the run from opening its own (rawlog.cpp starts it only when none is manual), and its
-  // data would land in a clock session without the run id (until 2026-12-06 it ran on).
-  if (g_rawOurs && (run::busy() || (!g_req && !conn))) {
-    g_rawOurs = false;
-    if (rawlog::manual()) rawlog::stop();   // only while it is still a manual log (not the run's)
-  }
+  g_raw.service(conn, g_req, run::busy());
   for (uint32_t t = g_tail.load(); t != g_head.load(); g_tail.store(++t)) sample(g_ring[t % PEND_RING]);
 }
 
@@ -221,7 +212,7 @@ void json(char* b, size_t len) {
       g_req ? 1 : 0, g_conn ? 1 : 0, static_cast<unsigned long>(g_mv.load()), g_pct.load(),
       g_mv && g_mv < PEND_BAT_LOW_V * 1000.0f ? 1 : 0, fl & PEND_FLAG_CHARGING ? 1 : 0, fl & PEND_FLAG_IMU_OK ? 1 : 0,
       g_rest ? 1 : 0, g_haveBias ? 1 : 0,
-      static_cast<unsigned long>(g_total.load()), static_cast<unsigned long>(g_lost.load()), g_rawOurs ? 1 : 0);
+      static_cast<unsigned long>(g_total.load()), static_cast<unsigned long>(g_lost.load()), g_raw.ours() ? 1 : 0);
   add(",\"n\":%d,\"fitN\":%d,\"extrap\":%d", n, f.n, f.extrap ? 1 : 0);
   if (!isnan(f.T0)) add(",\"T0\":%.5f,\"u\":%.5f,\"ppMin\":%.1f,\"ppMax\":%.1f", f.T0, f.u, f.ppMin, f.ppMax);
   else add(",\"T0\":null");

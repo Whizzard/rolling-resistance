@@ -45,6 +45,8 @@ constexpr char K_REV[] = "stand_rev";       // stand revision, free text (2026-1
 constexpr char K_AIRSPY[] = "airspy";       // chosen AirSpy name (2026-11-29); hardware, survives a reset
 constexpr char K_PEND_L[] = "pend_len";      // bifilar pendulum: thread length, m (builder 2026-12-15: the last one is kept)
 constexpr char K_PEND_D[] = "pend_span";     // bifilar pendulum: thread spacing, m
+// arm pendulum (2026-12-16): scale reading g and its distance from the axis m, T0 and its standard error of the empty arm s
+constexpr char K_PARM_G[] = "parm_g"; constexpr char K_PARM_R[] = "parm_r"; constexpr char K_PARM_T0[] = "parm_t0"; constexpr char K_PARM_U[] = "parm_u";
 constexpr char K_HALLF[] = "hall_pcnt";      // Hall glitch filter on the pulse counters (speed.h, 2026-12-10); survives a reset
 constexpr char K_NET[] = "net_mode";        // network mode (net.h, 2026-11-30); survives a reset
 constexpr char K_CALREC[] = "cal_rec";      // CalRecord as bytes (2026-11-26)
@@ -129,6 +131,7 @@ char    g_air[AIRSPY_NAME_LEN + 1] = "";
 uint8_t g_net = NET_MODE_DEFAULT;
 uint8_t g_hallF = HALL_PCNT_DEFAULT ? 1 : 0;
 float   g_pendL = NAN, g_pendD = NAN;   // bifilar pendulum length and spacing, m; NAN = not entered
+float   g_armG = NAN, g_armR = NAN, g_armT0 = NAN, g_armU = NAN;   // arm pendulum; NAN = not entered / measured
 CalRecord g_calRec = {};
 calc::Timing g_timing;           // learned run times (calc/runtime.h), start values while empty
 RunMeta g_rm = {"", "", "", "", "", "", NAN, NAN, NAN, 0};
@@ -225,6 +228,10 @@ void begin() {
     if (g_nvs.isKey(K_NET)) g_net = g_nvs.getUChar(K_NET, NET_MODE_DEFAULT);
     if (g_nvs.isKey(K_PEND_L)) g_pendL = g_nvs.getFloat(K_PEND_L, NAN);
     if (g_nvs.isKey(K_PEND_D)) g_pendD = g_nvs.getFloat(K_PEND_D, NAN);
+    if (g_nvs.isKey(K_PARM_G)) g_armG = g_nvs.getFloat(K_PARM_G, NAN);
+    if (g_nvs.isKey(K_PARM_R)) g_armR = g_nvs.getFloat(K_PARM_R, NAN);
+    if (g_nvs.isKey(K_PARM_T0)) g_armT0 = g_nvs.getFloat(K_PARM_T0, NAN);
+    if (g_nvs.isKey(K_PARM_U)) g_armU = g_nvs.getFloat(K_PARM_U, NAN);
     if (g_nvs.isKey(K_HALLF)) g_hallF = g_nvs.getUChar(K_HALLF, HALL_PCNT_DEFAULT ? 1 : 0) ? 1 : 0;
     if (g_nvs.isKey(K_CALREC)) {
       // The record before 2026-11-28 ended before linPctLoad; read it as far as it goes.
@@ -375,7 +382,11 @@ bool writeItem(Item i) {
     }
     case I_NET:       return g_nvs.putUChar(K_NET, g_net) > 0;
     case I_HALLF:     return g_nvs.putUChar(K_HALLF, g_hallF) > 0;
-    case I_PEND:      return (isnan(g_pendL) || g_nvs.putFloat(K_PEND_L, g_pendL) > 0) && (isnan(g_pendD) || g_nvs.putFloat(K_PEND_D, g_pendD) > 0);
+    case I_PEND: {    // the bifilar geometry and the arm pendulum
+      auto put = [](const char* k, float v) { return isnan(v) || g_nvs.putFloat(k, v) > 0; };
+      return put(K_PEND_L, g_pendL) && put(K_PEND_D, g_pendD) && put(K_PARM_G, g_armG) && put(K_PARM_R, g_armR)
+          && put(K_PARM_T0, g_armT0) && put(K_PARM_U, g_armU);
+    }
     case I_CALREC:    return g_nvs.putBytes(K_CALREC, &g_calRec, sizeof(CalRecord)) == sizeof(CalRecord);
     case I_TIMING:    return g_nvs.putBytes(K_TIMING, &g_timing, sizeof(calc::Timing)) == sizeof(calc::Timing);
     case I_WORG: {
@@ -504,6 +515,21 @@ bool setPendGeometry(float lenM, float spanM) {
   if (!(lenM >= PEND_LEN_MIN_M && lenM <= PEND_LEN_MAX_M && spanM >= PEND_SPAN_MIN_M && spanM <= PEND_SPAN_MAX_M)) return false;
   if (lenM == g_pendL && spanM == g_pendD) return true;
   g_pendL = lenM; g_pendD = spanM; mark(I_PEND);
+  return true;
+}
+float armScaleG() { return g_armG; }
+float armScaleR() { return g_armR; }
+bool setArmScale(float grams, float rM) {
+  if (!(grams >= ARM_SCALE_G_MIN && grams <= ARM_SCALE_G_MAX && rM >= ARM_SCALE_R_MIN_M && rM <= ARM_SCALE_R_MAX_M)) return false;
+  if (grams == g_armG && rM == g_armR) return true;
+  g_armG = grams; g_armR = rM; mark(I_PEND);
+  return true;
+}
+float armT0() { return g_armT0; }
+float armT0U() { return g_armU; }
+bool setArmT0(float T0, float u) {
+  if (!(T0 >= ARM_T_MIN_S && T0 <= ARM_T_MAX_S)) return false;
+  g_armT0 = T0; g_armU = u; mark(I_PEND);
   return true;
 }
 bool hallPcnt() { return g_hallF != 0; }
@@ -718,7 +744,7 @@ void reset() {
   if (g_net != NET_MODE_DEFAULT) mark(I_NET);
   mark(I_LIFT);   // hardware: survives
   if (g_hallF != (HALL_PCNT_DEFAULT ? 1 : 0)) mark(I_HALLF);   // survives, as the network mode
-  if (!isnan(g_pendL)) mark(I_PEND);   // the pendulum's geometry: survives
+  if (!isnan(g_pendL) || !isnan(g_armG) || !isnan(g_armT0)) mark(I_PEND);   // the pendulums' geometry: survives
 }
 
 size_t stampsJson(char* out, size_t n) {

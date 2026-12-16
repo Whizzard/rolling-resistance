@@ -46,4 +46,16 @@ uint32_t bytesDropped();             // dropped since start
 void imu(uint32_t us, uint32_t imuUs, const int16_t g[3], const int16_t a[3]);
 void text(const char* s);            // message as a note line (main loop)
 
+// A manual log for a measurement outside a run (the two pendulums, 2026-12-16). Main loop. Started once per
+// `start` phase when no run is busy and nothing records yet; stopped when neither start nor keep holds, and AT ONCE
+// when a run becomes busy: a manual log keeps the run from opening its own (rawlog.cpp starts it only when none is
+// manual), and its data would land in a clock session without the run id (until 2026-12-06 it ran on).
+class Borrow {
+ public:
+  void service(bool start, bool keep, bool runBusy);
+  bool ours() const { return ours_; }
+ private:
+  bool ours_ = false, tried_ = false;
+};
+
 }  // namespace rawlog

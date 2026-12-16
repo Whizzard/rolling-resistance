@@ -1,5 +1,6 @@
 #include "uifile.h"
 #include "pendulum.h"
+#include "armpend.h"
 #include "ota.h"
 #include "profiles.h"
 #include "psram.h"
@@ -390,6 +391,28 @@ void handlePend() {
   else if (op == "stop") pendulum::stopMeasure();
   static auto& buf = psram<char[16384]>();
   pendulum::json(buf, sizeof(buf));
+  g_server.sendHeader("Cache-Control", "no-store");
+  g_server.send(200, "application/json; charset=utf-8", buf);
+}
+
+// Arm pendulum (armpend.h, 2026-12-16). GET = state as JSON; op=on|off|meas&s=0..2|stop|clear (on, forget the
+// wheel's results)|use|scale&g=&r= (scale reading g, its distance from the axis mm). Asking keeps it on.
+void handleArmPend() {
+  touch();
+  g_other++;
+  const String op = g_server.arg("op");
+  if (op.length() && refusedInUse()) return;
+  if (op == "on") armpend::request(true);
+  else if (op == "off") armpend::request(false);
+  else if (op == "meas") armpend::measure(static_cast<uint8_t>(g_server.arg("s").toInt()));
+  else if (op == "stop") armpend::stop();
+  else if (op == "clear") { armpend::request(true); armpend::clearWheel(); }
+  else if (op == "use" && !armpend::useArm()) { g_server.send(409, "text/plain", "No result"); return; }
+  else if (op == "scale" && !settings::setArmScale(g_server.arg("g").toFloat(), g_server.arg("r").toFloat() / 1000.0f)) {
+    g_server.send(400, "text/plain", "Out of range"); return;
+  }
+  static auto& buf = psram<char[12288]>();
+  armpend::json(buf, sizeof(buf));
   g_server.sendHeader("Cache-Control", "no-store");
   g_server.send(200, "application/json; charset=utf-8", buf);
 }
@@ -1217,6 +1240,7 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonF
   g_server.on("/api/runhist", handleRunHist);   // viewers too: it only reads
   g_server.on("/api/profiles", ctl<handleProfiles>);
   g_server.on("/api/pend", ctl<handlePend>);
+  g_server.on("/api/parm", ctl<handleArmPend>);
   g_server.on("/api/files", ctl<handleFiles>);
 
   g_server.on("/hotspot-detect.html", handleProbeApple);     // iOS, macOS

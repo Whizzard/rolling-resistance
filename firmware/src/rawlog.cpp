@@ -401,6 +401,14 @@ void mediaLost(storage::Media m) {
 }
 
 bool start() { return startInternal(true); }
+void Borrow::service(bool want, bool keep, bool runBusy) {
+  if (!want) tried_ = false;
+  else if (!tried_ && !runBusy) { tried_ = true; if (!active()) ours_ = start(); }
+  if (ours_ && (runBusy || (!want && !keep))) {
+    ours_ = false;
+    if (manual()) stop();   // only while it is still a manual log (not the run's)
+  }
+}
 void stop() {
   if (!g_rec) { logger::note("Raw data off"); return; }
   stopInternal();

@@ -37,6 +37,14 @@ float wheelRevPerSec();
 // Pulse counter of the wheel and timestamp of the last pulse, as a pair.
 void wheelPulses(uint32_t& count, uint32_t& lastUs);
 
+// ARM PENDULUM (armpend.h, 2026-12-16): while on, the wheel input takes both edges into a ring of its own (and
+// the raw log, echo 3/4) instead of counting wheel revolutions. armEdges(): the edges since the last call,
+// micros() and the level after the edge (true = low = magnet at the sensor); returns their number. lost: edges
+// the ring dropped.
+void armCapture(bool on);
+bool armCapturing();
+int  armEdges(uint32_t* us, bool* low, int max, uint32_t* lost);
+
 // true if the drum's revolutions from the marks deviate from the motor's (controller tachometer,
 // calc/tachoslip.h) by more than SLIP_TOLERANCE over the last window. Call cyclically: it takes
 // each controller packet once. False without a verdict (too slow, no packets).

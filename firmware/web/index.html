@@ -403,6 +403,8 @@ button { touch-action: manipulation; }
 .pend svg { width: 100%; height: 90px; display: block; margin-top: 6px; color: #2f6f99; }
 .pend .bad { color: #c0392b; font-weight: 700; }
 .pend .pst { font-size: 17px; margin-top: 6px; line-height: 1.4; }
+.pend svg.dots { height: 24px; }   /* arm pendulum (2026-12-16): one dot per swing, no live curve */
+.field select.jm { width: auto; margin: 0 6px 6px 0; }
 .field .svSteps button.go { background: #2f6f99; color: #fff; }
 .pdrop .pcard { position: relative; padding-right: 34px; margin-bottom: 6px; }
 .pdrop .pcard:after { content: "\25BE"; position: absolute; right: 12px; top: 50%; -webkit-transform: translateY(-50%); transform: translateY(-50%); color: #64737f; font-size: 18px; }
@@ -936,6 +938,20 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <button type="button" class="plain" id="xLoad0">Cancel</button>
       </div>
       <div class="hint">At the axle, wheel off. A run adds its weighed wheel.</div>
+    </div>
+
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h5M8 2.5l3.1 7.2M9.8 11.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg>Pendulum arm</h2>
+    <div class="field">
+      <label>Scale, arm horizontal</label>
+      <div class="view quad"><input type="text" id="fArmG" inputmode="decimal" placeholder="g"><small>g</small><input type="text" id="fArmR" inputmode="decimal" placeholder="mm"><small>mm</small></div>
+      <button type="button" id="bArmS">OK</button>
+      <div class="hint" id="hArmS">—</div>
+    </div>
+    <div class="field">
+      <label>Empty arm</label>
+      <div class="view"><span id="vArmJ">—</span><small>kg·m²</small>
+        <button type="button" id="bArmP">Swing</button></div>
+      <div id="sArmBox"></div>
     </div>
 
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3"/></svg>Drive direction</h2>
@@ -2762,9 +2778,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       /* Wheel mass and J (builder 2026-12-15): the profile's, changeable; J from the bifilar pendulum. */
       + '<div class="cols">'
       + '<div class="field"><label>Wheel g</label><input id="rMg" inputmode="decimal" value="' + (m.me && m.mw !== null ? de(m.mw * 1000, 0) : "") + '"' + (m.me ? ' data-typed="1"' : '') + ' oninput="this.setAttribute(\'data-typed\', 1)"></div>'
-      + '<div class="field"><label>J kg\u00b7m\u00b2</label><button type="button" class="plain" id="rPendB">Pendulum</button>'
+      + '<div class="field"><label>J kg\u00b7m\u00b2</label><select class="jm" id="rJm"><option value="b">Bifilar</option><option value="a">Arm</option></select><button type="button" class="plain" id="rPendB">Pendulum</button>'
       + '<div class="view"><span id="rJv">\u2014</span></div><input type="hidden" id="rJ" value="' + (m.jw !== null && m.jw !== undefined ? m.jw : "") + '"></div></div>'
-      + pendPanel()
+      + pendPanel() + armPanel("r", true)
       + '<div class="cols">'
       + '<div class="field"><label>Pressure bar' + (live ? ' (AirSpy)' : '') + '</label><input id="rBar" inputmode="decimal" value="' + bar + '" oninput="this.setAttribute(\'data-typed\', 1)"></div>'
       + '<div class="field"><label>Wheel load</label><div class="view"><span id="rLoad">—</span><small>kg</small></div></div>'
@@ -2895,8 +2911,17 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   function pendClose(off) { pendOn = false; $("rPend").hidden = true; $("rPendB").disabled = false; if (off) pendAsk("off"); }
   function pendBind() {
-    $("rPend").hidden = !pendOn; $("rPendB").disabled = pendOn;
+    $("rPend").hidden = !pendOn; $("rPendB").disabled = pendOn || armOn;
+    try { $("rJm").value = localStorage.getItem("jMethod") === "a" ? "a" : "b"; } catch (e) {}
+    $("rJm").onchange = function () {
+      try { localStorage.setItem("jMethod", this.value); } catch (e) {}
+      if (pendOn) pendClose(true);
+      if (armOn) armClose(true);
+    };
+    armBind("r", true);
     $("rPendB").onclick = function () {
+      if ($("rJm").value === "a") { armOpen("r"); return; }
+      if (armOn) armClose(true);
       pendOn = true; pendLast = null; $("rPend").hidden = false; this.disabled = true;
       $("rPS").innerHTML = ""; $("rPM").innerHTML = ""; $("rPW").innerHTML = "";
       pendAsk("meas&m=" + (wheelKg() || ""));
@@ -2910,7 +2935,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     };
   }
   function pendShow(d) {
-    var t, i, m = 0, pts = "", w = d.wave, dots = "", n = d.cyc.length, from = Math.max(0, n - 40);
+    var t, i, m = 0, pts = "", w = d.wave, dots;
     pendLast = d;
     /* the stand's length and spacing into empty fields */
     if (!$("rPL").value && d.L !== null) $("rPL").value = de(d.L, 0);
@@ -2923,10 +2948,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     /* live rate about the vertical, one dot per swing: green measured, blue clean, orange not clean */
     for (i = 0; i < w.length; i++) m = Math.max(m, Math.abs(w[i]));
     for (i = 0; i < w.length; i++) pts += (600 * i / Math.max(1, w.length - 1)).toFixed(1) + "," + (40 - 36 * w[i] / (m || 1)).toFixed(1) + " ";
-    for (i = from; i < n; i++) {
-      var c = d.cyc[i], col = c[3] > 0 ? "#d98b00" : (d.ph >= 2 && d.ph <= 3 && i >= d.first) ? "#1f8a5c" : "#2f6f99";
-      dots += '<circle cx="' + (8 + 14.7 * (i - from)).toFixed(1) + '" cy="84" r="5" fill="' + col + '"/>';
-    }
+    dots = swingDots(d.cyc, 3, d.ph, d.first, 84);
     $("rPW").innerHTML = (w.length > 1 ? '<polyline fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" points="' + pts + '"/>' : "") + dots;
     var Jt = d.J !== null ? "J " + de(d.J, 4) + " \u00b1 " + de(100 * d.uJ / d.J, 2) + " %" : (d.L === null || d.D === null ? '<span class="bad">length, spacing?</span>' : d.mkg === null ? '<span class="bad">mass?</span>' : "");
     var tt = d.aT0 !== null ? "T\u2080 " + de(d.aT0, 4) + " s \u00b7 " + d.aN + " swings" : "";
@@ -2940,6 +2962,113 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("rPM").innerHTML = t;
     $("rPUse").hidden = !((d.ph === 3 || d.rdy) && d.J !== null);
   }
+  /* One dot per swing, the last 40: green measured, blue clean, orange not clean (c[wi] = why). */
+  function swingDots(cyc, wi, ph, first, y) {
+    var s = "", n = cyc.length, from = Math.max(0, n - 40), i;
+    for (i = from; i < n; i++) {
+      var col = cyc[i][wi] > 0 ? "#d98b00" : (ph >= 2 && ph <= 3 && i >= first) ? "#1f8a5c" : "#2f6f99";
+      s += '<circle cx="' + (8 + 14.7 * (i - from)).toFixed(1) + '" cy="' + y + '" r="5" fill="' + col + '"/>';
+    }
+    return s;
+  }
+  /* ---------- Arm pendulum (builder 2026-12-16, armpend.cpp /api/parm) ----------
+     Setup: scale reading and its distance from the axis, the empty arm swung once (slot 0, Use stores it).
+     Step 1: the wheel valve down (slot 1) and valve up (slot 2), J from both. Same measurement as the bifilar
+     one; the wheel Hall sees a magnet on the arm. p = id prefix: "s" Setup, "r" step 1. */
+  var armOn = false, armGen = 0, armLast = null, armP = null;
+  function armPanel(p, wheel) {
+    return '<div class="field pend" id="' + p + 'AP" hidden>' + (wheel ? '<label>Arm pendulum</label>' : '')
+      + '<div class="pst" id="' + p + 'AS"></div><svg class="dots" id="' + p + 'AW" viewBox="0 0 600 24" preserveAspectRatio="none"></svg><div class="pst" id="' + p + 'AM"></div>'
+      + '<div class="svSteps">' + (wheel ? '<button type="button" id="' + p + 'A1">Valve down</button><button type="button" id="' + p + 'A2">Valve up</button>'
+                                         : '<button type="button" id="' + p + 'A0">Retry</button>')
+      + '<button type="button" class="go" id="' + p + 'AUse" hidden>Use</button><button type="button" id="' + p + 'AX">Cancel</button></div></div>';
+  }
+  function armAsk(op, then) {
+    var gen = op ? ++armGen : armGen, x = new XMLHttpRequest();
+    x.open("GET", "/api/parm" + (op ? "?op=" + op : ""), true);
+    x.onload = function () {
+      var d = null; try { d = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status !== 200) { localErr = (x.responseText || "").trim() || "Rejected"; localErrUntil = Date.now() + U.noteMs; }
+      if (d) { armSetup(d); if (gen === armGen && armOn && armP && $(armP + "AP")) armShow(d); }
+      if (then) then(d);
+      armNext(gen);
+    };
+    x.onerror = function () { armNext(gen); };
+    x.send();
+  }
+  function armNext(gen) {
+    if (gen !== armGen || !armOn) return;
+    if (!$(armP + "AP")) { armOn = false; armAsk("off"); return; }
+    setTimeout(function () { if (gen === armGen) armAsk(""); }, 1000);
+  }
+  function armOpen(p) {
+    if (pendOn) pendClose(true);
+    armOn = true; armP = p; armLast = null; $(p + "AP").hidden = false;
+    if ($(p === "r" ? "rPendB" : "bArmP")) $(p === "r" ? "rPendB" : "bArmP").disabled = true;
+    $(p + "AS").innerHTML = ""; $(p + "AM").innerHTML = ""; $(p + "AW").innerHTML = "";
+    armAsk(p === "r" ? "clear" : "meas&s=0");
+  }
+  function armClose(off) {
+    armOn = false;
+    if ($(armP + "AP")) $(armP + "AP").hidden = true;
+    if ($(armP === "r" ? "rPendB" : "bArmP")) $(armP === "r" ? "rPendB" : "bArmP").disabled = false;
+    if (off) armAsk("off");
+  }
+  function armBind(p, wheel) {
+    $(p + "AP").hidden = !(armOn && armP === p);
+    if (wheel) { $(p + "A1").onclick = function () { armAsk("meas&s=1"); }; $(p + "A2").onclick = function () { armAsk("meas&s=2"); }; }
+    else $(p + "A0").onclick = function () { armAsk("meas&s=0"); };
+    $(p + "AX").onclick = function () { armClose(true); };
+    $(p + "AUse").onclick = function () {
+      if (!armLast) return;
+      if (wheel) { if (armLast.J === null) return; $("rJ").value = armLast.J; armClose(true); profInfo(); }
+      else armAsk("use", function () { armClose(true); });
+    };
+  }
+  var ARM_SLOT = ["Empty arm", "Valve down", "Valve up"];
+  function armShow(d) {
+    var p = armP, wheel = p === "r", s = d.cur, t, tt, r0 = d.res[0];
+    armLast = d;
+    $(p + "AS").innerHTML = !d.cap ? '<span class="bad">Off</span>' : (d.at ? "Magnet at sensor" : "Hall ready") + (d.lost ? " \u00b7 " + d.lost + " lost" : "");
+    $(p + "AW").innerHTML = swingDots(d.cyc, 2, d.ph, d.first, 12);
+    tt = d.aT0 !== null ? "T\u2080 " + de(d.aT0, 4) + " s \u00b7 " + d.aN + " swings" + (d.amp !== null ? " \u00b7 \u00b1" + de(d.amp, 1) + "\u00b0" : "") : "";
+    if (s < 0) t = "";
+    else if (d.ph === 1) t = ARM_SLOT[s] + " \u00b7 " + (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Clean " + d.okN + "/" + d.okNeed;
+    else if (d.ph === 2) t = ARM_SLOT[s] + " \u00b7 " + (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Measuring \u00b7 " + tt;
+    else if (d.ph === 3) t = ARM_SLOT[s] + " \u00b7 " + tt;
+    else if (d.ph === 4) t = ARM_SLOT[s] + ' \u00b7 <span class="bad">No result</span>' + (tt ? " \u00b7 " + tt : "");
+    else t = "";
+    if (wheel) {
+      var lines = [1, 2].map(function (k) { return ARM_SLOT[k] + " " + (d.res[k] ? "T\u2080 " + de(d.res[k][0], 4) + " s" : "\u2014"); });
+      if (d.M === null || d.Jarm === null) t = '<span class="bad">Arm not set up</span>' + (t ? "<br>" + t : "");
+      t += (t ? "<br>" : "") + lines.join("<br>");
+      if (d.J !== null) t += "<br>Old J " + (oldJ() !== null ? de(oldJ(), 4) : "estimated") + "<br><b>New J " + de(d.J, 4) + " \u00b1 " + de(100 * d.uJ / d.J, 2) + " %</b>";
+      $(p + "AUse").hidden = d.J === null;
+    } else {
+      if (d.M === null) t = '<span class="bad">Scale?</span>' + (t ? "<br>" + t : "");
+      if (d.Jnew !== null) t += "<br>Old J " + (d.Jarm !== null ? de(d.Jarm, 5) : "\u2014") + "<br><b>New J " + de(d.Jnew, 5) + " \u00b1 " + de(200 * r0[1] / r0[0], 2) + " %</b>";
+      $(p + "AUse").hidden = !(r0 && d.Jnew !== null);
+    }
+    $(p + "AM").innerHTML = t;
+  }
+  /* Setup: the stand's scale reading, distance and the empty arm's J (fields not overwritten while typed in). */
+  function armSetup(d) {
+    if (document.activeElement !== $("fArmG") && !$("fArmG").getAttribute("data-typed")) $("fArmG").value = d.g !== null ? de(d.g, 0) : "";
+    if (document.activeElement !== $("fArmR") && !$("fArmR").getAttribute("data-typed")) $("fArmR").value = d.r !== null ? de(d.r, 0) : "";
+    $("hArmS").innerHTML = d.M !== null ? "M " + de(d.M, 4) + " N\u00b7m" + (d.T0arm !== null ? " \u00b7 T\u2080 " + de(d.T0arm, 4) + " s" : "") : "\u2014";
+    $("vArmJ").innerHTML = d.Jarm !== null ? de(d.Jarm, 5) : "\u2014";
+  }
+  $("sArmBox").innerHTML = armPanel("s", false);
+  armBind("s", false);
+  ["fArmG", "fArmR"].forEach(function (k) { $(k).oninput = function () { this.setAttribute("data-typed", 1); }; });
+  $("bArmS").onclick = function () {
+    $("fArmG").removeAttribute("data-typed"); $("fArmR").removeAttribute("data-typed");
+    armAsk("scale&g=" + pendNum("fArmG") + "&r=" + pendNum("fArmR"));
+  };
+  $("bArmP").onclick = function () { armOpen("s"); };
+  $("tabSetup").addEventListener("click", function () { if (!armOn) armAsk(""); });
+  armAsk("");
+
   /* Send the fields one after another, then Next. Time as local time in seconds.
      Decimal comma or point accepted; the firmware gets a point. */
   function runSubmitMeta() {
