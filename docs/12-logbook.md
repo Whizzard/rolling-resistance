@@ -8,6 +8,23 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-20
+
+**Constant-force springs instead of the weight.** All Sodemann springs arrived; four replace the
+10 kg weight on the arm, the rest are spare (builder). On the printed spring drums and forks
+([04-hardware](04-hardware.md) §7.17); the fork cheeks get a counterbore for the T-nut M6, which
+was too short. Wheel load checked with a crane scale at the axle: 33.14 kg (photo).
+
+![Springs on their drums, strips to the chain](img/2026-12-20-springs.jpg)
+![Crane scale reading the wheel load](img/2026-12-20-load-scale.jpg)
+
+**New calibration method: weight on a string at the drum edge** (builder). The printed hook
+([04-hardware](04-hardware.md) §20) plugs into a hole in the drum's end face and holds the string; a
+printed stop on the torque arm catches a screw in the motor flange and holds the drum.
+
+![Hook at the drum edge](img/2026-12-20-drum-hook.jpg)
+![Stop on the torque arm](img/2026-12-20-rotor-stop.jpg)
+
 ## 2026-12-14
 
 **How to get J_wheel quickly, comfortably and reliably.** After the Erlkönig of 2026-12-13 the
