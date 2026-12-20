@@ -24,6 +24,7 @@ printed stop on the torque arm catches a screw in the motor flange and holds the
 
 ![Hook at the drum edge](img/2026-12-20-drum-hook.jpg)
 ![Stop on the torque arm](img/2026-12-20-rotor-stop.jpg)
+![500 g weight in its holder on the string](img/2026-12-20-calib-weight.jpg)
 
 ## 2026-12-14
 
