@@ -36,7 +36,7 @@ Dimension chain and bearing calculation in [08-stand](08-stand.md) §1 and §4.
 ```
           Test wheel (liftable)
                  ↓ F_N = 417 N (42.5 kg)
-        ╔════════╧════════╗     Drum C = 2.842 m (measured), clamped to the shaft
+        ╔════════╧════════╗     Drum C = 2.934 m (drum 2.0), clamped to the shaft
         ║      Drum       ║     at both end discs
   ──┬───╫──┬───────────┬──╫───┬──────  Shaft co-rotating, stepped Ø15/Ø30
     │   ╚══╪═══════════╪══╝   │
@@ -1368,6 +1368,11 @@ assumed, measure). No T-nut: the claw fills the slot there, the M8 hole was drop
 stub (9.85 mm: the inner ring slides) for its bearing's inner ring and a 12 mm shoulder against the inner
 ring only, 0.3 mm axial play per side so the bearings never bind. The stubs stop 0.4 mm apart, so tightening the M6 (grip 52 mm, about M6 × 60)
 clamps both cheeks onto the profile, never the bearings. Lying on the outer face, no support, PETG.
+
+Flat counterbore for the T-nut M6 (builder 2026-12-20: too much material round the screws, the M6 was too short to reach
+the T-nut): Ø 11 mm [est] from the outer face, 4.0 mm deep, so the head's seat is 2.0 mm above the profile's face and
+the screw has 4.5 mm to go to the rib's end; in both cheeks. The M6 length follows from that plus the T-nut's thread
+depth (**TBD**, measure the T-nut).
 
 ## 8 Mark mounting on the drum
 
@@ -2784,7 +2789,7 @@ with clip ring and joint, servo bracket) were dropped on 2026-12-09 (builder); t
 | Part | Content |
 |---|---|
 | Bearing | MR19285, 19 × 28 × 5 mm (builder 2026-12-03, replaces the 6805); wall of the boss 1.8 mm, open at the bottom |
-| Ring | on the outer ring, 38 mm outside (wall 5 mm for the M3 [est]), lip on the plate side, bearing put in from the wheel side (builder 2026-12-03). Four 2.5 mm holes for M3 screws at 30°, 150°, 210° and 330° (three until 2026-12-08; 270° is the magnet's, §16.0), through so they can be drilled and tapped (builder 2026-12-07; 1.6 mm blind M2 pilots before), 1.8 mm outside the bearing edge [est]: their heads hold the outer ring by 1.0 mm (pan head 5.6 mm), 0.6 mm wall to the seat, 1.95 mm to the outside. Bottom outer edge chamfered 1.5 mm at 45° except under the ears (builder 2026-12-07). As of 2026-12-07: instead of the fixed spoke boss a clevis at the top (builder 2026-12-07), hinge axis tangential, 24.0 mm from the shaft axis and 16.9 mm above the reference plane z = 0 of `valve_bleeder.py` (ring 12.1 to 18.1 mm), 4.3 mm holes [est], 0.2 mm play per side to the tongue [est]. Head-side ear 3.0 mm, eye radius 4.5 mm [est]; nut-side ear 3.4 mm with a hex pocket 7.2 mm across flats, 2.2 mm deep [est]: the nut sits about 2/3 deep and stands 1.0 mm proud (builder 2026-12-07: one tool, thinner ear), flats top and bottom (4.2 mm bridge), eye radius 5.4 mm [est]: 1.2 mm floor, at least 1.2 mm wall round and to the bed. Ears up to 22.3 mm. 45° gussets [est] from the ears' outer faces and backs down to the ring wall, the ring top and the bed, 9 mm wide on the bed, 3 mm on the ring top, and between the ears up to the ring's outer radius (builder 2026-12-07: one flowing part; they replace the 1.5 mm fillets). They stop short of head and nut and stay outside 14.5 mm radius, so the bearing still goes in from the top. Prints lying on the lip side, ears standing, the eyes end on the bed. Checked clear of the shaft over 360° and the whole swing, screw and nut included; against slide, base and Hall in §16.0 |
+| Ring | on the outer ring, 38 mm outside (wall 5 mm for the M3 [est]), lip on the plate side, bearing put in from the wheel side (builder 2026-12-03). Four 2.5 mm holes for M3 screws at 30°, 150°, 210° and 330° (three until 2026-12-08; 270° was the magnet's until 2026-12-18, §16.0), through so they can be drilled and tapped (builder 2026-12-07; 1.6 mm blind M2 pilots before), 1.8 mm outside the bearing edge [est]: their heads hold the outer ring by 1.0 mm (pan head 5.6 mm), 0.6 mm wall to the seat, 1.95 mm to the outside. Bottom outer edge chamfered 1.5 mm at 45° except under the ears (builder 2026-12-07). As of 2026-12-07: instead of the fixed spoke boss a clevis at the top (builder 2026-12-07), hinge axis tangential, 24.0 mm from the shaft axis and 21.3 mm above the reference plane (16.9 until 2026-12-18) z = 0 of `valve_bleeder.py` (ring 12.1 to 18.1 mm), 4.3 mm holes [est], 0.2 mm play per side to the tongue [est]. Head-side ear 3.0 mm, eye radius 4.5 mm [est]; nut-side ear 3.4 mm with a hex pocket 7.2 mm across flats, 2.2 mm deep [est]: the nut sits about 2/3 deep and stands 1.0 mm proud (builder 2026-12-07: one tool, thinner ear), flats top and bottom (4.2 mm bridge), eye radius 5.4 mm [est]: 1.2 mm floor, at least 1.2 mm wall round and to the bed. Ears up to 26.7 mm (22.3 until 2026-12-18). 45° gussets [est] from the ears' outer faces and backs down to the ring wall, the ring top and the bed, 9 mm wide on the bed, 3 mm on the ring top, and between the ears up to the ring's outer radius (builder 2026-12-07: one flowing part; they replace the 1.5 mm fillets). They stop short of head and nut and stay outside 14.5 mm radius, so the bearing still goes in from the top. Prints lying on the lip side, ears standing, the eyes end on the bed. Checked clear of the shaft over 360° and the whole swing, screw and nut included; against slide, base and Hall in §16.0 |
 | Swivel | `valve-bleeder-swivel.step`, as of 2026-12-07: tongue 5.0 mm [est] between the ears, M4 × 16 through both ears (needs 12.8 mm), nut in the pocket, 1.0 mm proud; tightening it locks the angle. Boss 8 mm with the 2.0 mm pilot for the normal spoke thread (trial value, **TBD**), 11 mm thread; the spoke line runs through the hinge axis. Swing checked from 15° to 70° from the radial direction (20° to 75° from the axle; 15° since 2026-12-07, builder: acute angles at the valve): about 45° for the builder's wheels, and the old aim (circle of 120 mm diameter in 80 mm distance, builder 2026-12-03) is 64.8° from this hinge. One ring for every wheel size. Prints lying on a tongue face (builder 2026-12-07): the boss is a prism along the spoke, flat on the bed, flat sides, 2 mm 45° chamfers [est] to a flat top, flaring out of the tongue at 45°; the pilot runs horizontally, layers along the spoke. Stack height at 70° 36.6 mm |
 | Cap | as of 2026-12-07: loose sleeve over the Schwalbe Clik Valve (SCV) of the AirSpy (builder): valve 5.5 mm, bore 6.0 mm, slides 14 mm over it plus 2 mm room, coaxial with the valve; the spoke does not go into it. The skirt centres the tip on the spring-loaded pin: a threaded spoke stub in a 2.0 mm pilot above the skirt (7 mm deep, from inside), stub length **TBD** on the stand. Slimmed (builder 2026-12-07): round body 10 mm, 1.2 mm roof over the pilot [est], above it a clevis like the top joint, x from -4.4 to 4.4 mm: nut cheek 3.4 mm with a hex pocket 2.2 mm deep (nut 1.0 mm proud), clamp 3.0 mm, 0.1 mm play [est], head cheek 2.0 mm [est]. Hinge 9.0 mm above the slot floor [est]; cheeks 10.8 mm wide, ending 9 mm beyond the hinge with 2.5 mm 45° corners, no round outline (builder 2026-12-07). M4 × 12 (needs 9.8 mm). 10.0 × 10.8 × 42.2 mm, 2.0 cm³. **Prints lying** on a flat 5.4 mm from the valve axis [est], so the cheeks bend along the layers (builder 2026-12-07): the outline is round on top and runs at 45° down to the flat, the cheeks have flat tops and 45° corners, the bore is a teardrop cut flat 0.3 mm above the round [est] (1.9 mm bridge, 1.7 mm wall to the top), the hinge hole and the 2 mm pilot are small horizontal holes, the hex pocket has a vertex up, and the two windows (4 × 5 mm) run through vertically, so they need no support. Opening and depth of the pin, free space around the valve: **TBD**, caliper |
 | Clamp | `valve-bleeder-clamp.step`, as of 2026-12-07: the tongue of the cap clevis, 3.0 × 16.0 × 10.1 mm [est], hinge axis tangential as at the top, same 15° to 70° range; the slot floor between the cheeks is a 45° gable along the hinge (ridge over the tip pilot), so the spoke clears the round body by 0.42 mm at 15°. The spoke lies in a 2.1 mm groove [est] in its face to the nut cheek, 4.0 mm from the hinge axis, 1.0 mm past the M4 shank, as close to the screw as printable (builder 2026-12-07): 0.8 mm web to the hole (two 0.4 mm perimeters), 1.2 mm to the outside [est], and **on the valve axis** (0.0 mm off it; before 6.6 mm, builder 2026-12-07). It stands 0.3 mm proud of the face [est]: tightening the one M4 pulls the head cheek in, which presses clamp and spoke against the nut cheek, over at least 11.0 mm at every angle (builder 2026-12-07: 5.9 mm was too little; assert 10.0 mm checked [est]), and holds the hinge at once. Only the head cheek flexes: cantilever 9.0 mm from the slot floor, 2.0 mm thick; closing 0.1 mm takes about 10 N, root stress about 13 MPa, along the layers since the cap prints lying (E = 3.5 GPa for PLA [est]). One screw for both is enough: the bottom angle follows from the spoke (angle set at the swivel) and the cap seated on the valve. Loosen, seat the cap, slide the spoke to set the distance to the pin, tighten. For small wheels the spoke runs on past the cap: checked with 60 mm [est] at 20°, 45° and 70°, at least 0.7 mm from the round body, 1.0 mm from the shank, clear of head and nut. Prints lying on its back, groove up |
@@ -2840,12 +2845,12 @@ stand around it (bearing stack and magnet read from `valve_bleeder.py`),
   of horn (past the hard stop): arm clear of slide, base and profile. Shoulder 2 mm [est] under the bearing's inner
   ring, seat and snap lip as before; axle slot along the profile as the hard stop at about 1.85 mm, boss open on
   that side. Prints on its sliding face.
-- **Wheel magnet** (in `valve_bleeder.py`): 4 mm (builder 2026-12-09) × 10 mm (length **TBD**, caliper), diametrically magnetised, lying radially in a lug exactly
-  opposite the top hinge, 18 to 28 mm from the axis [est], 0.4 mm skin to the plate-side face (builder 2026-12-08).
+- **Wheel magnet** (in `valve_bleeder.py`): 4 mm (builder 2026-12-09) × 10 mm (length **TBD**, caliper), diametrically magnetised, lying radially in a lug under the
+  top hinge (builder 2026-12-18; exactly opposite it until then), 18 to 28 mm from the axis [est], 0.4 mm skin to the plate-side face (builder 2026-12-08).
   Since 2026-12-09 clipped in from the wheel-side face (builder: pushed in radially, centrifugal force would draw it
-  out): channel closed at both ends (0.2 mm play [est], outer end wall 1.2 mm to r 29.3 mm takes the centrifugal
+  out): channel closed at both ends (0.4 mm play [est], 0.2 mm until 2026-12-18 was tight; outer end wall 1.2 mm to r 29.4 mm takes the centrifugal
   force), mouth 3.6 mm for the 4 mm magnet with a 0.6 mm 45° lead-in [est], lips 1.0 mm above its axis; the round up
-  to the lips overhangs 29° and prints without support. Lug 6.6 mm wide, 4.1 mm high. A 2 mm hole [est] through the skin under the magnet's middle
+  to the lips overhangs 29° and prints without support. Lug 6.6 mm wide, 4.1 mm high, between the ears; the hinge axis rose to 9.2 mm above the ring's bed (4.8 before) so the swivel eye clears the lug by 0.6 mm, the gusset between the ears is cleared over the mouth, the swivel comes off to put the magnet in. A 2 mm hole [est] through the skin under the magnet's middle
   pushes it out again (builder 2026-12-09). Mouth: **TBD** on a test print. The M3 for the outer ring moved to 30°, 150°, 210° and 330° (four). It replaces the
   spoke magnet; which pole faces the sensor: turn it on the bench until the Hall switches.
 - **Hall:** the existing `hall-housing.step` hangs under the foot on its M6 (straight into the foot and its boss),
@@ -2950,3 +2955,79 @@ As of 2026-12-08, not fitted yet. Lifts and lowers the test wheel instead of the
   the wheel rolls on the drum is told by the wheel against the drum while it turns
   ([10-firmware](10-firmware.md) §7.3).
 
+
+## 18 Pendulum arm (draft 2026-12-18)
+
+The physical pendulum about the wheel axis for J_wheel ([09-measurement-theory](09-measurement-theory.md) §9.2a,
+[10-firmware](10-firmware.md) §13a). [pendulum_arm.py](../hardware/pendulum_arm.py) makes `pendulum-arm.step` and
+`pendulum-arm-fingers.step`. Untried; values marked [est] in the script are placeholders.
+
+- **Arm:** one flat part, 8 mm thick, 20 mm wide [est], prints lying (277 mm, diagonally on a 10 inch bed). Its own
+  bearing 61902 (15 × 28 × 7, builder 2026-12-18: little load, only for swinging) straight on the 15 mm thru-axle;
+  seat, lip and M3 retention as on the bleeder ring (§16), two M3 at the edge across the arm.
+- **Along the arm**, from the axle: a 2.1 mm slot (r 28 to 100 mm, 4 mm short of the finger plate's hole; builder 2026-12-21: as long as possible) for the bleeder ring's spoke, so the ring
+  swings with the arm and its magnet under the hinge (§16.0) passes the wheel Hall at rest (builder 2026-12-18); one
+  M6 hole for the finger plate at r 108 mm (builder 2026-12-18: one hole, a slot would shift M and J_arm with the
+  plate), midway between the drum hub's edge (r 60 mm [est], **TBD** measure) and the 349 rim's inner edge (r 158 mm,
+  316 mm inside measured on a MiniMODs rim by SJS Cycles) less 1 mm; a 6 mm hole at r 130 mm for the two weights (about 750 g, two
+  stainless cylinders, one either side on a common bolt); the scale point at r 250 mm (builder 2026-12-18): a 2 mm
+  hole for a wire stirrup to a pull scale and a 90° knife edge on one long edge for a scale under the horizontal arm.
+- **Vial** (builder 2026-12-21): a block vial 15.1 × 15.1 × 40 mm (§7.8) along the arm just inside the scale point
+  (centre r 219.5 mm) shows the arm level for the scale reading. It sits in a window through the arm, centred on the
+  arm's mid-plane and standing out 3.55 mm on both faces; the arm stays 8 mm thick and widens to 23.7 mm there only on
+  the side away from the knife edge, so a scale under the arm still meets the knife first. At each end face a spring
+  tongue (1.2 mm, 12 mm from its root to the nose) with a flat spherical nose (R 10.6 mm, cut to the arm's 8 mm) that
+  seats on the rim of the vial's end recess, Ø 9 mm [est] (**TBD** measure), 1 mm deep, with 0.3 mm preload: about
+  1.2 N seated, 1.3 mm of spring and 5.2 N while the vial goes in. The vial reads from both faces; a vial with a marked
+  top goes in top towards the edge without the knife.
+- **Finger plate:** two 6 mm fingers 17.5 mm apart (builder 2026-12-18: 15 to 20 mm), 30 mm long (**TBD**: reach to
+  the spokes); the spoke or a spoke crossing lies between them, turning the plate clamps it, an M6 (wing screw)
+  through the arm's hole into a nut pocket in the plate holds it.
+- **Scale resolution:** 0.75 kg at 130 mm give about 0.96 Nm, the scale at 250 mm reads about 390 g plus the arm's
+  own share. The reading enters J_wheel 1:1: 5 to 10 g resolution is 1.3 to 2.6 %, a scale with 0.1 to 1 g is
+  0.03 to 0.3 %.
+
+## 19 Balance clip for 406, 584 and 622 rims (draft 2026-12-19)
+
+A clip for balance weights on 406, 584 and 622 rims with 32 or 36 spokes, opposite the valve (builder
+2026-12-19). [balance_clip.py](../hardware/balance_clip.py) makes `balance-clip.step`. Not printed; values marked
+[est] in the script are placeholders.
+
+- **Saddle:** a U over the rim's inner face between two spokes, 68 × 26 mm, about 6.0 g PETG. Along the rim it
+  is curved to the widest 622 bed (r 305 mm [est]), so the 2 mm bridge bears on every bed in the middle, under the
+  screw head; on a 406 bed (r 186 mm [est]) its ends stand 1.2 mm off it. Two legs 12 mm long and 0.8 mm thick run down the rim flanks, 25.5 mm apart at the root and
+  18.5 mm at the tips, straight to the end (builder 2026-12-19: no flare). The bends are rounded (builder 2026-12-19:
+  hardly any rim is that boxy), 3 mm inside [est], no larger than the rims' corners so the bridge still bears on
+  the bed. They spring open for rims of 19 to 25 mm [est]; on the 25 mm
+  rim each tip opens 3.25 mm, 2.7 % strain at the root (1.0 mm legs would be 3.4 %). 30 mm rims need their own
+  version.
+- **Slits:** one at each end, open at the end, 3.7 mm wide [est: nipple shank 3.9 less 0.2]. The nipple shanks
+  pass through them as the clip is pushed onto the rim and clamp it. They run from 16.2 to 33.8 mm from the
+  middle: half the nipple pitch of 36 and 32 spokes on bed radii of 186 to 196 (406), 275 to 290 (584) and 293 to
+  305 mm (622) [est] lies between 16.2 and 29.9 mm. Offset-drilled rims are not covered, the slits sit in the
+  middle.
+- **Boss:** in the middle a cone 13 mm at the root to 9 mm, 4.5 mm high (builder 2026-12-19: M12 to M8 washer
+  bores). An M5 countersunk screw (DIN 7991) goes in from the rim side, its head flush in the underside and so
+  on the rim; the printed M5 thread (3.9 mm, about 5 turns, [printed_thread.py](../hardware/printed_thread.py) as
+  on the spring fork) holds it, the thread stands inwards for body washers and a nut. The weights' centrifugal
+  force goes through the head straight into the rim, the clip only locates.
+- **Print:** standing on one end, the boss's axis horizontal (hence the cone), no support.
+- **TBD measure:** bed radius (or nipple pitch) per rim size, rim width at the legs' contact, rim corner radius, rim flank depth to
+  the tire (legs 12 mm), nipple shank diameter at the bed.
+
+## 20 Hook for the calibration string at the drum edge (draft 2026-12-19)
+
+Holds the thin string of the calibration weight at the drum edge (builder 2026-12-19).
+[drum_hook.py](../hardware/drum_hook.py) makes `drum-hook.step`. Printed and fitted 2026-12-20 ([12-logbook](12-logbook.md)); the values marked [est] in the script
+are placeholders.
+
+- **Plate:** on the drum's end face over one of the 5 holes (5 mm) near the edge, 6 mm thick [est] with a printed
+  M5 (7.5 turns, [printed_thread.py](../hardware/printed_thread.py)). An M5 × 16 [est] goes in from outside, its
+  shank stands 10 mm out of the back and is plugged into the hole. Hole 14 mm from the edge (builder 2026-12-20: photo
+  estimate, was 15; **TBD** measure); the plate fits only that distance.
+- **Tongue:** 3 mm [est] over the edge, 25 mm onto the surface, underside flat (the 467.0 mm drum radius sags
+  0.05 mm over the width). 2 mm hole for the string 20 mm from the end face (builder 2026-12-19), a 1.6 × 0.8 mm
+  groove [est] across the underside so the string leaves either way unpinched. Inner corner a 1 mm fillet [est]:
+  the drum edge is chamfered and clears it (builder 2026-12-19: no relief bore, it only weakened it; chamfer
+  size **TBD**, the fillet must stay inside it).
+- 14 mm wide [est], 31 × 14 × 25 mm, about 3.4 g PETG. Prints on the plate's outer face, no support.

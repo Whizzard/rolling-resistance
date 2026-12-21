@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- vmrr.de plot template, logo/plot_template.py; outlines in mm -->
+<svg xmlns="http://www.w3.org/2000/svg" width="96.05mm" height="64.09mm" viewBox="0 0 96.050 64.085">
+  <path id="accent" fill="#2f6f99" fill-rule="nonzero" stroke="none" d="M33.75 42.419C33.75 41.038 32.631 39.919 31.25 39.919V30.752C37.693 30.752 42.917 35.975 42.917 42.419Z"/>
+</svg>

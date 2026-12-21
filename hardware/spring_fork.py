@@ -35,6 +35,9 @@ import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from printed_thread import internal_thread
+
 _src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spring_drum.py')).read()
 D = {}
 exec(_src[_src.index('P = dict('):_src.index('p = type(')], {}, D)   # the drum's parameters: one place
@@ -58,8 +61,9 @@ P = dict(
     stub_gap=0.2,                  # [est] each stub stops this short of the middle: the M6 clamps the cheeks onto the profile
     m6_hole=6.4,                   # [spec] M6 clearance through cheek and stub
     m6_d=6.0, m6_pitch=1.0,        # [spec] M6 coarse (ISO 261): the second version's printed thread
-    m6_d1=4.917,                   # [spec] M6 internal minor diameter D1 = D - 1.0825 P (ISO 724)
     thread_clr=0.2,                # [est] printed thread this much over size on both diameters (printed holes come out small)
+    cb_d=11.0,                     # [est] counterbore for the T-nut M6's head (ISO 7380 dk 10.5, DIN 912 dk 10; as the M6 counterbore elsewhere)
+    cb_floor=2.0,                  # builder 2026-12-20: the head rests 2 mm above the profile's face (counterbore depth t - this)
     eye_r=9.0,                     # [est] material round the axle at the top
 )
 p = type('P', (), P)
@@ -74,25 +78,19 @@ def cylx(dia, x0, x1, y=0.0, z=0.0):
 
 
 def thread_m6(x0, x1, z):
-    """The cut for a printed right-hand M6 internal thread along x from x0 to x1 at height z: the minor bore
-    plus a sharp-V 60 deg groove swept along a helix (crest flat left out: H/8 over the major radius)."""
-    H = 0.866025 * p.m6_pitch
-    r1 = (p.m6_d1 + p.thread_clr) / 2
-    ra = (p.m6_d + p.thread_clr) / 2 + H / 8      # sharp apex of the groove
-    rb = r1 - 0.1                                 # base inside the bore, so the groove opens into it
-    hw = (ra - rb) * math.tan(math.radians(30))
-    assert 2 * hw < p.m6_pitch, "grooves do not overlap"
-    n = math.ceil((x1 - x0) / p.m6_pitch) + 2
-    helix = Part.makeHelix(p.m6_pitch, n * p.m6_pitch, rb)
-    prof = Part.makePolygon([V(rb, 0, -hw), V(ra, 0, 0), V(rb, 0, hw), V(rb, 0, -hw)])
-    ps = Part.Wire(helix).makePipeShell([prof], True, True)
-    groove = Part.Solid(ps) if ps.ShapeType != 'Solid' else ps
-    cut = Part.makeCylinder(r1, n * p.m6_pitch).fuse(groove)
-    cut.translate(V(0, 0, -p.m6_pitch))
-    cut = cut.common(Part.makeCylinder(ra + 1, x1 - x0))   # trimmed to the length
-    cut.rotate(V(0, 0, 0), V(0, 1, 0), 90)                 # z -> x
-    cut.translate(V(x0, 0, z))
-    return cut
+    """The cut for the printed right-hand M6 internal thread along x from x0 to x1 at height z (printed_thread.py).
+    Cut in segments of whole pitches (the helix keeps its phase): printed_thread's fuse fails from about 26 mm length
+    (one cut of 26.01 mm gave an invalid or unchanged solid)."""
+    seg = 13 * p.m6_pitch
+    cuts, a = [], 0.0
+    while a < x1 - x0:
+        b = x1 - x0 if x1 - x0 - (a + seg) < p.m6_pitch else a + seg   # no sliver of a last segment
+        c = internal_thread(p.m6_d, p.m6_pitch, b - a, p.thread_clr)
+        c.rotate(V(0, 0, 0), V(0, 1, 0), 90)               # z -> x
+        c.translate(V(x0 + a, 0, z))
+        cuts.append(c)
+        a = b
+    return cuts
 
 
 drum_len = d.flank_root + (d.sp_w + 2 * d.play) + d.flank_root   # spring_drum.py body length h
@@ -112,8 +110,13 @@ shoulder = cylx(p.shoulder_d, xd, xi + 0.01, 0, za)
 stub = cylx(d.axle_d - p.stub_fit, p.stub_gap, xd + 0.01, 0, za)
 cheek = plate.fuse(rib).fuse(shoulder).fuse(stub)
 blank = cheek.cut(cylx(p.m6_hole, xi - p.rib_d - 1, xi + p.t + 1, 0, p.slot_z))
+blank = blank.cut(cylx(p.cb_d, xi + p.cb_floor, xi + p.t + 1, 0, p.slot_z))   # flat counterbore: the T-nut M6 gets 4 mm nearer
+assert p.slot_z - p.cb_d / 2 - 2.0 >= z0, "wall under the counterbore"
 cheek = blank.cut(cylx(p.m6_hole, 0, xi + p.t + 1, 0, za))
-cheek_m6 = blank.cut(thread_m6(0, xi + p.t + 0.01, za))
+tc = thread_m6(0, xi + p.t + 0.01, za)
+cheek_m6 = blank
+for c in tc:
+    cheek_m6 = cheek_m6.cut(c)
 assert cheek_m6.isValid() and cheek_m6.Volume > cheek.Volume, "thread cut"
 
 assert p.slot_z - p.m6_washer / 2 >= z0, "washer on the plate"
@@ -121,6 +124,7 @@ cheek = cheek.removeSplitter()
 
 assert p.shoulder_d < (d.brg_od - d.brg_fit) - 2 * 1.6, "shoulder stays off the outer ring"
 bolt = 2 * (xi + p.t)
+print("T-nut M6: counterbore %.0f x %.1f deep, head rests %.1f above the profile, grip to the rib's end %.1f mm" % (p.cb_d, p.t - p.cb_floor, p.cb_floor, p.cb_floor + p.rib_d))
 print("cheek %.0f x %.0f, %.0f thick; rib %.1f high (opening %.1f), %.1f deep (lip %.1f, TBD); M6 into a T-nut %.0f below the profile's top; axle %.1f above it"
       % (p.w, z1 - z0, p.t, zt - zb, p.slot_w, p.rib_d, p.lip_t, -p.slot_z, za))
 print("shoulder %.0f, %.2f high (drum %.1f long, %.1f play per side); stub 10 x %.1f, %.1f gap in the middle; M6 bolt: %.0f mm grip, about %.0f to %.0f long with washer and nut"

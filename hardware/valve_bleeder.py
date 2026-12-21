@@ -14,6 +14,7 @@ Frame: origin = centre of the standing 15 mm shaft, z towards the wheel, y towar
 reference plane of the old plate slider: the bearing face sits at t + sh_h, the mount reads both.
 
     Ring     pressed on the outer ring, lip on the plate side, bearing in from the wheel side (builder 2026-12-03).
+             The wheel magnet lies under the top hinge (builder 2026-12-18), the hinge raised over it.
              At the top (+y) a clevis, hinge axis tangential (x), eyes down to the print bed, 45 deg gussets
              from the ears down to ring wall, ring top and bed (builder 2026-12-07).
     Swivel   tongue between the ears on an M4, the nut 2/3 sunk in a hex pocket of one ear (builder
@@ -55,14 +56,16 @@ P = dict(
     ring_wall=5.0, ring_fit=0.1, lip_t=1.0, lip_d=26.0,         # lip on the outer ring only; wall 5 for the M3 (was 4) [est]
     m3_drill=2.5, m3_off=1.8, m3_head=5.6,   # 3 M3 screws, their heads hold the outer ring: tap drill, printed through and drilled (builder 2026-12-07; M2 blind before), distance from the bearing edge [est], pan head ISO 7045
     ring_ch=1.5,                   # 45 deg chamfer of the ring's bottom outer edge, the ears excepted (builder 2026-12-07) [est]
-    # wheel magnet in the ring (builder 2026-12-08): 6 x 10 mm, diametrically magnetised, LYING (radial) exactly opposite the
-    # top hinge, in a lug; it triggers the alternative wheel Hall that looks at the plate-side face; no spoke magnet then
+    # wheel magnet in the ring (builder 2026-12-08): 6 x 10 mm, diametrically magnetised, LYING (radial) in a lug UNDER the
+    # top hinge (builder 2026-12-18; opposite it before); it triggers the alternative wheel Hall that looks at the plate-side
+    # face; no spoke magnet then
     mag_d=4.0, mag_l=10.0, mag_fit=0.15,   # magnet 4 mm (builder 2026-12-09), length TBD (measure) [est]; fit TBD on a test print
     mag_r=23.0,                            # radius of its centre: the Hall housing below must clear the axle [est]
     mag_floor=0.4, mag_wall=1.2,           # skin between magnet and plate-side face (two layers), wall elsewhere [est]
     mag_push=2.0,                          # [est] hole through the skin under the magnet to push it out again (builder 2026-12-09)
-    mag_mouth=3.6, mag_lead=0.6, mag_end=0.2,   # clip from the wheel-side face: mouth narrower than the magnet, 45 deg lead-in, end play [est]
-    m3_a=(30, 150, 210, 330),              # M3 angles; 270 is the magnet's (builder 2026-12-08)
+    mag_mouth=3.6, mag_lead=0.6, mag_end=0.4,   # clip from the wheel-side face: mouth narrower than the magnet, 45 deg lead-in, end play (0.2 was tight, builder 2026-12-18) [est]
+    m3_a=(30, 150, 210, 330),              # M3 angles (builder 2026-12-08)
+    hinge_h=9.2,                           # top hinge axis above the ring's bed: the swivel eye clears the magnet lug under it (builder 2026-12-18; 4.8 before) [calc]
 
     spoke_pilot=2.0,               # TBD: pilot for the rolled spoke thread, try on a test piece
     spoke_d=2.0,                   # the spoke itself, for the clearance checks
@@ -120,7 +123,7 @@ zr = zb + p.brg_w / 2
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
 z0 = zb - p.lip_t                               # print bed of the ring
 hy = ro + p.hinge_gap + p.eye_r                 # hinge axis (x): radial, the tongue eye clears the ring wall
-hz = z0 + p.nut_af / 2 + p.nut_floor           # axial: nut pocket flat down, its wall to the print bed
+hz = z0 + p.hinge_h                            # axial: above the magnet lug
 xe = p.tongue_t / 2 + p.ear_gap                 # inner face of the ears
 ear_nt = p.nut_d + p.nut_floor                  # ear with the nut pocket (+x)
 xn = xe + ear_nt                                # its outer face
@@ -202,9 +205,9 @@ ring = ring.cut(m2[0].fuse(m2[1:])).removeSplitter()
 chc = Part.Face(Part.makePolygon([V(ro - p.ring_ch, 0, z0), V(ro + 1, 0, z0), V(ro + 1, 0, z0 + p.ring_ch + 1), V(ro - p.ring_ch, 0, z0)])).revolve(V(0, 0, 0), Z, 360)
 ring = ring.cut(chc.cut(Part.makeBox(xo + xn + 2 * p.gusset, 40, 40, V(-xo - p.gusset, ya - p.gusset, z0 - 1)))).removeSplitter()
 assert m3r + p.m3_drill / 2 <= ro - p.ring_ch
-# magnet lug at 270 deg (opposite the hinge): the magnet lies radially in a channel closed at both ends and is clipped
+# magnet lug at 90 deg, under the top hinge between the ears (builder 2026-12-18): the magnet lies radially in a channel closed at both ends and is clipped
 # in from the wheel-side face (builder 2026-12-09: pushed in radially, centrifugal force would draw it out of the
-# mouth). The outer end wall takes the centrifugal force, the lips above the axis hold it down. Prints lying on the
+# mouth). The swivel has to come off to put it in. The outer end wall takes the centrifugal force, the lips above the axis hold it down. Prints lying on the
 # lip side: the channel opens upwards, its round above the axis overhangs less than 45 deg up to the lips.
 mgd = p.mag_d + p.mag_fit
 mzc = z0 + p.mag_floor + mgd / 2                # magnet axis height
@@ -214,14 +217,18 @@ zl = mzc + math.sqrt(q * q - hm * hm)           # lips: where the round is mouth
 mtop = zl + p.mag_lead                          # lug top: lead-in above the lips
 mw = q + p.mag_wall
 c0, c1 = mr0 - p.mag_end / 2, mr1 + p.mag_end / 2   # channel ends
-ring = ring.fuse(Part.makeBox(2 * mw, c1 + p.mag_wall - (ro - 2), mtop - z0, V(-mw, -(c1 + p.mag_wall), z0))).removeSplitter()
-chan = Part.makeCylinder(q, c1 - c0, V(0, -c0, mzc), V(0, -1, 0))
-chan = chan.fuse(Part.makeBox(2 * hm, c1 - c0, mtop - mzc + 1, V(-hm, -c1, mzc)))
-lead = Part.Face(Part.makePolygon([V(-hm, -c0, zl), V(hm, -c0, zl), V(hm + p.mag_lead + 1, -c0, mtop + 1), V(-hm - p.mag_lead - 1, -c0, mtop + 1), V(-hm, -c0, zl)])).extrude(V(0, -(c1 - c0), 0))
-chan = chan.fuse(Part.makeCylinder(p.mag_push / 2, mzc - z0 + 1, V(0, -p.mag_r, z0 - 1)))   # push-out hole from the plate side
+ring = ring.fuse(Part.makeBox(2 * mw, c1 + p.mag_wall - (ro - 2), mtop - z0, V(-mw, ro - 2, z0))).removeSplitter()
+chan = Part.makeCylinder(q, c1 - c0, V(0, c0, mzc), Y)
+chan = chan.fuse(Part.makeBox(2 * hm, c1 - c0, mtop - mzc + 1, V(-hm, c0, mzc)))
+chan = chan.fuse(Part.makeBox(2 * xe, c1 - c0, 20, V(-xe, c0, mtop)))   # above the lug: the gusset between the ears cleared
+lead = Part.Face(Part.makePolygon([V(-hm, c0, zl), V(hm, c0, zl), V(hm + p.mag_lead, c0, mtop), V(-hm - p.mag_lead, c0, mtop), V(-hm, c0, zl)])).extrude(V(0, c1 - c0, 0))
+chan = chan.fuse(Part.makeCylinder(p.mag_push / 2, mzc - z0 + 1, V(0, p.mag_r, z0 - 1)))   # push-out hole from the plate side
 ring = ring.cut(chan.fuse(lead)).cut(cyl(p.brg_od - p.ring_fit, 40, 0, 0, zb)).removeSplitter()
 assert math.degrees(math.asin(hm / q)) >= 45 and hm < q   # overhang of the round up to the lips at most 45 deg from vertical
-magnet = Part.makeCylinder(p.mag_d / 2, p.mag_l, V(0, -mr0, mzc), V(0, -1, 0))
+magnet = Part.makeCylinder(p.mag_d / 2, p.mag_l, V(0, mr0, mzc), Y)
+assert hm + p.mag_lead <= xe and mw >= xe + 0.5   # lead-in between the ears, lug under them
+mag_sw = hz - p.eye_r - mtop                    # swivel eye over the lug top
+assert mag_sw >= p.hinge_gap, mag_sw
 assert mr0 - (p.brg_od - p.ring_fit) / 2 >= 0.8 and mw * 2 <= 2 * (m3r * math.sin(math.radians(60)) - p.m3_drill / 2 - p.wall)
 
 # --- cap: valve axis = z, mouth (valve side) at z = 0, hub side up; x = hinge axis
@@ -308,9 +315,11 @@ for deg in swings:
     assert grip >= p.grip_min, (deg, grip)
     gaps.append((k.distToShape(below)[0], k.distToShape(shank)[0], grip))
     bot[deg] = Part.makeCompound([cap, c, k, m4_bot])
+for deg in swings:
+    assert swing(swivel, deg, V(0, hy, hz)).common(ring).Volume < 1e-6 and swing(swivel, deg, V(0, hy, hz)).common(magnet).Volume < 1e-6, deg
 tgap = min(swing(swivel, d, V(0, hy, hz)).distToShape(ring)[0] for d in swings)
 print("stack height %.1f mm, ring from %.1f mm" % (ring.BoundBox.ZMax, zb - p.lip_t))
-print("magnet %.0f x %.0f lying radially at 270 deg (opposite the hinge), r %.1f to %.1f, axis %.2f mm above the plate-side face, skin %.1f; clipped in from the wheel side: mouth %.1f (magnet %.1f), push-out hole %.1f, lips %.2f above the axis, lug %.1f wide, %.1f high, outer end wall to r %.1f; %.2f mm to the bearing seat" % (p.mag_d, p.mag_l, mr0, mr1, mzc - z0, p.mag_floor, p.mag_mouth, p.mag_d, p.mag_push, zl - mzc, 2 * mw, mtop - z0, c1 + p.mag_wall, mr0 - (p.brg_od - p.ring_fit) / 2))
+print("magnet %.0f x %.0f lying radially at 90 deg (under the hinge, swivel eye %.2f above the lug), r %.1f to %.1f, axis %.2f mm above the plate-side face, skin %.1f; clipped in from the wheel side: mouth %.1f (magnet %.1f), push-out hole %.1f, lips %.2f above the axis, lug %.1f wide, %.1f high, outer end wall to r %.1f; %.2f mm to the bearing seat" % (p.mag_d, p.mag_l, mag_sw, mr0, mr1, mzc - z0, p.mag_floor, p.mag_mouth, p.mag_d, p.mag_push, zl - mzc, 2 * mw, mtop - z0, c1 + p.mag_wall, mr0 - (p.brg_od - p.ring_fit) / 2))
 if p.nub: print("cap tip: printed nub %.1f mm, %.1f mm down from the roof, its end %.1f mm above the valve head" % (p.nub_d, p.nub_l, p.skirt_room - p.nub_l))
 print("M3: wall to the bearing seat %.2f mm, to the outside %.2f mm, head over the outer ring %.2f mm" % (m3r - p.m3_drill / 2 - (p.brg_od - p.ring_fit) / 2, ro - m3r - p.m3_drill / 2, p.brg_od / 2 - m3r + p.m3_head / 2))
 aim = math.degrees(math.atan2(p.aim_z - (hz - zr), p.aim_d / 2 - hy))

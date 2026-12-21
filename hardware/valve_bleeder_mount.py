@@ -166,11 +166,13 @@ web_t = zs0 - zw0
 yp = p.frame_y
 sd = B.shaft_d + B.shaft_fit
 
-# magnet, as placed by valve_bleeder.py: radial at 270 deg, its plate-side skin mag_floor
+# magnet, as placed by valve_bleeder.py: radial at 90 deg under the top hinge (builder 2026-12-18), its plate-side skin mag_floor;
+# drawn turned to the Hall at 270 deg for the gap, in the ring as the ring is drawn (hinge up) for the picture
 mgd = B.mag_d + B.mag_fit
 mzc = z0 + B.mag_floor + mgd / 2
 mag_face = mzc - B.mag_d / 2              # magnet surface towards the Hall
-magnet = Part.makeCylinder(B.mag_d / 2, B.mag_l, V(0, -(B.mag_r - B.mag_l / 2), mzc), V(0, -1, 0))
+mag_low = Part.makeCylinder(B.mag_d / 2, B.mag_l, V(0, -(B.mag_r - B.mag_l / 2), mzc), V(0, -1, 0))   # at the Hall
+magnet = mag_low.copy(); magnet.rotate(V(0, 0, 0), Z, 180)                                               # in the drawn ring
 
 # Hall housing: sensor end at hz1 looking +z, open underside up against the foot
 hz1 = mag_face - p.hall_gap
@@ -308,7 +310,7 @@ dz = zb - (B.t + B.sh_h)                  # valve_bleeder.py: bearing face at t 
 ring = load('ring'); ring.translate(V(0, 0, dz))
 bearing = cyl(B.brg_od, B.brg_w, 0, 0, zb).cut(cyl(B.boss_d, B.brg_w, 0, 0, zb))
 hy = B.brg_od / 2 + B.ring_wall + B.hinge_gap + B.eye_r                   # top hinge, as in valve_bleeder.py
-hz = (B.t + B.sh_h - B.lip_t) + B.nut_af / 2 + B.nut_floor + dz
+hz = (B.t + B.sh_h - B.lip_t) + B.hinge_h + dz
 sw_deg, spk_l = 45.0, 70.0                # drawn: swivel angle, spoke cut short
 swivel = load('swivel'); swivel.rotate(V(0, 0, 0), X, sw_deg); swivel.translate(V(0, hy, hz))
 u = V(0, math.cos(math.radians(sw_deg)), math.sin(math.radians(sw_deg)))
@@ -366,7 +368,7 @@ def turned(s, d):
 
 
 ring_hall = min(turned(ring, d).distToShape(hall)[0] for d in range(0, 360, 10))
-mag_hall = min(turned(magnet, d).distToShape(hall)[0] for d in range(-20, 21, 2))
+mag_hall = min(turned(mag_low, d).distToShape(hall)[0] for d in range(-20, 21, 2))
 print("profile underside y %.1f; profile inner face z %.1f, ring %.1f, bearing %.1f to %.1f, slide %.1f to %.1f, web %.1f to %.1f" % (yp, z_in, z0, zb, zb + B.brg_w, zs0, zs1, zw0, zs0))
 print("servo bottom z %.1f (clamp plate at 0), tabs on the web's back at z %.1f, web %.1f mm; shaft x %.1f y %.1f; case x %.1f to %.1f, y %.1f to %.1f (tabs %.1f to %.1f, profile at %.1f); tab M2 x %.0f at y %.1f, %.1f, %.1f mm into the web, %.1f left in front" % (z_sb, zw0, web_t, sx, sy, x0s, x1s, y0s, y1s, scy - p.tab_l / 2, scy + p.tab_l / 2, yp, p.m2_l, tab_y[0], tab_y[1], m2_in, web_t - m2_in - 0.5))
 print("horn z %.1f to %.1f in the slide (open to the front, face %.1f mm ahead); arm drives at r %.1f, V slot %.2f wide there: %.1f deg of horn per mm, stroke %.1f mm = %.1f deg" % (z_hb, z_ht, zs1 - z_ht, p.horn_re, 2 * hw, math.degrees(1 / p.horn_re), p.stroke, math.degrees(math.atan(p.stroke / p.horn_re))))

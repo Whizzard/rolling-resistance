@@ -11,6 +11,7 @@ underneath. Geometric, line weight 4 on a 64 grid (speed lines 3).
 | `vmrr-icon.svg` | Mark inset on white, source of the opaque icons |
 | `favicon.ico` (32, 16 px), `favicon-32.png` | Classic favicon |
 | `apple-touch-icon.png` (180 px), `vmrr-icon-512.png` | Home-screen and app icons |
+| `vmrr-plot.svg`, `-ink.svg`, `-accent.svg`, `vmrr-plot.png` (600 dpi, white) | Plot/cut template (2026-12-18): mark, "vmrr.de" in Comfortaa Bold, QR to HTTPS://VMRR.DE, closed outlines in mm, one file per colour; `plot_template.py --height <mm>` (needs fonttools, brotli, skia-pathops, qrencode) |
 
 Colours: ink #16202a, accent #2f6f99 (the web UI blue); dark: #ffffff, accent #ffd23f.
 
