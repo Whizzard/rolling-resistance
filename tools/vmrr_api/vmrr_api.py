@@ -82,6 +82,19 @@ ORIGIN = "https://vmrr.de"
 STATS = pathlib.Path(os.environ.get("VMRR_STATS_HTML", "/var/lib/vmrr-stats/html"))   # tools/vmrr_monitor
 PORT = int(os.environ.get("VMRR_API_PORT", "8091"))
 CHUNK = 1 << 16   # read/write block, not a limit
+ADMIN_MENU = (("/admin", "Runs"), ("/admin/parts", "Parts"), ("/admin/stats", "Stats 14 days"),
+              ("/admin/stats/all", "Stats all"))
+# scoped to #vab, a div: the goaccess reports bring Bootstrap and a fixed left <nav> along
+ADMIN_BAR_CSS = """<style>
+#vab{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0;padding:0 12px;background:#1f2933;
+ font:15px/1 system-ui,sans-serif}
+#vab a{color:#cbd2d9;text-decoration:none;padding:13px 10px;border-bottom:3px solid transparent}
+#vab a:hover{color:#fff;background:#323f4b}
+#vab a.vab-on{color:#fff;border-bottom-color:#4c9aff}
+#vab a.vab-home{color:#fff;font-weight:600;margin-right:10px}
+#vab .vab-gap{flex:1}
+#vab .vab-n{display:inline-block;margin-left:6px;padding:2px 6px;border-radius:9px;background:#e12d39;color:#fff;font:600 12px/1.2 system-ui,sans-serif}
+</style>"""
 PENDING = pathlib.Path(os.environ.get("VMRR_PENDING", "/var/www/vmrr-pending"))   # same file system: rename
 PARTS_FILE = os.environ.get("VMRR_PARTS", "/var/lib/vmrr/parts.tsv")
 WEBROOT = pathlib.Path(os.environ.get("VMRR_WEBROOT", "/var/www/vmrr"))
@@ -354,15 +367,25 @@ document.getElementById("pk").onclick = function () {{
             out.append((d.name, tire))
         return out
 
-    def send_page(self, title, body):
+    def admin_bar(self, here):
+        """the menu on top of every admin page, the goaccess reports included (2026-12-21)"""
+        n = sum(1 for d in PENDING.iterdir() if d.is_dir()) if PENDING.exists() else 0
+        badge = f'<b class="vab-n" title="runs waiting for their wheel">{n}</b>' if n else ""
+        links = "".join(f'<a href="{u}"{" class=vab-on" if u == here else ""}>{t}{badge if u == "/admin" else ""}</a>'
+                        for u, t in ADMIN_MENU)
+        return ADMIN_BAR_CSS + (f'<div id="vab" role="navigation"><a class="vab-home" href="/admin">vmrr.de admin</a>{links}'
+                                '<span class="vab-gap"></span><a href="/">Site</a><a href="/admin/logout">Sign out</a></div>')
+
+    def send_page(self, title, body, here=None):
+        bar = self.admin_bar(here) if here else ""
         page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>{html.escape(title)}</title><style>
-body{{font:15px system-ui,sans-serif;margin:16px;max-width:1100px}} table{{border-collapse:collapse;width:100%}}
+body{{font:15px system-ui,sans-serif;margin:0}} main{{margin:16px;max-width:1100px}} table{{border-collapse:collapse;width:100%}}
 td,th{{padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:middle;text-align:left}} td:first-child{{word-break:break-all}}
 button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}} input,select{{font:inherit;width:100%;box-sizing:border-box}}
 .err{{color:#b00;font-weight:600}} .sub{{color:#666;font-size:13px}} form.row{{display:contents}}
-</style></head><body>{body}</body></html>"""
+</style></head><body>{bar}<main>{body}</main></body></html>"""
         self.send_body(page.encode(), "text/html; charset=utf-8")
 
     # ---- parts list (2026-12-13)
@@ -370,7 +393,7 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
     def parts_page(self, err):
         P = partslib.Parts(PARTS_FILE)
         e = html.escape
-        out = ['<h1>vmrr.de parts</h1><p><a href="/admin">Runs</a> · the stand pulls this list '
+        out = ['<h1>Parts and wheels</h1><p>The stand pulls this list '
                f'(<a href="{e(_cfgs("PARTS_PATH"))}">{e(_cfgs("PARTS_PATH"))}</a>) and offers the complete wheels.</p>']
         if err:
             out.append(f'<p class="err">{e(err)}</p>')
@@ -419,7 +442,7 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
                        f'<td>{f"<button form={chr(34)}{dfid}{chr(34)} class={chr(34)}del{chr(34)}>Delete</button>" if w else ""}</td></tr>')
             out.append(form(fid, "P", key) + (form(dfid, "P", key, "del") if w else ""))
         out.append("</table>")
-        self.send_page("vmrr parts", "".join(out))
+        self.send_page("vmrr parts", "".join(out), "/admin/parts")
 
     def bifilar(self, w):
         vals = [w.get(k, "") for k in ("m", "bif_d", "bif_l", "bif_n", "bif_t")]
@@ -629,13 +652,9 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
             try:
                 body = (STATS / stats).read_bytes()
             except OSError:
-                return self.reply(404, "no report yet")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            return self.wfile.write(body)
+                return self.send_page("vmrr stats", "<h1>Statistics</h1><p>No report yet.</p>", path)
+            bar = (self.admin_bar(path) + "<style>@media (min-width:992px){#vab{padding-left:76px}}</style>").encode()
+            return self.send_body(body.replace(b"<body>", b"<body>" + bar, 1), "text/html; charset=utf-8")
 
         def rows(items, act, label):
             return "".join(
@@ -645,15 +664,10 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
                 f'<td><form method="post" action="/admin/delete" onsubmit="return confirm(\'Delete {html.escape(i)} for good?\')">'
                 f'<input type="hidden" name="id" value="{html.escape(i)}"><button class="del">Delete</button></form></td></tr>'
                 for i, t in items)
-        page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>vmrr admin</title><style>
-body{{font:15px system-ui,sans-serif;margin:16px;max-width:900px}} table{{border-collapse:collapse;width:100%}}
-td{{padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:middle}} td:first-child{{word-break:break-all}}
-button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
-</style></head><body><h1>vmrr.de runs</h1>
-<p><a href="/admin/parts">Parts and wheels</a> · <a href="/admin/logout">Sign out</a> · access statistics: <a href="/admin/stats">14 days</a> · <a href="/admin/stats/all">all</a></p>
-{{err}}<h2>Waiting for the wheel</h2><p>Runs of an unknown wheel: not public until a wheel of the parts list is assigned.</p><table>{self.pending_rows()}</table>
+        err = (urllib.parse.parse_qs(self.path.partition("?")[2]).get("err") or [""])[0]
+        err = f'<p class="err">{html.escape(err)}</p>' if err else ""
+        self.send_page("vmrr admin", f"""<h1>Runs</h1>
+{err}<h2>Waiting for the wheel</h2><p>Runs of an unknown wheel: not public until a wheel of the parts list is assigned.</p><table>{self.pending_rows()}</table>
 <h2>Published</h2><table>{rows(self.runs(LOGS), "hide", "Hide")}</table>
 <h2>Hidden</h2><table>{rows(self.runs(HIDDEN), "show", "Show")}</table>
 <h2>Passkeys</h2><p>Sign in with Face ID or Touch ID instead of the password (stored in the iCloud Keychain).</p>
@@ -664,16 +678,7 @@ document.getElementById("pkAdd").onclick = function () {{
   pkAdd(document.getElementById("pkName").value).then(function () {{ location.reload(); }}).catch(function (x) {{ alert(x.message || x); }});
 }};
 </script>
-</body></html>"""
-        err = (urllib.parse.parse_qs(self.path.partition("?")[2]).get("err") or [""])[0]
-        page = page.replace("{err}", f'<p class="err">{html.escape(err)}</p>' if err else "")
-        body = page.encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+""", "/admin")
 
     def pending_rows(self):
         P = partslib.Parts(PARTS_FILE)
@@ -694,7 +699,7 @@ document.getElementById("pkAdd").onclick = function () {{
                            if not P.missing(w) and (P.find("T", w["tire"]) or {}).get("etrto") == et)
             out.append(f'<tr><td><a href="/logs/{i}">{i}</a>{note}</td><td>{html.escape(et)}</td>'
                        f'<td><form method="post" action="/admin/assign"><input type="hidden" name="id" value="{i}">'
-                       f'<select name="wheel">{opts}</select> <button>Publish</button></form>'
+                       f'<select name="wheel" style="width:auto">{opts}</select> <button>Publish</button></form>'
                        f'{"" if opts else "<span class=sub>no complete wheel with this ETRTO: <a href=/admin/parts>add it</a></span>"}</td>'
                        f'<td><form method="post" action="/admin/delete" onsubmit="return confirm(\'Delete {i} for good?\')">'
                        f'<input type="hidden" name="id" value="{i}"><button class="del">Delete</button></form></td></tr>')
