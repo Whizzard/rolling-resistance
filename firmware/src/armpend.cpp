@@ -83,12 +83,14 @@ bool useArm() {
   return !isnan(r.T0) && settings::setArmT0(r.T0, r.u);
 }
 
-bool wheelJ(float& j, float& u) {
+bool wheelJ(float& j, float& u, float& jd, float& ju) {
   Res d, up;
   portENTER_CRITICAL(&g_mux); d = g_v.res[S_DOWN]; up = g_v.res[S_UP]; portEXIT_CRITICAL(&g_mux);
   const float M = calc::arm::torqueNm(settings::armScaleG(), settings::armScaleR());
   const calc::arm::WheelJ w = calc::arm::wheelJ(M, settings::armT0(), settings::armT0U(), d.T0, d.u, up.T0, up.u);
   j = w.J; u = w.u;
+  const float ja = calc::arm::inertia(M, settings::armT0());
+  jd = calc::arm::inertia(M, d.T0) - ja; ju = calc::arm::inertia(M, up.T0) - ja;
   return !isnan(j);
 }
 
@@ -104,7 +106,8 @@ void service() {
     if (rawlog::active()) { char t[48]; snprintf(t, sizeof(t), "arm pendulum: %s", SLOT_NAME[s]); rawlog::text(t); }
     changed = true;
   }
-  if (g_clearWheel.exchange(false)) { g_res[S_DOWN] = g_res[S_UP] = Res(); changed = true; }
+  // a finished wheel slot would refill its result from later passes (turning the wheel moves the arm): forget it too
+  if (g_clearWheel.exchange(false)) { g_res[S_DOWN] = g_res[S_UP] = Res(); if (g_slot != S_ARM) g_slot = -1; changed = true; }
   if ((g_stopReq.exchange(false) || !on) && g_auto.phase() != calc::pend::P_IDLE) {
     // a finished or failed measurement keeps its phase for the UI until the next start; only a running one stops
     if (g_auto.phase() == calc::pend::P_WAIT || g_auto.phase() == calc::pend::P_MEAS) { g_auto.stop(); changed = true; }

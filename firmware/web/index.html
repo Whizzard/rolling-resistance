@@ -411,9 +411,23 @@ button { touch-action: manipulation; }
 .pcard { border: 2px solid #d4dbe1; border-radius: 8px; padding: 10px 12px; margin: 0 0 8px 0; line-height: 1.4; cursor: pointer; }
 .pcard.on { border-color: #2f6f99; background: #eaf2f8; }
 .pcard.off { opacity: .55; cursor: default; }
-.jrow { display: block; padding: 6px 0; border-bottom: 1px solid #e3e8ec; cursor: pointer; }
-.jrow input { margin-right: 8px; }
 .pst.ains { font-size: 15px; line-height: 1.4; margin-bottom: 6px; white-space: normal; }
+/* Wheel page: valve up and down side by side, the history as a table (2026-12-21) */
+.wcols { display: -webkit-box; display: flex; margin: 0 -5px; }
+.wcol { -webkit-box-flex: 1; flex: 1; margin: 0 5px; padding: 10px; border: 2px solid #d4dbe1; border-radius: 8px; min-width: 0; }
+#pageWheels button { -webkit-appearance: none; border: 0; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 700;
+  background: #c3ccd4; color: #16202a; border-radius: 5px; padding: 12px 0; flex: 1; margin: 0; }
+#pageWheels button.go, .wcol button { background: #2f6f99; color: #fff; }
+#pageWheels button:disabled { opacity: .4; cursor: default; }
+.wcol button { width: 100%; font-size: 16px; }
+.wcol .pst { margin-top: 8px; white-space: normal; line-height: 1.4; }
+.wcol svg.dots { display: block; width: 100%; height: 24px; margin-top: 6px; }
+.wtot { font-size: 17px; margin: 12px 0 4px; }
+.wjh { width: 100%; border-collapse: collapse; margin: 12px 0; }
+.wjh th, .wjh td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #e3e8ec; font-size: 14px; }
+.wjh th { font-size: 11px; color: #64737f; text-transform: uppercase; letter-spacing: .06em; }
+.wjh .r { text-align: right; }
+.wjh input { width: auto; margin: 0; }
 /* Bifilar pendulum in step 1 (2026-12-15): live curve, one dot per swing, result buttons. */
 .pend svg { width: 100%; height: 90px; display: block; margin-top: 6px; color: #2f6f99; }
 .pend .bad { color: #c0392b; font-weight: 700; }
@@ -1255,7 +1269,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   function tab(t) {
     t = t === true ? "mess" : t === false ? "setup" : t;
     var mess = t === "mess";
-    if (curTab === "wheels" && t !== "wheels" && armOn && armP === "w") armClose(true);
+    if (curTab === "wheels" && t !== "wheels") { wMeas = false; if (armOn && armP === "w") armClose(true); }
     curTab = t;
     $("pageMess").hidden = !mess;
     $("pageSetup").hidden = t !== "setup";
@@ -2863,10 +2877,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      Setup: scale reading and its distance from the axis, the empty arm swung once (slot 0, Use stores it).
      Wheel page: the wheel valve down (slot 1) and valve up (slot 2), J from both, saved at once. Same measurement as the
      bifilar one; the wheel Hall sees a magnet on the arm. p = id prefix: "s" Setup, "w" wheel page. */
-  var armOn = false, armGen = 0, armLast = null, armP = null, armSaved = "";
-  var ARM_BTN = { s: "bArmP", w: "wPendB" };
-  function armPanel(p, wheel) {
-    return '<div class="field pend" id="' + p + 'AP" hidden>' + (wheel ? '<label>Arm pendulum</label>' : '')
+  var armOn = false, armGen = 0, armLast = null, armP = null;
+  function armPanel(p) {
+    return '<div class="field pend" id="' + p + 'AP" hidden>'
       + '<div class="pst ains" id="' + p + 'AI"></div>'
       + '<div class="pst" id="' + p + 'AS"></div><svg class="dots" id="' + p + 'AW" viewBox="0 0 600 24" preserveAspectRatio="none"></svg><div class="pst" id="' + p + 'AM"></div>'
       + '<div class="svSteps"><button type="button" class="go" id="' + p + 'AGo">Start</button>'
@@ -2891,69 +2904,52 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     setTimeout(function () { if (gen === armGen) armAsk(""); }, 1000);
   }
   function armOpen(p) {
-    armOn = true; armP = p; armLast = null; armSaved = ""; $(p + "AP").hidden = false;
-    if ($(ARM_BTN[p])) $(ARM_BTN[p]).disabled = true;
+    armOn = true; armP = p; armLast = null; $(p + "AP").hidden = false;
+    $("bArmP").disabled = true;
     $(p + "AS").innerHTML = ""; $(p + "AM").innerHTML = ""; $(p + "AW").innerHTML = "";
-    armAsk(p === "w" ? "clear" : "on");   /* nothing measured until Start: first the instruction */
+    armAsk("on");   /* nothing measured until Start: first the instruction */
   }
   function armClose(off) {
     armOn = false;
     if ($(armP + "AP")) $(armP + "AP").hidden = true;
-    if ($(ARM_BTN[armP])) $(ARM_BTN[armP]).disabled = false;
+    if (armP === "s") $("bArmP").disabled = false;
     if (off) armAsk("off");
   }
-  function armBind(p, wheel) {
+  function armBind(p) {
     $(p + "AP").hidden = !(armOn && armP === p);
-    $(p + "AGo").onclick = function () { armAsk(armSlot < 0 ? "clear" : "meas&s=" + armSlot); };
+    $(p + "AGo").onclick = function () { armAsk("meas&s=0"); };
     $(p + "AX").onclick = function () { armClose(true); };
-    $(p + "AUse").onclick = function () { if (armLast && !wheel) armAsk("use", function () { armClose(true); }); };
+    $(p + "AUse").onclick = function () { if (armLast) armAsk("use", function () { armClose(true); }); };
   }
-  var ARM_SLOT = ["Empty arm", "Valve down", "Valve up"];
-  /* What to do now (builder 2026-12-21: the order was unclear). armSlot: the slot Start measures, -1 = start over. */
-  var armSlot = 0;
-  function armGuide(d, wheel) {
-    var run = d.cur >= 0 && (d.ph === 1 || d.ph === 2), ready = wheel ? d.M !== null && d.Jarm !== null : d.M !== null, t;
-    armSlot = wheel ? (!d.res[1] ? 1 : !d.res[2] ? 2 : -1) : 0;
-    if (!ready) t = wheel ? '<span class="bad">Arm not set up:</span> Setup \u2192 Pendulum arm (scale, empty arm).' : '<span class="bad">Scale first:</span> grams and distance, OK.';
+  /* Setup's empty arm: what to do now, one Start (builder 2026-12-21). */
+  function armGuide(d) {
+    var run = d.cur >= 0 && (d.ph === 1 || d.ph === 2), ready = d.M !== null, t;
+    if (!ready) t = '<span class="bad">Scale first:</span> grams and distance, OK.';
     else if (run && d.ph === 1) t = !d.cyc.length ? "Let go of the arm." : "Swinging \u00b7 waiting for clean swings. Do not touch.";
     else if (run) t = "Measuring. Do not touch.";
-    else if (d.cur === armSlot && d.ph === 4) t = '<span class="bad">No result.</span> Deflect a bit more and Start again.';
-    else if (!wheel) t = d.res[0] ? "Done. Use stores it, or Again." : "Wheel free, fingers off the spokes. Arm at rest: magnet at the sensor. Deflect the arm 20\u201330\u00b0, Start, let go.";
-    else if (armSlot === 1) t = "<b>1/2 Valve down.</b> Valve at the bottom, fingers clamped on a spoke. Deflect the arm 20\u201330\u00b0, Start, let go.";
-    else if (armSlot === 2) t = "<b>2/2 Valve up.</b> Turn the wheel half a turn, clamp again. Deflect 20\u201330\u00b0, Start, let go.";
-    else t = "Done. J saved." + (wFromRun ? "" : " Again: both positions anew.");
-    $(armP + "AI").innerHTML = t;
-    $(armP + "AGo").innerHTML = armSlot < 0 || (!wheel && d.res[0]) ? "Again" : "Start";
-    $(armP + "AGo").hidden = run;
-    $(armP + "AGo").disabled = !ready;
+    else if (d.cur === 0 && d.ph === 4) t = '<span class="bad">No result.</span> Deflect a bit more and Start again.';
+    else t = d.res[0] ? "Done. Use stores it, or Again." : "Wheel free, fingers off the spokes. Arm at rest: magnet at the sensor. Deflect the arm 20\u201330\u00b0, Start, let go.";
+    $("sAI").innerHTML = t;
+    $("sAGo").innerHTML = d.res[0] ? "Again" : "Start";
+    $("sAGo").hidden = run;
+    $("sAGo").disabled = !ready;
   }
   function armShow(d) {
-    var p = armP, wheel = p === "w", s = d.cur, t, tt, r0 = d.res[0], cur = wheel ? wWheel() : null;
     armLast = d;
-    armGuide(d, wheel);
+    if (armP === "w") { wMeasShow(d); return; }
+    var p = armP, t, tt, r0 = d.res[0];
+    armGuide(d);
     $(p + "AS").innerHTML = !d.cap ? '<span class="bad">Off</span>' : (d.at ? "Magnet at sensor" : "Hall ready") + (d.lost ? " \u00b7 " + d.lost + " lost" : "");
     $(p + "AW").innerHTML = swingDots(d.cyc, 2, d.ph, d.first, 12);
     tt = d.aT0 !== null ? "T\u2080 " + de(d.aT0, 4) + " s \u00b7 " + d.aN + " swings" + (d.amp !== null ? " \u00b7 \u00b1" + de(d.amp, 1) + "\u00b0" : "") : "";
-    if (s < 0) t = "";
-    else if (d.ph === 1) t = ARM_SLOT[s] + " \u00b7 " + (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Clean " + d.okN + "/" + d.okNeed;
-    else if (d.ph === 2) t = ARM_SLOT[s] + " \u00b7 " + (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Measuring \u00b7 " + tt;
-    else if (d.ph === 3) t = ARM_SLOT[s] + " \u00b7 " + tt;
-    else if (d.ph === 4) t = ARM_SLOT[s] + ' \u00b7 <span class="bad">No result</span>' + (tt ? " \u00b7 " + tt : "");
+    if (d.cur !== 0) t = "";
+    else if (d.ph === 1) t = (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Clean " + d.okN + "/" + d.okNeed;
+    else if (d.ph === 2) t = (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Measuring \u00b7 " + tt;
+    else if (d.ph === 3) t = tt;
+    else if (d.ph === 4) t = '<span class="bad">No result</span>' + (tt ? " \u00b7 " + tt : "");
     else t = "";
-    if (wheel) {
-      var lines = [1, 2].map(function (k) { return ARM_SLOT[k] + " " + (d.res[k] ? "T\u2080 " + de(d.res[k][0], 4) + " s" : "\u2014"); });
-      if (d.M === null || d.Jarm === null) t = '<span class="bad">Arm not set up</span>' + (t ? "<br>" + t : "");
-      t += (t ? "<br>" : "") + lines.join("<br>");
-      if (d.J !== null) t += "<br><b>New J " + de(d.J, 4) + " \u00b1 " + de(100 * d.uJ / d.J, 2) + " %</b>";
-      $(p + "AUse").hidden = true;
-      /* every J is kept (builder 2026-12-21): saved once both valve positions are measured */
-      var key = d.J !== null && d.res[1] && d.res[2] ? d.res[1][0] + "/" + d.res[2][0] : "";
-      if (key && cur && key !== armSaved) { armSaved = key; wSave(cur); }
-    } else {
-      if (d.M === null) t = '<span class="bad">Scale?</span>' + (t ? "<br>" + t : "");
-      if (d.Jnew !== null) t += "<br>Old J " + (d.Jarm !== null ? de(d.Jarm, 5) : "\u2014") + "<br><b>New J " + de(d.Jnew, 5) + " \u00b1 " + de(200 * r0[1] / r0[0], 2) + " %</b>";
-      $(p + "AUse").hidden = !(r0 && d.Jnew !== null);
-    }
+    if (d.Jnew !== null) t += "<br>Old J " + (d.Jarm !== null ? de(d.Jarm, 5) : "\u2014") + "<br><b>New J " + de(d.Jnew, 5) + " \u00b1 " + de(200 * r0[1] / r0[0], 2) + " %</b>";
+    $(p + "AUse").hidden = !(r0 && d.Jnew !== null);
     $(p + "AM").innerHTML = t;
   }
   /* Setup: the stand's scale reading, distance and the empty arm's J (fields not overwritten while typed in). */
@@ -2963,8 +2959,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("hArmS").innerHTML = d.M !== null ? "M " + de(d.M, 4) + " N\u00b7m" + (d.T0arm !== null ? " \u00b7 T\u2080 " + de(d.T0arm, 4) + " s" : "") : "\u2014";
     $("vArmJ").innerHTML = d.Jarm !== null ? de(d.Jarm, 5) : "\u2014";
   }
-  $("sArmBox").innerHTML = armPanel("s", false);
-  armBind("s", false);
+  $("sArmBox").innerHTML = armPanel("s");
+  armBind("s");
   ["fArmG", "fArmR"].forEach(function (k) { $(k).oninput = function () { this.setAttribute("data-typed", 1); }; });
   $("bArmS").onclick = function () {
     $("fArmG").removeAttribute("data-typed"); $("fArmR").removeAttribute("data-typed");
@@ -3002,7 +2998,15 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     };
     x.send();
   }
-  function wSave(p) { wAsk("op=save" + wQuery(p), function () { if (wFromRun) { armClose(true); wBack(); } }); }
+  /* Wheel page (builder 2026-12-21, his layout): the history on top of which "New measurement" opens two halves,
+     Valve up left, Valve down right. A half's button starts that position: instruction, live status and dots until
+     it worked (button grey, T0 and J of that position) or not (Retry). Both done: the J of both with its
+     uncertainty, Use (into the history, back to the list or to the run) and Retry (both anew). */
+  var wMeas = false;
+  var W_POS = [[2, "Valve up"], [1, "Valve down"]];
+  function wSave(p) {
+    wAsk("op=save" + wQuery(p), function () { wMeas = false; armClose(true); if (wFromRun) wBack(); });
+  }
   function wRender() {
     if ($("pageWheels").hidden) return;
     var ps = (profData && profData.prof) || [], h = "", i, p = wWheel(), ord = [];
@@ -3016,31 +3020,71 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       for (i = 0; i < cs.length; i++) cs[i].onclick = function () { wCur = wKey(ps[+this.getAttribute("data-i")]); wRender(); };
       return;
     }
-    if ($("wAP") && armOn && armP === "w") { $("wJv").innerHTML = wJTxt(p); wHist(p); return; }   /* measuring: keep the panel */
-    h = profCard(p, ps.indexOf(p), true)
-      + '<div class="field"><label>J in use</label><div class="view"><span id="wJv">' + wJTxt(p) + '</span>'
-      + '<button type="button" id="wPendB">Pendulum</button></div>' + armPanel("w", true) + '</div>'
-      + '<div class="field"><label>History</label><div id="wHist"></div></div>'
-      + '<div class="svSteps">' + (wFromRun ? '<button type="button" class="go" id="wBackB">Back to measurement</button>' : '<button type="button" id="wAll">All wheels</button>') + '</div>';
-    $("wBody").innerHTML = h;
-    armBind("w", true);
-    $("wPendB").onclick = function () { armOpen("w"); };
-    if ($("wBackB")) $("wBackB").onclick = wBack;
-    if ($("wAll")) $("wAll").onclick = function () { if (armOn) armClose(true); wCur = null; wRender(); };
+    if (!$("wHist")) {
+      h = profCard(p, ps.indexOf(p), false)
+        + '<div class="svSteps"><button type="button" class="go" id="wNew">New measurement</button></div>'
+        + '<div class="wmeas" id="wAP" hidden></div>'
+        + '<div id="wHist"></div>'
+        + '<div class="svSteps">' + (wFromRun ? '<button type="button" id="wBackB">Back to measurement</button>' : '<button type="button" id="wAll">All wheels</button>') + '</div>';
+      $("wBody").innerHTML = h;
+      $("wNew").onclick = function () {
+        if (wMeas) { wMeas = false; armClose(true); $("wAP").hidden = true; this.innerHTML = "New measurement"; return; }
+        wMeas = true; armOn = true; armP = "w"; armLast = null; $("wAP").hidden = false; $("wAP").innerHTML = "";
+        this.innerHTML = "Close measurement";
+        armAsk("clear");
+      };
+      if ($("wBackB")) $("wBackB").onclick = wBack;
+      if ($("wAll")) $("wAll").onclick = function () { wMeas = false; if (armOn) armClose(true); wCur = null; wRender(); };
+    }
+    $("wNew").innerHTML = wMeas ? "Close measurement" : "New measurement";
+    $("wAP").hidden = !wMeas;
     wHist(p);
   }
-  /* the J history as a choice: newest first, then the list's (or the estimate) */
+  /* History: date, J, J of valve up / down, the one in use chosen (default the newest). Empty without entries. */
   function wHist(p) {
     var jh = p.jh || [], cur = p.js === 0 ? (jh.length ? jh[0][0] : 1) : p.js, h = "", i;
-    function row(v, txt) { return '<label class="jrow"><input type="radio" name="wJs" value="' + v + '"' + (v === cur ? " checked" : "") + ">" + txt + "</label>"; }
+    function row(v, c) {
+      return '<tr><td><input type="radio" name="wJs" value="' + v + '"' + (v === cur ? " checked" : "") + "></td>" + c + "</tr>";
+    }
     for (i = 0; i < jh.length; i++)
-      h += row(jh[i][0], epTxt(jh[i][0]) + " \u00b7 <b>" + de(jh[i][1], 5) + "</b>" + (jh[i][2] !== null ? " \u00b1 " + de(100 * jh[i][2] / jh[i][1], 2) + " %" : "") + " \u00b7 " + (jh[i][3] === "a" ? "arm" : jh[i][3]));
-    h += row(1, p.jl !== null ? "vmrr.de list \u00b7 <b>" + de(p.jl, 5) + "</b>" : "Estimate from the mass");
-    $("wHist").innerHTML = h;
+      h += row(jh[i][0], "<td>" + epTxt(jh[i][0]) + '</td><td class="r"><b>' + de(jh[i][1], 5) + "</b>"
+        + (jh[i][2] !== null ? " ± " + de(100 * jh[i][2] / jh[i][1], 1) + " %" : "") + '</td><td class="r">'
+        + (jh[i][5] !== null && jh[i][5] !== undefined ? de(jh[i][5], 5) : "—") + " / " + (jh[i][4] !== null && jh[i][4] !== undefined ? de(jh[i][4], 5) : "—") + "</td>");
+    if (jh.length) h += row(1, "<td>" + (p.jl !== null ? "vmrr.de list" : "Estimate") + '</td><td class="r">' + (p.jl !== null ? "<b>" + de(p.jl, 5) + "</b>" : "—") + "</td><td></td>");
+    $("wHist").innerHTML = jh.length ? '<table class="wjh"><tr><th></th><th>Date</th><th class="r">J kg·m²</th><th class="r">up / down</th></tr>' + h + "</table>" : "";
     var rs = $("wHist").getElementsByTagName("input");
     for (i = 0; i < rs.length; i++) rs[i].onchange = function () {
       var v = +this.value; wAsk("op=sel&sel=" + (jh.length && v === jh[0][0] ? 0 : v) + wQuery(p));
     };
+  }
+  /* The measurement, drawn from every /api/parm answer while it is open. */
+  function wMeasShow(d) {
+    var run = d.cur > 0 && (d.ph === 1 || d.ph === 2), ready = d.M !== null && d.Jarm !== null, h = "", ja = d.Jarm;
+    function jOf(T) { return d.M * T * T / (4 * Math.PI * Math.PI) - ja; }
+    if (!ready) { $("wAP").innerHTML = '<div class="pst"><span class="bad">Arm not set up</span> · Setup → Pendulum arm</div>'; return; }
+    h += '<div class="wcols">';
+    W_POS.forEach(function (ps) {
+      var k = ps[0], me = d.cur === k, done = !!d.res[k], t = "";
+      h += '<div class="wcol"><button type="button" class="wpos" data-k="' + k + '"' + (done || run ? " disabled" : "") + ">" + ps[1] + "</button>";
+      if (me && d.ph === 1) t = "<b>Deflect the wheel 20\u201330\u00b0, let go.</b><br>" + (d.cyc.length ? "Swinging \u00b7 " : "Waiting \u00b7 ")
+        + (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Clean " + d.okN + "/" + d.okNeed;
+      else if (me && d.ph === 2) t = "Measuring, do not touch<br>T₀ " + (d.aT0 !== null ? de(d.aT0, 4) + " s · " + d.aN + " swings" : "…")
+        + (d.amp !== null ? " · ±" + de(d.amp, 1) + "°" : "");
+      else if (me && d.ph === 4) t = '<span class="bad">No result</span><br><button type="button" class="wpos" data-k="' + k + '">Retry</button>';
+      if (done && !(me && run)) t = "T₀ " + de(d.res[k][0], 4) + " s<br>J " + de(jOf(d.res[k][0]), 5);
+      if (me && (run || d.ph === 4)) t += '<svg class="dots" viewBox="0 0 600 24" preserveAspectRatio="none">' + swingDots(d.cyc, 2, d.ph, d.first, 12) + "</svg>";
+      h += '<div class="pst">' + t + "</div></div>";
+    });
+    h += "</div>";
+    if (d.J !== null && d.res[1] && d.res[2])
+      h += '<div class="pst wtot">J <b>' + de(d.J, 5) + "</b> ± " + de(100 * d.uJ / d.J, 2) + " % · up/down differ by "
+        + de(100 * Math.abs(jOf(d.res[2][0]) - jOf(d.res[1][0])) / d.J, 1) + " %</div>"
+        + '<div class="svSteps"><button type="button" class="go" id="wUse">Use</button><button type="button" id="wRe">Retry</button></div>';
+    $("wAP").innerHTML = h;
+    var bs = $("wAP").getElementsByClassName("wpos"), i;
+    for (i = 0; i < bs.length; i++) bs[i].onclick = function () { armAsk("meas&s=" + this.getAttribute("data-k")); };
+    if ($("wUse")) $("wUse").onclick = function () { var c = wWheel(); if (c) wSave(c); };
+    if ($("wRe")) $("wRe").onclick = function () { armAsk("clear"); };
   }
   /* From step 1: park the run, the wheel page with this wheel, back with wBack. */
   function wheelPend(i) {
@@ -3054,7 +3098,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     var ps = (profData && profData.prof) || [], i;
     for (i = 0; i < ps.length; i++) if (wKey(ps[i]) === wCur) wBackProf = i;   /* the index after a reload of the list */
     if (armOn && armP === "w") armClose(true);
-    wFromRun = false; wCur = null;
+    wMeas = false; wFromRun = false; wCur = null;
     runParked = false; runOpen = true; runShown = null; $("run").hidden = false;
     tab(true); pollRun();
   }

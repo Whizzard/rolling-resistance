@@ -720,7 +720,7 @@ void test_wheel_model_stale() {
 
 // J history (2026-12-21): the newest counts unless one is chosen; a chosen one that is gone falls back.
 void test_wheel_j_pick() {
-  const calc::JRec r[3] = {{1000, 0.0400f, 0.0002f, 'a'}, {3000, 0.0345f, 0.0001f, 'a'}, {2000, 0.0350f, NAN, 'a'}};
+  const calc::JRec r[3] = {{1000, 0.0400f, 0.0002f, 'a', NAN, NAN}, {3000, 0.0345f, 0.0001f, 'a', NAN, NAN}, {2000, 0.0350f, NAN, 'a', NAN, NAN}};
   TEST_ASSERT_EQUAL(-1, calc::pickJ(r, 0, calc::J_SEL_NEWEST));
   TEST_ASSERT_EQUAL(1, calc::pickJ(r, 3, calc::J_SEL_NEWEST));
   TEST_ASSERT_EQUAL(-1, calc::pickJ(r, 3, calc::J_SEL_LIST));

@@ -1347,7 +1347,7 @@ def fake_parm(op, q):
     if op in ("on", "off"):
         ARM["on"] = int(op == "on")
     if op == "clear":
-        ARM.update({"on": 1, "res": [ARM["res"][0], None, None]})
+        ARM.update({"on": 1, "res": [ARM["res"][0], None, None], "slot": -1})
     if op == "scale":
         g, rr = num("g"), num("r")
         if not (g and rr and _cfg("ARM_SCALE_G_MIN") <= g <= _cfg("ARM_SCALE_G_MAX") and _cfg("ARM_SCALE_R_MIN_M") <= rr / 1000 <= _cfg("ARM_SCALE_R_MAX_M")):
@@ -1554,7 +1554,8 @@ class Profiles:
                 return 409, "No result", "text/plain"
             if any(abs(x[1] - a["J"]) < 5e-7 and abs(x[2] - a["uJ"]) < 5e-7 for x in self.jh.get(k, [])):
                 return 409, "Saved already", "text/plain"
-            self.jh.setdefault(k, []).append([int(time.time()), a["J"], a["uJ"], "a"])
+            jof = lambda T: round(a["M"] * T * T / (4 * math.pi ** 2) - a["Jarm"], 5)
+            self.jh.setdefault(k, []).append([int(time.time()), a["J"], a["uJ"], "a", jof(a["res"][1][0]), jof(a["res"][2][0])])
             self.js[k] = 0
         elif op == "sel":
             self.js[k] = int(q.get("sel", ["0"])[0])

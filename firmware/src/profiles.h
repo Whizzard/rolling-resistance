@@ -35,7 +35,7 @@
 // one as jWheel; a wheel model fitted with another J is left out (calc::wheelModelStale), the run measures a new
 // one. The protocol names the J's source; vmrr.de takes a stand-measured J with the run's wheel model.
 //   RJH1
-//   J <tire> <tube> <rim> <hub> <epoch> <j> <u> <method>
+//   J <tire> <tube> <rim> <hub> <epoch> <j> <u> <method> [<j_down> <j_up>]
 //   S <tire> <tube> <rim> <hub> <sel>     (calc::J_SEL_NEWEST, J_SEL_LIST or a record's epoch)
 //
 // Format, one record per line, fields separated by TAB:
@@ -128,7 +128,7 @@ void setMass(int i, float kg);
 void setJ(int i, float kgm2);             // NAN clears
 
 // J history (above). addJ: a new record now, chosen as the newest; false + why (same result again, no clock).
-bool addJ(const char* tire, const char* tube, const char* rim, const char* hub, float j, float u, char method, const char** why);
+bool addJ(const char* tire, const char* tube, const char* rim, const char* hub, float j, float u, float jDown, float jUp, char method, const char** why);
 bool selectJ(const char* tire, const char* tube, const char* rim, const char* hub, uint32_t sel, const char** why);
 
 // Setup edits. false + reason in why.
@@ -140,7 +140,7 @@ bool clearModel(int i, const char** why);
 
 // Everything as JSON: {"tire":[{"n":..,"e":..}],"tube":[..],"rim":[..],"hub":[..],
 // "prof":[{"t":..,"s":..,"r":..,"h":..,"a1":..,"b1":..,"u":..,"m":..,"j":..,"bar":..,"run":..,"ep":..,
-//   "jl": list J, "jep": epoch of the J in use (0 list), "js": selection, "jh": [[ep, j, u, method], ..] newest first}],"pend":bool}
+//   "jl": list J, "jep": epoch of the J in use (0 list), "js": selection, "jh": [[ep, j, u, method, j_down, j_up], ..] newest first}],"pend":bool}
 // a1/b1 and j as get() hands them out.
 void json(String& out);
 

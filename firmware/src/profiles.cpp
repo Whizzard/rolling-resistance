@@ -190,11 +190,12 @@ void jhLoad() {
   if (!f) return;
   if (f.readStringUntil('\n') != "RJH1") { f.close(); Serial.println("# J history: unknown file format, ignored"); return; }
   while (f.available()) {
-    String fl[9];
-    const int n = split(f.readStringUntil('\n'), fl, 9);
+    String fl[11];
+    const int n = split(f.readStringUntil('\n'), fl, 11);
     if (n < 6) continue;
     const Key k{fl[1], fl[2], fl[3], fl[4]};
-    if (fl[0] == "J" && n >= 9) g_jh.push_back({k, {static_cast<uint32_t>(strtoul(fl[5].c_str(), nullptr, 10)), parseNum(fl[6]), parseNum(fl[7]), fl[8].length() ? fl[8][0] : '?'}});
+    if (fl[0] == "J" && n >= 9) g_jh.push_back({k, {static_cast<uint32_t>(strtoul(fl[5].c_str(), nullptr, 10)), parseNum(fl[6]), parseNum(fl[7]),
+                                                    fl[8].length() ? fl[8][0] : '?', n >= 11 ? parseNum(fl[9]) : NAN, n >= 11 ? parseNum(fl[10]) : NAN}});
     else if (fl[0] == "S") g_js.push_back({k, static_cast<uint32_t>(strtoul(fl[5].c_str(), nullptr, 10))});
   }
   f.close();
@@ -209,7 +210,7 @@ bool jhSave() {
     f.print("RJH1\n");
     for (auto& w : g_jh) {
       key('J', w.k); f.print('\t'); f.print(w.rec.ep); f.print('\t'); f.print(num(w.rec.j, 6)); f.print('\t'); f.print(num(w.rec.u, 6));
-      f.print('\t'); f.print(w.rec.m); f.print('\n');
+      f.print('\t'); f.print(w.rec.m); f.print('\t'); f.print(num(w.rec.jd, 6)); f.print('\t'); f.print(num(w.rec.ju, 6)); f.print('\n');
     }
     for (auto& w : g_js) { key('S', w.k); f.print('\t'); f.print(w.sel); f.print('\n'); }
     return true;
@@ -593,14 +594,14 @@ bool get(int i, Profile& out) {
   return true;
 }
 
-bool addJ(const char* t, const char* s, const char* r, const char* h, float j, float u, char m, const char** why) {
+bool addJ(const char* t, const char* s, const char* r, const char* h, float j, float u, float jd, float ju, char m, const char** why) {
   Lock l;
   const Key k{clean(t), clean(s), clean(r), clean(h)};
   if (!(j > WHEEL_J_MIN_KGM2 && j < WHEEL_J_MAX_KGM2)) { *why = "J out of range"; return false; }
   const uint32_t ep = wallclock::now();
   if (!ep) { *why = "No clock"; return false; }
   for (auto& w : g_jh) if (keyIs(w.k, k) && calc::sameJ(w.rec, j, u)) { *why = "Saved already"; return false; }
-  g_jh.push_back({k, {ep, j, u, m}});
+  g_jh.push_back({k, {ep, j, u, m, jd, ju}});
   for (auto& w : g_js) if (keyIs(w.k, k)) w.sel = calc::J_SEL_NEWEST;
   g_jDirty = true;
   return true;
@@ -723,7 +724,7 @@ void json(String& o) {
     { std::vector<calc::JRec> h; o += ",\"js\":"; o += jhOf(p, h); o += ",\"jh\":[";
       for (size_t k = h.size(); k-- > 0;) {   // newest first
         o += k + 1 < h.size() ? ",[" : "["; o += h[k].ep; o += ","; jnum(o, h[k].j, 5); o += ","; jnum(o, h[k].u, 5);
-        o += ",\""; o += h[k].m; o += "\"]";
+        o += ",\""; o += h[k].m; o += "\","; jnum(o, h[k].jd, 5); o += ","; jnum(o, h[k].ju, 5); o += "]";
       }
       o += "]"; }
     o += ",\"miss\":"; jstr(o, missingLocked(static_cast<int>(i))); o += "}";

@@ -23,7 +23,8 @@ void measure(uint8_t slot);          // web task: forget the swings and that slo
 void stop();                         // web task
 void clearWheel();                   // web task: forget the wheel's two results (a new wheel)
 bool useArm();                       // web task: the empty arm's result into the settings; false without one
-bool wheelJ(float& j, float& u);     // web task: J_wheel of the two valve positions and its uncertainty; false without both
+// web task: J_wheel of the two valve positions and its uncertainty, and the J of each position alone; false without both
+bool wheelJ(float& j, float& u, float& jDown, float& jUp);
 void service();                      // main loop
 void json(char* buf, size_t len);    // web task; also counts as a request that keeps it on
 

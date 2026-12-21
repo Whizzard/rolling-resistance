@@ -8,7 +8,8 @@
 
 namespace calc {
 
-struct JRec { uint32_t ep; float j, u; char m; };   // m: 'a' arm pendulum
+// m: 'a' arm pendulum; jd, ju: J from the valve-down and the valve-up swing alone (the imbalance shows as their difference)
+struct JRec { uint32_t ep; float j, u; char m; float jd, ju; };
 
 constexpr uint32_t J_SEL_NEWEST = 0;   // the newest record (default)
 constexpr uint32_t J_SEL_LIST   = 1;   // the vmrr.de list's J (or the estimate without one)
