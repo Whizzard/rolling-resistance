@@ -54,12 +54,12 @@ body {
 .tabs:after { content: ""; display: table; clear: both; }
 .tabs button { float: left; -webkit-appearance: none; border: 0; cursor: pointer;
   font-family: inherit; font-size: 14px; font-weight: 700;
-  letter-spacing: .1em; text-transform: uppercase;
+  letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden;
   background: #d7dde3; color: #51606d; border-radius: 6px;
-  padding: 11px 0; width: 27%; margin-right: 2%; }   /* logo 8 + 2, two tabs, gap, Measure */
-.tabs button#tabSetup { margin-right: 0; }
+  padding: 11px 0; width: 19%; margin-right: 1.5%; }   /* logo 8 + 2, three tabs, gap, Measure: one row (builder 2026-12-21) */
+.tabs button#tabWheels { margin-right: 0; }
 /* Starts a run, not a tab: set apart on the right (builder 2026-12-02). */
-.tabs button#bRun { float: right; width: 28%; margin-right: 0; background: #2f6f99; color: #fff; }
+.tabs button#bRun { float: right; width: 26%; margin-right: 0; background: #2f6f99; color: #fff; }
 /* Logo top left (vmrr mark E3, logo/vmrr-mark.svg); a link to vmrr.de in a new tab (2026-12-05) */
 .tabs .logo { float: left; width: 8%; height: 40px; margin-right: 2%; }
 .tabs .logo svg { display: block; width: 40px; height: 40px; margin: 0 auto; }
@@ -695,13 +695,13 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
 }
 .wiz .sub, #files .sub, .pgroup .sub { white-space: normal; }
 /* Tabs on a phone (2026-11-26): below 480 px text only, smaller, less spacing;
-   below 360 px icons only. */
+   below 420 px icons only (four buttons since 2026-12-21). */
 @media (max-width: 480px) {
   .tabs button { font-size: 12px; letter-spacing: .03em; padding: 12px 0; }
   .tabs button svg.bi { display: none; }
   .fwv, .upv { font-size: 10px; }
 }
-@media (max-width: 359px) {
+@media (max-width: 419px) {
   .tabs button { font-size: 0; letter-spacing: 0; }
   .tabs button svg.bi { display: inline; width: 20px; height: 20px; margin: 0; }
 }
