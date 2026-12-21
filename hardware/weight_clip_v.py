@@ -1,0 +1,211 @@
+# -*- coding: utf-8 -*-
+"""
+V clip for the calibration weights at the drum edge (builder 2026-12-21): hangs from the thin
+calibration string (docs/04-hardware.md §20) and carries the 200 g OR the 1000 g weight by its
+neck. Printed STANDING, the two jaws on the bed, no support.
+
+SHAPE (front view, xz plane, frame plate 8 mm deep in y):
+
+                 ___ hole for the string
+                /   \
+               / /\  \        V: the roof of weight_clip_cable.py, rising at 45 degrees
+              / /  \  \          to a short flat with a vertical hole
+             | |    | |       posts: just outside the 1000 g head
+             | |____| |
+    jaw ==== |_|    |_| ==== jaw   (on the bed: a short web from each post inwards to a C jaw)
+
+JAWS: two C arcs lying on the bed, one at each side of the neck, gaps front and back (the
+weight goes in from +y or -y, the jaws snap over the neck). Inner radius = 1000 g neck + play;
+at rest (as printed) each jaw sits d = (33 - 21) / 2 = 6 mm inwards, so its middle touches the
+200 g neck. For the 1000 g the frame springs each jaw out by d and the whole arc bears on the
+neck. Inner edge a nose (tip 1 mm high, 45 degree flanks) for the round neck groove of the 200 g.
+The weight's head rests on the jaws and webs.
+
+LOAD: string pulls the roof up, the weight pulls the jaws down; the V and the outward posts
+draw the jaws together under load (builder 2026-12-21), so the frame can be slender and spring.
+
+All values eyeballed unless marked measured (builder 2026-12-21: "eyeball if in doubt").
+Weights as weight_clip_cable.py: 1000 g neck 33, head 45, neck centre to head top 15 (collar
+mid 4 + head_h 11); 200 g neck 21 (groove, semicircle of r 4 ASSUMED), head 27, neck centre to
+top 8 (builder's calipers 2026-11-24/26).
+
+Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/weight_clip_v.py
+Produces hardware/weight-clip-v.FCStd, .step (print orientation: z up, jaws on the bed).
+"""
+
+import math
+import os
+import sys
+
+sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
+
+import FreeCAD as App
+import Part
+from FreeCAD import Vector as V
+
+PARAMS = [
+    # Weights (weight_clip_cable.py)
+    ('neck1_d',  33.0, '1000 g neck, measured 2026-11-24'),
+    ('head1_d',  45.0, '1000 g head, measured 2026-11-24'),
+    ('head1_top', 15.0, '1000 g neck centre to head top (collar mid 4 + head_h 11, weight_clip_cable.py)'),
+    ('neck2_d',  21.0, '200 g neck (groove bottom), measured 2026-11-26'),
+    ('neck2_len', 8.0, '200 g groove length, measured "about 8"; semicircle ASSUMED'),
+    ('head2_d',  27.0, '200 g head, measured 2026-11-26'),
+    ('head2_top', 8.0, '200 g neck centre to head top, measured 2026-11-26'),
+    ('fit',       0.6, 'Play at the neck, total (as the clips before)'),
+    # Jaws [est]
+    ('jaw_h',     5.0, 'Jaw height on the bed [est]; nose in the middle'),
+    ('jaw_t',     4.0, 'Jaw radial thickness at the nose [est]'),
+    ('nose_a',    0.5, 'Nose tip half height (vertical part) [est]'),
+    ('jaw_span', 25.0, 'Jaw arc half angle about its side, deg [est]: larger grips better, opens worse'),
+    # Frame [est]
+    ('frame_t',   8.0, 'Frame plate depth (y) [est]'),
+    ('post_w',    4.5, 'Post and V leg width in the frame plane [est]: thinner springs easier'),
+    ('head_clear', 1.5, 'Head to post, per side [est]'),
+    ('top_clear', 3.0, '1000 g head top to the V underside start [est]'),
+    ('roof_flat', 8.0, 'Flat top of the roof [est]'),
+    ('hole_d',    2.5, 'String hole [est]; string 1.40 mm (calibration book 2026-12-21)'),
+    ('round_out', 3.0, 'Rounding of outer frame corners [est]'),
+    ('round_in',  2.0, 'Rounding of inner frame corners [est]'),
+    ('rho_petg',  1.27, 'PETG density g/cm3, typical datasheet value (solid)'),
+]
+P = {n: v for n, v, _ in PARAMS}
+
+
+def derive():
+    P['r1'] = (P['neck1_d'] + P['fit']) / 2          # jaw inner radius (1000 g neck)
+    P['r2'] = (P['neck2_d'] + P['fit']) / 2          # 200 g neck with play
+    P['d'] = P['r1'] - P['r2']                       # jaw offset inwards at rest
+    P['r_o'] = P['r1'] + P['jaw_t']
+    P['zc'] = P['jaw_h'] / 2                         # neck centre height
+    # posts: outside the 200 g head at rest and outside the 1000 g head when sprung out by d
+    P['x_pi'] = max(P['head2_d'] / 2 + P['head_clear'], P['head1_d'] / 2 + P['head_clear'] - P['d'])
+    P['x_po'] = P['x_pi'] + P['post_w']
+    P['x_web'] = -P['d'] + P['r_o'] - 1.0            # web starts inside the jaw, behind its nose
+    P['z_v'] = P['zc'] + P['head1_top'] + P['top_clear']   # V underside starts at the post inside
+    P['z_vi_top'] = P['z_v'] + P['x_pi']             # inner V apex (45 degrees)
+    P['dz_leg'] = P['post_w'] * math.sqrt(2)         # vertical thickness of a 45 degree leg
+    P['z_vo'] = P['z_v'] + P['dz_leg'] - P['post_w']   # outer V line at the post outside
+    P['z_top'] = P['z_v'] + P['x_pi'] - P['roof_flat'] / 2 + P['dz_leg']
+
+
+def fillet_pts(pts, radii, n=10):
+    out = []
+    for i, p1 in enumerate(pts):
+        r = radii.get(i)
+        if not r:
+            out.append(p1); continue
+        p0, p2 = pts[i - 1], pts[(i + 1) % len(pts)]
+        a = (p0[0] - p1[0], p0[1] - p1[1]); b = (p2[0] - p1[0], p2[1] - p1[1])
+        la, lb = math.hypot(*a), math.hypot(*b)
+        a = (a[0] / la, a[1] / la); b = (b[0] / lb, b[1] / lb)
+        ang = math.acos(max(-1.0, min(1.0, a[0] * b[0] + a[1] * b[1])))
+        t = r / math.tan(ang / 2)
+        bis = (a[0] + b[0], a[1] + b[1]); lbis = math.hypot(*bis); bis = (bis[0] / lbis, bis[1] / lbis)
+        c = (p1[0] + bis[0] * r / math.sin(ang / 2), p1[1] + bis[1] * r / math.sin(ang / 2))
+        s, e = (p1[0] + a[0] * t, p1[1] + a[1] * t), (p1[0] + b[0] * t, p1[1] + b[1] * t)
+        a0, a1 = math.atan2(s[1] - c[1], s[0] - c[0]), math.atan2(e[1] - c[1], e[0] - c[0])
+        da = a1 - a0
+        while da > math.pi: da -= 2 * math.pi
+        while da < -math.pi: da += 2 * math.pi
+        out += [(c[0] + r * math.cos(a0 + da * k / n), c[1] + r * math.sin(a0 + da * k / n)) for k in range(n + 1)]
+    return out
+
+
+def face_xz(pts):
+    return Part.Face(Part.makePolygon([V(x, 0, z) for x, z in pts] + [V(pts[0][0], 0, pts[0][1])]))
+
+
+def frame():
+    """Frame plate: one outline, open at the bottom between the webs."""
+    xw, xi, xo = P['x_web'], P['x_pi'], P['x_po']
+    hj, zv, zvo, zt, rf = P['jaw_h'], P['z_v'], P['z_vo'], P['z_top'], P['roof_flat'] / 2
+    zi = P['z_vi_top']
+    pts = [(xw, 0), (xo, 0), (xo, zvo), (rf, zt), (-rf, zt), (-xo, zvo), (-xo, 0), (-xw, 0),
+           (-xw, hj), (-xi, hj), (-xi, zv), (0, zi), (xi, zv), (xi, hj), (xw, hj)]
+    ro, ri = P['round_out'], P['round_in']
+    pts = fillet_pts(pts, {2: ro, 3: ro, 4: ro, 5: ro, 9: ri, 10: ri, 12: ri, 13: ri})
+    s = face_xz(pts).extrude(V(0, P['frame_t'], 0))
+    s.translate(V(0, -P['frame_t'] / 2, 0))
+    return s
+
+
+def jaw(side):
+    """C jaw: nose profile revolved about its own centre (x = -side*d), cut to +-jaw_span
+    about the side direction."""
+    r1, ro, hj, zc, na = P['r1'], P['r_o'], P['jaw_h'], P['zc'], P['nose_a']
+    fl = zc - na                                         # 45 degree flank run
+    prof = [(r1, zc - na), (r1, zc + na), (r1 + fl, hj), (ro, hj), (ro, 0), (r1 + fl, 0)]
+    ring = face_xz(prof).revolve(V(0, 0, 0), V(0, 0, 1), 360)
+    a = math.radians(P['jaw_span']); L = 2 * ro
+    wedge = Part.Face(Part.makePolygon([V(0, 0, -1), V(L * math.cos(a), L * math.sin(a), -1),
+                                        V(L, 0, -1), V(L * math.cos(a), -L * math.sin(a), -1), V(0, 0, -1)])).extrude(V(0, 0, hj + 2))
+    j = ring.common(wedge)
+    if side < 0: j.rotate(V(0, 0, 0), V(0, 0, 1), 180)
+    j.translate(V(-side * P['d'], 0, 0))
+    return j
+
+
+def build(doc):
+    shape = frame().fuse(jaw(+1)).fuse(jaw(-1))
+    shape = shape.cut(Part.makeCylinder(P['hole_d'] / 2, P['z_top'] + 10, V(0, 0, P['z_vi_top'] - 5)))
+    shape = shape.removeSplitter()
+    o = doc.addObject('Part::Feature', 'WeightClipV'); o.Shape = shape
+    return o
+
+
+def check(s):
+    ok = True
+    def bad(m):
+        nonlocal ok; ok = False; print('ERROR ' + m)
+    inside = lambda x, y, z: s.isInside(V(x, y, z), 1e-6, True)
+    zc = P['zc']
+    # 200 g neck at rest: touched by both jaws, never cut
+    for side in (1, -1):
+        if not inside(side * (P['r2'] + 0.3), 0, zc): bad('jaw nose missing at the 200 g neck')
+    for ang in range(0, 360, 5):
+        for rr in (P['r2'] - 0.05, P['r2'] * 0.6):
+            if inside(rr * math.cos(math.radians(ang)), rr * math.sin(math.radians(ang)), zc): bad('200 g neck cut at %d deg' % ang)
+    # heads: 200 g at rest, 1000 g with each half sprung out by d (checked on the rest shape
+    # shifted inwards by d per side)
+    for name, rh, top, shift in (('200 g', P['head2_d'] / 2, P['head2_top'], 0.0), ('1000 g', P['head1_d'] / 2, P['head1_top'], P['d'])):
+        for side in (1, -1):
+            for ang in range(-80, 81, 10):
+                for z in (P['jaw_h'] + 0.3, zc + top - 0.3):
+                    x = side * (rh * math.cos(math.radians(ang)) - shift); y = rh * math.sin(math.radians(ang))
+                    if side * x > 0 and inside(x, y, z): bad('%s head hits the frame at z=%.1f' % (name, z))
+    if not inside(P['hole_d'], 0, P['z_top'] - 1): bad('roof missing')
+    if inside(0, 0, P['z_top'] - 1): bad('string hole missing')
+    return ok
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    derive()
+    doc = App.newDocument('weight-clip-v')
+    sh = doc.addObject('Spreadsheet::Sheet', 'Parameter')
+    for r, (n, v, note) in enumerate(PARAMS, start=1):
+        sh.set('A%d' % r, n); sh.set('B%d' % r, str(v)); sh.set('C%d' % r, note)
+    obj = build(doc)
+    doc.recompute()
+    doc.saveAs(os.path.join(here, 'weight-clip-v.FCStd'))
+    Part.export([obj], os.path.join(here, 'weight-clip-v.step'))
+    s = obj.Shape; bb = s.BoundBox
+    print('Outer size  %.1f x %.1f x %.1f mm' % (bb.XLength, bb.YLength, bb.ZLength))
+    print('Volume      %.1f cm3, solid PETG %.1f g' % (s.Volume / 1000, s.Volume / 1000 * P['rho_petg']))
+    print('Valid       %s, solids %d' % (s.isValid(), len(s.Solids)))
+    print('Plausible   %s' % check(s))
+    # Snap travel per jaw: tip half gap at rest vs neck radius
+    a = math.radians(P['jaw_span'])
+    tip = -P['d'] + P['r1'] * math.cos(a)
+    L = P['z_vi_top']   # bending length from the bed to the apex
+    for name, rn, extra in (('200 g', P['neck2_d'] / 2, 0.0), ('1000 g', P['neck1_d'] / 2, 0.0)):
+        sp = max(0.0, rn - tip)
+        print('Snap %-6s each jaw opens %.1f mm going in; strain approx. %.1f %% (cantilever %.0f mm, %.1f mm thick)'
+              % (name, sp, 300 * P['post_w'] * sp / (2 * L * L), L, P['post_w']))
+    print('Rest        jaws %.1f mm inwards; 1000 g holds with each jaw %.1f mm out' % (P['d'], P['d']))
+    print('Heights     neck centre z %.1f, V underside from z %.1f, apex inside %.1f, top %.1f' % (P['zc'], P['z_v'], P['z_vi_top'], P['z_top']))
+
+
+if __name__ == '__main__':
+    main()

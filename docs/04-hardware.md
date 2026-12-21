@@ -3031,3 +3031,20 @@ are placeholders.
   the drum edge is chamfered and clears it (builder 2026-12-19: no relief bore, it only weakened it; chamfer
   size **TBD**, the fillet must stay inside it).
 - 14 mm wide [est], 31 × 14 × 25 mm, about 3.4 g PETG. Prints on the plate's outer face, no support.
+
+## 21 V clip for the calibration weights at the drum edge (draft 2026-12-21)
+
+Holds the 200 g or the 1000 g weight on the calibration string (builder 2026-12-21).
+[weight_clip_v.py](../hardware/weight_clip_v.py) makes `weight-clip-v.step`. Not printed; nearly every
+value is eyeballed ([est] in the script).
+
+- **Frame:** a plate 8 mm deep, posts and legs 4.5 mm wide: from the jaws a short web outwards, posts
+  just outside the heads, then a V at 45 degrees to a short roof with a 2.5 mm hole for the string, as the
+  roof of the cable clip. Under the string's pull the V draws the jaws together, so the frame can be slender.
+  45.0 × 17.6 × 40.9 mm, about 5.4 g PETG.
+- **Jaws:** two C arcs on the bed, ±25 degrees about each side, gaps front and back; the weight snaps in from
+  either. Inner radius 1000 g neck + 0.3 mm; as printed each jaw sits 6 mm inwards, so its middle holds the
+  200 g neck (nose 1 mm high, 45 degree flanks, for its round groove). The 1000 g springs each jaw 6 mm out.
+- **Snap:** going in, each jaw opens 1.3 mm for the 200 g and 7.3 mm for the 1000 g; for the 1000 g that is
+  about 3 % strain in the posts (rough cantilever estimate): PETG, or open it by hand.
+- **Print:** standing on the jaws, no support.
