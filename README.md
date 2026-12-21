@@ -15,12 +15,12 @@ plateau, PDF, raw points); the overview of all tires and pressures is on **https
 | Goal | How |
 |---|---|
 | **Reproducible tests of my own** | Fixed procedure (SOP), reference tire before and after each candidate (A/B/A), every run leaves a report with all inputs, calibration state, scatter and an uncertainty per point |
-| **Any wheel size** | Swing arm with a vertical slider for the axle height (349 to 622 mm, 12 mm thru-axle with adapter bushings), wheel centered on the drum, lifted and lowered with an eccentric lever |
-| **Selectable wheel load** | Lever balance with a sliding weight; the load is weighed at the axle. 417 N (42.5 kg) is the standard of the published Crr database, 494 N is set today |
-| **Wide speed range** | Direct-drive hub motor on the drum shaft, 10 to 60 km/h cleared, 100 km/h reachable after balancing and clearance of the drum |
+| **Any wheel size** | Swing arm with a vertical slider for the axle height (349 to 622 mm), 12 mm thru-axle with adapter bushings, hubs for 19 mm axles; the wheel is lifted and lowered by a linear actuator |
+| **Selectable wheel load** | Lever balance, loaded by constant-force springs since 2026-12-20; the load is weighed at the axle. 417 N (42.5 kg) is the standard of the published Crr database; the stand runs lighter, closer to a velomobile's tire load |
+| **Wide speed range** | Direct-drive hub motor on the drum shaft, plateaus from 10 to 65 km/h in use, limit 100 km/h at the surface |
 | **Proper metrology** | Reaction torque at the motor stator via lever arm and load cell (no motor efficiency map needed); the speed does not enter the force at all. Idle-loss curve before and after each series, wheel-loss model from a spin-down, inertia correction per point, two zero checks, error budget per plateau |
 | **Automated run** | ESP32-S3 (Arduino framework) runs the whole sequence: system checks, tare, check weight, baseline, warm-up, reference point, plateaus, reference point, zero check, post-run baseline, report. The operator lifts and lowers the wheel and hangs a weight; everything else runs alone |
-| **Few manual steps** | Tire pressure and tire temperature come from a BLE sensor on the valve, speed from the motor controller, the report and the data go to flash and are downloaded from the web UI |
+| **Few manual steps** | Tire pressure from a BLE sensor on the valve; a servo on the valve lets air out for an automatic pressure series; report and raw data go to the SD card and up to vmrr.de on their own; firmware updates come from vmrr.de |
 
 ## Measuring principle in one line
 
@@ -36,36 +36,53 @@ Crr    = (F_roll − F_roll,idle) / F_load
 Rotor-stator friction and cogging torque cancel exactly. What is measured besides the
 tire is the drum's aerodynamic drag and its two shaft bearings (the drum runs on its own
 15 mm shaft in two pillow blocks, the motor is only flanged on) and the test wheel's own
-losses. The first two are taken out by the idle-loss curve (wheel lifted, before and
-after each series), the third by a spin-down model of the wheel. Details:
+losses. The first two are taken out by the idle-loss curve (learned from coast-downs with
+the wheel lifted), the third by a spin-down model of the wheel, which scales with the wheel's
+moment of inertia J_wheel. Details:
 [docs/09-measurement-theory.md](docs/09-measurement-theory.md).
 
 ## Status
 
-**Built, wired and calibrated; the first guided measurement run on the stand is still
-to come.** Drum, direct drive, load cell, lever balance for the wheel load and the web
-UI are in place; the firmware runs the guided measurement run and writes report and data
-to flash. The code paths added in the methodology review of 2026-11-24 (inertia
-correction, zero checks, reference point before and after the plateaus, BLE pressure
-sensor, intermediate-magnet index) compile but have not been driven on the stand.
+As of 2026-12-21. **In use: runs measured, reported and published.** The guided run
+went through end to end for the first time on 2026-11-25; since 2026-11-28 every run
+leaves a test report on vmrr.de. Tires so far in 406 and one in 584
+(GP5000 30-584), among them pressure series of up to six pressures.
 
-Open before the first result: wire the Hall sensor to the drum marks, measure the wheel's
-moment of inertia with a bifilar pendulum, check the load-cell linearity with three
-masses, weigh the wheel load. The list with status is
-[docs/11-review.md](docs/11-review.md) §0.
+The stand is at **revision 0.4 on drum 2.0** (vmrr.de/stand): since 2026-12-07 a new
+drum of 15 mm film-faced plywood, milled true and balanced, replaces the aluminium drum
+with tread plate (1.x), whose plate waved and made the stand resonate. Values from
+different revisions are not comparable. Since 2026-12-08 the firmware learns the drum's
+inertia, idle loss and marks per revolution itself; only the circumference is set.
+
+Recent changes:
+
+- Wheel load by four constant-force springs instead of a 10 kg weight; 33.14 kg at the
+  axle on the crane scale (2026-12-20).
+- Calibration with a weight on a string at the drum edge, drum held by a stop on the
+  torque arm (2026-12-20).
+- Automatic pressure series with a servo valve bleeder; wheel lift by linear actuator
+  (2026-12-09 to 2026-12-12).
+- Stand on the home WLAN: uploads its runs and pulls signed firmware releases from vmrr.de.
+
+Open: J_wheel quickly and reliably (arm pendulum, fw-2026-12-16, not yet tried on the
+stand; an estimated J overcorrects at high speed, see 2026-12-13); the zero shift of about
+−0.63 N after a run on revision 0.4; interference of the lift actuator on the Hall inputs,
+held off by the counters' glitch filter, suppression at the source pending. Day by day:
+[docs/12-logbook.md](docs/12-logbook.md).
 
 ## Key data
 
 | | |
 |---|---|
-| Drum | Ø 905 mm, circumference 2.842 m (measured), 100 mm wide, 15 mm plywood with aluminium tread plate, J = 1.94 kg·m² |
-| Speed | 10 to 60 km/h (59 to 352 rpm), 28.8 km/h is the reference point of the published database |
+| Drum | Drum 2.0 since 2026-12-07: Ø 933.9 mm, circumference 2.934 m, 15 mm film-faced plywood, running surface milled true, balanced; 14.4 kg without its 15 mm chromoly axle; J about 1.8 kg·m² with the motor, learned in every run-up |
+| Speed | 10 to 65 km/h in use (limit 100 km/h at the surface), 28.8 km/h is the reference point of the published database |
 | Drive | Hoverboard hub motor 6.5″, 36 V / 350 W, direct drive, FSESC 4.20 controller over UART, phase-short relays on the emergency stop |
-| Torque | 5 kg load cell on a 84 mm lever arm, HX711 at 80 SPS, calibrated with a certified 1 kg weight on a 330 mm calibration arm |
-| Wheel load | Lever balance, 494 N set (50.4 kg), weighed with a hanging scale at the axle |
-| Tire pressure and temperature | SKS AirSpy on the valve, read over BLE, per measurement point |
-| Speed and revolutions | Motor controller (ERPM / 15 pole pairs) plus Hall sensor at 8 drum marks, optional intermediate magnet as index |
-| Controller | ESP32-S3-DevKitC-1, web UI over its own WLAN `Pruefstand`, http://tire.local |
+| Torque | 5 kg load cell on an 85 mm lever arm, HX711 at 80 SPS, calibrated directly at the cell up to 2 kg (2026-12-02); since 2026-12-20 also by a weight on a string at the drum edge |
+| Wheel load | Lever balance with constant-force springs, 33.14 kg at the axle (crane scale, 2026-12-20) |
+| Tire pressure and temperature | SKS AirSpy on the valve, read over BLE, per measurement point; servo valve bleeder for pressure series |
+| Speed and revolutions | Hall sensor at the drum marks (count learned), motor controller (ERPM / 15 pole pairs), wheel Hall for the wheel's spin-down |
+| Wheel J | Bifilar pendulum, or the arm pendulum in the stand (fw-2026-12-16, untried) |
+| Controller | ESP32-S3-DevKitC-1 with microSD, web UI at http://tire.local over the home WLAN or its own WLAN `Pruefstand`; runs go up to vmrr.de, firmware comes from vmrr.de/firmware |
 | Resolution target | ΔCrr = 0.0005 between two tires (0.21 N at 42.5 kg); error budget 0.029 N per point with all checks in place |
 
 ## Documents
@@ -95,8 +112,8 @@ repository is in English, including firmware comments and the web UI (since 2026
 | `analysis/` | `crr.py` evaluates a run record the same way the firmware does; `check_params.py` and `check_links.py` keep docs and code consistent |
 | `hardware/` | FreeCAD generators and exports of the printed parts, wiring and schematic generators, VESC configuration backups |
 | `logo/` | The vmrr logo (mark, favicon, app icons) |
-| `tools/` | Host-side tools: test-stand console over USB, manual VESC console, VESC backup |
-| `data/` | Averaged measurement points as CSV, unchanged (raw 80 SPS streams stay on the stand) |
+| `tools/` | Host-side tools: test-stand console over USB, run sync and report PDFs, firmware release and flashing over WLAN, VESC console and backup; see [tools/README.md](tools/README.md) |
+| `data/` | `sd/vmrr/` mirrors the stand's SD card (run records, protocols, raw 80 SPS streams), `reports/` the test-report PDFs and their corrections; never edited, evaluations write new files |
 
 ## Quickstart
 
@@ -106,10 +123,12 @@ cp firmware/src/secrets.example.h firmware/src/secrets.h   # then set the passwo
 
 # Build and flash (PlatformIO fetches NimBLE for the pressure sensor)
 cd firmware && pio run -e esp32s3
-pio run -t upload && pio device monitor -b 115200
+pio run -t upload && pio device monitor -b 115200   # USB
+python3 tools/flash_wlan.py                          # or over WLAN
+python3 tools/release_fw.py                          # release on vmrr.de, the stand pulls it
 
-# Evaluate a run record (points.csv) downloaded from the file browser, Setup > Storage
-python3 analysis/crr.py data/2026-11-24-1530.csv
+# Evaluate a run record
+python3 analysis/crr.py data/sd/vmrr/<run>/points.csv
 
 # Consistency checks: every constant documented, every link valid
 python3 analysis/check_params.py
@@ -126,7 +145,7 @@ determine them, never a plausible placeholder. Working rules: [CLAUDE.md](CLAUDE
 ## Safety
 
 Open build without a guard, operated only by the builder and under supervision. The
-drum stores 1.3 kJ at 60 km/h; there is no mechanical brake, braking goes through the
+drum stores about 1.2 kJ at 60 km/h and 3.3 kJ at 100 km/h; there is no mechanical brake, braking goes through the
 controller or the phase-short relays of the emergency stop. Read
 [docs/07-safety.md](docs/07-safety.md) before switching on.
 

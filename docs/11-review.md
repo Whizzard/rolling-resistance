@@ -24,6 +24,18 @@ derived. Both earlier reviews found the same kind of problem: places where calcu
 code, procedure and report did not do the same thing as the theory, and items missing
 from the error budget. Almost all of that is now in the firmware and the documents.
 
+**As of 2026-12-21.** The stand measures and publishes: first complete run 2026-11-25,
+test reports on vmrr.de since 2026-11-28, since 2026-12-07 on drum 2.0 (plywood, U = 2.934 m),
+whose inertia, idle loss and mark count the firmware learns. The open items of 2026-11-24 are
+done except K3: N5 closed and W4 superseded by the direct calibration (2026-11-28; linearity
+0.022 % up to 2 kg, 2026-12-02), D4 weighed (last 33.14 kg at the axle, crane scale,
+2026-12-20), K4 drum Hall at the marks (2026-11-25, count learned since 2026-12-08), K3 bifilar
+pendulum run (2026-11-28) but not for every wheel: an estimated J overcorrects at high speed
+(2026-12-13), the arm pendulum (fw-2026-12-16) is untried. Open besides: N6, N7, C2. Source for
+each: [12-logbook](12-logbook.md). The figures below keep drum 1.x (r = 0.4523 m).
+
+The rest of this section is the state of 2026-11-24.
+
 What the bench has shown so far (2026-11-24): the guided run was driven from "create
 run" through zeroing, end stop, check weight, pre-run baseline, warm-up and into the
 plateaus. It aborted twice and hung once, each time for a software reason that is now
@@ -33,15 +45,16 @@ because the wheel-loss model and the check weight (N5) are not settled yet.
 | Group | done | partial | open | notes |
 |---|---|---|---|---|
 | R1 – R12 run | R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 | — | R12 is the list of what stays | run exists as a data set, checks, scatter, report |
-| K1 – K4 critical | K1 K2 | K3 K4 | — | K3 needs the pendulum, K4 the mark sensor |
-| W1 – W9 important | W1 W2 W3 W5 W6 W7 W8 W9 | W4 | — | W4 needs the linearity check |
-| D1 – D5 documentation | D1 D2 D3 D5 | D4 | — | D4 needs the scale |
-| N1 – N7 bench day | N1 N2 N3 N4 | N6 | N5 N7 | see §5 |
+| K1 – K4 critical | K1 K2 (K4 2026-11-25) | K3 | — | K3: not every wheel swung (as of 2026-12-21) |
+| W1 – W9 important | W1 W2 W3 W5 W6 W7 W8 W9 (W4 2026-11-28) | — | — | W4 superseded by the direct calibration |
+| D1 – D5 documentation | D1 D2 D3 D5 (D4 2026-12-01) | — | — | D4 weighed |
+| N1 – N7 bench day | N1 N2 N3 N4 (N5 2026-11-28) | N6 N7 | — | see §5 |
 
-**Still for the human, in this order:** explain the +24 % check-weight deviation (N5),
-linearity with two more masses (W4), weigh the wheel load (D4), wire the Hall sensor to
-the eight marks (K4), bifilar pendulum for J_wheel (K3), then the first reference
-measurement against a published value (C2 in [06-open-questions](06-open-questions.md)).
+**Still for the human** (2026-11-24; struck items done by 2026-12-21): ~~explain the +24 %
+check-weight deviation (N5)~~, ~~linearity with two more masses (W4)~~, ~~weigh the wheel load
+(D4)~~, ~~wire the Hall sensor to the eight marks (K4)~~, bifilar pendulum for J_wheel (K3, done
+for some wheels), then the first reference measurement against a published value (C2 in
+[06-open-questions](06-open-questions.md)).
 
 ## 1 What a run does today
 
@@ -143,7 +156,9 @@ normal). SOP B3 and A2 updated.
 
 **K3 J_wheel estimated, budget assumed measured.** Partial. A measured J can be entered
 (`Y<kgm2>`), the budget distinguishes 0.5 % (measured) from 3.5 % (estimated), the report
-names the origin, the spin-down uses the integral method (W8). **Open: run the bifilar
+names the origin, the spin-down uses the integral method (W8). **Update 2026-12-21:** bifilar
+pendulum run 2026-11-28 (SX-R wheel 0.0400 kg·m², [12-logbook](12-logbook.md)), J borrowed for
+wheels not yet swung; arm pendulum in the stand since fw-2026-12-16, untried. **Open: run the bifilar
 pendulum** ([05-test-procedure](05-test-procedure.md) A5.4), or two spin-downs with and
 without a known added mass.
 
@@ -153,6 +168,8 @@ now counts every 8th edge of the mark sensor as a revolution, with an optional
 intermediate magnet mid-gap (pattern "short, short", detected automatically, fixed zero,
 self-correcting); residual error ripple/2/N in the budget as long as no sensor is wired.
 **Open: wire the Hall sensor to the eight marks** ([04-hardware](04-hardware.md) §8.6).
+**Done 2026-11-25** (drum Hall mounted, 8 marks; the index magnet removed 2026-11-29; marks per
+revolution learned and checked since 2026-12-08).
 The pattern detection is checked against the logic, not against real pulses.
 
 ### 2.3 Important (W)
@@ -205,7 +222,8 @@ the cell and L enters every torque 1:1: `UNC_ARM_REL` (0.1 mm on 84 mm) replaces
 open: 3 to 5 % of the signal per point, enough for A/B/A within a session, not yet for
 the curve Crr(v) at 1 to 2 % per point.
 
-**D4 Wheel load calculated, not weighed.** Partial. Documents say gantry and hanging
+**D4 Wheel load calculated, not weighed.** Done: weighed at the axle 2026-12-01 and
+2026-12-20 (33.14 kg, crane scale; [12-logbook](12-logbook.md)). Earlier state: Partial. Documents say gantry and hanging
 scale at the axle, origin `calc` until weighed; the run asks for the load in kg as one
 field. **Open: weigh.**
 

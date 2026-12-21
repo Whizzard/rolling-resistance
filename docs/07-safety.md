@@ -5,29 +5,31 @@ and only under supervision. No hazard assessment under occupational safety law.
 
 ## 1 Energy of the drum
 
-J = 1.94 kg·m² (from the geometry of the Ø-905 drum as built, to be confirmed by a
-spin-down test), U = 2.842 m (measured 2026-11-23). At 60 km/h (ω = 36.9 rad/s) that is
-1.32 kJ.
+As of 2026-12-21, drum 2.0: J = 1.85 kg·m², the upper end of what the load cell measures in
+the run-ups with the motor (1.80 to 1.85 kg·m², [12-logbook](12-logbook.md) 2026-12-08; the
+firmware learns it per drum), U = 2.934 m (set on the stand 2026-12-07). At 60 km/h
+(ω = 35.7 rad/s) that is 1.18 kJ.
 
+> Until 2026-12-21 this section used drum 1.x: J = 1.94 kg·m² from the geometry of the
+> Ø-905 drum, U = 2.842 m, 1.32 kJ at 60 km/h (1321 J in the table, 3670 J at 100 km/h).
+>
 > Until 2026-11-24 this read J = 2.07 kg·m² and U = 2.931 m from the Ø-933 design
-> ([06-open-questions](06-open-questions.md) A14, resolved). The tables below are
-> computed with the old values and are therefore about 7 % too high, i.e. on the safe
-> side.
+> ([06-open-questions](06-open-questions.md) A14, resolved).
 >
 > The spin-down test of 2026-11-17 does **not** confirm J: it yields the loss torque
 > *assuming* J. For J itself a spin-down with a known added mass is needed.
 
 | v at the surface | ω | E = ½Jω² | |
 |---|---|---|---|
-| 30 km/h | 17.9 rad/s | 330 J | 0.09 Wh |
-| **60 km/h** | **35.7 rad/s** | **1321 J** | **0.37 Wh** |
-| 100 km/h | 59.5 rad/s | 3670 J | 1.02 Wh |
+| 30 km/h | 17.9 rad/s | 295 J | 0.08 Wh |
+| **60 km/h** | **35.7 rad/s** | **1178 J** | **0.33 Wh** |
+| 100 km/h | 59.5 rad/s | 3273 J | 0.91 Wh |
 
-1321 J corresponds to 17 kg at 45 km/h. Surface speed at 60 km/h: 16.7 m/s.
+1178 J corresponds to 15 kg at 45 km/h. Surface speed at 60 km/h: 16.7 m/s.
 
 **Standstill threshold (2026-11-29).** Below `STANDSTILL_KMH` = 3.0 km/h the drum counts as
-standing (FAULT clears, Repeat and tare allowed, STOP bar hidden). With the drum's
-J = 1.94 kg·m² and U = 2.842 m it holds 3.3 J there (½ · J · ω², ω = 1.84 rad/s; at 1 km/h, the value until that day: 0.4 J).
+standing (FAULT clears, Repeat and tare allowed, STOP bar hidden). Drum 2.0 holds 2.9 J there
+(½ · J · ω², ω = 1.78 rad/s; drum 1.x: 3.3 J; at 1 km/h, the value until that day: 0.4 J).
 
 ## 2 Hazards and measures
 
@@ -586,7 +588,7 @@ measurement:
 
 Consequences in the firmware: `MAX_DRUM_RPM` is now 604 rpm (103 km/h), `VESC_ERPM_MAX`
 9060; the default measurement speeds still end at 60 km/h, higher plateaus are added
-with `h<kmh>`. At 100 km/h the drum carries 3.7 kJ (§1), 2.8 times the energy at 60 km/h.
+with `h<kmh>`. At 100 km/h the drum carries 3.3 kJ (§1, drum 2.0; 3.7 kJ on drum 1.x), 2.8 times the energy at 60 km/h.
 
 ## 6 Balancing the drum
 
