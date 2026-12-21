@@ -34,7 +34,7 @@ are the same on the serial console and in the web UI.
 ### A1 Geometry
 
 1. Tape measure around the drum, average three measurements → `d<m>`. Current value
-   2.842 m. (2)
+   2.934 m (drum 2.0). (2)
 2. Cell arm, drum axis to the cable axis at the cell, **±0.1 mm** → `a<m>`. Current
    value 0.084 m (not yet measured to that accuracy). **It enters every torque 1:1.** (4)
 
@@ -82,9 +82,10 @@ weighed wheel of its profile, step 1 only shows the sum (since 2026-12-02); meas
 1. **Drum spin-down:** wheel lifted, up to 60 km/h, `c`, record the speed trace down to
    standstill → `M_verlust(ω) = −J · dω/dt`.
 2. Compare the result against the idle-loss curve from B5. Both routes must agree. (9)
-3. `J` from the same experiment with a known added mass. **Open** — until then the
-   calculated 1.94 kg·m² with ±5 % applies, and since 2026-11-24 it enters the result via
-   the per-point inertia correction.
+3. `J` from the same experiment with a known added mass. **Superseded 2026-12-08:** the
+   firmware learns the drum's inertia (drum and motor rotor) from the load cell in every
+   run-up, per drum; it enters the result via the per-point inertia correction with ±5 %
+   (`UNC_J_REL`). Drum 2.0: 1.56 to 2.06 kg·m² so far.
 4. **Bifilar pendulum** per wheel → `J_wheel`: two threads of equal length at opposite
    points of the rim, 20 oscillations, amplitude < 10°, tire mounted and inflated.
    Procedure and sketch in [08-stand](08-stand.md) §6.2. Enter mass, string spacing,
@@ -353,7 +354,7 @@ the window the pressure counts as set). *Bleed* (drum standing) pushes the valve
 
 1. If the cell is missing, `i` reports the HX711 with pin numbers; if the motor controller
    is missing, it is the UART. Resolve both before the first weight.
-2. 1 mm error on the circumference is 0.03 %. Measured 2026-11-23: 2.842 m (A14 done);
+2. 1 mm error on the circumference is 0.03 %. Drum 2.0: 2.934 m (2026-12-07); drum 1.x 2.842 m (2026-11-23, A14 done);
    redo after every change to the surface.
 3. Since 2026-11-28 the cell alone is calibrated (force at the cell, F = m·g); the torque is
    that force times the cell arm. The lever calibration over the calibration arm and the

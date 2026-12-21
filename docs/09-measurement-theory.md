@@ -9,7 +9,9 @@ in [05-test-procedure](05-test-procedure.md) — this document gives the reasons
 
 Numerical values apply to the stand as built (2026-11-24): drum U = 2.842 m
 (Ø 905 mm, r = 0.4523 m), J = 1.94 kg·m², cell arm 84 mm, 5 kg cell, calibration arm
-330 mm, designed for fast road tires. `config.h` and
+330 mm, designed for fast road tires. Since 2026-12-07 the stand runs on drum 2.0 (plywood,
+U = 2.934 m, r = 0.4670 m, J with the motor learned in the run-ups, 1.56 to 2.06 kg·m²); the worked
+numbers below keep drum 1.x, torques for the same force are 3 % larger on drum 2.0. `config.h` and
 [03-parameters](03-parameters.md) are authoritative. The findings of the review of 2026-11-24
 ([11-review](11-review.md)) are incorporated: inertia
 correction per point (§1.7, §6), zero with free rotor (§5.3), reference point before and

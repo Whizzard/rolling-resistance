@@ -403,6 +403,9 @@ Not by eye, but by threshold. A residual acceleration produces, via
 dv/dt                                    = 0.010 km/h/s
 ```
 
+With drum 1.x (J = 1.94 kg·m², r = 0.4523 m). Drum 2.0 (J 1.565 learned, r = 0.467 m) gives
+0.013 km/h/s; the limit stays at 0.010, the stricter.
+
 | | P | Requirement |
 |---|---|---|
 | L9 | M | The apparent torque is **subtracted per point**: `M = M_raw − J_eff·dω/dt` with the net acceleration as the slope of the regression line v(t) over the point (since 2026-11-24, `state.cpp`). Residual: `UNC_J_REL` = 3 % of it (5 % until 2026-11-29). |

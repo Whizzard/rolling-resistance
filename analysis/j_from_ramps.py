@@ -11,7 +11,7 @@ record C) this fits, over a short window,
 (a, b absorb the loss curve, which is smooth over a few km/h) and reports J per window,
 separately for "wheel turning" (W edges in the window; then J contains the wheel's share
 J_wheel * (r/r_wheel)^2) and "wheel lifted". Result 2026-11-29: CELL_INERTIA_KGM2 in config.h
-(1.82, wheel lifted) against the calculated DRUM_INERTIA_KGM2 (1.94).
+(1.82, wheel lifted) against the calculated drum 1.x value 1.94 (DRUM_INERTIA_KGM2, removed 2026-12-21).
 
 Reads data/sd/vmrr/*/raw_*.csv and the .json next to it, writes nothing.
     python3 analysis/j_from_ramps.py [run dir ...]

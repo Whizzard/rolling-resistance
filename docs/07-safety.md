@@ -5,10 +5,10 @@ and only under supervision. No hazard assessment under occupational safety law.
 
 ## 1 Energy of the drum
 
-As of 2026-12-21, drum 2.0: J = 1.85 kg·m², the upper end of what the load cell measures in
-the run-ups with the motor (1.80 to 1.85 kg·m², [12-logbook](12-logbook.md) 2026-12-08; the
-firmware learns it per drum), U = 2.934 m (set on the stand 2026-12-07). At 60 km/h
-(ω = 35.7 rad/s) that is 1.18 kJ.
+As of 2026-12-21, drum 2.0: J = 2.06 kg·m², the largest value the firmware has learned in the
+run-ups on this drum (1.56 to 2.06 kg·m² in the protocols of 2026-12-08 to 2026-12-12 under
+`data/sd/vmrr/`, drum and motor rotor; 1.565 after 124 run-ups), U = 2.934 m (set on the stand
+2026-12-07). At 60 km/h (ω = 35.7 rad/s) that is 1.31 kJ.
 
 > Until 2026-12-21 this section used drum 1.x: J = 1.94 kg·m² from the geometry of the
 > Ø-905 drum, U = 2.842 m, 1.32 kJ at 60 km/h (1321 J in the table, 3670 J at 100 km/h).
@@ -21,15 +21,15 @@ firmware learns it per drum), U = 2.934 m (set on the stand 2026-12-07). At 60 k
 
 | v at the surface | ω | E = ½Jω² | |
 |---|---|---|---|
-| 30 km/h | 17.9 rad/s | 295 J | 0.08 Wh |
-| **60 km/h** | **35.7 rad/s** | **1178 J** | **0.33 Wh** |
-| 100 km/h | 59.5 rad/s | 3273 J | 0.91 Wh |
+| 30 km/h | 17.9 rad/s | 329 J | 0.09 Wh |
+| **60 km/h** | **35.7 rad/s** | **1315 J** | **0.37 Wh** |
+| 100 km/h | 59.5 rad/s | 3652 J | 1.01 Wh |
 
-1178 J corresponds to 15 kg at 45 km/h. Surface speed at 60 km/h: 16.7 m/s.
+1315 J corresponds to 17 kg at 45 km/h. Surface speed at 60 km/h: 16.7 m/s.
 
 **Standstill threshold (2026-11-29).** Below `STANDSTILL_KMH` = 3.0 km/h the drum counts as
-standing (FAULT clears, Repeat and tare allowed, STOP bar hidden). Drum 2.0 holds 2.9 J there
-(½ · J · ω², ω = 1.78 rad/s; drum 1.x: 3.3 J; at 1 km/h, the value until that day: 0.4 J).
+standing (FAULT clears, Repeat and tare allowed, STOP bar hidden). Drum 2.0 holds 3.3 J there
+(½ · J · ω², ω = 1.78 rad/s; drum 1.x: 3.3 J too; at 1 km/h, the value until that day: 0.4 J).
 
 ## 2 Hazards and measures
 
@@ -142,7 +142,7 @@ switches is done by `foc_short_ls_on_zero_duty` — and that exists only from
 **firmware 6.05**.
 
 A first test **without** the drum showed no voltage rise and was misleading: without the
-1.94 kg·m² there is simply too little energy involved. That was not proof, just too
+drum's 1.94 kg·m² (drum 1.x) there is simply too little energy involved. That was not proof, just too
 small a test.
 
 **The regeneration limit does not help.** Pulling `l_in_current_min` down from 3 to 1 A
@@ -588,7 +588,7 @@ measurement:
 
 Consequences in the firmware: `MAX_DRUM_RPM` is now 604 rpm (103 km/h), `VESC_ERPM_MAX`
 9060; the default measurement speeds still end at 60 km/h, higher plateaus are added
-with `h<kmh>`. At 100 km/h the drum carries 3.3 kJ (§1, drum 2.0; 3.7 kJ on drum 1.x), 2.8 times the energy at 60 km/h.
+with `h<kmh>`. At 100 km/h the drum carries 3.7 kJ (§1, drum 2.0), 2.8 times the energy at 60 km/h.
 
 ## 6 Balancing the drum
 

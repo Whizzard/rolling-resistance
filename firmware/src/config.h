@@ -35,22 +35,16 @@ constexpr float DRUM_CIRCUMFERENCE_M = 2.934f;
 // [calc] U / 2π
 constexpr float DRUM_RADIUS_M = DRUM_CIRCUMFERENCE_M / (2.0f * PI_F);
 
-// [calc] Moment of inertia of the drum from the geometry of the Ø 905 drum
-// (docs/09-measurement-theory.md). Determines the run-up time, the energy that must
-// be dissipated in an emergency (3.7 kJ at 100 km/h) -- and since 2026-11-24 the INERTIA
-// CORRECTION per measurement point: M_corr = M - J_eff * dw/dt (state.cpp finishPoint,
-// docs/11-review.md K1). It therefore enters the result with UNC_J_REL;
-// re-measure by a spin-down test with a known added mass (docs/05 A5.3).
-constexpr float DRUM_INERTIA_KGM2 = 1.94f;
 // [meas 2026-11-29] Inertia AS THE LOAD CELL SEES IT, wheel lifted: the step in the cell torque at
 // the start of every upward plateau change divided by the angular acceleration of the ramp
 // (analysis/j_from_ramps.py over the raw logs of 2026-11-28: 36 ramps, median 1.823, quartiles
-// 1.817 .. 1.861 kg m^2). 6 % below the calculated DRUM_INERTIA_KGM2; the inertia correction per
-// point uses THIS value (state.cpp effectiveInertia, autozero), the calculated one stays for energy
-// and coast-down. Wheel turning: median 1.972, i.e. 0.15 for the wheel, as J_wheel (r/r_wheel)^2
+// 1.817 .. 1.861 kg m^2), drum 1.x. 6 % below its geometry value 1.94 (DRUM_INERTIA_KGM2, removed
+// 2026-12-21: unused since 2026-12-08). Wheel turning: median 1.972, i.e. 0.15 for the wheel, as J_wheel (r/r_wheel)^2
 // expects. Measured after the external review 2026-11-29.
 // Since 2026-12-08 only the START VALUE until the run-ups have learned the drum's inertia
-// (settings::drumJKgm2, speedctl.cpp learnedInertia): drum 2.0 with the motor about 1.6 live.
+// (settings::drumJKgm2, speedctl.cpp learnedInertia): drum 2.0 with the motor rotor 1.56 to 2.06 in the
+// protocols of 2026-12-08 to 2026-12-12, 1.565 after 124 run-ups. Inertia correction per point, auto
+// zero, coast time and energy use the learned value.
 constexpr float CELL_INERTIA_KGM2 = 1.82f;
 // [meas] Relative uncertainty of CELL_INERTIA_KGM2: quartile half range 1.2 %, plus about 1 % from
 // the loss curve rising over the ramp span (not taken out), rounded up. After the correction
@@ -288,7 +282,7 @@ constexpr uint8_t MOTOR_POLE_PAIRS = 15;
 constexpr uint8_t MOTOR_PULSES_PER_REV = MOTOR_POLE_PAIRS;   // [calc]
 constexpr uint32_t MOTOR_HALL_MIN_US = 100;      // [est] noise filter on the motor Hall; at 480 rpm and 15 edges the spacing is 8.3 ms
 // [est] Drum: no mark for this long = standing (2026-12-06). Until then the speed is capped at one
-// mark spacing over the time since the last mark: at 2 s that is 0.64 km/h (U 2.842 m, 8 marks).
+// mark spacing over the time since the last mark: at 2 s that is 0.66 km/h (U 2.934 m, 8 marks).
 constexpr uint32_t SPEED_STOP_US = 2000000;
 constexpr uint32_t SPEED_STALE_INTERVALS = 2;     // [est] the wheel stands when the last pulse is older than this many mark intervals (plus the grace below)
 constexpr uint32_t SPEED_STALE_GRACE_US = 100000; // [est] if the last pulse is older than two mark spacings plus this, the drum is stationary (until 2026-11-25: two revolutions)
@@ -567,8 +561,9 @@ constexpr uint8_t  DVDT_MIN_N = 3;   // [spec] fewer samples are no line
 constexpr double   DVDT_FIT_MIN_DEN = 1e-9;
 // [calc] "Constant" is not a matter of judgement by eye but a limit: residual
 // acceleration produces an apparent torque via M = J·dω/dt. 1 % of the signal of a
-// good racing tire is 0.012 Nm, via J = 1.94 kg·m² that is 0.0062 rad/s² and thus
-// 0.010 km/h/s (docs/10-firmware.md §7.1).
+// good racing tire is 0.012 Nm, via J = 1.94 kg·m² (drum 1.x) that is 0.0062 rad/s² and thus
+// 0.010 km/h/s (docs/10-firmware.md §7.1). Drum 2.0 (J 1.565 learned, r 0.467 m): 0.013 km/h/s;
+// 0.010 stays, the stricter of the two.
 // Since 2026-11-24 the apparent torque is SUBTRACTED per point (state.cpp), not only
 // gated: what matters is the NET acceleration over the averaging window,
 // as a fitted line v(t) over the point; UNC_J_REL of it remains. Until 2026-11-29 a point was
@@ -979,7 +974,7 @@ constexpr float    UNC_DRIFT_FRAC  = 0.5f;         // [est] u of the drift norma
 // controller never brakes (regeneration, fault 1). If the actual value is SPEEDCTL_COAST_ABOVE_KMH
 // above the setpoint, the controller is released, and then:
 //   1. IS IT WORTH IT? Coast-down time to the setpoint from the loss model (idle, wheel) and
-//      DRUM_INERTIA_KGM2. Below DESCENT_MIN_COAST_S it only coasts.
+//      the learned drum inertia (settings::drumJKgm2). Below DESCENT_MIN_COAST_S it only coasts.
 //   2. BRAKE: let the relays drop ONCE, fully.
 //   3. RELEASE: when the actual value is at setpoint + lead. Lead = measured deceleration times
 //      DESCENT_RELEASE_LATENCY_S plus DESCENT_COAST_REMAIN_KMH, which are deliberately

@@ -286,7 +286,7 @@ Options:
 | Remove it, sheathe the drum with thin plywood, stiffen with epoxy | round and smooth, no moving surface | smooth surface: Crr no longer comparable to tread-plate rigs |
 | Several **tracks** side by side: smooth wood, tread plate, perforated plate | surface becomes a measurable variable; same tire on each track | more build work, wheel has to be moved sideways, each track needs its own baseline |
 
-Decision open. Whatever is chosen, the surface goes into the run report.
+Decided by a new drum (below): drum 2.0, film-faced plywood, since 2026-12-07. Whatever is chosen, the surface goes into the run report.
 
 **Update 2026-11-29** (builder, from 2026-11-28 and 2026-11-29): the plate still waves slightly
 and the wheel does not run cleanly. Short term: plate off, screwed again with screws two to three
@@ -300,6 +300,9 @@ them rings 30 mm wide at the rim, glued from segments. One sheet 2500 × 1250 mm
 ([drum_sheet.py](../hardware/drum_sheet.py)). Open: running surface, hub and motor flange, whether
 Ø 1000 mm fits the frame (now Ø 905 mm), then circumference, J and the release per
 [07-safety](07-safety.md) §5 again. **TBD**, on the stand.
+**Built 2026-12-07 as drum 2.0** ([12-logbook](12-logbook.md)): Ø 933.9 mm (U = 2.934 m) in the
+existing frame, running surface milled true, balanced with 55.25 g; inertia, idle loss and marks
+learned by the firmware since 2026-12-08.
 
 ### E3 Vibrations
 There are vibrations on the stand, source not yet identified (E1, E2, motor cogging,

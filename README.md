@@ -74,7 +74,7 @@ held off by the counters' glitch filter, suppression at the source pending. Day 
 
 | | |
 |---|---|
-| Drum | Drum 2.0 since 2026-12-07: Ø 933.9 mm, circumference 2.934 m, 15 mm film-faced plywood, running surface milled true, balanced; 14.4 kg without its 15 mm chromoly axle; J about 1.8 kg·m² with the motor, learned in every run-up |
+| Drum | Drum 2.0 since 2026-12-07: Ø 933.9 mm, circumference 2.934 m, 15 mm film-faced plywood, running surface milled true, balanced; 14.4 kg without its 15 mm chromoly axle; J with the motor rotor learned in the run-ups, 1.56 to 2.06 kg·m² so far (1.565 after 124 run-ups, 2026-12-12) |
 | Speed | 10 to 65 km/h in use (limit 100 km/h at the surface), 28.8 km/h is the reference point of the published database |
 | Drive | Hoverboard hub motor 6.5″, 36 V / 350 W, direct drive, FSESC 4.20 controller over UART, phase-short relays on the emergency stop |
 | Torque | 5 kg load cell on an 85 mm lever arm, HX711 at 80 SPS, calibrated directly at the cell up to 2 kg (2026-12-02); since 2026-12-20 also by a weight on a string at the drum edge |
@@ -145,7 +145,7 @@ determine them, never a plausible placeholder. Working rules: [CLAUDE.md](CLAUDE
 ## Safety
 
 Open build without a guard, operated only by the builder and under supervision. The
-drum stores about 1.2 kJ at 60 km/h and 3.3 kJ at 100 km/h; there is no mechanical brake, braking goes through the
+drum stores about 1.3 kJ at 60 km/h and 3.7 kJ at 100 km/h; there is no mechanical brake, braking goes through the
 controller or the phase-short relays of the emergency stop. Read
 [docs/07-safety.md](docs/07-safety.md) before switching on.
 

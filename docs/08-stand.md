@@ -199,7 +199,8 @@ disappears; what remains is the curvature difference (our 0.93 m against 0.77 m 
 | + 2 × 1.5 mm sheet | 933.0 | 2.9311 m | 341.2 rpm |
 | + pattern ≈ 1 mm | 935.0 | 2.9374 m | 340.4 rpm |
 
-> **Built and measured (2026-11-23): U = 2.842 m, Ø 904.6 mm**, 352 rpm at 60 km/h.
+> **Built and measured (2026-11-23): U = 2.842 m, Ø 904.6 mm**, 352 rpm at 60 km/h (drum 1.x).
+> **Drum 2.0 (2026-12-07): U = 2.934 m, Ø 933.9 mm**, 341 rpm at 60 km/h — close to this plan.
 > The table above is the plan for Ø 933 and stays as a worked example.
 
 **U is measured over the finished surface**, not calculated from the core diameter.

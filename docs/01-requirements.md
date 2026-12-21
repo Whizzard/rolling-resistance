@@ -6,7 +6,7 @@ Legend: **M** = must, **S** = should, **K** = can (later).
 
 | # | Prio | Requirement |
 |---|---|---|
-| F1 | M | The drum (circumference U = 2.842 m measured) is driven by a motor and controlled to an adjustable target speed. |
+| F1 | M | The drum (circumference U = 2.934 m, drum 2.0 since 2026-12-07; drum 1.x 2.842 m) is driven by a motor and controlled to an adjustable target speed. |
 | F2 | M | Speed range 10–60 km/h at the drum surface, controlled to ±0.5 km/h. One support point lies at 28.8 km/h (reference of the published Crr database). |
 | F3 | M | A wheel with the test tire is pressed against the drum with a defined, known wheel load. |
 | F4 | M | The reaction torque of the drive is measured continuously. |
