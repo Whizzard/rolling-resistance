@@ -68,7 +68,7 @@ PARAMS = [
     ('post_w',    4.5, 'Post and V leg width in the frame plane [est]: thinner springs easier'),
     ('head_clear', 1.5, 'Head to post, per side [est]'),
     ('top_clear', 2.5, 'Heads to the V underside [est]'),
-    ('post_h_max', 10.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less); the posts move out until the V clears the heads'),
+    ('post_h_max', 14.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less, then not so wide: 14 gives 48 mm instead of 61); the posts move out until the V clears the heads'),
     ('v_deg',    35.0, 'V underside against the horizontal, deg (builder 2026-12-21: flatter than 45; 55 deg overhang in print) [est]'),
     ('apex_t',    9.0, 'Gable thickness at the apex, string hole to top (builder 2026-12-21: only the gable thick, the legs thin) [est]'),
     ('apex_w',   14.0, 'Gable width [est]'),
