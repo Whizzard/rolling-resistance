@@ -186,6 +186,9 @@ void syncBooks() {
   if (storage::info(storage::SD_CARD).state != storage::READY || storage::info(storage::FLASH).state != storage::READY) return;
   if (!storage::flashWritable() || run::busy() || storage::sdMounts() == g_bookMountSeen) return;
   fs::FS* sd = storage::fs(storage::SD_CARD); fs::FS* fl = storage::fs(storage::FLASH);
+  // fs() is null while a format is still flagged, though the state already says READY (2026-12-21: the
+  // sync right after formatting the SD wrote through a null pointer, panic in FS::exists)
+  if (!sd || !fl) return;
   if (!storage::tryLockSd()) return;   // never wait in the main loop (storage.h): next round
   const String a = readAll(sd), b = readAll(fl);
   bool ok = true;
