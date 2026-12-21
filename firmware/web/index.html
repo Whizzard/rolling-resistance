@@ -413,6 +413,7 @@ button { touch-action: manipulation; }
 .pcard.off { opacity: .55; cursor: default; }
 .jrow { display: block; padding: 6px 0; border-bottom: 1px solid #e3e8ec; cursor: pointer; }
 .jrow input { margin-right: 8px; }
+.pst.ains { font-size: 15px; line-height: 1.4; margin-bottom: 6px; white-space: normal; }
 /* Bifilar pendulum in step 1 (2026-12-15): live curve, one dot per swing, result buttons. */
 .pend svg { width: 100%; height: 90px; display: block; margin-top: 6px; color: #2f6f99; }
 .pend .bad { color: #c0392b; font-weight: 700; }
@@ -2866,9 +2867,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   var ARM_BTN = { s: "bArmP", w: "wPendB" };
   function armPanel(p, wheel) {
     return '<div class="field pend" id="' + p + 'AP" hidden>' + (wheel ? '<label>Arm pendulum</label>' : '')
+      + '<div class="pst ains" id="' + p + 'AI"></div>'
       + '<div class="pst" id="' + p + 'AS"></div><svg class="dots" id="' + p + 'AW" viewBox="0 0 600 24" preserveAspectRatio="none"></svg><div class="pst" id="' + p + 'AM"></div>'
-      + '<div class="svSteps">' + (wheel ? '<button type="button" id="' + p + 'A1">Valve down</button><button type="button" id="' + p + 'A2">Valve up</button>'
-                                         : '<button type="button" id="' + p + 'A0">Retry</button>')
+      + '<div class="svSteps"><button type="button" class="go" id="' + p + 'AGo">Start</button>'
       + '<button type="button" class="go" id="' + p + 'AUse" hidden>Use</button><button type="button" id="' + p + 'AX">Cancel</button></div></div>';
   }
   function armAsk(op, then) {
@@ -2893,7 +2894,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     armOn = true; armP = p; armLast = null; armSaved = ""; $(p + "AP").hidden = false;
     if ($(ARM_BTN[p])) $(ARM_BTN[p]).disabled = true;
     $(p + "AS").innerHTML = ""; $(p + "AM").innerHTML = ""; $(p + "AW").innerHTML = "";
-    armAsk(p === "w" ? "clear" : "meas&s=0");
+    armAsk(p === "w" ? "clear" : "on");   /* nothing measured until Start: first the instruction */
   }
   function armClose(off) {
     armOn = false;
@@ -2903,15 +2904,33 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   function armBind(p, wheel) {
     $(p + "AP").hidden = !(armOn && armP === p);
-    if (wheel) { $(p + "A1").onclick = function () { armAsk("meas&s=1"); }; $(p + "A2").onclick = function () { armAsk("meas&s=2"); }; }
-    else $(p + "A0").onclick = function () { armAsk("meas&s=0"); };
+    $(p + "AGo").onclick = function () { armAsk(armSlot < 0 ? "clear" : "meas&s=" + armSlot); };
     $(p + "AX").onclick = function () { armClose(true); };
     $(p + "AUse").onclick = function () { if (armLast && !wheel) armAsk("use", function () { armClose(true); }); };
   }
   var ARM_SLOT = ["Empty arm", "Valve down", "Valve up"];
+  /* What to do now (builder 2026-12-21: the order was unclear). armSlot: the slot Start measures, -1 = start over. */
+  var armSlot = 0;
+  function armGuide(d, wheel) {
+    var run = d.cur >= 0 && (d.ph === 1 || d.ph === 2), ready = wheel ? d.M !== null && d.Jarm !== null : d.M !== null, t;
+    armSlot = wheel ? (!d.res[1] ? 1 : !d.res[2] ? 2 : -1) : 0;
+    if (!ready) t = wheel ? '<span class="bad">Arm not set up:</span> Setup \u2192 Pendulum arm (scale, empty arm).' : '<span class="bad">Scale first:</span> grams and distance, OK.';
+    else if (run && d.ph === 1) t = !d.cyc.length ? "Let go of the arm." : "Swinging \u00b7 waiting for clean swings. Do not touch.";
+    else if (run) t = "Measuring. Do not touch.";
+    else if (d.cur === armSlot && d.ph === 4) t = '<span class="bad">No result.</span> Deflect a bit more and Start again.';
+    else if (!wheel) t = d.res[0] ? "Done. Use stores it, or Again." : "Wheel free, fingers off the spokes. Arm at rest: magnet at the sensor. Deflect the arm 20\u201330\u00b0, Start, let go.";
+    else if (armSlot === 1) t = "<b>1/2 Valve down.</b> Valve at the bottom, fingers clamped on a spoke. Deflect the arm 20\u201330\u00b0, Start, let go.";
+    else if (armSlot === 2) t = "<b>2/2 Valve up.</b> Turn the wheel half a turn, clamp again. Deflect 20\u201330\u00b0, Start, let go.";
+    else t = "Done. J saved." + (wFromRun ? "" : " Again: both positions anew.");
+    $(armP + "AI").innerHTML = t;
+    $(armP + "AGo").innerHTML = armSlot < 0 || (!wheel && d.res[0]) ? "Again" : "Start";
+    $(armP + "AGo").hidden = run;
+    $(armP + "AGo").disabled = !ready;
+  }
   function armShow(d) {
     var p = armP, wheel = p === "w", s = d.cur, t, tt, r0 = d.res[0], cur = wheel ? wWheel() : null;
     armLast = d;
+    armGuide(d, wheel);
     $(p + "AS").innerHTML = !d.cap ? '<span class="bad">Off</span>' : (d.at ? "Magnet at sensor" : "Hall ready") + (d.lost ? " \u00b7 " + d.lost + " lost" : "");
     $(p + "AW").innerHTML = swingDots(d.cyc, 2, d.ph, d.first, 12);
     tt = d.aT0 !== null ? "T\u2080 " + de(d.aT0, 4) + " s \u00b7 " + d.aN + " swings" + (d.amp !== null ? " \u00b7 \u00b1" + de(d.amp, 1) + "\u00b0" : "") : "";

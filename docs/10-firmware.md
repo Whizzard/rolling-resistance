@@ -1125,8 +1125,9 @@ As of 2026-12-16. Builds and passes the host tests; **not yet tried on the stand
   "Use" stores its T₀ (NVS, survives a reset); J_arm follows from the current scale entry.
 - **Wheels page** (tab right of Setup, builder 2026-12-21; until then a J switch Bifilar / Arm in step 1): all
   complete wheels, those without a measured J first, then J from the vmrr.de list only, then those with a J measured
-  on the stand, oldest first. A wheel shows its J and history; "Pendulum", "Valve down", "Valve up" measure, and the
-  J is saved as soon as both are in (`GET /api/wheelj?op=save`, every J kept in `/jhist.tsv`, profiles.h). The
+  on the stand, oldest first. A wheel shows its J and history; "Pendulum" opens the arm panel, which says what to do next
+  (1/2 valve down, 2/2 valve up, each: clamp, deflect 20 to 30°, Start, let go; builder 2026-12-21) with one Start
+  button, and the J is saved as soon as both are in (`GET /api/wheelj?op=save`, every J kept in `/jhist.tsv`, profiles.h). The
   history chooses the J in use (`op=sel`): the newest by default, or the list's. A wheel model fitted with another
   J is left out, step 6 measures a new one. The protocol names the J's source ("arm pendulum <date>"); vmrr.de
   takes such a J into its list together with the run's wheel model (`learn_model`).
