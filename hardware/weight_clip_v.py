@@ -64,8 +64,8 @@ PARAMS = [
     ('nose_a',    0.5, 'Nose tip half height (vertical part) [est]'),
     ('jaw_span', 25.0, 'Jaw arc half angle about its side, deg [est]: larger grips better, opens worse'),
     # Frame [est]
-    ('frame_t',   8.0, 'Frame plate depth (y) [est]'),
-    ('post_w',    4.5, 'Post and V leg width in the frame plane [est]: thinner springs easier'),
+    ('frame_t',  12.0, 'Frame plate depth (y) [est]; builder 2026-12-21: wider and thinner (8 x 4.5 before)'),
+    ('post_w',    3.0, 'Post and V leg width in the frame plane [est]: thinner springs easier'),
     ('head_clear', 1.5, 'Head to post, per side [est]'),
     ('top_clear', 2.5, 'Heads to the V underside [est]'),
     ('post_h_max', 14.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less, then not so wide: 14 gives 48 mm instead of 61); the posts move out until the V clears the heads'),
@@ -75,6 +75,7 @@ PARAMS = [
     ('hole_d',    2.5, 'String hole [est]; string 1.40 mm (calibration book 2026-12-21)'),
     ('round_out', 3.0, 'Rounding of outer frame corners [est]'),
     ('round_in',  2.0, 'Rounding of inner frame corners [est]'),
+    ('bend_r',    8.0, 'Inner radius of the bends post to V (outer = bend_r + post_w), builder 2026-12-21: rounder [est]'),
     ('rho_petg',  1.27, 'PETG density g/cm3, typical datasheet value (solid)'),
 ]
 P = {n: v for n, v, _ in PARAMS}
@@ -163,7 +164,8 @@ def frame():
     pts = [(xw, 0), (xo, 0), (xo, zvo), (rf, zg), (rf, zt), (-rf, zt), (-rf, zg), (-xo, zvo), (-xo, 0), (-xw, 0),
            (-xw, hj), (-xi, hj), (-xi, zv), (0, zi), (xi, zv), (xi, hj), (xw, hj)]
     ro, ri = P['round_out'], P['round_in']
-    pts = fillet_pts(pts, {2: ro, 3: ri, 4: ro, 5: ro, 6: ri, 7: ro, 11: ri, 12: ri, 14: ri, 15: ri})
+    bi, bo = P['bend_r'], P['bend_r'] + P['post_w']
+    pts = fillet_pts(pts, {2: bo, 3: ri, 4: ro, 5: ro, 6: ri, 7: bo, 11: ri, 12: bi, 14: bi, 15: ri})
     s = face_xz(pts).extrude(V(0, P['frame_t'], 0))
     s.translate(V(0, -P['frame_t'] / 2, 0))
     return s
