@@ -234,11 +234,13 @@ void begin() {
     if (g_nvs.isKey(K_PARM_U)) g_armU = g_nvs.getFloat(K_PARM_U, NAN);
     if (g_nvs.isKey(K_HALLF)) g_hallF = g_nvs.getUChar(K_HALLF, HALL_PCNT_DEFAULT ? 1 : 0) ? 1 : 0;
     if (g_nvs.isKey(K_CALREC)) {
-      // The record before 2026-11-28 ended before linPctLoad; read it as far as it goes.
+      // Older records end before linPctLoad (before 2026-11-28) or before leverM (before
+      // 2026-12-21); read them as far as they go.
       const size_t len = g_nvs.getBytesLength(K_CALREC);
-      if (len == sizeof(CalRecord) || len == offsetof(CalRecord, linPctLoad)) {
+      if (len == sizeof(CalRecord) || len == offsetof(CalRecord, leverM) || len == offsetof(CalRecord, linPctLoad)) {
         g_nvs.getBytes(K_CALREC, &g_calRec, len);
-        if (len < sizeof(CalRecord)) g_calRec.linPctLoad = NAN;
+        if (len <= offsetof(CalRecord, linPctLoad)) g_calRec.linPctLoad = NAN;
+        if (len <= offsetof(CalRecord, leverM)) { g_calRec.leverM = NAN; g_calRec.stringM = NAN; }
         if (g_calRec.ver != 1 && g_calRec.ver != 2) g_calRec = CalRecord();
       }
     }

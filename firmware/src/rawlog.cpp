@@ -136,7 +136,7 @@ void buildHeader() {
     h.cal.present = true; h.cal.ver = r.ver; h.cal.gainPulses = r.gainPulses; h.cal.sps = r.sps;
     h.cal.epoch = r.epoch; h.cal.npc = r.npc; h.cal.armM = r.armM; h.cal.lcalM = r.lcalM;
     h.cal.spsMeas = r.spsMeas; h.cal.linPctFS = r.linPctFS; h.cal.linPctLoad = r.linPctLoad; h.cal.hystPctFS = r.hystPctFS;
-    h.cal.zeroPctFS = r.zeroPctFS; h.cal.nLoads = r.nLoads; h.cal.nPoints = r.nPoints;
+    h.cal.zeroPctFS = r.zeroPctFS; h.cal.leverM = r.leverM; h.cal.stringM = r.stringM; h.cal.nLoads = r.nLoads; h.cal.nPoints = r.nPoints;
     static char method[sizeof(r.method) + 1];
     memcpy(method, r.method, sizeof(r.method)); method[sizeof(r.method)] = '\0';
     h.cal.method = method;

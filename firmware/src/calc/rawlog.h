@@ -399,6 +399,7 @@ struct CalRec {               // settings::CalRecord as stored; present = false 
   unsigned ver = 0, gainPulses = 0, sps = 0;
   uint32_t epoch = 0;
   float npc = NAN, armM = NAN, lcalM = NAN, spsMeas = NAN, linPctFS = NAN, linPctLoad = NAN, hystPctFS = NAN, zeroPctFS = NAN;
+  float leverM = NAN, stringM = NAN;   // method "drum" only (2026-12-21): R + d/2 and string diameter d
   unsigned nLoads = 0, nPoints = 0;
   const char* method = "";
 };
@@ -482,7 +483,7 @@ inline size_t header(char* o, size_t cap, const HeaderInfo& h) {
     l.key("epoch_local"); l.u(c.epoch); l.key("npc"); l.fl(c.npc, 7); l.key("arm_m"); l.fl(c.armM, 7);
     l.key("lcal_m"); l.fl(c.lcalM, 7); l.key("sps_meas"); l.fl(c.spsMeas, 6);
     l.key("lin_pct_fs"); l.fl(c.linPctFS, 4); l.key("lin_pct_load"); l.fl(c.linPctLoad, 4); l.key("hyst_pct_fs"); l.fl(c.hystPctFS, 4);
-    l.key("zero_pct_fs"); l.fl(c.zeroPctFS, 4);
+    l.key("zero_pct_fs"); l.fl(c.zeroPctFS, 4); l.key("lever_m"); l.fl(c.leverM, 6); l.key("string_m"); l.fl(c.stringM, 6);
     l.key("n_loads"); l.u(c.nLoads); l.key("n_points"); l.u(c.nPoints); l.key("method"); l.str(c.method);
     l.s("}");
   }

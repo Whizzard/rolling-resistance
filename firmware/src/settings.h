@@ -168,8 +168,9 @@ struct CalRecord {
   float    npc, armM, lcalM, spsMeas;   // lcalM: calibration arm, ver 1 only (NAN in ver 2)
   float    linPctFS, hystPctFS, zeroPctFS;
   uint8_t  nLoads, nPoints;
-  char     method[22];     // "direct"; ver 1: "procedure", "single point (k)"
+  char     method[22];     // "direct" or "drum"; ver 1: "procedure", "single point (k)"
   float    linPctLoad;     // largest residual of a load in % of that load (added 2026-11-28; NAN in older records)
+  float    leverM, stringM; // method "drum" (added 2026-12-21): lever R + d/2 and string diameter d; NAN otherwise
 };
 const CalRecord& calRecord(); bool setCalRecord(const CalRecord& r);
 // Learned machine times of the guided run (calc/runtime.h, 2026-11-29): the last three runs

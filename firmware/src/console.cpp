@@ -154,6 +154,7 @@ void printHelp() {
   "#   D       list /vmrr on the SD (sessions and their files); D<file> prints a text file below /vmrr");
   Serial.println("#   G?<dir> / G<path> <off> <len>  file transfer, for tools/console.py --get");
   Serial.println("#   C0 / Cm<kg> / Cz / Ce / Ca / Cx  calibration: zero, load with mass, zero, evaluate, accept, cancel");
+  Serial.println("#   C0d<mm>                          calibration at the drum edge, string diameter mm");
   Serial.println("#   X<n>    relay pulse test at standstill: n drop/pull-in cycles, edges and load cell per cycle");
   Serial.println("#   B<text> stand revision (free text into every protocol), B alone clears");
   Serial.println("#   Vb<start>,<end>,<step>,<win> bleed test: one series' letting-down as in a run (start empty = as is); Vx stops");

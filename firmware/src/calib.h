@@ -17,10 +17,17 @@
 // (settings::CalRecord, ver 2) and appends a line to the calibration book
 // /vmrr/calibration.md on the SD and in the flash (mirror, 2026-11-28: history without a card).
 //
+// Since 2026-12-21 also AT THE DRUM EDGE (method "drum", builder 2026-12-20): the arm stays
+// in place, the printed stop on it holds the rotor, a weight hangs on a thin string from the
+// hook at the drum edge (CAL_DRUM_MASSES_G). Torque m g (R + d/2), R from the drum
+// circumference, d the string diameter given at the start; force at the cell that torque over
+// the cell arm, so the factor still is N at the cell per count and holds only for that arm.
+// The arm's preload stays on the cell: masses up to the end stop's upper limit.
+//
 // Until 2026-11-28 the cell was calibrated over the calibration arm (lever ratio L_cal / L)
 // and checked with a check weight in every run; both were dropped.
 //
-// Console: C0 start (reads zero) · Cm<kg> read with this mass hanging · Cz read zero ·
+// Console: C0 start direct (reads zero) · C0d<string mm> start at the drum edge · Cm<kg> read with this mass hanging · Cz read zero ·
 //          Ce evaluate · Ca accept · Cx cancel.
 #include <Arduino.h>
 #include "settings.h"

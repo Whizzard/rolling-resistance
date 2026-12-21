@@ -353,25 +353,31 @@ Values from the motor controller via UART. Turns the motor controller into a sec
 
 ## 6 Load Cell Calibration Mode
 
-As of 2026-11-28: **directly at the cell** (`calib.h`, Setup → Calibration, console `C…`).
-The arm is lifted off the Bowden cable, a stirrup hangs on the cable and stays on during
-the zero; the weights hang in the stirrup. `F = m · g`, no lever ratio;
-[09-measurement-theory](09-measurement-theory.md) §5.1.
+As of 2026-12-21: two methods (`calib.h`, Setup → Calibration, console `C…`), chosen with a
+switch before the zero. **Stirrup** (since 2026-11-28): the arm is lifted off the Bowden cable,
+a stirrup hangs on the cable and stays on during the zero; the weights hang in the stirrup.
+`F = m · g`, no lever ratio; [09-measurement-theory](09-measurement-theory.md) §5.1. **Drum edge**
+(since 2026-12-21): the arm stays in place, the printed stop on it holds the rotor, the weight
+hangs on a thin string from the hook at the drum edge ([04-hardware](04-hardware.md) §20);
+`F = m · g · (R + d/2) / arm` with R from the drum circumference and d the string diameter
+entered at the start. The factor stays N at the cell per count; it holds only for the arm it
+was made with.
 
 | | P | Requirement |
 |---|---|---|
 | W1 | M | Zero with the stirrup on, mean over `CAL_AVG_MS` (5 s, about 400 values) at rest. Done. |
-| W2 | M | The masses are buttons (`CAL_MASSES_G`: 200, 500, 1000, 2000 g); the console takes any mass (`Cm<kg>`). No lever arm is involved. Done. |
+| W2 | M | The masses are buttons (stirrup `CAL_MASSES_G`: 200, 500, 1000, 2000 g; drum `CAL_DRUM_MASSES_G`: 200, 500, 1000 g), each with its absolute cell load in % FS; the console takes any mass (`Cm<kg>`). At the drum masses up to `RUN_STOP_MAX_PCT` absolute are accepted; a button above the stop's lower limit is marked. Done. |
 | W3 | M | Each load read the same way, factor from a least-squares line `counts = a + b·F`, `k = 1/|b|`. Done. |
-| W4 | M | The factor is shown with its change against the old one; **Accept** stores it in NVS with a calibration record (ver 2) and a row in `/vmrr/calibration.md` on the SD and in the flash (mirror, so the history survives without a card; the flash row is skipped while the drum turns). The two books are compared at every SD mount and after every calibration; rows one side lacks are added from the other. Setup → Calibration → **History** shows the factor over time (% against the latest) and the last rows. **Compare** (temporary, 2026-11-28) compares two calibration methods: cable (A) against a weight on a string at the drum, arm locked to the rotor (B). It drives the 5 s readings `C0`/`Cz`/`Cm`, keeps every reading labelled in the browser (CSV export) and shows repeatability per method and mass, zero drift, k from A and the cell arm B implies against the set arm. Removed once a method is chosen. Entering it into `config.h` stays manual. |
+| W4 | M | The factor is shown with its change against the old one; **Accept** stores it in NVS with a calibration record (ver 2) and a row in `/vmrr/calibration.md` on the SD and in the flash (mirror, so the history survives without a card; the flash row is skipped while the drum turns). The two books are compared at every SD mount and after every calibration; rows one side lacks are added from the other. Setup → Calibration → **History** shows the factor over time (% against the latest) and the last rows. After **Evaluate** a verdict: *Do not accept* when linearity, hysteresis or zero return exceed the calibration's share of the budget (`UNC_K_REL`), when only one load was read, or when a load above the stop's lower limit falls short of the line (arm on the end stop); *Accept after a repeat* when the factor moved more than that against the last calibration of the same method; else *Accept*. Shown with it: change against the factor in use, the last calibration of the same and of the other method (book). The temporary method comparison (Compare, 2026-11-28) was dropped 2026-12-21; its readings stay exportable from History while the browser keeps them. Entering the factor into `config.h` stays manual. |
 | W5 | S | Linearity: largest residual of a load in % of that load and in % FS; graphic of counts against load (fit line) and of the residuals per load (±2 σ of the mean as a bar). Done 2026-11-28. |
 | W6 | – | Dropped with the lever calibration (2026-11-28). The cell arm enters every torque and is measured separately (A12 in [06-open-questions](06-open-questions.md)). |
 | W7 | K | Creep: leave the load on for 5 min, log the deviation. Open. |
 
-Console: `C0` start (reads zero) · `Cm<kg>` read with this mass · `Cz` zero again ·
+Console: `C0` start with the stirrup (reads zero) · `C0d<mm>` start at the drum edge, string
+diameter in mm · `Cm<kg>` read with this mass · `Cz` zero again ·
 `Ce` evaluate · `Ca` accept · `Cx` cancel. Allowed outside a run with the cell responding.
-`calib::validity()` before every run: valid for any cell arm, only HX711 rate and gain must
-match; a factor from the lever calibration (record ver 1, before 2026-11-28) or without
+`calib::validity()` before every run: a stirrup calibration is valid for any cell arm, a drum
+calibration only for its own (`CAL_ARM_SAME_M`); HX711 rate and gain must match; a factor from the lever calibration (record ver 1, before 2026-11-28) or without
 record counts as "conditions unknown". Dropped on 2026-11-28: `k<kg>` (single point),
 `K<kg>` (check-weight mass), `b<m>` (calibration arm), the check weight in the run.
 

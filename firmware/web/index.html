@@ -215,10 +215,22 @@ button { touch-action: manipulation; }
 .calp svg .pt { fill: var(--cal-pt); }
 .calp svg .eb { stroke: var(--cal-bar); stroke-width: 2; }
 .calp svg text { fill: var(--cal-axis); }
-/* Method comparison (TEMPORARY 2026-11-28) */
-.calp .row button.on { outline: 3px solid #16202a; }
-.calp .cmpin { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 15px; color: #64737f; margin: 8px 0; }
-.calp .cmpin input { width: 5.5em; font-size: 17px; padding: 6px; margin-left: 4px; }
+/* Method switch, drum edge or stirrup (2026-12-21) */
+.calp .seg { display: flex; margin: 4px 0 8px; border: 2px solid #2f6f99; border-radius: 8px; overflow: hidden; }
+.calp .seg button { float: none; flex: 1; margin: 0; border-radius: 0; background: #fff; color: #2f6f99; }
+.calp .seg button.on { background: #2f6f99; color: #fff; }
+.calp .calin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 15px; color: #64737f; margin: 8px 0; }
+.calp .calin input { width: 5em; font-size: 19px; padding: 6px; margin: 0 4px; }
+.calp .calm { font-size: 15px; color: #64737f; margin: 4px 0 6px; }
+.calp .row button small { display: block; font-size: 13px; font-weight: 400; opacity: .8; }
+.calp .row button.over { background: #e0a800; color: #16202a; }
+/* Verdict after Evaluate (2026-12-21): accept or not, in one line, the reasons small below */
+.calp .verdict { font-size: 20px; font-weight: 700; border-radius: 6px; padding: 10px 12px; margin: 8px 0; border-left: 6px solid; }
+.calp .verdict small { display: block; font-size: 15px; font-weight: 400; margin-top: 3px; }
+.calp .verdict.good { background: #e3f4ec; border-color: #1f8a5c; color: #145c3d; }
+.calp .verdict.warn { background: #fff3cd; border-color: #e0a800; color: #16202a; }
+.calp .verdict.bad { background: #fbe4e1; border-color: #c0392b; color: #7d1f15; }
+.calp td.bad { color: #c0392b; font-weight: 700; }
 .calp .tw { overflow-x: auto; }
 /* Calibration history (builder 2026-12-04): checks, charts with a second unit, table */
 .calp table.calchk { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: 16px; }
@@ -827,6 +839,14 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       <table class="stattab" id="sto"></table>
     </div>
 
+    <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13.5h10l-1.5-7h-7zM6 6.5a2 2 0 1 1 4 0"/></svg>Calibration</h2>
+    <div class="field" id="fieldCalib">
+      <label>Load cell factor</label>
+      <div class="view"><span class="calbtns"><button type="button" id="eCalib">Calibrate</button><button type="button" id="eCalHist">History</button></span><span id="vCalib">—</span></div>
+      <div class="calp" id="calPanel" hidden></div>
+      <div class="calp" id="calHist" hidden></div>
+    </div>
+
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12M8 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3"/></svg>Drum</h2>
     <div class="field">
       <label>Drum circumference</label>
@@ -906,14 +926,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <button type="button" id="bArm">OK</button>
         <button type="button" class="plain" id="xArm">Cancel</button>
       </div>
-    </div>
-
-    <div class="field" id="fieldCalib">
-      <label>Calibration</label>
-      <div class="view"><span class="calbtns"><button type="button" id="eCalib">Calibrate</button><button type="button" id="eCalHist">History</button><button type="button" id="eCalCmp">Compare</button></span><span id="vCalib">—</span></div>
-      <div class="calp" id="calPanel" hidden></div>
-      <div class="calp" id="calHist" hidden></div>
-      <div class="calp" id="calCmp" hidden></div>
     </div>
 
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11a6 6 0 0 1 12 0M8 11l3-4M2 13.5h12"/></svg>Measurement</h2>
@@ -1356,191 +1368,55 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   editor("Load0", "An", 1);   /* load without wheel, kg (2026-11-30) */
   function view(key, v, d) { if (!editing[key]) $("v" + key).innerHTML = de(v, d); }
   $("bTare").onclick  = function () { send("t"); };
-  /* Calibration procedure (calib.h, console C...), DIRECT at the cell since 2026-11-28: arm
-     lifted, stirrup on the Bowden cable -> zero, weights in the stirrup, zero again
-     (optional), evaluate, accept. The stand keeps the readings; the page only shows them. */
-  var calOpen = false;
-  $("eCalib").onclick = function () { calOpen = !calOpen; if (lastJ) paintCalib(lastJ); };
-  /* Calibration history: the calibration book (/vmrr/calibration.md, flash mirror, else SD)
-     parsed by its table headers; factor over time as % against the latest, and a table. */
+  /* Calibration (calib.h, console C...), two methods (builder 2026-12-21): "drum" -- arm on the
+     rotor stop, weight on a string from the hook at the drum edge (C0d<string mm>); "direct" --
+     arm lifted, stirrup on the Bowden cable (C0). Zero, loads, zero again, evaluate, accept.
+     The stand keeps the readings; the page shows them and, after Evaluate, judges them against
+     the factor in use and the calibration book. Method and string Ø stay in the browser. */
+  var calOpen = false, calHad = false, calM = "drum", calStr = "", calBook = null, calBookBusy = false;
+  try { calM = localStorage.getItem("calMethod") === "direct" ? "direct" : "drum"; calStr = localStorage.getItem("calStr") || ""; } catch (e) {}
+  $("eCalib").onclick = function () { calOpen = !calOpen; if (calOpen && !calBook) loadBook(); if (lastJ) paintCalib(lastJ); };
+  /* Calibration book /vmrr/calibration.md, flash mirror first, else SD: text to cb, "" if none. */
+  function fetchBook(media, cb) {
+    if (!media.length) { cb(""); return; }
+    var x = new XMLHttpRequest();
+    x.open("GET", "/fs/" + media[0] + "/vmrr/calibration.md?view=1");
+    x.onload = function () { if (x.status === 200 && x.responseText.indexOf("|") >= 0) cb(x.responseText); else fetchBook(media.slice(1), cb); };
+    x.onerror = function () { fetchBook(media.slice(1), cb); };
+    x.send();
+  }
+  function loadBook() {
+    if (calBookBusy) return;
+    calBookBusy = true;
+    fetchBook(["flash", "sd"], function (t) {
+      calBookBusy = false; calBook = parseBook(t);
+      /* string Ø: the last drum calibration's, unless this browser has one */
+      for (var i = calBook.length - 1; !calStr && i >= 0; i--) if (calBook[i].m === "drum" && calBook[i].str > 0) calStr = String(calBook[i].str);
+      if (lastJ) paintCalib(lastJ);
+    });
+  }
+  /* Calibration history: the book parsed by its table headers; factor over time as % against the latest, and a table. */
   var histOpen = false;
   $("eCalHist").onclick = function () {
     histOpen = !histOpen; $("calHist").hidden = !histOpen; $("eCalHist").textContent = histOpen ? "Close" : "History";
-    if (histOpen) loadHist(["flash", "sd"]);
+    if (histOpen) fetchBook(["flash", "sd"], function (t) { if (t) paintHist(t); else $("calHist").innerHTML = '<div class="act">No book</div>'; });
   };
-  function loadHist(media) {
-    if (!media.length) { $("calHist").innerHTML = '<div class="act">No book</div>'; return; }
-    var x = new XMLHttpRequest();
-    x.open("GET", "/fs/" + media[0] + "/vmrr/calibration.md?view=1");
-    x.onload = function () { if (x.status === 200 && x.responseText.indexOf("|") >= 0) paintHist(x.responseText); else loadHist(media.slice(1)); };
-    x.onerror = function () { loadHist(media.slice(1)); };
-    x.send();
-  }
-  /* ---- Method comparison (TEMPORARY 2026-11-28, remove once a method is chosen) ----
-     A cable: arm lifted, stirrup on the Bowden cable, F = m g at the cell.
-     B drum:  arm locked to the rotor, weight on a thin string hanging tangentially from the
-              drum, T = m g (R + d/2).
-     Each reading is one 5 s mean of the calibration procedure (C0 / Cz / Cm, calib.h); the
-     page labels it with method, side and mass and keeps it in browser storage (CSV export).
-       Δcounts of a load = counts minus the mean of the zeros right before and after it
-       repeatability    = σ of Δcounts per (method, side, mass), % of Δcounts
-       A: k = m g / Δc [N/count], weighted line through the origin over all masses
-       B: m g (R + d/2) / Δc [Nm/count];  a_eff = B / k = the cell arm B implies
-     The firmware ignores the cmp= argument of /api/cmd; tools/fake_stand.py uses it. */
-  var cmpOpen = false, cmpM = "A", cmpSide = "+", cmpBusy = null, cmpData = [], CMPKEY = "vmrr-cmp-v1";
-  /* Masses per method: A all of config.h CAL_MASSES_G, B the two lightest. */
-  function cmpMasses(m) { var a = lastJ ? lastJ.ui.calMasses : []; return m === "B" ? a.slice(0, 2) : a; }
-  try { cmpData = JSON.parse(localStorage.getItem(CMPKEY) || "[]") || []; } catch (e) { cmpData = []; }
-  var cmpIn = { dstr: "" };   /* arm and drum circumference come from the stand settings (j.arm, j.drumU) */
-  try { var ci = JSON.parse(localStorage.getItem(CMPKEY + "-in") || "{}"); for (var ck in cmpIn) if (ci[ck]) cmpIn[ck] = ci[ck]; } catch (e) {}
-  function cmpSave() {
-    try { localStorage.setItem(CMPKEY, JSON.stringify(cmpData)); localStorage.setItem(CMPKEY + "-in", JSON.stringify(cmpIn)); } catch (e) {}
-  }
-  function cmpNum(k) { var v = parseFloat(String(cmpIn[k]).replace(",", ".")); return isFinite(v) ? v : NaN; }
-  function cmpF(v, d) { return isFinite(v) ? de(v, d) : "—"; }
-  $("eCalCmp").onclick = function () {
-    cmpOpen = !cmpOpen; $("calCmp").hidden = !cmpOpen; $("eCalCmp").textContent = cmpOpen ? "Close" : "Compare";
-    if (!cmpOpen && lastJ && lastJ.calib && !cmpBusy) cmpSend("Cx");
-    cmpPaint(true); if (lastJ) paintCalib(lastJ);
-  };
-  function cmpSend(c) {
-    var x = new XMLHttpRequest();
-    x.open("POST", "/api/cmd?c=" + encodeURIComponent(c) + "&t=" + encodeURIComponent(standNow()) + "&cmp=" + encodeURIComponent(cmpM + (cmpM === "B" ? cmpSide : "")), true);
-    x.onload = function () { if (x.status >= 400 && cmpBusy) { cmpBusy = null; cmpMsg = "Rejected"; cmpPaint(true); } };
-    x.onerror = function () { if (cmpBusy) { cmpBusy = null; cmpMsg = "Send failed"; cmpPaint(true); } };
-    x.send();
-  }
-  var cmpMsg = "";
-  function cmpRead(g) {
-    if (cmpBusy) return;
-    if (cmpM === "B" && g > 0 && !(cmpNum("dstr") > 0)) { cmpMsg = "String Ø first"; cmpPaint(true); return; }
-    var k = lastJ && lastJ.calib, n0 = k && k.pts ? k.pts.length : 0;
-    var fresh = !k || n0 >= lastJ.ui.calMax || k.st === 3;          /* no session, full or evaluated: start anew */
-    cmpBusy = { g: g, seen: false, n0: fresh ? 0 : n0, t0: Date.now(), m: cmpM, side: cmpM === "B" ? cmpSide : "" };
-    cmpMsg = "";
-    cmpSend(fresh ? "C0" : g > 0 ? "Cm" + (g / 1000) : "Cz");
-    cmpPaint(true);
-  }
-  function cmpTick(j) {
-    if (!cmpBusy) return;
-    var k = j.calib;
-    if (k && k.st === 1) { cmpBusy.seen = true; cmpBusy.left = Math.max(0, Math.ceil((k.avgMs - k.ms) / 1000)); cmpPaint(true); return; }
-    if (cmpBusy.seen && k && k.pts && k.pts.length > cmpBusy.n0) {
-      var q = k.pts[k.pts.length - 1];
-      cmpData.push({ t: new Date().toISOString(), method: cmpBusy.m, side: cmpBusy.side, g: cmpBusy.g, counts: q[1], sigma: q[2], n: q[5] });
-      cmpBusy = null; cmpSave(); cmpPaint(true); return;
-    }
-    if (cmpBusy.seen || Date.now() - cmpBusy.t0 > j.ui.calWaitMs) { cmpBusy = null; cmpMsg = "No reading"; cmpPaint(true); }
-  }
-  function cmpDeltas() {
-    var out = [], i, j;
-    for (i = 0; i < cmpData.length; i++) {
-      var d = cmpData[i]; if (!(d.g > 0)) continue;
-      var zs = [];
-      for (j = i - 1; j >= 0; j--) { if (cmpData[j].method !== d.method || cmpData[j].side !== d.side) break; if (cmpData[j].g === 0) { zs.push(cmpData[j].counts); break; } }
-      for (j = i + 1; j < cmpData.length; j++) { if (cmpData[j].method !== d.method || cmpData[j].side !== d.side) break; if (cmpData[j].g === 0) { zs.push(cmpData[j].counts); break; } }
-      if (!zs.length) continue;
-      var z = (zs[0] + zs[zs.length - 1]) / 2;
-      out.push({ method: d.method, side: d.side, g: d.g, dc: Math.abs(d.counts - z), zd: zs.length === 2 ? zs[1] - zs[0] : NaN });
-    }
-    return out;
-  }
-  function cmpMsd(a) {
-    var n = a.length, m = 0, v = 0, i;
-    for (i = 0; i < n; i++) m += a[i] / n;
-    for (i = 0; i < n; i++) v += (a[i] - m) * (a[i] - m);
-    return { n: n, m: m, sd: n > 1 ? Math.sqrt(v / (n - 1)) : NaN };
-  }
-  function cmpEval() {
-    var ds = cmpDeltas(); if (!ds.length) return '<div class="hint">No load with a zero next to it</div>';
-    var gs = {}, key;
-    ds.forEach(function (d) { key = d.method + d.side + "|" + (10000 + d.g);
-      (gs[key] = gs[key] || { method: d.method, side: d.side, g: d.g, dc: [], zd: [] }).dc.push(d.dc); if (isFinite(d.zd)) gs[key].zd.push(d.zd); });
-    var U = lastJ && lastJ.drumU > 0 ? lastJ.drumU : NaN, arm = lastJ && lastJ.arm > 0 ? lastJ.arm : NaN, gN = lastJ ? lastJ.g : NaN;
-    var R = U / (2 * Math.PI), rs = R + (cmpNum("dstr") || 0) / 2000;
-    var rows = [], sx = 0, sxx = 0, B = [], relA = [], relB = [];
-    Object.keys(gs).sort().forEach(function (k2) {
-      var g = gs[k2], s = cmpMsd(g.dc), z = g.zd.length ? cmpMsd(g.zd) : null, F = g.g / 1000 * gN, sem = s.sd / Math.sqrt(s.n);
-      var per = g.method === "A" ? F / s.m : F * rs / s.m;
-      rows.push([g.method + (g.side ? " " + g.side : ""), g.g + " g", s.n, cmpF(s.m, 0), cmpF(s.sd / s.m * 100, 3), cmpF(sem / s.m * 100, 3), z ? cmpF(z.m, 0) : "—"]);
-      (g.method === "A" ? relA : relB).push(s.sd / s.m);
-      if (g.method === "A") { var w = sem > 0 ? 1 / (sem * sem) : 1; sx += w * F * s.m; sxx += w * F * F; }
-      else B.push({ per: per, rel: sem / s.m, g: g.g, side: g.side });
-    });
-    var rms = function (a) { var v = 0, n = 0; a.forEach(function (x) { if (isFinite(x)) { v += x * x; n++; } }); return n ? Math.sqrt(v / n) * 100 : NaN; };
-    var sum = "Repeatability (σ of one reading) A <b>" + cmpF(rms(relA), 3) + " %</b> · B <b>" + cmpF(rms(relB), 3) + " %</b>";
-    var h = "", tab = tbl(["Group", "Mass", "n", "Δcounts", "σ %", "σ mean %", "Zero drift"], rows);
-    if (sxx > 0) {
-      var kA = sxx / sx;
-      sum += "<br>A: k <b>" + de(kA * 1e6, 4) + "</b> µN/count";
-      if (B.length) {
-        var br = [], wa = 0, wsum = 0, side = { "+": [], "−": [] };
-        B.forEach(function (b) { var a0 = b.per / kA, w0 = b.rel > 0 ? 1 / (b.rel * b.rel) : 1; wa += w0 * a0; wsum += w0; side[b.side].push(a0); });
-        var aM = wa / wsum, sp = side["+"].length && side["−"].length
-          ? (side["+"].reduce(function (x, y) { return x + y; }, 0) / side["+"].length - side["−"].reduce(function (x, y) { return x + y; }, 0) / side["−"].length) / aM * 100 : NaN;
-        sum += "<br>B: cell arm <b>" + cmpF(aM * 1000, 2) + " mm</b> against " + cmpF(arm * 1000, 1) + " mm set: <b>"
-             + (aM >= arm ? "+" : "") + cmpF((aM / arm - 1) * 100, 2) + " %</b>" + (isFinite(sp) ? " · sides + − " + (sp >= 0 ? "+" : "") + cmpF(sp, 2) + " %" : "");
-        B.forEach(function (b) { var a = b.per / kA;
-          br.push([b.side + " " + b.g + " g", de(b.per * 1e6, 4), cmpF(a * 1000, 2), isFinite(arm) ? (a >= arm ? "+" : "") + cmpF((a / arm - 1) * 100, 2) + " %" : "—", cmpF(b.rel * 100, 2) + " %"]); });
-        h += tbl(["B", "µNm/count", "a_eff mm", "vs arm", "±1σ"], br);
-        h += '<div class="hint">a_eff: cell arm B implies with k from A. Shunt by bearing friction: a_eff too large, falling with the load, + and − apart.</div>';
-      }
-    } else if (B.length) h += '<div class="hint">A readings needed for a_eff</div>';
-    return '<div class="res">' + sum + "</div>" + tab + h;
-  }
-  function cmpPaint(force) {
-    if (!cmpOpen) return;
-    var h = '<div class="row">' + '<button type="button" data-k="mA" class="' + (cmpM === "A" ? "on" : "plain") + '">A cable</button>'
-      + '<button type="button" data-k="mB" class="' + (cmpM === "B" ? "on" : "plain") + '">B drum</button>';
-    /* B: one side only, against the drive direction -- the cell takes tension, not compression (builder 2026-12-04) */
-    h += "</div>";
-    h += '<div class="act">' + (cmpBusy ? "Hands off" + (cmpBusy.seen ? " · " + cmpBusy.left + " s" : "")
-      : cmpMsg ? esc(cmpMsg) : cmpM === "A" ? "Arm lifted · re-hang each time" : "Arm locked · tap drum each time") + "</div>";
-    h += '<div class="row"><button type="button" data-g="0"' + (cmpBusy ? " disabled" : "") + ">Zero</button>";
-    cmpMasses(cmpM).forEach(function (g) { h += '<button type="button" data-g="' + g + '"' + (cmpBusy ? " disabled" : "") + ">" + (g >= 1000 ? g / 1000 + " kg" : g + " g") + "</button>"; });
-    h += "</div>";
-    h += '<div class="cmpin"><label>String Ø mm<input data-i="dstr" inputmode="decimal" placeholder="measure" value="' + esc(cmpIn.dstr) + '"></label>'
-      + "<span>arm " + (lastJ && lastJ.arm ? de(lastJ.arm * 1000, 1) : "—") + " mm · drum U " + (lastJ && lastJ.drumU ? de(lastJ.drumU * 1000, 1) : "—") + " mm (settings)</span></div>";
-    h += '<div id="cmpRes">' + cmpEval() + "</div>";
-    var rows = [];
-    for (var i = cmpData.length - 1; i >= 0 && rows.length < 30; i--) { var d = cmpData[i];
-      rows.push([i + 1, d.t.slice(11, 19), d.method + " " + d.side, d.g ? d.g + " g" : "zero", cmpF(d.counts, 0), cmpF(d.sigma, 0)]); }
-    if (rows.length) h += tbl(["#", "Time", "Method", "Load", "Counts", "σ"], rows);
-    h += '<div class="row"><button type="button" class="plain" data-k="undo"' + (cmpData.length ? "" : " disabled") + '>Undo last</button>'
-      + '<button type="button" class="plain" data-k="csv"' + (cmpData.length ? "" : " disabled") + '>CSV</button>'
-      + '<button type="button" class="plain" data-k="clr"' + (cmpData.length ? "" : " disabled") + ">" + (cmpSure ? "Sure?" : "Clear all") + "</button></div>";
-    var p = $("calCmp");
-    if (force || p.getAttribute("data-h") !== h) {
-      if (p.contains(document.activeElement) && document.activeElement.tagName === "INPUT") { $("cmpRes").innerHTML = cmpEval(); return; }
-      p.innerHTML = h; p.setAttribute("data-h", h);
-    }
-  }
-  var cmpSure = false;
-  $("calCmp").onclick = function (e) {
-    var b = e.target.closest ? e.target.closest("button") : null; if (!b || b.disabled) return;
-    var g = b.getAttribute("data-g"), k = b.getAttribute("data-k");
-    if (g !== null) { cmpRead(+g); return; }
-    if (k !== "clr") cmpSure = false;
-    if (k === "mA" || k === "mB") cmpM = k.charAt(1);
-    else if (k === "s+") cmpSide = "+"; else if (k === "s-") cmpSide = "−";
-    else if (k === "undo") { cmpData.pop(); cmpSave(); }
-    else if (k === "clr") { if (cmpSure) { cmpData = []; cmpSave(); cmpSure = false; } else cmpSure = true; }
-    else if (k === "csv") {
-      var t = "# arm_mm=" + (lastJ ? lastJ.arm * 1000 : "") + " circ_mm=" + (lastJ ? lastJ.drumU * 1000 : "") + " string_mm=" + cmpIn.dstr + "\ntime,method,side,mass_g,counts,sigma,n\n";
-      cmpData.forEach(function (d) { t += [d.t, d.method, d.side, d.g, d.counts, d.sigma, d.n].join(",") + "\n"; });
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([t], { type: "text/csv" }));
-      a.download = "calib-compare-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".csv";
-      document.body.appendChild(a); a.click(); a.remove();
-    }
-    cmpMsg = ""; cmpPaint(true);
-  };
-  $("calCmp").oninput = function (e) {
-    var k = e.target.getAttribute && e.target.getAttribute("data-i"); if (!k) return;
-    cmpIn[k] = e.target.value; cmpSave(); $("cmpRes").innerHTML = cmpEval();
+  /* Readings of the method comparison (2026-11-28 to 2026-12-21, dropped for the method switch)
+     stay in this browser's storage: History offers them as CSV while they are there. */
+  var CMPKEY = "vmrr-cmp-v1";
+  function cmpOld() { try { var a = JSON.parse(localStorage.getItem(CMPKEY) || "[]"); return a && a.length ? a : null; } catch (e) { return null; } }
+  $("calHist").onclick = function (e) {
+    var b = e.target.closest ? e.target.closest("button") : null, d = cmpOld();
+    if (!b || b.getAttribute("data-k") !== "cmpcsv" || !d) return;
+    var t = "time,method,side,mass_g,counts,sigma,n\n";
+    d.forEach(function (r) { t += [r.t, r.method, r.side, r.g, r.counts, r.sigma, r.n].join(",") + "\n"; });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([t], { type: "text/csv" }));
+    a.download = "calib-compare.csv";
+    document.body.appendChild(a); a.click(); a.remove();
   };
   /* Calibration book (calib.cpp): every table with a "| Time |" header, columns by name, so the
-     older table (before 2026-11-28) and the direct one read the same. */
+     older tables (before 2026-11-28, before 2026-12-21) and the current one read the same. */
   function parseBook(t) {
     var ls = t.split("\n"), head = null, out = [], i, c, r, k;
     var num = function (v) { var x = parseFloat(v); return isFinite(x) ? x : NaN; };
@@ -1557,6 +1433,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       out.push({ t: r["Time"] || "", ms: Date.parse((r["Time"] || "").replace(" ", "T") + ":00Z"), m: r["Method"] || "", f: f,
                  lin: num(r["Linearity % of load"]), linFs: num(r["Linearity % FS"]), hyst: num(r["Hysteresis % FS"]),
                  zr: num(r["Zero return % FS"]), kg: num(r["Max load kg"]), n: num(r["Loads"]), arm: num(r["Cell arm mm"]),
+                 lever: num(r["Drum lever mm"]), str: num(r["String mm"]),
                  spsSet: sps ? +sps[1] : NaN, sps: sps ? +sps[2] : NaN, fw: r["Firmware"] || "" });
     }
     return out.sort(function (x, y) { return x.ms - y.ms; });
@@ -1662,21 +1539,34 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     }
     s += '<div class="tw"><table class="calh"><tr><th>Date</th><th>Method</th><th class="r"><span class="nc">µN</span>/count</th><th class="r">Δ %</th>'
       + '<th class="r">Lin. %</th><th class="r">Loads · kg</th><th class="r">SPS</th><th class="r">Arm mm</th><th>Firmware</th></tr>' + rows + "</table></div>";
+    var co = cmpOld();
+    if (co) s += '<div class="row"><button type="button" class="plain" data-k="cmpcsv">Compare readings · CSV (' + co.length + ')</button></div>';
     $("calHist").innerHTML = s;
   }
   function calBtn(label, cmd, cls, dis) { return '<button type="button" class="' + (cls || "") + '" data-c="' + esc(cmd) + '"' + (dis ? " disabled" : "") + '>' + label + '</button>'; }
   $("calPanel").onclick = function (e) {
     var b = e.target.closest ? e.target.closest("button") : null; if (!b || b.disabled) return;
+    var m = b.getAttribute("data-m");
+    if (m) { calM = m; try { localStorage.setItem("calMethod", m); } catch (e2) {} if (lastJ) paintCalib(lastJ); return; }
     var c = b.getAttribute("data-c");
     if (c === "Cx") calOpen = false;
+    if (c === "C0d") c += String(calNum(calStr));
     send(c);
   };
+  $("calPanel").oninput = function (e) {
+    if (e.target.id !== "calStr") return;
+    calStr = e.target.value; try { localStorage.setItem("calStr", calStr); } catch (e2) {}
+    var d = calNum(calStr), z = $("calZero");
+    $("calLever").textContent = lastJ && d > 0 ? de((lastJ.drumU / (2 * Math.PI) + d / 2000) * 1000, 2) : "—";
+    if (z) z.disabled = !(d > 0);
+  };
+  function calNum(v) { var x = parseFloat(String(v).replace(",", ".")); return isFinite(x) ? x : NaN; }
   /* Graphic after Evaluate: counts above the fitted zero against the load, with the fit
      line; below, the residual of every load in % of that load, the bar = ±2 σ of the mean
      (the reading's own noise). Points: [kg, counts, σ, res % FS, res % load, n]. */
   function calSvg(k) {
     var W = 320, L = 44, R = 14, H1 = 150, H2 = 110, G = 26, i, q, x, y, h = "";
-    var g = k.g, mx = 0, loads = [];
+    var g = k.kF || k.g, mx = 0, loads = [];   /* N at the cell per kg: m g direct, m g (R + d/2) / arm at the drum */
     for (i = 0; i < k.pts.length; i++) { mx = Math.max(mx, k.pts[i][0]); if (k.pts[i][0] > 0) loads.push(k.pts[i]); }
     if (!(mx > 0)) return "";
     var fx = function (kg) { return L + (W - L - R) * kg / mx; };
@@ -1810,42 +1700,96 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("vCalib").innerHTML = (j.calV > 0 ? mark("good") : j.calV === 0 ? mark("warn") : mark("bad"))
       + (cs > 0 ? esc(cw.slice(0, cs).replace(" µN/count", "")) + ' <small style="display:inline">µN/count</small><small>' + esc(cw.slice(cs).replace(/^ · |^, /, "")) + "</small>" : esc(cw));
     var k = j.calib || null;
+    if (calHad && !k) { calBook = null; if (calOpen) loadBook(); }   /* accepted or cancelled: the book may have a new row */
+    calHad = !!k;
+    if (k && !calBook) loadBook();
     $("eCalib").textContent = calOpen && !k ? "Close" : "Calibrate";
     $("eCalib").hidden = !!k;
-    cmpTick(j);
-    var p = $("calPanel"); p.hidden = !(calOpen || k) || cmpOpen;
+    var p = $("calPanel"); p.hidden = !(calOpen || k);
     if (p.hidden) return;
-    var h = "", i, rows = [];
-    if (k && k.pts.length) {
-      for (i = 0; i < k.pts.length; i++) {
-        var q = k.pts[i];
-        rows.push([q[0] > 0 ? de(q[0] * 1000, 0) + " g" : "zero", de(q[1], 0), "±" + de(q[2], 0),
-                   q[3] === null ? "" : de(q[3], 3), q[4] === null ? "" : de(q[4], 3)]);
-      }
-      h += tbl(["Load", "Counts", "σ", k.st === 3 ? "% FS" : "", k.st === 3 ? "% load" : ""], rows);
+    var h = k ? calSession(j, k) : calStart(j);
+    if (p.getAttribute("data-h") === h) return;
+    if (p.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;   /* typing the string Ø */
+    p.innerHTML = h; p.setAttribute("data-h", h);
+  }
+  /* Before the zero: method switch, for the drum the string Ø and the lever it gives. */
+  function calStart(j) {
+    var dr = calM === "drum", d = calNum(calStr);
+    var h = '<div class="seg"><button type="button" data-m="drum" class="' + (dr ? "on" : "") + '">Drum edge</button>'
+      + '<button type="button" data-m="direct" class="' + (dr ? "" : "on") + '">Stirrup</button></div>';
+    if (dr) {
+      h += '<div class="calin"><span>String Ø<input id="calStr" inputmode="decimal" placeholder="measure" value="' + esc(calStr) + '">mm</span>'
+        + '<span>lever <b id="calLever">' + (d > 0 ? de((j.drumU / (2 * Math.PI) + d / 2000) * 1000, 2) : "—") + '</b> mm · cell arm ' + de(j.arm * 1000, 1) + ' mm</span></div>'
+        + '<div class="act">Arm on rotor stop · string on, no weight</div>';
+    } else h += '<div class="act">Lift arm, hang stirrup</div>';
+    return h + '<div class="row">' + (dr ? '<button type="button" id="calZero" data-c="C0d"' + (d > 0 ? "" : " disabled") + ">Zero</button>" : calBtn("Zero", "C0"))
+      + calBtn("Cancel", "Cx", "plain") + "</div>";
+  }
+  /* Absolute load on the cell of a mass, % FS: the preload the zero hides (drum: arm) on top. */
+  function calPct(k, kg) { return (kg * k.kF + k.pre) / k.fs * 100; }
+  function calSession(j, k) {
+    var dr = !!k.drum, lim = j.ui.uncK * 100, i, q, rows = [], loads = 0;
+    var h = '<div class="calm">' + (dr ? "Drum edge · lever " + de(k.lever * 1000, 2) + " mm · string " + de(k.str * 1000, 2) + " mm · arm " + de(j.arm * 1000, 1) + " mm"
+      : "Stirrup · F = m g") + "</div>";
+    for (i = 0; i < k.pts.length; i++) {
+      q = k.pts[i]; if (q[0] > 0) loads++;
+      rows.push([q[0] > 0 ? calKg(q[0]) : "zero", de(calPct(k, q[0]), 0) + " %", de(q[1], 0), "±" + de(q[2], 0),
+                 q[4] === null ? "" : { t: (q[4] > 0 ? "+" : "") + de(q[4], 3), c: Math.abs(q[4]) <= lim ? "good" : "warn" }]);
     }
-    if (!k) {
-      h += '<div class="act">Lift arm, hang stirrup</div><div class="row">' + calBtn("Zero", "C0") + calBtn("Cancel", "Cx", "plain") + "</div>";
-    } else if (k.st === 1) {
-      h += '<div class="act">Hands off · ' + (k.reading > 0 ? de(k.reading * 1000, 0) + " g" : "zero") + " · "
-        + de(Math.max(0, (k.avgMs - k.ms) / 1000), 0) + " s</div>";
-    } else {
-      var loads = 0; for (i = 0; i < k.pts.length; i++) if (k.pts[i][0] > 0) loads++;
-      if (k.st === 3) {
-        var d = (k.npc / k.old - 1) * 100;
-        h += '<div class="res">Factor <b>' + de(k.npc * 1e6, 4) + "</b> µN/count" + (k.old > 0 ? " (" + (d >= 0 ? "+" : "") + de(d, 2) + " %)" : "")
-           + "<br>Linearity <b>" + de(k.linLoad, 3) + " %</b> of load · " + de(k.lin, 3) + " % FS"
-           + "<br>Hysteresis " + (k.hyst === null ? "—" : de(k.hyst, 3) + " % FS")
-           + " · zero return " + (k.zero === null ? "—" : de(k.zero, 3) + " % FS") + "</div>" + calSvg(k);
-      } else h += '<div class="act">Weight in stirrup</div>';
-      var r = '<div class="row">';
-      for (i = 0; i < k.masses.length; i++) r += calBtn(k.masses[i] + " g", "Cm" + (k.masses[i] / 1000));
-      r += calBtn("Zero again", "Cz", "plain") + "</div>";
-      r += '<div class="row">' + calBtn("Evaluate", "Ce", "", !(loads > 0 && k.pts.length >= 2))
-         + (k.st === 3 ? calBtn("Accept", "Ca") : "") + calBtn("Cancel", "Cx", "plain") + "</div>";
-      h += r;
+    if (rows.length) h += tbl(["Load", "Cell", "Counts", "σ", k.st === 3 ? "Dev. %" : ""], rows);
+    if (k.st === 1) return h + '<div class="act">Hands off' + (dr ? ", drum still" : "") + " · " + (k.reading > 0 ? calKg(k.reading) : "zero") + " · "
+      + de(Math.max(0, (k.avgMs - k.ms) / 1000), 0) + " s</div>";
+    var v = null;
+    if (k.st === 3) { v = calJudge(j, k, lim); h += v.html + calSvg(k); }
+    else h += '<div class="act">' + (dr ? "Weight on the string · tap drum" : "Weight in stirrup") + "</div>";
+    var r = '<div class="row">';
+    for (i = 0; i < k.masses.length; i++) {
+      var kg = k.masses[i] / 1000, pc = calPct(k, kg);
+      r += '<button type="button" data-c="Cm' + kg + '"' + (pc > j.stopMin ? ' class="over"' : "") + (kg > k.maxKg ? " disabled" : "") + ">"
+        + calKg(kg) + "<small>" + de(pc, 0) + " % FS</small></button>";
     }
-    if (p.getAttribute("data-h") !== h) { p.innerHTML = h; p.setAttribute("data-h", h); }
+    r += calBtn("Zero again", "Cz", "plain") + "</div>";
+    r += '<div class="row">' + calBtn("Evaluate", "Ce", k.st === 3 ? "plain" : "", !(loads > 0 && k.pts.length >= 2))
+       + (k.st === 3 ? calBtn("Accept", "Ca", v.lvl === "good" ? "" : "plain") : "") + calBtn("Cancel", "Cx", "plain") + "</div>";
+    return h + r;
+  }
+  function calKg(kg) { return kg >= 1 ? de(kg, kg % 1 ? 1 : 0) + " kg" : de(kg * 1000, 0) + " g"; }
+  /* After Evaluate: the quality of this calibration decides (linearity, hysteresis, zero return,
+     two loads at least); a move of the factor beyond the budget asks for a repeat. Limit: the
+     calibration's share of the uncertainty budget (config.h UNC_K_REL). Comparison with the
+     factor in use and with the book: last of the same method, last of the other. */
+  function calJudge(j, k, lim) {
+    var ck = [], bad = [], warn = [], i, q, masses = {}, nm = 0, method = k.drum ? "drum" : "direct";
+    var pc = function (v, d) { return (v > 0 ? "+" : "") + de(v, d); };
+    var lv = function (v) { return Math.abs(v) <= lim ? "good" : "warn"; };
+    var add = function (lab, val, cls, note) { ck.push("<tr><td>" + (cls ? mark(cls) : '<span class="ok-mark"></span>') + lab + '</td><td class="v ' + (cls || "") + '">' + val + '</td><td class="nt">' + (note || "") + "</td></tr>"); };
+    for (i = 0; i < k.pts.length; i++) if (k.pts[i][0] > 0 && !masses[k.pts[i][0]]) { masses[k.pts[i][0]] = 1; nm++; }
+    add("Factor", de(k.npc * 1e6, 4) + " µN/count", "", "");
+    if (k.old > 0) { var d0 = (k.npc / k.old - 1) * 100; add("vs. in use", pc(d0, 3) + " %", lv(d0), de(k.old * 1e6, 4)); }
+    var same = null, other = null;
+    for (i = (calBook || []).length - 1; i >= 0; i--) {
+      if (!same && calBook[i].m === method) same = calBook[i];
+      if (!other && calBook[i].m !== method && (calBook[i].m === "drum" || calBook[i].m === "direct")) other = calBook[i];
+    }
+    if (same) { var d1 = (k.npc / same.f - 1) * 100; add("vs. last " + (k.drum ? "drum" : "stirrup"), pc(d1, 3) + " %", lv(d1), esc(same.t.slice(0, 10)));
+      if (Math.abs(d1) > lim) warn.push("factor " + pc(d1, 2) + " % from the last " + (k.drum ? "drum" : "stirrup") + " calibration: repeat to confirm"); }
+    if (other) { var d2 = (k.npc / other.f - 1) * 100; add("vs. last " + (k.drum ? "stirrup" : "drum"), pc(d2, 3) + " %", "", esc(other.t.slice(0, 10)) + " · method difference"); }
+    if (!calBook) add("Book", "loading", "", "");
+    add("Linearity", de(k.linLoad, 3) + " % of load", lv(k.linLoad), "limit ±" + de(lim, 2));
+    if (Math.abs(k.linLoad) > lim) bad.push("linearity " + de(k.linLoad, 3) + " %");
+    add("Hysteresis", k.hyst === null ? "—" : de(k.hyst, 3) + " % FS", k.hyst === null ? "" : lv(k.hyst), k.hyst === null ? "no mass read twice" : "");
+    if (k.hyst !== null && k.hyst > lim) bad.push("hysteresis " + de(k.hyst, 3) + " %");
+    add("Zero return", k.zero === null ? "—" : pc(k.zero, 3) + " % FS", k.zero === null ? "" : lv(k.zero), k.zero === null ? "Zero again not read" : "");
+    if (k.zero !== null && Math.abs(k.zero) > lim) bad.push("zero return " + pc(k.zero, 3) + " %");
+    if (nm < 2) bad.push("one load only, linearity unchecked");
+    /* a load above the stop's lower limit that falls short of the line: arm likely on the end stop */
+    for (i = 0; i < k.pts.length; i++) { q = k.pts[i];
+      if (q[0] > 0 && q[4] !== null && calPct(k, q[0]) > j.stopMin && q[4] < -lim) bad.push(calKg(q[0]) + " short by " + de(-q[4], 2) + " %: arm on the end stop?"); }
+    var lvl = bad.length ? "bad" : warn.length ? "warn" : "good";
+    var head = lvl === "bad" ? "Do not accept" : lvl === "warn" ? "Accept after a repeat" : "Accept";
+    var why = bad.concat(warn);
+    return { lvl: lvl, html: '<div class="verdict ' + lvl + '">' + head + (why.length ? "<small>" + why.join(" · ") + "</small>" : "<small>within ±" + de(lim, 2) + " % on every check</small>") + "</div>"
+      + '<table class="calchk">' + ck.join("") + "</table>" };
   }
   var airOpen = false;
   $("bAir").onclick = function () { airOpen = !airOpen; $("airInfo").hidden = !airOpen; if (lastJ) paintAir(lastJ); };

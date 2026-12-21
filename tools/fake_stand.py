@@ -105,7 +105,7 @@ LOAD_N = _cfg("LOAD_DEFAULT_N")
 G = _cfg("GRAVITY_MS2")
 DRUM_U = _cfg("DRUM_CIRCUMFERENCE_M")
 R_DRUM = DRUM_U / (2 * math.pi)
-ARM = _cfg("TORQUE_ARM_M")
+ARM_M = _cfg("TORQUE_ARM_M")
 FS_N = _cfg("LOADCELL_CAPACITY_N")
 WARMUP_KMH = _cfg("WARMUP_KMH")
 
@@ -145,7 +145,7 @@ class Stand:
         self.rec_kb = 0.0
         self.note = ""
         self.err = ""
-        self.set = {"drum_u": DRUM_U, "arm": ARM, "npc": _cfg("LOADCELL_N_PER_COUNT"), "load_n": LOAD_N,
+        self.set = {"drum_u": DRUM_U, "arm": ARM_M, "npc": _cfg("LOADCELL_N_PER_COUNT"), "load_n": LOAD_N,
                     "m_wheel": 0.95, "j_wheel": None, "a0": 0.05, "b0": 1.1e-5,
                     "a1": 0.004, "b1": 2.0e-6, "plateaus": list(PLATEAUS), "tare": 81234}
         day = 86400
@@ -237,9 +237,9 @@ class Stand:
             "noteBad": False, "braking": getattr(self, "braking", False) and v >= STANDSTILL_KMH, "kmh": round(v, 2), "mot": mot, "trend": trend,
             "target": self.target, "ramp": 0, "duty": round(v / 100, 3), "driving": self.target > 0, "erpm": round(erpm), "rpm": round(v / 3.6 / DRUM_U * 60, 1),
             "vin": 36.4, "imot": round(0.4 + pw / 36, 2), "iin": round(pw / 36 * 0.6, 2), "watt": round(pw * 1.6, 1),
-            "tfet": 31.2, "tmot": 27.5, "tmotOpen": False, "counts": round(f / self.set["npc"] * R_DRUM / ARM),
+            "tfet": 31.2, "tmot": 27.5, "tmotOpen": False, "counts": round(f / self.set["npc"] * R_DRUM / self.set["arm"]),
             "raw": 81234 + round(f / self.set["npc"]), "rawNow": True, "tare": self.set["tare"], "ripple": 0.04,
-            "n": round(f, 3), "pct": round(abs(nm / ARM) / FS_N * 100, 1), "kg": round(nm / ARM / G, 3),
+            "n": round(f, 3), "pct": round(abs(nm / self.set["arm"]) / FS_N * 100, 1), "kg": round(nm / self.set["arm"] / G, 3),
             "nm": round(nm, 4), "roll": round(f, 3) if self.loaded else None, "pw": round(pw, 2),
             "crr": crr, "corr": crr, "steady": steady, "a0": self.set["a0"], "b0": self.set["b0"],
             "a1": self.set["a1"], "b1": self.set["b1"], "mWheel": self.set["m_wheel"], "jWheel": 0.098,
@@ -280,22 +280,23 @@ class Stand:
             d["calib"] = c
         return d
 
-    # ---- calibration procedure as calib.cpp: direct at the cell, F = m g
+    # ---- calibration procedure as calib.cpp: direct at the cell (F = m g) or at the drum edge
+    # (C0d<string mm>, F = m g (R + d/2) / arm)
+    def cal_force(self, kg):
+        k = self.cal
+        return kg * G * k["lever"] / k["arm"] if k and k.get("drum") else kg * G
+
     def cal_counts(self, kg):
-        """Fake cell: slight nonlinearity (-0.02 % of load per kg) plus noise.
-        Method comparison (cmp= of /api/cmd, web UI Setup -> Compare): "A" cable as above
-        plus re-hang scatter; "B+" / "B-" weight on a string at the drum, arm locked: the
-        arm's own weight preloads the cell, the string torque adds (+) or relieves (-), and
-        bearing friction holds back a random 0.002-0.012 Nm (FAKE shunt)."""
+        """Fake cell: slight nonlinearity (-0.02 % of load per kg) plus noise. At the drum the
+        arm's preload sits on the cell, bearing friction holds back a random 0.002-0.012 Nm
+        (FAKE shunt), and above 120 % FS absolute the arm rests on the end stop (FAKE)."""
         k = 0.00002690
-        mode = getattr(self, "cmp_mode", "")
-        if mode.startswith("B"):
-            pre = 81234 + 20.0 / k                                   # arm preload 20 N (FAKE)
-            if kg <= 0:
-                return pre + random.gauss(0, 30)
-            t = kg * G * (R_DRUM + 0.00025) - random.uniform(0.002, 0.012)
-            return pre + (1 if mode == "B+" else -1) * t / ARM / k + random.gauss(0, 30)
-        f = kg * G
+        f = self.cal_force(kg)
+        if self.cal.get("drum"):
+            pre = _cfg("CELL_PRELOAD_N")
+            t = max(0.0, f * self.cal["arm"] - (random.uniform(0.002, 0.012) if kg > 0 else 0))
+            f = min(t / self.cal["arm"], 1.2 * FS_N - pre)
+            return 81234 + f / k * (1 - 0.0002 * kg) + random.gauss(0, 30)
         return 81234 + f / k * (1 - 0.0002 * kg) * (1 + random.gauss(0, 0.0001)) + random.gauss(0, 1.5)
 
     def cal_json(self):
@@ -305,15 +306,20 @@ class Stand:
         if k["st"] == 1 and time.time() - k["t0"] >= 5 / self.fast:
             k["pts"].append([k["reading"], round(self.cal_counts(k["reading"]), 1), 12.0, None, None, 400])
             k["st"], k["reading"] = 2, None
+        drum = k.get("drum", False)
+        kf = self.cal_force(1.0)
+        fmax = FS_N * _cfg("RUN_STOP_MAX_PCT") / 100 - _cfg("CELL_PRELOAD_N") if drum else FS_N
         d = {"st": k["st"], "ms": int((time.time() - k["t0"]) * 1000 * self.fast) if k["st"] == 1 else 0, "avgMs": _cfg("CAL_AVG_MS"),
-             "pts": k["pts"], "reading": k["reading"], "g": G, "fs": FS_N, "masses": [int(m) for m in _cfg_list("CAL_MASSES_G")]}
+             "pts": k["pts"], "reading": k["reading"], "drum": 1 if drum else 0, "kF": kf, "pre": _cfg("CELL_PRELOAD_N") if drum else 0,
+             "maxKg": fmax / kf, "lever": k.get("lever"), "str": k.get("str"), "g": G, "fs": FS_N,
+             "masses": [int(m) for m in _cfg_list("CAL_DRUM_MASSES_G" if drum else "CAL_MASSES_G")]}
         if k["st"] == 3:
             d.update(k["res"])
         return d
 
     def cal_eval(self):
         k = self.cal; P = k["pts"]; n = len(P)
-        xs = [p[0] * G for p in P]; ys = [p[1] for p in P]
+        xs = [self.cal_force(p[0]) for p in P]; ys = [p[1] for p in P]
         sx, sy = sum(xs), sum(ys); sxx = sum(x * x for x in xs); sxy = sum(x * y for x, y in zip(xs, ys))
         b = (n * sxy - sx * sy) / (n * sxx - sx * sx); a = (sy - b * sx) / n
         fs = abs(b) * FS_N; lin = linl = 0
@@ -323,15 +329,23 @@ class Stand:
             p[4] = round(r / (abs(b) * x) * 100, 3) if p[0] > 0 else None
             if p[0] > 0:
                 lin, linl = max(lin, abs(p[3])), max(linl, abs(p[4]))
-        k["res"] = {"npc": 1 / abs(b), "old": self.set["npc"], "a": a, "b": b, "lin": lin, "linLoad": linl, "hyst": None, "zero": None}
+        zs = [p[1] for p in P if p[0] == 0]
+        k["res"] = {"npc": 1 / abs(b), "old": self.set["npc"], "a": a, "b": b, "lin": lin, "linLoad": linl, "hyst": None,
+                    "zero": round((zs[-1] - zs[0]) / fs * 100, 3) if len(zs) > 1 else None}
         k["st"] = 3
 
     def cal_cmd(self, t):
         k = self.cal
         if t == "x":
             self.cal = None
-        elif t == "0":
+        elif t[:1] == "0":
             self.cal = {"st": 1, "pts": [], "reading": 0.0, "t0": time.time()}
+            if t[1:2] == "d":   # C0d<string mm>: at the drum edge
+                d = float(t[2:] or 0) / 1000
+                if not 0 < d <= _cfg("CAL_STRING_D_MAX_M"):
+                    self.cal = None
+                    return 409, "string diameter implausible"
+                self.cal.update(drum=True, str=d, arm=self.set["arm"], lever=DRUM_U / (2 * math.pi) + d / 2)
         elif k and t[:1] in "mz" and k["st"] in (2, 3):
             for p in k["pts"]:
                 p[3] = p[4] = None
@@ -1269,7 +1283,6 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/cmd":
             c = parse_qs(u.query).get("c", [""])[0]
             with LOCK:
-                STAND.cmp_mode = parse_qs(u.query).get("cmp", [""])[0].replace("\u2212", "-")
                 code, msg = STAND.cmd(c)
             print("cmd", c, code)
             return self.out(code, msg, "text/plain")

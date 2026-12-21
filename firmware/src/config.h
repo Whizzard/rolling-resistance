@@ -362,6 +362,13 @@ constexpr const char* LOADCELL_AMP  = "HX711, SparkFun SEN-13879, RATE trace cut
 constexpr uint32_t CAL_AVG_MS     = 5000;                      // [est]
 constexpr uint8_t  CAL_MAX_POINTS = 16;                        // [est]
 constexpr uint16_t CAL_MASSES_G[] = {200, 500, 1000, 2000};    // [spec]
+// Calibration at the drum edge (calib.h method "drum", builder 2026-12-20/21): arm held by the
+// rotor stop, the weight on a thin string from the hook at the drum edge, cell force
+// m g (R + d/2) / cell arm. 1000 g is 110 % FS tared, 130 % with the arm's preload: allowed up
+// to the stop's upper limit RUN_STOP_MAX_PCT, the reading may sit on the stop (docs/07-safety.md).
+constexpr uint16_t CAL_DRUM_MASSES_G[] = {200, 500, 1000};     // [spec] builder 2026-12-21
+constexpr float    CAL_STRING_D_MAX_M = 0.005f;   // [est] a string diameter above this is a typo
+constexpr float    CAL_ARM_SAME_M     = 0.00005f; // [est] cell arm unchanged within this (set in 0.1 mm); a drum calibration holds only for its arm
 constexpr uint32_t CAL_READ_TIMEOUT_MS = 3 * CAL_AVG_MS;   // [est] web UI compare (test only): no reading within this, give up
 constexpr float    CAL_SAME_KG    = 1e-4f;   // [est] two readings closer than this are the same mass (hysteresis)
 constexpr double   CAL_FIT_MIN_DEN_N2 = 1e-9; // [est] least-squares fit: n*sum(F^2) - sum(F)^2 at or below this = all masses equal, no slope
