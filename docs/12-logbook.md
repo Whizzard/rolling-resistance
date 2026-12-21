@@ -10,6 +10,10 @@ Days with only design or documentation work are left out.
 
 ## 2026-12-21
 
+**Pendulum arm built** ([04-hardware](04-hardware.md) §18). Scale reading with weights and finger plate, arm level:
+395 g at 250 mm (scale good to 5 to 10 g, about 2 % on J), M = 0.9684 N·m, stored on the stand. Empty-arm swing
+(T₀, J_arm) still to do.
+
 **Stand revision 0.5** for the springs of 2026-12-20 (vmrr.de/stand#revisions, Setup text on the stand).
 
 **First run on 0.5: Schwalbe SX-R 42-406** at 5 bar, 15 °C, same wheel as on 2026-12-12 (6A tube, MD25, black

@@ -2984,7 +2984,8 @@ The physical pendulum about the wheel axis for J_wheel ([09-measurement-theory](
   the spokes); the spoke or a spoke crossing lies between them, turning the plate clamps it, an M6 (wing screw)
   through the arm's hole into a nut pocket in the plate holds it.
 - **Scale resolution:** 0.75 kg at 130 mm give about 0.96 Nm, the scale at 250 mm reads about 390 g plus the arm's
-  own share. The reading enters J_wheel 1:1: 5 to 10 g resolution is 1.3 to 2.6 %, a scale with 0.1 to 1 g is
+  own share. Measured on the built arm 2026-12-21 (builder, scale resolution 5 to 10 g): **395 g at 250 mm**,
+  M = 0.9684 N·m, entered on the stand (Setup → Pendulum arm, NVS). The reading enters J_wheel 1:1: 5 to 10 g resolution is 1.3 to 2.6 %, a scale with 0.1 to 1 g is
   0.03 to 0.3 %.
 
 ## 19 Balance clip for 406, 584 and 622 rims (draft 2026-12-19)
