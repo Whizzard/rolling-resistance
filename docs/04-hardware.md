@@ -3038,13 +3038,15 @@ Holds the 200 g or the 1000 g weight on the calibration string (builder 2026-12-
 [weight_clip_v.py](../hardware/weight_clip_v.py) makes `weight-clip-v.step`. Not printed; nearly every
 value is eyeballed ([est] in the script).
 
-- **Frame:** a plate 8 mm deep, posts and legs 4.5 mm wide: from the jaws a short web outwards, posts
-  just outside the heads, then a V at 45 degrees to a short roof with a 2.5 mm hole for the string, as the
-  roof of the cable clip. Under the string's pull the V draws the jaws together, so the frame can be slender.
-  45.0 × 17.6 × 40.9 mm, about 5.4 g PETG.
+- **Frame:** a plate 8 mm deep. From the jaws a web outwards on the bed, posts only 10 mm high (builder
+  2026-12-21: half or less), then a flat V at 35 degrees [est] with thin legs (4.5 mm, they spring) to a thick
+  gable (14 mm wide, 9 mm over the 2.5 mm string hole, stays stiff). The low V needs the posts further out,
+  26 mm inside from the middle, so that it clears the heads (1000 g head rounded with r 11 ASSUMED, 2.5 mm
+  clearance [est]). Under the string's pull the V draws the jaws together. 61.0 × 17.6 × 37.2 mm, about
+  6.8 g PETG. The V underside is a 55 degree overhang in print.
 - **Jaws:** two C arcs on the bed, ±25 degrees about each side, gaps front and back; the weight snaps in from
   either. Inner radius 1000 g neck + 0.3 mm; as printed each jaw sits 6 mm inwards, so its middle holds the
   200 g neck (nose 1 mm high, 45 degree flanks, for its round groove). The 1000 g springs each jaw 6 mm out.
 - **Snap:** going in, each jaw opens 1.3 mm for the 200 g and 7.3 mm for the 1000 g; for the 1000 g that is
-  about 3 % strain in the posts (rough cantilever estimate): PETG, or open it by hand.
+  about 3 % strain in posts and legs (rough cantilever estimate): PETG, or open it by hand.
 - **Print:** standing on the jaws, no support.

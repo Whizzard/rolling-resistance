@@ -4,6 +4,9 @@ V clip for the calibration weights at the drum edge (builder 2026-12-21): hangs 
 calibration string (docs/04-hardware.md §20) and carries the 200 g OR the 1000 g weight by its
 neck. Printed STANDING, the two jaws on the bed, no support.
 
+V (builder 2026-12-21, second draft): flatter than 45 degrees (v_deg), legs thin (post_w) so they
+spring, only the gable at the apex thick (apex_t) and stiff; posts short (post_h_max).
+
 SHAPE (front view, xz plane, frame plate 8 mm deep in y):
 
                  ___ hole for the string
@@ -48,6 +51,8 @@ PARAMS = [
     ('neck1_d',  33.0, '1000 g neck, measured 2026-11-24'),
     ('head1_d',  45.0, '1000 g head, measured 2026-11-24'),
     ('head1_top', 15.0, '1000 g neck centre to head top (collar mid 4 + head_h 11, weight_clip_cable.py)'),
+    ('head1_round', 11.0, '1000 g head top edge rounding, "completely rounded", radius ASSUMED = head_h (weight_clip_cable.py)'),
+    ('head1_h',  11.0, '1000 g head height above its collar (weight_clip_cable.py head_h)'),
     ('neck2_d',  21.0, '200 g neck (groove bottom), measured 2026-11-26'),
     ('neck2_len', 8.0, '200 g groove length, measured "about 8"; semicircle ASSUMED'),
     ('head2_d',  27.0, '200 g head, measured 2026-11-26'),
@@ -62,8 +67,11 @@ PARAMS = [
     ('frame_t',   8.0, 'Frame plate depth (y) [est]'),
     ('post_w',    4.5, 'Post and V leg width in the frame plane [est]: thinner springs easier'),
     ('head_clear', 1.5, 'Head to post, per side [est]'),
-    ('top_clear', 3.0, '1000 g head top to the V underside start [est]'),
-    ('roof_flat', 8.0, 'Flat top of the roof [est]'),
+    ('top_clear', 2.5, 'Heads to the V underside [est]'),
+    ('post_h_max', 10.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less); the posts move out until the V clears the heads'),
+    ('v_deg',    35.0, 'V underside against the horizontal, deg (builder 2026-12-21: flatter than 45; 55 deg overhang in print) [est]'),
+    ('apex_t',    9.0, 'Gable thickness at the apex, string hole to top (builder 2026-12-21: only the gable thick, the legs thin) [est]'),
+    ('apex_w',   14.0, 'Gable width [est]'),
     ('hole_d',    2.5, 'String hole [est]; string 1.40 mm (calibration book 2026-12-21)'),
     ('round_out', 3.0, 'Rounding of outer frame corners [est]'),
     ('round_in',  2.0, 'Rounding of inner frame corners [est]'),
@@ -80,13 +88,44 @@ def derive():
     P['zc'] = P['jaw_h'] / 2                         # neck centre height
     # posts: outside the 200 g head at rest and outside the 1000 g head when sprung out by d
     P['x_pi'] = max(P['head2_d'] / 2 + P['head_clear'], P['head1_d'] / 2 + P['head_clear'] - P['d'])
+    tv = math.tan(math.radians(P['v_deg']))
+    # V underside low enough for short posts: move the posts out until it clears both heads.
+    # With the 1000 g each half springs out by d at the post and hardly at the stiff apex:
+    # shift(x) = d x / x_pi in between (eyeballed).
+    while True:
+        need = 0.0
+        for k in range(0, 101):
+            x = P['x_pi'] * k / 100
+            r1 = x + P['d'] * x / P['x_pi']
+            h = max(head1(r1), head2(x)) + P['top_clear'] - (P['x_pi'] - x) * tv
+            need = max(need, h)
+        if need <= P['post_h_max'] or P['x_pi'] > 60: break
+        P['x_pi'] += 0.5
+    P['z_v_need'] = need
     P['x_po'] = P['x_pi'] + P['post_w']
     P['x_web'] = -P['d'] + P['r_o'] - 1.0            # web starts inside the jaw, behind its nose
-    P['z_v'] = P['zc'] + P['head1_top'] + P['top_clear']   # V underside starts at the post inside
-    P['z_vi_top'] = P['z_v'] + P['x_pi']             # inner V apex (45 degrees)
-    P['dz_leg'] = P['post_w'] * math.sqrt(2)         # vertical thickness of a 45 degree leg
-    P['z_vo'] = P['z_v'] + P['dz_leg'] - P['post_w']   # outer V line at the post outside
-    P['z_top'] = P['z_v'] + P['x_pi'] - P['roof_flat'] / 2 + P['dz_leg']
+    P['z_v'] = max(P['z_v_need'], P['jaw_h'] + 2.0)          # V underside starts at the post inside
+    tv = math.tan(math.radians(P['v_deg']))
+    P['z_vi_top'] = P['z_v'] + P['x_pi'] * tv        # inner V apex
+    # outer line: post_w (perpendicular) above the underside, legs of even width up to the
+    # gable, a block apex_w wide and apex_t thick over the inner apex
+    off = P['post_w'] / math.cos(math.radians(P['v_deg']))
+    P['z_vo'] = P['z_v'] - P['post_w'] * tv + off
+    P['z_g'] = P['z_vi_top'] - P['apex_w'] / 2 * tv + off      # outer leg line at the gable side
+    P['z_top'] = max(P['z_vi_top'] + P['apex_t'], P['z_vi_top'] + off)
+
+
+def head1(r):
+    """Height of the 1000 g head above the bed at radius r (rounded top edge), 0 outside."""
+    R, rr, top = P['head1_d'] / 2, P['head1_round'], P['zc'] + P['head1_top']
+    if r > R: return 0.0
+    if r <= R - rr: return top
+    return top - rr + math.sqrt(max(rr * rr - (r - (R - rr)) ** 2, 0.0))
+
+
+def head2(r):
+    """Height of the 200 g head (flat top to the edge, conservative), 0 outside."""
+    return P['zc'] + P['head2_top'] if r <= P['head2_d'] / 2 else 0.0
 
 
 def fillet_pts(pts, radii, n=10):
@@ -119,12 +158,12 @@ def face_xz(pts):
 def frame():
     """Frame plate: one outline, open at the bottom between the webs."""
     xw, xi, xo = P['x_web'], P['x_pi'], P['x_po']
-    hj, zv, zvo, zt, rf = P['jaw_h'], P['z_v'], P['z_vo'], P['z_top'], P['roof_flat'] / 2
+    hj, zv, zvo, zt, rf, zg = P['jaw_h'], P['z_v'], P['z_vo'], P['z_top'], P['apex_w'] / 2, P['z_g']
     zi = P['z_vi_top']
-    pts = [(xw, 0), (xo, 0), (xo, zvo), (rf, zt), (-rf, zt), (-xo, zvo), (-xo, 0), (-xw, 0),
+    pts = [(xw, 0), (xo, 0), (xo, zvo), (rf, zg), (rf, zt), (-rf, zt), (-rf, zg), (-xo, zvo), (-xo, 0), (-xw, 0),
            (-xw, hj), (-xi, hj), (-xi, zv), (0, zi), (xi, zv), (xi, hj), (xw, hj)]
     ro, ri = P['round_out'], P['round_in']
-    pts = fillet_pts(pts, {2: ro, 3: ro, 4: ro, 5: ro, 9: ri, 10: ri, 12: ri, 13: ri})
+    pts = fillet_pts(pts, {2: ro, 3: ri, 4: ro, 5: ro, 6: ri, 7: ro, 11: ri, 12: ri, 14: ri, 15: ri})
     s = face_xz(pts).extrude(V(0, P['frame_t'], 0))
     s.translate(V(0, -P['frame_t'] / 2, 0))
     return s
@@ -168,12 +207,17 @@ def check(s):
             if inside(rr * math.cos(math.radians(ang)), rr * math.sin(math.radians(ang)), zc): bad('200 g neck cut at %d deg' % ang)
     # heads: 200 g at rest, 1000 g with each half sprung out by d (checked on the rest shape
     # shifted inwards by d per side)
-    for name, rh, top, shift in (('200 g', P['head2_d'] / 2, P['head2_top'], 0.0), ('1000 g', P['head1_d'] / 2, P['head1_top'], P['d'])):
-        for side in (1, -1):
-            for ang in range(-80, 81, 10):
-                for z in (P['jaw_h'] + 0.3, zc + top - 0.3):
-                    x = side * (rh * math.cos(math.radians(ang)) - shift); y = rh * math.sin(math.radians(ang))
-                    if side * x > 0 and inside(x, y, z): bad('%s head hits the frame at z=%.1f' % (name, z))
+    # head surfaces (rest shape; 1000 g shifted back by the spring-out model of derive())
+    for name, R, hf, sprung in (('200 g', P['head2_d'] / 2, head2, False), ('1000 g', P['head1_d'] / 2, head1, True)):
+        for k in range(0, 46):
+            r = R * k / 45
+            z = hf(r) - 0.2
+            if z <= P['jaw_h']: continue
+            x = r / (1 + P['d'] / P['x_pi']) if sprung else r
+            if r >= R - 0.01 and sprung: x = r - P['d']
+            for y in (-3.5, 0.0, 3.5):
+                for sd in (1, -1):
+                    if inside(sd * x, y, z): bad('%s head hits the frame at r=%.1f z=%.1f' % (name, r, z))
     if not inside(P['hole_d'], 0, P['z_top'] - 1): bad('roof missing')
     if inside(0, 0, P['z_top'] - 1): bad('string hole missing')
     return ok
@@ -198,12 +242,13 @@ def main():
     # Snap travel per jaw: tip half gap at rest vs neck radius
     a = math.radians(P['jaw_span'])
     tip = -P['d'] + P['r1'] * math.cos(a)
-    L = P['z_vi_top']   # bending length from the bed to the apex
+    L = P['z_v'] + P['x_pi'] / math.cos(math.radians(P['v_deg']))   # springing length: post plus V leg (the apex is stiff)
     for name, rn, extra in (('200 g', P['neck2_d'] / 2, 0.0), ('1000 g', P['neck1_d'] / 2, 0.0)):
         sp = max(0.0, rn - tip)
         print('Snap %-6s each jaw opens %.1f mm going in; strain approx. %.1f %% (cantilever %.0f mm, %.1f mm thick)'
               % (name, sp, 300 * P['post_w'] * sp / (2 * L * L), L, P['post_w']))
     print('Rest        jaws %.1f mm inwards; 1000 g holds with each jaw %.1f mm out' % (P['d'], P['d']))
+    print('Posts       inside at x %.1f, vertical part %.1f mm (limit %.1f)' % (P['x_pi'], P['z_v'], P['post_h_max']))
     print('Heights     neck centre z %.1f, V underside from z %.1f, apex inside %.1f, top %.1f' % (P['zc'], P['z_v'], P['z_vi_top'], P['z_top']))
 
 
