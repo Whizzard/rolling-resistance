@@ -48,7 +48,7 @@ went through end to end for the first time on 2026-11-25; since 2026-11-28 every
 leaves a test report on vmrr.de. Tires so far in 406 and one in 584
 (GP5000 30-584), among them pressure series of up to six pressures.
 
-The stand is at **revision 0.4 on drum 2.0** (vmrr.de/stand): since 2026-12-07 a new
+The stand is at **revision 0.5 on drum 2.0** (springs instead of the weight, 2026-12-20) (vmrr.de/stand): since 2026-12-07 a new
 drum of 15 mm film-faced plywood, milled true and balanced, replaces the aluminium drum
 with tread plate (1.x), whose plate waved and made the stand resonate. Values from
 different revisions are not comparable. Since 2026-12-08 the firmware learns the drum's

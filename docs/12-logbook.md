@@ -8,6 +8,21 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-21
+
+**Stand revision 0.5** for the springs of 2026-12-20 (vmrr.de/stand#revisions, Setup text on the stand).
+
+**First run on 0.5: Schwalbe SX-R 42-406** at 5 bar, 15 °C, same wheel as on 2026-12-12 (6A tube, MD25, black
+hub, J 0.0345 kg·m² bifilar). Crr corrected 0.00308 / 0.00350 / 0.00369 / 0.00374 at 15 / 28.8 / 40 / 65 km/h
+against 0.00301 / 0.00347 / 0.00361 / 0.00378 on 0.4 (run schwalbe-sx-r-42-406-2026-12-12-1250): −1.1 to
++2.3 %, inside u(Crr) ≈ 0.0001 (k = 1). Load cell factor unchanged since 2026-12-02. W14: zero shifted by −0.685 N after the run.
+
+**The SD card took no new files**: neither raw stream nor protocol of this run were written ("Raw data: file not
+created", "Report not written: file system" in events.log), so nothing went to vmrr.de. The /vmrr listing ends at
+the runs of 2026-12-13; the runs of 2026-12-15 and 2026-12-16 are no longer found on the card (their uploads are on
+vmrr.de). The result exists only as the stand's run state, saved as
+`data/reconstructed/schwalbe-sx-r-42-406-2026-12-21-1409/api-run.json`.
+
 ## 2026-12-20
 
 **Constant-force springs instead of the weight.** All Sodemann springs arrived; four replace the

@@ -165,7 +165,7 @@ def measured_j():
 
 
 DRUM_ALIAS = {"0.1": "1.0", "0.2": "1.1"}   # the stand's old names (renamed 2026-12-07, vmrr.de runs.js)
-STAND_DRUM = {"0.1": "1.0", "0.2": "1.1", "0.3": "2.0", "0.4": "2.0"}   # "Stand 0.4: ..." since 2026-12-12 (vmrr.de runs.js STAND_REVS)
+STAND_DRUM = {"0.1": "1.0", "0.2": "1.1", "0.3": "2.0", "0.4": "2.0", "0.5": "2.0"}   # "Stand 0.5: ..." since 2026-12-21 (vmrr.de runs.js STAND_REVS)
 
 
 def drum_of(rid, proto):
