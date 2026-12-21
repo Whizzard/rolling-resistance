@@ -417,6 +417,30 @@ void handleArmPend() {
   g_server.send(200, "application/json; charset=utf-8", buf);
 }
 
+// J history of a wheel (profiles.h, 2026-12-21): op=save stores the arm pendulum's J_wheel (both valve positions
+// measured), op=sel&sel= chooses the J in use (0 newest, 1 the list's, else a record's epoch). The wheel by its
+// four names t, s, r, h. Answers the profiles as /api/profiles.
+void handleWheelJ() {
+  touch();
+  g_other++;
+  const String op = g_server.arg("op");
+  const String t = g_server.arg("t"), s = g_server.arg("s"), r = g_server.arg("r"), h = g_server.arg("h");
+  if (profiles::find(t.c_str(), s.c_str(), r.c_str(), h.c_str()) < 0) { g_server.send(404, "text/plain", "No such wheel"); return; }
+  const char* why = "";
+  bool ok = true;
+  if (op == "save") {
+    float j, u;
+    ok = armpend::wheelJ(j, u) ? profiles::addJ(t.c_str(), s.c_str(), r.c_str(), h.c_str(), j, u, 'a', &why) : (why = "No result", false);
+    if (ok) evlog::add("wheel J %.5f +- %.5f saved for %s", j, u, t.c_str());
+  } else if (op == "sel") ok = profiles::selectJ(t.c_str(), s.c_str(), r.c_str(), h.c_str(), strtoul(g_server.arg("sel").c_str(), nullptr, 10), &why);
+  else { ok = false; why = "op?"; }
+  if (!ok) { g_server.send(409, "text/plain", why); return; }
+  String out;
+  profiles::json(out);
+  g_server.sendHeader("Cache-Control", "no-store");
+  g_server.send(200, "application/json; charset=utf-8", out);
+}
+
 // Wheel profiles (profiles.h) as JSON for step 1. Read only since 2026-12-13: the list is edited on
 // vmrr.de and pulled from there.
 void handleProfiles() {
@@ -1239,6 +1263,7 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonF
   g_server.on("/api/refs", ctl<handleRefs>);
   g_server.on("/api/runhist", handleRunHist);   // viewers too: it only reads
   g_server.on("/api/profiles", ctl<handleProfiles>);
+  g_server.on("/api/wheelj", ctl<handleWheelJ>);
   g_server.on("/api/pend", ctl<handlePend>);
   g_server.on("/api/parm", ctl<handleArmPend>);
   g_server.on("/api/files", ctl<handleFiles>);

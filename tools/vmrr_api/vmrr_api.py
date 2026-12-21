@@ -527,7 +527,7 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
     def learn_model(self, d, rid):
         """A run that measured its wheel model hands it to its wheel in the parts list."""
         text = (d / "protocol.md").read_text(errors="replace")
-        m = re.search(r"^\| A1 / B1 / J_wheel \| ([0-9.]+) / ([0-9.]+) / [0-9.]+ kg·m² \| pre-run of this run", text, re.M)
+        m = re.search(r"^\| A1 / B1 / J_wheel \| ([0-9.]+) / ([0-9.]+) / ([0-9.]+) kg·m² \| pre-run of this run(?:[^|]*J measured \((arm pendulum))?", text, re.M)
         u = re.search(r"^\| Wheel circumference \| ([0-9.]+) m", text, re.M)
         if not m or not u:
             return
@@ -539,7 +539,8 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
         with LOCK:
             P = partslib.Parts(PARTS_FILE)
             w = P.find_wheel(*names)
-            if w and P.set_model(w, m.group(1), m.group(2), u.group(1), self.proto_field(text, "Pressure cold:").split(" ")[0], rid, self.run_epoch(rid)):
+            j = m.group(3) if m.group(4) else ""   # a J measured on the stand goes into the list with its model
+            if w and P.set_model(w, m.group(1), m.group(2), u.group(1), self.proto_field(text, "Pressure cold:").split(" ")[0], rid, self.run_epoch(rid), j=j):
                 P.save(PARTS_PUBLIC)
                 sys.stderr.write(f"model of {rid} into the parts list\n")
 

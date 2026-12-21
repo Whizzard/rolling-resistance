@@ -67,7 +67,7 @@ void writeMd(Print& o, const Record& r) {
     if (profiles::attr(profiles::TUBE, r.meta.tube, a) && a.a[2].length()) { o.print(" · tube material "); o.print(a.a[2]); }
     if (profiles::attr(profiles::RIM, r.meta.rim, a)) { o.print(" · rim inner width "); o.print(a.a[2]); o.print(" mm, BSD "); o.print(a.a[3]); o.print(" mm"); } }
   o.print(" · Wheel mass "); pf(o, settings::wheelMassKg() * 1000.0f, 0); o.print(" g · J_wheel ");
-  if (wheel::jWheelMeasured()) { pf(o, settings::wheelJKgm2(), 4); o.print(!isnan(r.meta.jWheel) ? " kg·m² (bifilar, pendulum in step 1)" : " kg·m² (bifilar)"); } else o.print("estimated");
+  if (wheel::jWheelMeasured()) { pf(o, settings::wheelJKgm2(), 4); o.print(" kg·m² ("); o.print(r.meta.jSrc[0] ? r.meta.jSrc : "measured"); o.print(")"); } else o.print("estimated");
   o.print(" · Pressure cold: "); pf(o, r.meta.bar, 2); o.print(" bar · after warm-up: "); pf(o, r.barWarm, 2); o.print(" bar");
   o.print(" · Wheel load: "); pf(o, r.meta.loadKg, 1);
   o.print(" kg ("); pf(o, r.loadN, 1); o.print(" N)");
@@ -143,7 +143,7 @@ void writeMd(Print& o, const Record& r) {
   o.print("| A1 / B1 / J_wheel | ");
   if (r.wheelUsed) { o.print(settings::wheelA1(), 5); o.print(" / "); o.print(settings::wheelB1(), 8); o.print(" / "); pf(o, wheel::jWheelKgm2(), 4);
     { char org[140]; originText(settings::wheelOrigin(), org, sizeof(org));
-      o.print(r.wheelFresh ? " kg·m² | pre-run of this run (wheel spin-down), J " : " kg·m² | stored, same wheel ("); if (!r.wheelFresh) { o.print(org); o.print("), J "); } } o.print(wheel::jWheelMeasured() ? "measured (bifilar)" : "ESTIMATED (WHEEL_J_FACTOR)"); o.println(" |"); }
+      o.print(r.wheelFresh ? " kg·m² | pre-run of this run (wheel spin-down), J " : " kg·m² | stored, same wheel ("); if (!r.wheelFresh) { o.print(org); o.print("), J "); } } if (wheel::jWheelMeasured()) { o.print("measured ("); o.print(r.meta.jSrc[0] ? r.meta.jSrc : "bifilar"); o.print(")"); } else o.print("ESTIMATED (WHEEL_J_FACTOR)"); o.println(" |"); }
   else o.println("— | not applied |");
   if (r.wheelFresh && r.prevSame && !isnan(r.a1Old)) { char org[140]; originText(r.woOld, org, sizeof(org));
     o.print("| A1 / B1 before | "); o.print(r.a1Old, 5); o.print(" / "); o.print(r.b1Old, 8); o.print(" | "); o.print(org);

@@ -29,6 +29,15 @@
 // on vmrr.de until its wheel is filled in there. The wheel model a run measures goes to vmrr.de
 // with the run's protocol; until it is back in the list the stand keeps its own (applyServer).
 //
+// J HISTORY (builder 2026-12-21): every J_wheel measured on the stand (arm pendulum, wheel page of the web UI)
+// is kept per wheel in /jhist.tsv in the flash, apart from the list, so a pull from vmrr.de never drops it. The
+// wheel page chooses which J counts (calc/wheelj.h: the newest by default, or the list's). get() hands out that
+// one as jWheel; a wheel model fitted with another J is left out (calc::wheelModelStale), the run measures a new
+// one. The protocol names the J's source; vmrr.de takes a stand-measured J with the run's wheel model.
+//   RJH1
+//   J <tire> <tube> <rim> <hub> <epoch> <j> <u> <method>
+//   S <tire> <tube> <rim> <hub> <sel>     (calc::J_SEL_NEWEST, J_SEL_LIST or a record's epoch)
+//
 // Format, one record per line, fields separated by TAB:
 //   T <name> <etrto> <epoch> [<abbr>]   tire (abbr: vmrr.de only, ignored here, 2026-12-14)
 //   U <name> <maker> <model> <material> <epoch>                    tube
@@ -37,6 +46,7 @@
 //   H <name> <spokes> <axle> <brake> <drive> <colour> <epoch>    hub
 //   P <tire> <tube> <rim> <hub> <a1> <b1> <u_wheel> <m_wheel> <j_wheel> <bar> <run> <epoch>
 //     <bif_d_mm> <bif_l_mm> <bif_n> <bif_t_s>     (bifilar readings, J computed from them)
+//     [<j_fit>]   J the wheel model was fitted with (stand only, 2026-12-21; missing: j_wheel)
 // First line "RRP2" (RRP1 of the first revision is read too).
 // Numbers empty = unknown. epoch = local time (wallclock) of the last change.
 //
@@ -74,6 +84,11 @@ struct Profile {
   String   run;                           // run id of the model, "" = spin-down wizard
   uint32_t epoch = 0;                     // when the model was measured (wallclock), 0 = unknown
   float    bifD = NAN, bifL = NAN, bifN = NAN, bifT = NAN;   // bifilar: spacing mm, length mm, n, time s
+  float    jFit = NAN;                    // J the model was fitted with (NAN: estimated)
+  // get() only: jWheel is the J in use; jList the list's, jEp/jMethod its record (0: the list's)
+  float    jList = NAN;
+  uint32_t jEp = 0;
+  char     jMethod = 0;
   bool hasModel() const { return !isnan(a1) && !isnan(b1); }
 };
 
@@ -108,9 +123,13 @@ bool setHub(const char* name, const Hub& h, const char** why);
 bool hub(const char* name, Hub& out);
 String etrto(const char* tire);            // ETRTO of a tire entry, "" if none
 // Wheel data of profile i (after the spin-down in step 6, or from step 1).
-void setModel(int i, float a1, float b1, float uWheel, float bar, const char* run, uint32_t epoch);
+void setModel(int i, float a1, float b1, float uWheel, float bar, const char* run, uint32_t epoch, float jFit);
 void setMass(int i, float kg);
 void setJ(int i, float kgm2);             // NAN clears
+
+// J history (above). addJ: a new record now, chosen as the newest; false + why (same result again, no clock).
+bool addJ(const char* tire, const char* tube, const char* rim, const char* hub, float j, float u, char method, const char** why);
+bool selectJ(const char* tire, const char* tube, const char* rim, const char* hub, uint32_t sel, const char** why);
 
 // Setup edits. false + reason in why.
 bool rename(List l, const char* from, const char* to, const char** why);
@@ -120,7 +139,9 @@ bool removeProfile(int i, const char** why);
 bool clearModel(int i, const char** why);
 
 // Everything as JSON: {"tire":[{"n":..,"e":..}],"tube":[..],"rim":[..],"hub":[..],
-// "prof":[{"t":..,"s":..,"r":..,"h":..,"a1":..,"b1":..,"u":..,"m":..,"j":..,"bar":..,"run":..,"ep":..}],"pend":bool}
+// "prof":[{"t":..,"s":..,"r":..,"h":..,"a1":..,"b1":..,"u":..,"m":..,"j":..,"bar":..,"run":..,"ep":..,
+//   "jl": list J, "jep": epoch of the J in use (0 list), "js": selection, "jh": [[ep, j, u, method], ..] newest first}],"pend":bool}
+// a1/b1 and j as get() hands them out.
 void json(String& out);
 
 }  // namespace profiles

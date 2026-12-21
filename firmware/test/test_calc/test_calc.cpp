@@ -46,6 +46,7 @@
 #include "calc/otapull.h"
 #include "calc/runstats.h"
 #include "calc/markcheck.h"
+#include "calc/wheelj.h"
 #include <string>
 #include <vector>
 
@@ -715,6 +716,19 @@ void test_wheel_model_stale() {
   TEST_ASSERT_TRUE(calc::wheelModelStale(NAN, NAN, 1.400f, 1.435f));                // estimate from mass changes
   TEST_ASSERT_FALSE(calc::wheelModelStale(0.0400f, 0.0400f, 1.400f, 1.435f));       // J measured: mass irrelevant
   TEST_ASSERT_FALSE(calc::wheelModelStale(NAN, NAN, 1.435f, 1.4351f));
+}
+
+// J history (2026-12-21): the newest counts unless one is chosen; a chosen one that is gone falls back.
+void test_wheel_j_pick() {
+  const calc::JRec r[3] = {{1000, 0.0400f, 0.0002f, 'a'}, {3000, 0.0345f, 0.0001f, 'a'}, {2000, 0.0350f, NAN, 'a'}};
+  TEST_ASSERT_EQUAL(-1, calc::pickJ(r, 0, calc::J_SEL_NEWEST));
+  TEST_ASSERT_EQUAL(1, calc::pickJ(r, 3, calc::J_SEL_NEWEST));
+  TEST_ASSERT_EQUAL(-1, calc::pickJ(r, 3, calc::J_SEL_LIST));
+  TEST_ASSERT_EQUAL(2, calc::pickJ(r, 3, 2000));
+  TEST_ASSERT_EQUAL(1, calc::pickJ(r, 3, 4242));
+  TEST_ASSERT_TRUE(calc::sameJ(r[0], 0.0400f, 0.0002f));
+  TEST_ASSERT_TRUE(calc::sameJ(r[2], 0.0350f, NAN));
+  TEST_ASSERT_FALSE(calc::sameJ(r[0], 0.0401f, 0.0002f));
 }
 
 // Run 2026-11-28-1709 re-evaluated with the bifilar J: Crr 0.00514 -> 0.00534 at 28.8 km/h.
@@ -1966,6 +1980,7 @@ int main(int, char**) {
   RUN_TEST(test_settle_slow_climb_gives_up);
   RUN_TEST(test_settle_millis_wrap);
   RUN_TEST(test_wheel_model_stale);
+  RUN_TEST(test_wheel_j_pick);
   RUN_TEST(test_wheel_loss_delta_run_1709);
   RUN_TEST(test_wheel_circ_storable);
   RUN_TEST(test_drift_factor_interpolates);

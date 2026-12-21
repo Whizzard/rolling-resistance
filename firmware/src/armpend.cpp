@@ -83,6 +83,15 @@ bool useArm() {
   return !isnan(r.T0) && settings::setArmT0(r.T0, r.u);
 }
 
+bool wheelJ(float& j, float& u) {
+  Res d, up;
+  portENTER_CRITICAL(&g_mux); d = g_v.res[S_DOWN]; up = g_v.res[S_UP]; portEXIT_CRITICAL(&g_mux);
+  const float M = calc::arm::torqueNm(settings::armScaleG(), settings::armScaleR());
+  const calc::arm::WheelJ w = calc::arm::wheelJ(M, settings::armT0(), settings::armT0U(), d.T0, d.u, up.T0, up.u);
+  j = w.J; u = w.u;
+  return !isnan(j);
+}
+
 void service() {
   if (g_req && (!run::pendulumOk() || millis() - g_askMs >= PEND_REQ_TIMEOUT_MS)) g_req = false;
   const bool on = g_req;

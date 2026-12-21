@@ -1026,7 +1026,11 @@ void onOk() {
         // Entered in step 1 (2026-12-15): the mass and the pendulum's J go before the profile's.
         settings::setWheelMassKg(g_r.meta.massEntered ? g_r.meta.wheelKg : g_r.profile == profiles::UNKNOWN ? UNKNOWN_WHEEL_KG : p.mWheel);
         const float j = !isnan(g_r.meta.jWheel) ? g_r.meta.jWheel : p.jWheel;
-        settings::setWheelJKgm2(isnan(j) ? 0.0f : j); }
+        settings::setWheelJKgm2(isnan(j) ? 0.0f : j);
+        if (!isnan(g_r.meta.jWheel)) snprintf(g_r.meta.jSrc, sizeof(g_r.meta.jSrc), "entered in step 1");
+        else if (p.jEp) { char d[24]; fmtTime(p.jEp, d, sizeof(d), true);
+                          snprintf(g_r.meta.jSrc, sizeof(g_r.meta.jSrc), "%s %s", p.jMethod == 'a' ? "arm pendulum" : "stand", d); }
+        else snprintf(g_r.meta.jSrc, sizeof(g_r.meta.jSrc), "%s", isnan(p.jWheel) ? "" : "vmrr.de list"); }
       // Run id from tire type, date and time (builder 2026-11-28); the raw log starts in
       // step 2, so its directory already carries this name.
       // No browser time yet: the stand's own clock (NTP at home, 2026-11-30).
@@ -1327,7 +1331,8 @@ void service() {
         g_r.wheelFresh = settings::haveWheelModel() && settings::wheelModelAgeMs() <= millis() - g_r.startMs;
         if (g_r.wheelFresh) {
           settings::setWheelOrigin(metaAsRunMeta(), g_r.id);
-          profiles::setModel(g_r.profile, settings::wheelA1(), settings::wheelB1(), settings::wheelCircM(), g_r.meta.bar, g_r.id, settings::wheelOrigin().epoch);
+          profiles::setModel(g_r.profile, settings::wheelA1(), settings::wheelB1(), settings::wheelCircM(), g_r.meta.bar, g_r.id, settings::wheelOrigin().epoch,
+                             settings::wheelJKgm2());
         }
         if (!g_r.wheelFresh) warn("W19", "Wheel model not determinable from the spin-down (too few revolutions)");
         sub(4);   // -> lower the wheel

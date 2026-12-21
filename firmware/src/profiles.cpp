@@ -1,5 +1,6 @@
 #include "profiles.h"
 #include "calc/wheelmodel.h"
+#include "calc/wheelj.h"
 #include <vector>
 #include <ctype.h>
 #include "storage.h"
@@ -15,6 +16,8 @@ namespace {
 
 constexpr char FILE_NAME[] = "/profiles.tsv";
 constexpr char FILE_TMP[]  = "/profiles.tmp";
+constexpr char JH_NAME[]   = "/jhist.tsv";    // J history (profiles.h)
+constexpr char JH_TMP[]    = "/jhist.tmp";
 
 struct Item { String name, etrto; Hub hub; Attr at; uint32_t epoch = 0; };   // etrto: tires, hub: hubs, at: tubes/rims
 uint8_t attrCount(List l) { return l == TUBE ? 3 : l == RIM ? 4 : 0; }
@@ -26,6 +29,14 @@ bool                 g_dirty = false;
 // unknown format): the SD copy is never written from them, it would show empty tables.
 bool                 g_loaded = false;
 SemaphoreHandle_t    g_mx = nullptr;
+
+// J history (profiles.h): records and the choice per wheel, keyed by the four names.
+struct Key { String t, s, r, h; };
+struct JRow { Key k; calc::JRec rec; };
+struct JSel { Key k; uint32_t sel; };
+std::vector<JRow> g_jh;
+std::vector<JSel> g_js;
+bool              g_jDirty = false;
 
 struct Lock {
   Lock()  { if (g_mx) xSemaphoreTake(g_mx, portMAX_DELAY); }
@@ -86,9 +97,9 @@ int split(const String& line, String* f, int n) {
 
 // One line of the file format (above) into lists and profiles; "S <crc>" is the server list's CRC.
 void parseLine(const String& line, std::vector<Item>* lists, std::vector<Profile>& prof, uint32_t& srvCrc) {
-    String fl[17];
+    String fl[18];
     if (!line.length()) return;
-    const int n = split(line, fl, 17);
+    const int n = split(line, fl, 18);
     const char tag = fl[0].length() ? fl[0][0] : 0;
     if (tag == 'P' && n >= 13) {
       Profile p;
@@ -97,6 +108,7 @@ void parseLine(const String& line, std::vector<Item>* lists, std::vector<Profile
       p.mWheel = parseNum(fl[8]); p.jWheel = parseNum(fl[9]); p.bar = parseNum(fl[10]);
       p.run = fl[11]; p.epoch = strtoul(fl[12].c_str(), nullptr, 10);
       if (n >= 17) { p.bifD = parseNum(fl[13]); p.bifL = parseNum(fl[14]); p.bifN = parseNum(fl[15]); p.bifT = parseNum(fl[16]); }
+      p.jFit = n >= 18 && fl[17].length() ? parseNum(fl[17]) : p.jWheel;   // the list's models were fitted with its J
       prof.push_back(p);
     } else if (tag == 'S' && n >= 2) {
       srvCrc = strtoul(fl[1].c_str(), nullptr, 16);
@@ -159,10 +171,66 @@ bool save() {
       f.print('\t'); f.print(num(p.mWheel, 3)); f.print('\t'); f.print(num(p.jWheel, 5)); f.print('\t'); f.print(num(p.bar, 2));
       f.print('\t'); f.print(p.run); f.print('\t'); f.print(p.epoch);
       f.print('\t'); f.print(num(p.bifD, 1)); f.print('\t'); f.print(num(p.bifL, 1)); f.print('\t'); f.print(num(p.bifN, 0)); f.print('\t'); f.print(num(p.bifT, 2));
+      f.print('\t'); f.print(num(p.jFit, 5));
       f.print('\n');
     }
     return true;
   });
+}
+
+bool keyIs(const Key& k, const Profile& p) {
+  return same(k.t, p.tire.c_str()) && same(k.s, p.tube.c_str()) && same(k.r, p.rim.c_str()) && same(k.h, p.hub.c_str());
+}
+bool keyIs(const Key& k, const Key& o) { return same(k.t, o.t.c_str()) && same(k.s, o.s.c_str()) && same(k.r, o.r.c_str()) && same(k.h, o.h.c_str()); }
+
+void jhLoad() {
+  fs::FS* fs = storage::fs(storage::FLASH);
+  if (!fs || !storage::recoverTmp(*fs, JH_NAME, JH_TMP)) return;
+  File f = fs->open(JH_NAME, "r");
+  if (!f) return;
+  if (f.readStringUntil('\n') != "RJH1") { f.close(); Serial.println("# J history: unknown file format, ignored"); return; }
+  while (f.available()) {
+    String fl[9];
+    const int n = split(f.readStringUntil('\n'), fl, 9);
+    if (n < 6) continue;
+    const Key k{fl[1], fl[2], fl[3], fl[4]};
+    if (fl[0] == "J" && n >= 9) g_jh.push_back({k, {static_cast<uint32_t>(strtoul(fl[5].c_str(), nullptr, 10)), parseNum(fl[6]), parseNum(fl[7]), fl[8].length() ? fl[8][0] : '?'}});
+    else if (fl[0] == "S") g_js.push_back({k, static_cast<uint32_t>(strtoul(fl[5].c_str(), nullptr, 10))});
+  }
+  f.close();
+}
+bool jhSave() {
+  fs::FS* fs = storage::fs(storage::FLASH);
+  if (!fs) return false;
+  return storage::replaceFile(*fs, JH_NAME, JH_TMP, [](File& f) {
+    auto key = [&](char tag, const Key& k) {
+      f.print(tag); f.print('\t'); f.print(k.t); f.print('\t'); f.print(k.s); f.print('\t'); f.print(k.r); f.print('\t'); f.print(k.h);
+    };
+    f.print("RJH1\n");
+    for (auto& w : g_jh) {
+      key('J', w.k); f.print('\t'); f.print(w.rec.ep); f.print('\t'); f.print(num(w.rec.j, 6)); f.print('\t'); f.print(num(w.rec.u, 6));
+      f.print('\t'); f.print(w.rec.m); f.print('\n');
+    }
+    for (auto& w : g_js) { key('S', w.k); f.print('\t'); f.print(w.sel); f.print('\n'); }
+    return true;
+  });
+}
+// The wheel's records (oldest first) and its choice.
+uint32_t jhOf(const Profile& p, std::vector<calc::JRec>& out) {
+  for (auto& w : g_jh) if (keyIs(w.k, p)) out.push_back(w.rec);
+  for (auto& w : g_js) if (keyIs(w.k, p)) return w.sel;
+  return calc::J_SEL_NEWEST;
+}
+// Profile i as handed out (profiles.h): the J chosen in its history, a model fitted with another J left out.
+Profile viewLocked(int i) {
+  Profile p = g_prof[i];
+  std::vector<calc::JRec> h;
+  const uint32_t sel = jhOf(p, h);
+  const int k = calc::pickJ(h.data(), static_cast<int>(h.size()), sel);
+  p.jList = p.jWheel;
+  if (k >= 0) { p.jWheel = h[k].j; p.jEp = h[k].ep; p.jMethod = h[k].m; }
+  if (p.hasModel() && calc::wheelModelStale(p.jFit, p.jWheel, p.mWheel, p.mWheel)) { p.a1 = p.b1 = NAN; p.run = ""; p.epoch = 0; }
+  return p;
 }
 
 void jstr(String& o, const String& s) {
@@ -360,14 +428,14 @@ bool applyServer(const char* text, size_t n) {
     if (first) { first = false; if (line != "RRP1" && line != "RRP2") return false; continue; }
     parseLine(line, lists, prof, dummy);
   }
-  // A wheel model this stand measured in a run vmrr.de has not had yet stays (newer, another run,
-  // still fitting the J and mass of the list's entry; calc/wheelmodel.h).
+  // A wheel model this stand measured in a run vmrr.de has not had yet stays (newer, another run; with its
+  // J, which get() checks against the J in use; an estimated J only while the mass is the same, calc/wheelmodel.h).
   int kept = 0;
   for (auto& np : prof)
     for (auto& op : g_prof)
       if (same(op.tire, np.tire.c_str()) && same(op.tube, np.tube.c_str()) && same(op.rim, np.rim.c_str()) && same(op.hub, np.hub.c_str())) {
-        if (op.hasModel() && op.epoch > np.epoch && op.run != np.run && !calc::wheelModelStale(op.jWheel, np.jWheel, op.mWheel, np.mWheel)) {
-          np.a1 = op.a1; np.b1 = op.b1; np.uWheel = op.uWheel; np.bar = op.bar; np.run = op.run; np.epoch = op.epoch; kept++;
+        if (op.hasModel() && op.epoch > np.epoch && op.run != np.run && !calc::wheelModelStale(op.jFit, op.jFit, op.mWheel, np.mWheel)) {
+          np.a1 = op.a1; np.b1 = op.b1; np.uWheel = op.uWheel; np.bar = op.bar; np.run = op.run; np.epoch = op.epoch; np.jFit = op.jFit; kept++;
         }
         break;
       }
@@ -403,6 +471,7 @@ void begin() {
   g_mx = xSemaphoreCreateMutex();
   Lock l;
   load();
+  jhLoad();
   Serial.print("# Profiles: "); Serial.print(g_prof.size()); Serial.print(" combinations, ");
   Serial.print(g_list[TIRE].size()); Serial.print(" tires, "); Serial.print(g_list[TUBE].size()); Serial.print(" tubes, ");
   Serial.print(g_list[RIM].size()); Serial.print(" rims, "); Serial.print(g_list[HUB].size()); Serial.println(" hubs");
@@ -427,9 +496,10 @@ void service() {
   const bool sdOk = storage::info(storage::SD_CARD).state == storage::READY;
   if (!sdOk || storage::sdMounts() != g_sdMountSeen) g_sdSeen = false;
   if (sdOk && !g_sdSeen) { g_mdDirty = true; g_sdSeen = true; g_sdMountSeen = storage::sdMounts(); }
-  if (!g_dirty && !g_mdDirty) return;
+  if (!g_dirty && !g_mdDirty && !g_jDirty) return;
   if (!storage::flashWritable()) return;
   Lock l;
+  if (g_jDirty) { if (!jhSave()) Serial.println("# J history: not saved (flash)"); g_jDirty = false; }
   if (g_dirty) {
     g_mdDirty = true;
     if (save()) { g_dirty = false; g_loaded = true; }   // RAM and flash agree now
@@ -519,17 +589,43 @@ bool hub(const char* name, Hub& out) {
 bool get(int i, Profile& out) {
   Lock l;
   if (i < 0 || i >= static_cast<int>(g_prof.size())) return false;
-  out = g_prof[i];
+  out = viewLocked(i);
+  return true;
+}
+
+bool addJ(const char* t, const char* s, const char* r, const char* h, float j, float u, char m, const char** why) {
+  Lock l;
+  const Key k{clean(t), clean(s), clean(r), clean(h)};
+  if (!(j > WHEEL_J_MIN_KGM2 && j < WHEEL_J_MAX_KGM2)) { *why = "J out of range"; return false; }
+  const uint32_t ep = wallclock::now();
+  if (!ep) { *why = "No clock"; return false; }
+  for (auto& w : g_jh) if (keyIs(w.k, k) && calc::sameJ(w.rec, j, u)) { *why = "Saved already"; return false; }
+  g_jh.push_back({k, {ep, j, u, m}});
+  for (auto& w : g_js) if (keyIs(w.k, k)) w.sel = calc::J_SEL_NEWEST;
+  g_jDirty = true;
+  return true;
+}
+bool selectJ(const char* t, const char* s, const char* r, const char* h, uint32_t sel, const char** why) {
+  Lock l;
+  const Key k{clean(t), clean(s), clean(r), clean(h)};
+  if (sel != calc::J_SEL_NEWEST && sel != calc::J_SEL_LIST) {
+    bool known = false;
+    for (auto& w : g_jh) if (keyIs(w.k, k) && w.rec.ep == sel) known = true;
+    if (!known) { *why = "No such J"; return false; }
+  }
+  for (auto& w : g_js) if (keyIs(w.k, k)) { w.sel = sel; g_jDirty = true; return true; }
+  g_js.push_back({k, sel});
+  g_jDirty = true;
   return true;
 }
 
 
-void setModel(int i, float a1, float b1, float uWheel, float bar, const char* run, uint32_t epoch) {
+void setModel(int i, float a1, float b1, float uWheel, float bar, const char* run, uint32_t epoch, float jFit) {
   Lock l;
   if (i < 0 || i >= static_cast<int>(g_prof.size())) return;
   Profile& p = g_prof[i];
   p.a1 = a1; p.b1 = b1; if (!isnan(uWheel)) p.uWheel = uWheel; p.bar = bar;
-  p.run = run ? run : ""; p.epoch = epoch;
+  p.run = run ? run : ""; p.epoch = epoch; p.jFit = jFit;
   g_dirty = true;
 }
 void setMass(int i, float kg) {
@@ -616,13 +712,20 @@ void json(String& o) {
   }
   o += ",\"prof\":[";
   for (size_t i = 0; i < g_prof.size(); i++) {
-    const Profile& p = g_prof[i];
+    const Profile p = viewLocked(static_cast<int>(i));
     o += i ? ",{\"t\":" : "{\"t\":"; jstr(o, p.tire);
     o += ",\"s\":"; jstr(o, p.tube); o += ",\"r\":"; jstr(o, p.rim); o += ",\"h\":"; jstr(o, p.hub);
     o += ",\"a1\":"; jnum(o, p.a1, 6); o += ",\"b1\":"; jnum(o, p.b1, 9); o += ",\"u\":"; jnum(o, p.uWheel, 4);
     o += ",\"m\":"; jnum(o, p.mWheel, 3); o += ",\"j\":"; jnum(o, p.jWheel, 5); o += ",\"bar\":"; jnum(o, p.bar, 2);
     o += ",\"run\":"; jstr(o, p.run); o += ",\"ep\":"; o += p.epoch;
     o += ",\"bd\":"; jnum(o, p.bifD, 1); o += ",\"bl\":"; jnum(o, p.bifL, 1); o += ",\"bn\":"; jnum(o, p.bifN, 0); o += ",\"bt\":"; jnum(o, p.bifT, 2);
+    o += ",\"jl\":"; jnum(o, p.jList, 5); o += ",\"jep\":"; o += p.jEp;
+    { std::vector<calc::JRec> h; o += ",\"js\":"; o += jhOf(p, h); o += ",\"jh\":[";
+      for (size_t k = h.size(); k-- > 0;) {   // newest first
+        o += k + 1 < h.size() ? ",[" : "["; o += h[k].ep; o += ","; jnum(o, h[k].j, 5); o += ","; jnum(o, h[k].u, 5);
+        o += ",\""; o += h[k].m; o += "\"]";
+      }
+      o += "]"; }
     o += ",\"miss\":"; jstr(o, missingLocked(static_cast<int>(i))); o += "}";
   }
   o += "],\"pend\":"; o += g_dirty ? "true" : "false"; o += "}";

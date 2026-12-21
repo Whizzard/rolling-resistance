@@ -46,6 +46,7 @@ struct Meta {
   char  tireNote[64] = "";
   bool  massEntered = false;
   float jWheel = NAN;
+  char  jSrc[48] = "";                 // where the J in use comes from, for the protocol (2026-12-21)
   uint32_t epoch = 0, epochMs = 0;   // Unix time from the browser and millis() at that moment
 };
 // res 1 ok, 0 due, -1 missing, 2 recorded (no limit yet); ack: a red one may be acknowledged (W24)

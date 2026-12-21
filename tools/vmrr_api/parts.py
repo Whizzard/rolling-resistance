@@ -224,10 +224,12 @@ class Parts:
         self.wheels.remove(w)
         return ""
 
-    def set_model(self, w, a1, b1, u, bar, run, epoch, was=""):
+    def set_model(self, w, a1, b1, u, bar, run, epoch, was="", j=""):
         """The wheel model a published run measured, unless the entry has a newer one of another run
         (was: the run's id before it was renamed)."""
         if w.get("a1") and w.get("run") not in (run, was) and int(w.get("epoch") or 0) > epoch:
             return False
         w.update(a1=a1, b1=b1, u=u, bar=bar, run=run, epoch=str(epoch))
+        if j:   # J measured on the stand (arm pendulum, 2026-12-21): the model was fitted with it, the entry takes both
+            w.update(j=j, bif_d="", bif_l="", bif_n="", bif_t="")
         return True

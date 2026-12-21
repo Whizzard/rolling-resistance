@@ -1240,6 +1240,8 @@ class H(BaseHTTPRequestHandler):
                 return self.out(200, json.dumps({"ms": _cfg("RUN_HIST_MS") * 6, "d": d if STAND.run.id else []}))
             if u.path == "/api/profiles":
                 return self.out(200, json.dumps(PROFILES.out()))
+            if u.path == "/api/wheelj":
+                return self.out(*PROFILES.wheelj(q.get("op", [""])[0], q))
             if u.path == "/api/pend":
                 return self.out(200, json.dumps(fake_pend(q.get("op", [""])[0], q)))
             if u.path == "/api/parm":
@@ -1528,8 +1530,35 @@ class Profiles:
                 it.setdefault("e", ""); it["ep"] = 0
         for i, p in enumerate(o["prof"]):
             p["miss"] = self.miss(self.d["prof"][i])
+            # J history (profiles.cpp, calc/wheelj.h): the chosen record, else the newest, else the list's
+            h, sel = self.jh.get(self.key(p), []), self.js.get(self.key(p), 0)
+            pick = None if sel == 1 or not h else next((x for x in h if x[0] == sel), max(h))
+            p.update(jl=p["j"], js=sel, jh=sorted(h, reverse=True), jep=pick[0] if pick else 0)
+            if pick: p["j"] = pick[1]
         o["pend"] = False
         return o
+
+    jh, js = {}, {}
+    @staticmethod
+    def key(p):
+        return tuple(str(p[k]).lower() for k in ("t", "s", "r", "h"))
+
+    def wheelj(self, op, q):
+        """/api/wheelj (webui.cpp handleWheelJ): save the arm pendulum's J, or choose one."""
+        k = tuple(q.get(x, [""])[0].lower() for x in ("t", "s", "r", "h"))
+        if not any(self.key(p) == k for p in self.d["prof"]):
+            return 404, "No such wheel", "text/plain"
+        if op == "save":
+            a = fake_parm("", {})
+            if a["J"] is None:
+                return 409, "No result", "text/plain"
+            if any(abs(x[1] - a["J"]) < 5e-7 and abs(x[2] - a["uJ"]) < 5e-7 for x in self.jh.get(k, [])):
+                return 409, "Saved already", "text/plain"
+            self.jh.setdefault(k, []).append([int(time.time()), a["J"], a["uJ"], "a"])
+            self.js[k] = 0
+        elif op == "sel":
+            self.js[k] = int(q.get("sel", ["0"])[0])
+        return 200, json.dumps(self.out()), "application/json"
 
     def touch(self, m):
         if not m.get("t"):
