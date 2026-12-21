@@ -567,7 +567,18 @@ void runChecks() {
     else addCheck("AirSpy", -1, "no current value: turn the wheel, wait for fresh values"); }
   for (uint8_t i = ackFrom; i < g_chkN; i++) g_chk[i].ack = true;
   { const storage::Info sd = storage::info(storage::SD_CARD);
-    if (sd.state != storage::READY) addCheck("Storage", 0, "SD %s: report to flash, no raw data", storage::stateName(sd.state)); }
+    if (sd.state != storage::READY) addCheck("Storage", 0, "SD %s: report to flash, no raw data", storage::stateName(sd.state));
+    else {
+      // Write test (builder 2026-12-21): a card that mounts but takes no new files would lose raw log and
+      // report of the whole run. Red and after the acknowledgeable checks: blocks the run. Not every refresh.
+      static uint32_t at = 0; static bool ok = true, logged = false;
+      if (!at || millis() - at >= RUN_CHECK_STORAGE_MS) {
+        at = millis() | 1; ok = storage::writeProbe(storage::SD_CARD);
+        if (!ok && !logged) { logger::fail("SD takes no new files: check the card"); logged = true; }
+        if (ok) logged = false;
+      }
+      if (!ok) addCheck("Storage", -1, "SD takes no new files in %s: check or format the card", storage::ROOT_DIR);
+    } }
   Lock l;
   memcpy(g_r.checks, g_chk, sizeof(Check) * g_chkN);
   g_r.checkN = g_chkN;

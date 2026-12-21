@@ -132,8 +132,8 @@ today** at the end. About two hours, of which 10 to 30 min warm-up. (11)
 > The system check holds only what is vital and follows live (no Again): controller, motor
 > and emergency stop, load cell (with its load in % of full scale, preload included),
 > calibration, AirSpy (up to `RUN_CHECK_ALIVE_MS` = 1 min old green, up to
-> `RUN_CHECK_AIRSPY_MS` = 5 min orange, older red: turn the wheel), storage only when not
-> ready. Drum and wheel Hall are not checked here since 2026-11-30 (a missing drum pulse stops
+> `RUN_CHECK_AIRSPY_MS` = 5 min orange, older red: turn the wheel), storage when not
+> ready (orange) or when the SD takes no new file (write test, red, blocks the run; since 2026-12-21). Drum and wheel Hall are not checked here since 2026-11-30 (a missing drum pulse stops
 > the spin-up, a missing wheel pulse shows in the spin-down). The quarter-turn zero check and
 > the end-stop step are gone (the end stop is tested in every spin-up, see B5). A red AirSpy
 > can be acknowledged (tick *Acknowledge*, then Next; W24 in the protocol); red controller,

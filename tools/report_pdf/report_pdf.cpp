@@ -237,9 +237,10 @@ int main(int argc, char** argv) {
       p.uInertRel = ni ? d.uJRel * static_cast<float>(si / ni) / mR : NAN;
       p.uIdleRel = calc::report::idleDriftN(d) * d.rDrum / mR;
       p.uSyncRel = NAN;
-      // u recomputed from the parts: the table in protocol.md rounds it to 5 decimals.
+      // u recomputed from the parts: the table in protocol.md rounds it to 5 decimals. Without u_A/M
+      // (a protocol rebuilt from the run state, tools/state_to_run.py) the stand's own u stays.
       const float wr = d.wheelUsed ? d.uncWheel : 0, ar = p.uA / mR;
-      p.u = p.cCorr * std::sqrt(ar * ar + d.uncK * d.uncK + d.uncArm * d.uncArm + d.uncN * d.uncN + d.uncP * d.uncP
+      if (std::isfinite(ar)) p.u = p.cCorr * std::sqrt(ar * ar + d.uncK * d.uncK + d.uncArm * d.uncArm + d.uncN * d.uncN + d.uncP * d.uncP
                                 + d.uncBearing * d.uncBearing + p.uIdleRel * p.uIdleRel + wr * wr + p.uInertRel * p.uInertRel);
     }
     if (sec == WARNS && l.rfind("- ", 0) == 0 && d.warnN < calc::report::MAX_WARN) cp(d.warn[d.warnN++], sizeof(d.warn[0]), l.substr(2));
@@ -539,6 +540,7 @@ int main(int argc, char** argv) {
   for (int i = 0; i < d.plN; i++) {
     auto& p = d.pl[i]; if (!std::isfinite(p.cCorr) || !(p.froll > 0)) continue;
     const float mR = p.froll * d.rDrum, wr = d.wheelUsed ? d.uncWheel : 0, ar = p.uA / mR;
+    if (!std::isfinite(ar)) continue;   // no u_A/M (tools/state_to_run.py): the stand's own u stays
     const float ui = std::isnan(p.uIdleRel) ? 0 : p.uIdleRel, uj = std::isnan(p.uInertRel) ? 0 : p.uInertRel;
     const float rm = std::isnan(d.uncRemount) ? 0 : d.uncRemount;
     const float rd = std::isnan(d.uncDriftFrac) || std::isnan(p.kDrift) ? 0 : d.uncDriftFrac * std::fabs(p.kDrift - 1.0f);

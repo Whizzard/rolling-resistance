@@ -422,6 +422,19 @@ uint32_t formatSec() { return g_fmtT0 ? (millis() - g_fmtT0) / 1000 : 0; }
 const char* formatResult(Media m) { return m < MEDIA_N ? g_fmtResult[m] : ""; }
 uint16_t formatsDone(Media m) { return m < MEDIA_N ? g_fmtDone[m] : 0; }
 
+bool writeProbe(Media m) {
+  fs::FS* f = fs(m);
+  if (!f) return false;
+  if (!f->exists(ROOT_DIR) && !f->mkdir(ROOT_DIR)) return false;
+  char p[48];
+  snprintf(p, sizeof(p), "%s/%s", ROOT_DIR, PROBE_FILE);
+  File h = f->open(p, FILE_WRITE);
+  if (!h) return false;
+  const bool wrote = h.print('1') == 1;
+  h.close();
+  return f->remove(p) && wrote;   // removed, so the next test makes a new entry again
+}
+
 Media protocolMedia() {
   const Info i = getInfo(SD_CARD);
   return i.state == READY && !i.formatting ? SD_CARD : FLASH;

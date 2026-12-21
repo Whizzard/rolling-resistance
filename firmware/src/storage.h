@@ -95,6 +95,13 @@ bool replaceFile(fs::FS& f, const char* path, const char* tmp, const std::functi
 // true if <path> exists, after renaming a <tmp> left over by replaceFile() into place.
 bool recoverTmp(fs::FS& f, const char* path, const char* tmp);
 
+// Write test (builder 2026-12-21): creates a new file directly in ROOT_DIR, writes a byte and removes it
+// again. A new name makes FatFs read the whole directory to its end, so a damaged directory fails here
+// as the run's raw log and report would (2026-12-21: /vmrr unreadable past its 2026-12-13 entries,
+// "Raw data: file not created", "Report not written: file system"). false if the medium is not ready.
+constexpr const char* PROBE_FILE = "write-test.tmp";
+bool writeProbe(Media m);
+
 // Where a measurement run report goes: SD if ready, otherwise flash (decision
 // 2026-11-26). Raw data goes ONLY to the SD (rawlog.h).
 Media protocolMedia();

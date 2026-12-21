@@ -734,6 +734,7 @@ controller every 150 ms).
 | `AIRSPY_TAG_BATTERY` | 0x1E | meas | Second notification, byte 13; float32 at offset 7 in %. |
 | `AIRSPY_AVG_N` | 1 | spec | 1 = the current value, no averaging (decision 2026-11-24: the pressure hardly varies, a fresh value is worth more than a smoothed one). Larger values give a moving average over that many samples; individual values scatter by 4.7 kPa (quantisation 16.7 hPa). |
 | `RUN_CHECK_REFRESH_MS` | 1000 | spec | The system check page of the guided run is rebuilt this often (live, no Again; 2026-11-29). |
+| `RUN_CHECK_STORAGE_MS` | 10000 | est | The system check's write test of the SD (a new file in /vmrr, written and removed) runs at most this often; a failed test is red and blocks the run (builder 2026-12-21, after a card that mounted but took no new files). |
 | `RUN_CHECK_ALIVE_MS` | 60000 | est | System check of the guided run: an AirSpy value younger than this is green. Until 2026-11-30 also drum and wheel Hall had to report within this (builder 2026-11-29, dropped 2026-11-30). |
 | `RUN_CHECK_AIRSPY_MS` | 300000 | est | System check (builder 2026-11-29): AirSpy value younger than `RUN_CHECK_ALIVE_MS` green, up to this age orange, older or none red: turn the wheel and wait for fresh values. |
 | `AIRSPY_STALE_MS` | 10000 | est | Older counts as "stale": the sensor sleeps about 10 min after the last movement and then sends nothing. Turn the wheel once before the run. |

@@ -1702,6 +1702,7 @@ constexpr uint8_t  AIRSPY_TAG_TEMP      = 0x22;   // [meas]
 constexpr uint8_t  AIRSPY_TAG_BATTERY   = 0x1E;   // [meas]
 constexpr uint8_t  AIRSPY_AVG_N         = 1;      // [spec] 1 = current value, no averaging (2026-11-24: the pressure hardly varies, prefer fresh); >1 = moving average over that many values
 constexpr uint32_t RUN_CHECK_REFRESH_MS = 1000;   // [spec] the system check page is rebuilt this often (live, no Again)
+constexpr uint32_t RUN_CHECK_STORAGE_MS = 10000;  // [est] the system check's write test of the SD (storage::writeProbe) runs at most this often
 constexpr uint32_t RUN_CHECK_ALIVE_MS   = 60000;  // [est] system check: an AirSpy value younger than this is green (Hall checks dropped 2026-11-30); turning the wheel by hand wakes the sensor (builder 2026-11-29)
 constexpr uint32_t RUN_CHECK_AIRSPY_MS  = 300000; // [est] system check: AirSpy value older than this is red (turn the wheel, wait for fresh values); between RUN_CHECK_ALIVE_MS and this orange (builder 2026-11-29)
 constexpr uint32_t AIRSPY_STALE_MS      = 10000;  // [est] after this the value counts as stale (sensor sleeps ~10 min after standstill)
