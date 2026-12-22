@@ -40,7 +40,8 @@ run) gives it to its wheel in the list.
 
 Admin login (2026-12-13, auth.py): HTTP Basic (curl), or the session cookie of
 Stand revisions (2026-12-22, builder): which revisions the chart legend ticks by default.
-  GET  /api/stands              {"<revision>": "on"|"off"|"obsolete"} (public; runs.js reads it)
+  GET  /api/stands              {"state": {"<revision>": "on"|"off"|"obsolete"}, "what": {"en"|"de": {"<revision>":
+                                short text of what changed}}} (public; runs.js reads it for the legend)
   GET  /admin/stands            one row per revision of runs.js STAND_REVS, a choice each
   POST /admin/stands            form: s_<revision>=on|off|obsolete
   GET  /admin/login             form for the password manager; POST /admin/login sets the cookie
@@ -465,12 +466,12 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
         return [(t, v, d.replace('"', "").replace(" ", "").replace(",", " / ")) for t, v, d in STAND_REV_RE.findall(src)]
 
     @staticmethod
-    def stand_changes():
-        """{revision: short text} from the "What changed" column of stand.md (the one place for it):
-        every sentence without its brackets and without what follows a colon."""
+    def stand_changes(md="stand.md"):
+        """{revision: short text} from the "What changed" column of stand.md (stand.de.md: German), the
+        one place for it: every sentence without its brackets and without what follows a colon."""
         out = {}
         try:
-            lines = (WEBROOT / "stand.md").read_text().splitlines()
+            lines = (WEBROOT / md).read_text().splitlines()
         except OSError:
             return out
         for line in lines:
@@ -716,7 +717,9 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
             js["wheels"] = [dict(w, missing=P.missing(w)) for w in P.wheels]
             return self.send_body(json.dumps(js, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         if path == "/api/stands":
-            return self.send_body(json.dumps(self.stand_states()).encode(), "application/json")
+            js = {"state": self.stand_states(),
+                  "what": {"en": self.stand_changes("stand.md"), "de": self.stand_changes("stand.de.md")}}
+            return self.send_body(json.dumps(js, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         if path == "/admin/stands":
             return self.stands_page() if self.admin_ok() else None
         if path == "/admin/parts":
