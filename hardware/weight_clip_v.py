@@ -2,7 +2,9 @@
 """
 V clip for the calibration weights at the drum edge (builder 2026-12-21): hangs from the thin
 calibration string (docs/04-hardware.md §20) and carries the 200 g OR the 1000 g weight by its
-neck. Printed STANDING, the two jaws on the bed, no support.
+neck. Printed LYING on the side, one face of the frame plate on the bed, no support (builder
+2026-12-22: standing it broke too easily along the layers; lying, the arms bend within the layers).
+The jaws are trimmed to the frame plate depth so nothing sticks out past the bed face.
 
 V (builder 2026-12-21, second draft): flatter than 45 degrees (v_deg), legs thin (post_w) so they
 spring, only the gable at the apex thick (apex_t) and stiff; posts short (post_h_max).
@@ -33,7 +35,7 @@ mid 4 + head_h 11); 200 g neck 21 (groove, semicircle of r 4 ASSUMED), head 27, 
 top 8 (builder's calipers 2026-11-24/26).
 
 Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/weight_clip_v.py
-Produces hardware/weight-clip-v.FCStd, .step (print orientation: z up, jaws on the bed).
+Produces hardware/weight-clip-v.FCStd, .step (print orientation: lying, frame face on the bed z = 0).
 """
 
 import math
@@ -64,18 +66,18 @@ PARAMS = [
     ('nose_a',    0.5, 'Nose tip half height (vertical part) [est]'),
     ('jaw_span', 25.0, 'Jaw arc half angle about its side, deg [est]: larger grips better, opens worse'),
     # Frame [est]
-    ('frame_t',  12.0, 'Frame plate depth (y) [est]; builder 2026-12-21: wider and thinner (8 x 4.5 before)'),
-    ('post_w',    3.0, 'Post and V leg width in the frame plane [est]: thinner springs easier'),
-    ('head_clear', 1.5, 'Head to post, per side [est]'),
+    ('frame_t',  14.0, 'Frame plate depth (y) = print height lying [est]; 12 before; jaws trimmed to it (builder 2026-12-22)'),
+    ('post_w',    2.2, 'Post and V leg width in the frame plane [est]: thinner springs easier (3.0 before, builder 2026-12-22: more flex)'),
+    ('head_clear', 6.0, 'Head to post, per side [est]; 1.5 before, builder 2026-12-22: larger, more flex'),
     ('top_clear', 2.5, 'Heads to the V underside [est]'),
-    ('post_h_max', 14.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less, then not so wide: 14 gives 48 mm instead of 61); the posts move out until the V clears the heads'),
+    ('post_h_max', 20.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less, then not so wide: 14 gives 48 mm instead of 61; 20 since 2026-12-22 for longer, softer arms); the posts move out until the V clears the heads'),
     ('v_deg',    35.0, 'V underside against the horizontal, deg (builder 2026-12-21: flatter than 45; 55 deg overhang in print) [est]'),
     ('apex_t',    9.0, 'Gable thickness at the apex, string hole to top (builder 2026-12-21: only the gable thick, the legs thin) [est]'),
     ('apex_w',   14.0, 'Gable width [est]'),
     ('hole_d',    2.5, 'String hole [est]; string 1.40 mm (calibration book 2026-12-21)'),
     ('round_out', 3.0, 'Rounding of outer frame corners [est]'),
     ('round_in',  2.0, 'Rounding of inner frame corners [est]'),
-    ('bend_r',    8.0, 'Inner radius of the bends post to V (outer = bend_r + post_w), builder 2026-12-21: rounder [est]'),
+    ('bend_r',    9.0, 'Inner radius of the bends post to V (outer = bend_r + post_w), builder 2026-12-21: rounder; 8 before 2026-12-22 [est]'),
     ('rho_petg',  1.27, 'PETG density g/cm3, typical datasheet value (solid)'),
 ]
 P = {n: v for n, v, _ in PARAMS}
@@ -181,7 +183,8 @@ def jaw(side):
     a = math.radians(P['jaw_span']); L = 2 * ro
     wedge = Part.Face(Part.makePolygon([V(0, 0, -1), V(L * math.cos(a), L * math.sin(a), -1),
                                         V(L, 0, -1), V(L * math.cos(a), -L * math.sin(a), -1), V(0, 0, -1)])).extrude(V(0, 0, hj + 2))
-    j = ring.common(wedge)
+    slab = Part.makeBox(2 * L, P['frame_t'], hj + 2, V(-L, -P['frame_t'] / 2, -1))
+    j = ring.common(wedge).common(slab)                  # nothing past the frame faces (print bed lying)
     if side < 0: j.rotate(V(0, 0, 0), V(0, 0, 1), 180)
     j.translate(V(-side * P['d'], 0, 0))
     return j
@@ -233,14 +236,19 @@ def main():
     for r, (n, v, note) in enumerate(PARAMS, start=1):
         sh.set('A%d' % r, n); sh.set('B%d' % r, str(v)); sh.set('C%d' % r, note)
     obj = build(doc)
+    ok = check(obj.Shape)                                # in design coordinates
+    s = obj.Shape.copy()
+    s.rotate(V(0, 0, 0), V(1, 0, 0), 90)                 # lying: frame face y = -t/2 onto the bed
+    s.translate(V(0, 0, -s.BoundBox.ZMin))
+    obj.Shape = s
     doc.recompute()
     doc.saveAs(os.path.join(here, 'weight-clip-v.FCStd'))
     Part.export([obj], os.path.join(here, 'weight-clip-v.step'))
-    s = obj.Shape; bb = s.BoundBox
+    s = obj.Shape; bb = s.optimalBoundingBox()
     print('Outer size  %.1f x %.1f x %.1f mm' % (bb.XLength, bb.YLength, bb.ZLength))
     print('Volume      %.1f cm3, solid PETG %.1f g' % (s.Volume / 1000, s.Volume / 1000 * P['rho_petg']))
     print('Valid       %s, solids %d' % (s.isValid(), len(s.Solids)))
-    print('Plausible   %s' % check(s))
+    print('Plausible   %s' % ok)
     # Snap travel per jaw: tip half gap at rest vs neck radius
     a = math.radians(P['jaw_span'])
     tip = -P['d'] + P['r1'] * math.cos(a)

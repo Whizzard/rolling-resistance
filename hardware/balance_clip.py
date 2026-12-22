@@ -47,10 +47,10 @@ P = dict(
     slit_tine=2.0,                 # [est] material beyond the 32-spoke nipple's far edge
     t_b=2.0,                       # [est] bridge thickness
     t_leg=0.8,                     # [est] leg thickness: two perimeters (1.0 bent 3.4 % on the wider rim)
-    leg_l=12.0,                    # [est] TBD: leg length down the rim flank, short of the tire
+    leg_l=17.0,                    # [est] TBD: leg length up the rim flank, short of the tire (12 before; builder 2026-12-22: 5 mm higher)
     root_clr=0.5,                  # [est] legs' root this much wider than the wider rim
     tip_grip=0.5,                  # [est] legs' tips this much narrower than the slim rim
-    r_in=3.0,                      # [est] TBD measure: inner corner radius, not over the rims' corner radius (the bridge must bear on the bed)
+    r_in=5.0,                      # [est] TBD measure: inner corner radius, not over the rims' corner radius (the bridge must bear on the bed); 3 before, builder 2026-12-22: less boxy
     m5_d=5.0, m5_pitch=0.8,        # [spec] M5 coarse (ISO 261)
     thread_clr=0.2,                # [est] as spring_fork.py
     m5_dk=10.0, m5_k=2.8,          # [spec] DIN 7991 M5 countersunk head: diameter, height (90 deg)
