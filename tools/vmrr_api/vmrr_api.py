@@ -191,7 +191,7 @@ function pkAdd(name) {
 # Key figures of every run in the /admin lists (builder 2026-12-22), filled in the browser by the site's
 # own parse() (runs.js), so the values are the ones vmrr.de shows: date, tire, tube, power, speeds and
 # the tire pressure per plateau (mean of its measuring points in points.csv), lists comma separated.
-RUN_HEAD = ("<tr><th>Date</th><th>Run</th><th>Tire</th><th>Tube</th><th>P W</th><th>v km/h</th><th>p bar</th>"
+RUN_HEAD = ("<tr><th>Date</th><th>Tire</th><th>Tube</th><th>P W</th><th>v km/h</th><th>p bar</th>"
             "<th></th><th></th></tr>")
 RUN_FIGURES_JS = r"""
 (function () {
@@ -209,7 +209,7 @@ RUN_FIGURES_JS = r"""
       for (const l of rows) { const c = l.split(","), p = parseFloat(c[bi]);
         if (c[ki] === "measure" && isFinite(p)) (bar[c[pi]] = bar[c[pi]] || []).push(p); }
     }
-    set("date", r.start || "");
+    if (r.start) set("date", r.start);   // the link keeps the run id where the protocol has no start
     set("tire", r.tire);
     set("tube", r.tube + (r.tubeMat ? " (" + r.tubeMat + ")" : ""));
     set("P", list(r.pl.map((p) => f(p.P, 1))));
@@ -790,7 +790,7 @@ table.runs{{display:block;overflow-x:auto;white-space:nowrap}} table.runs td{{wo
 
         def rows(items, act, label, base="/logs/"):
             return RUN_HEAD + "".join(
-                f'<tr data-run="{base}{html.escape(i)}/"><td class="k-date"></td><td><a href="/logs/{html.escape(i)}" title="{html.escape(i)}">open</a></td>'
+                f'<tr data-run="{base}{html.escape(i)}/"><td><a class="k-date" href="/logs/{html.escape(i)}" title="{html.escape(i)}">{html.escape(i)}</a></td>'
                 f'<td class="k-tire">{html.escape(t)}</td><td class="k-tube"></td><td class="k-P"></td><td class="k-v"></td><td class="k-p"></td>'
                 f'<td><form method="post" action="/admin/{act}"><input type="hidden" name="id" value="{html.escape(i)}">'
                 f'<button>{label}</button></form></td>'
