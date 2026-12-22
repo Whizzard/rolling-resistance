@@ -3052,3 +3052,19 @@ value is eyeballed ([est] in the script).
 - **Snap:** going in, each jaw opens 1.3 mm for the 200 g and 7.3 mm for the 1000 g; for the 1000 g that is
   about 2.3 % strain in posts and legs (rough cantilever estimate): PETG, or open it by hand.
 - **Print:** standing on the jaws, no support.
+- **2026-12-22:** the 200 g slipped through (builder), so the posts lean in: each foot 5 mm further in than
+  the bend, the bottom 10 mm narrower, the webs from jaw to post half as long (about 5 mm instead of 11).
+  The script is ahead of this section (printed lying, 14 mm plate, 22 mm posts, 2.2 mm arms); see its
+  parameter table. 52.4 × 44.9 × 14.0 mm lying, about 6.5 g PETG.
+
+## 22 C clips for the valve stem (draft 2026-12-22)
+
+Fill the stem between the AirSpy and the spoke, gap 10 to 30 mm (builder's estimate 2026-12-22).
+[valve_spacer.py](../hardware/valve_spacer.py) makes `valve-spacer.step`, all clips in a row. Not printed.
+
+- **Lengths:** 5, 6, 10, 12, 13, 14 and 16 mm. One clip or two different ones stacked reach every whole
+  millimetre from 10 to 30 mm (the script prints the table, e.g. 11 = 5 + 6, 23 = 10 + 13, 30 = 14 + 16);
+  seven is the least number that does it (searched in the script).
+- **Section:** ring 9.3 mm outside over the 5.8 mm stem (bore 6.1 mm, wall 1.6 mm [est]), slot 5.0 mm, so it
+  snaps on from the side [est]; ends chamfered 0.4 mm. 2.2 cm³ for the set.
+- **Print:** standing on an end face, no support.

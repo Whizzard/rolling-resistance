@@ -71,6 +71,7 @@ PARAMS = [
     ('head_clear', 9.0, 'Head to post, per side [est]; 1.5, then 6 before, builder 2026-12-22: larger, more flex'),
     ('post_h_min', 22.0, 'Vertical part of the posts at least this high (builder 2026-12-22: higher again, more flex; was about 12) [est]'),
     ('top_clear', 2.5, 'Heads to the V underside [est]'),
+    ('post_in',   5.0, 'Posts lean in: foot this much further in per side than at the bend (builder 2026-12-22: bottom 10 mm narrower, the 200 g slipped through; webs half as long) [est]'),
     ('post_h_max', 22.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less, then not so wide: 14 gives 48 mm instead of 61; 22 since 2026-12-22 for longer, softer arms, with post_h_min); the posts move out until the V clears the heads'),
     ('v_deg',    35.0, 'V underside against the horizontal, deg (builder 2026-12-21: flatter than 45; 55 deg overhang in print) [est]'),
     ('apex_t',    5.0, 'Gable thickness at the apex, string hole to top (builder 2026-12-21: only the gable thick, the legs thin; 9 before, builder 2026-12-22: less clunky) [est]'),
@@ -164,8 +165,15 @@ def frame():
     xw, xi, xo = P['x_web'], P['x_pi'], P['x_po']
     hj, zv, zvo, zt, rf, zg = P['jaw_h'], P['z_v'], P['z_vo'], P['z_top'], P['apex_w'] / 2, P['z_g']
     zi = P['z_vi_top']
-    pts = [(xw, 0), (xo, 0), (xo, zvo), (rf, zg), (rf, zt), (-rf, zt), (-rf, zg), (-xo, zvo), (-xo, 0), (-xw, 0),
-           (-xw, hj), (-xi, hj), (-xi, zv), (0, zi), (xi, zv), (xi, hj), (xw, hj)]
+    # posts lean in by post_in at the foot; outer line parallel, post_w measured perpendicular
+    sl = P['post_in'] / zv                               # dx/dz of the post lines
+    xo = xi + P['post_w'] * math.sqrt(1 + sl * sl)
+    tv = math.tan(math.radians(P['v_deg'])); xo0 = P['x_po']
+    zvo = (zvo + (xo0 - xo + P['post_in']) * tv) / (1 + sl * tv)   # outer post line meets the outer V line
+    xo_t = xo - P['post_in'] + sl * zvo
+    xi_h = xi - P['post_in'] + sl * hj
+    pts = [(xw, 0), (xo - P['post_in'], 0), (xo_t, zvo), (rf, zg), (rf, zt), (-rf, zt), (-rf, zg), (-xo_t, zvo), (-xo + P['post_in'], 0), (-xw, 0),
+           (-xw, hj), (-xi_h, hj), (-xi, zv), (0, zi), (xi, zv), (xi_h, hj), (xw, hj)]
     ro, ri = P['round_out'], P['round_in']
     bi, bo = P['bend_r'], P['bend_r'] + P['post_w']
     pts = fillet_pts(pts, {2: bo, 3: ri, 4: ro, 5: ro, 6: ri, 7: bo, 11: ri, 12: bi, 14: bi, 15: ri})
