@@ -138,6 +138,20 @@ PARTS_PUBLIC = WEBROOT / _cfgs("PARTS_PATH").lstrip("/")
 WHEEL_KG = (_cfgf("WHEEL_MASS_MIN_KG"), _cfgf("WHEEL_MASS_MAX_KG"))   # as the stand's input (2026-12-13: 1500 typed in grams)
 ID_RE = re.compile(r"^[a-z0-9-]{1,%d}$" % (_cfg("RUN_ID_LEN") - 1))
 FILE_RE = re.compile(r"^(protocol\.md|points\.csv|note\.md|raw_[a-z0-9-]+\.(csv|json|md))$")
+ID_TIME_RE = re.compile(r"(\d{4}-\d\d-\d\d)-(\d\d)(\d\d)(\d\d)?$")   # date and time at the end of a run id (runs.js key)
+
+
+def newest_first(dirs):
+    """Run directories in chronological order, the newest on top (builder 2026-12-22): by the time in the id,
+    else by the directory's mtime."""
+    def key(d):
+        m = ID_TIME_RE.search(d.name)
+        if m:
+            return f"{m[1]} {m[2]}:{m[3]}:{m[4] or '00'}"
+        return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(d.stat().st_mtime))
+    return sorted(dirs, key=key, reverse=True)
+
+
 PATH_RE = re.compile(r"^/api/runs/([^/]+)/([^/]+)$")
 
 
@@ -361,7 +375,7 @@ document.getElementById("pk").onclick = function () {{
 
     def runs(self, where):
         out = []
-        for d in sorted(where.iterdir()) if where.exists() else []:
+        for d in newest_first(where.iterdir()) if where.exists() else []:
             if not d.is_dir():
                 continue
             tire = ""
@@ -767,7 +781,7 @@ document.getElementById("pkAdd").onclick = function () {{
     def pending_rows(self):
         P = partslib.Parts(PARTS_FILE)
         out = []
-        for d in sorted(PENDING.iterdir()) if PENDING.exists() else []:
+        for d in newest_first(PENDING.iterdir()) if PENDING.exists() else []:
             if not d.is_dir():
                 continue
             try:
