@@ -188,6 +188,39 @@ function pkAdd(name) {
 """
 
 
+# Key figures of every run in the /admin lists (builder 2026-12-22), filled in the browser by the site's
+# own parse() (runs.js), so the values are the ones vmrr.de shows: date, tire, tube, power, speeds and
+# the tire pressure per plateau (mean of its measuring points in points.csv), lists comma separated.
+RUN_HEAD = ("<tr><th>Date</th><th>Run</th><th>Tire</th><th>Tube</th><th>P W</th><th>v km/h</th><th>p bar</th>"
+            "<th></th><th></th></tr>")
+RUN_FIGURES_JS = r"""
+(function () {
+  const list = (a) => a.join(", ");
+  const f = (v, d) => isFinite(v) ? v.toFixed(d) : "—";   // decimal point always: the lists are comma separated
+  async function fill(row) {
+    const b = row.dataset.run;
+    const [t, rv, csv] = await Promise.all([text(b + "protocol.md"), text(b + "revision.md"), text(b + "points.csv")]);
+    if (!t) return;
+    const r = parse(t, rv), set = (k, v) => { const c = row.querySelector(".k-" + k); if (c) c.textContent = v; };
+    const bar = {};
+    if (csv) {
+      const rows = csv.split(/\r?\n/).filter((l) => l && l[0] !== "#"), h = rows.shift().split(",");
+      const ki = h.indexOf("kind"), pi = h.indexOf("plateau"), bi = h.indexOf("p_bar");
+      for (const l of rows) { const c = l.split(","), p = parseFloat(c[bi]);
+        if (c[ki] === "measure" && isFinite(p)) (bar[c[pi]] = bar[c[pi]] || []).push(p); }
+    }
+    set("date", r.start || "");
+    set("tire", r.tire);
+    set("tube", r.tube + (r.tubeMat ? " (" + r.tubeMat + ")" : ""));
+    set("P", list(r.pl.map((p) => f(p.P, 1))));
+    set("v", list(r.pl.map((p) => f(p.v, 1))));
+    set("p", list(Object.keys(bar).sort((a, b) => a - b).map((k) => f(bar[k].reduce((a, x) => a + x, 0) / bar[k].length, 2))));
+  }
+  document.querySelectorAll("tr[data-run]").forEach(fill);
+})();
+"""
+
+
 def token():
     return pathlib.Path(TOKEN_FILE).read_text().strip()
 
@@ -754,9 +787,10 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
             bar = (self.admin_bar(path) + "<style>@media (min-width:992px){#vab{padding-left:76px}}</style>").encode()
             return self.send_body(body.replace(b"<body>", b"<body>" + bar, 1), "text/html; charset=utf-8")
 
-        def rows(items, act, label):
-            return "".join(
-                f'<tr><td><a href="/logs/{html.escape(i)}">{html.escape(i)}</a></td><td>{html.escape(t)}</td>'
+        def rows(items, act, label, base="/logs/"):
+            return RUN_HEAD + "".join(
+                f'<tr data-run="{base}{html.escape(i)}/"><td class="k-date"></td><td><a href="/logs/{html.escape(i)}">{html.escape(i)}</a></td>'
+                f'<td class="k-tire">{html.escape(t)}</td><td class="k-tube"></td><td class="k-P"></td><td class="k-v"></td><td class="k-p"></td>'
                 f'<td><form method="post" action="/admin/{act}"><input type="hidden" name="id" value="{html.escape(i)}">'
                 f'<button>{label}</button></form></td>'
                 f'<td><form method="post" action="/admin/delete" onsubmit="return confirm(\'Delete {html.escape(i)} for good?\')">'
@@ -767,10 +801,11 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
         self.send_page("vmrr admin", f"""<h1>Runs</h1>
 {err}<h2>Waiting for the wheel</h2><p>Runs of an unknown wheel: not public until a wheel of the parts list is assigned.</p><table>{self.pending_rows()}</table>
 <h2>Published</h2><table>{rows(self.runs(LOGS), "hide", "Hide")}</table>
-<h2>Hidden</h2><table>{rows(self.runs(HIDDEN), "show", "Show")}</table>
+<h2>Hidden</h2><table>{rows(self.runs(HIDDEN), "show", "Show", "/admin/hidden/")}</table>
 <h2>Passkeys</h2><p>Sign in with Face ID or Touch ID instead of the password (stored in the iCloud Keychain).</p>
 <table>{self.passkey_rows()}</table><p><input id="pkName" placeholder="Name, e.g. iPad" style="max-width:240px">
 <button id="pkAdd" type="button">Add passkey</button></p>
+<script src="/site.js"></script><script src="/runs.js"></script><script>{RUN_FIGURES_JS}</script>
 <script>{PASSKEY_JS}
 document.getElementById("pkAdd").onclick = function () {{
   pkAdd(document.getElementById("pkName").value).then(function () {{ location.reload(); }}).catch(function (x) {{ alert(x.message || x); }});
