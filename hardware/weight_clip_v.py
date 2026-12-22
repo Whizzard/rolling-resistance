@@ -68,16 +68,17 @@ PARAMS = [
     # Frame [est]
     ('frame_t',  14.0, 'Frame plate depth (y) = print height lying [est]; 12 before; jaws trimmed to it (builder 2026-12-22)'),
     ('post_w',    2.2, 'Post and V leg width in the frame plane [est]: thinner springs easier (3.0 before, builder 2026-12-22: more flex)'),
-    ('head_clear', 6.0, 'Head to post, per side [est]; 1.5 before, builder 2026-12-22: larger, more flex'),
+    ('head_clear', 9.0, 'Head to post, per side [est]; 1.5, then 6 before, builder 2026-12-22: larger, more flex'),
+    ('post_h_min', 22.0, 'Vertical part of the posts at least this high (builder 2026-12-22: higher again, more flex; was about 12) [est]'),
     ('top_clear', 2.5, 'Heads to the V underside [est]'),
-    ('post_h_max', 20.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less, then not so wide: 14 gives 48 mm instead of 61; 20 since 2026-12-22 for longer, softer arms); the posts move out until the V clears the heads'),
+    ('post_h_max', 22.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less, then not so wide: 14 gives 48 mm instead of 61; 22 since 2026-12-22 for longer, softer arms, with post_h_min); the posts move out until the V clears the heads'),
     ('v_deg',    35.0, 'V underside against the horizontal, deg (builder 2026-12-21: flatter than 45; 55 deg overhang in print) [est]'),
-    ('apex_t',    9.0, 'Gable thickness at the apex, string hole to top (builder 2026-12-21: only the gable thick, the legs thin) [est]'),
-    ('apex_w',   14.0, 'Gable width [est]'),
+    ('apex_t',    5.0, 'Gable thickness at the apex, string hole to top (builder 2026-12-21: only the gable thick, the legs thin; 9 before, builder 2026-12-22: less clunky) [est]'),
+    ('apex_w',    9.0, 'Gable width [est]; 14 before 2026-12-22'),
     ('hole_d',    2.5, 'String hole [est]; string 1.40 mm (calibration book 2026-12-21)'),
     ('round_out', 3.0, 'Rounding of outer frame corners [est]'),
     ('round_in',  2.0, 'Rounding of inner frame corners [est]'),
-    ('bend_r',    9.0, 'Inner radius of the bends post to V (outer = bend_r + post_w), builder 2026-12-21: rounder; 8 before 2026-12-22 [est]'),
+    ('bend_r',   12.0, 'Inner radius of the bends post to V (outer = bend_r + post_w), builder 2026-12-21: rounder; 8, then 9 before; 12 since 2026-12-22 [est]'),
     ('rho_petg',  1.27, 'PETG density g/cm3, typical datasheet value (solid)'),
 ]
 P = {n: v for n, v, _ in PARAMS}
@@ -107,7 +108,7 @@ def derive():
     P['z_v_need'] = need
     P['x_po'] = P['x_pi'] + P['post_w']
     P['x_web'] = -P['d'] + P['r_o'] - 1.0            # web starts inside the jaw, behind its nose
-    P['z_v'] = max(P['z_v_need'], P['jaw_h'] + 2.0)          # V underside starts at the post inside
+    P['z_v'] = max(P['z_v_need'], P['jaw_h'] + 2.0, P['post_h_min'])          # V underside starts at the post inside
     tv = math.tan(math.radians(P['v_deg']))
     P['z_vi_top'] = P['z_v'] + P['x_pi'] * tv        # inner V apex
     # outer line: post_w (perpendicular) above the underside, legs of even width up to the
