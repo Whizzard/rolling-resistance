@@ -439,6 +439,7 @@ document.getElementById("pk").onclick = function () {{
 body{{font:15px system-ui,sans-serif;margin:0}} main{{margin:16px;max-width:1100px}} table{{border-collapse:collapse;width:100%}}
 td,th{{padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:middle;text-align:left}} td:first-child{{word-break:break-all}}
 button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}} input,select{{font:inherit;width:100%;box-sizing:border-box}}
+table.runs{{display:block;overflow-x:auto;white-space:nowrap}} table.runs td{{word-break:normal}}
 .err{{color:#b00;font-weight:600}} .sub{{color:#666;font-size:13px}} form.row{{display:contents}}
 </style></head><body>{bar}<main>{body}</main></body></html>"""
         self.send_body(page.encode(), "text/html; charset=utf-8")
@@ -800,8 +801,8 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
         err = f'<p class="err">{html.escape(err)}</p>' if err else ""
         self.send_page("vmrr admin", f"""<h1>Runs</h1>
 {err}<h2>Waiting for the wheel</h2><p>Runs of an unknown wheel: not public until a wheel of the parts list is assigned.</p><table>{self.pending_rows()}</table>
-<h2>Published</h2><table>{rows(self.runs(LOGS), "hide", "Hide")}</table>
-<h2>Hidden</h2><table>{rows(self.runs(HIDDEN), "show", "Show", "/admin/hidden/")}</table>
+<h2>Published</h2><table class="runs">{rows(self.runs(LOGS), "hide", "Hide")}</table>
+<h2>Hidden</h2><table class="runs">{rows(self.runs(HIDDEN), "show", "Show", "/admin/hidden/")}</table>
 <h2>Passkeys</h2><p>Sign in with Face ID or Touch ID instead of the password (stored in the iCloud Keychain).</p>
 <table>{self.passkey_rows()}</table><p><input id="pkName" placeholder="Name, e.g. iPad" style="max-width:240px">
 <button id="pkAdd" type="button">Add passkey</button></p>
