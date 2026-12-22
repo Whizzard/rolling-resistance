@@ -790,7 +790,7 @@ table.runs{{display:block;overflow-x:auto;white-space:nowrap}} table.runs td{{wo
 
         def rows(items, act, label, base="/logs/"):
             return RUN_HEAD + "".join(
-                f'<tr data-run="{base}{html.escape(i)}/"><td class="k-date"></td><td><a href="/logs/{html.escape(i)}">{html.escape(i)}</a></td>'
+                f'<tr data-run="{base}{html.escape(i)}/"><td class="k-date"></td><td><a href="/logs/{html.escape(i)}" title="{html.escape(i)}">open</a></td>'
                 f'<td class="k-tire">{html.escape(t)}</td><td class="k-tube"></td><td class="k-P"></td><td class="k-v"></td><td class="k-p"></td>'
                 f'<td><form method="post" action="/admin/{act}"><input type="hidden" name="id" value="{html.escape(i)}">'
                 f'<button>{label}</button></form></td>'
