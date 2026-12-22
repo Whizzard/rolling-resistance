@@ -24,6 +24,7 @@ Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/va
 Produces hardware/valve-brace.FCStd, .step
 """
 
+import math
 import os
 import sys
 
@@ -58,10 +59,11 @@ PARAMS = [
     ('slits',      4,   'Slits in the collar (builder 2026-12-22)'),
     ('slit',       0.8, 'Slit width [est]'),
     ('stem_play',  0.3, 'Bore through the bar and at the collar foot: stem + this [est]'),
-    ('collar_free', 0.8, 'Gap round the collar foot where the thickened arms stop: the fingers stay free [est]'),
-    ('tab_w',      7.0, 'Tab from hub to the face, width (y) [est]'),
-    ('face_w',    18.0, 'Face against the rail, width (y); the rail is 10.5 [est]'),
-    ('face_d',     3.0, 'Face part, depth (x) [est]'),
+    ('face_d',     3.0, 'Back of the flat C on the rail, depth (x) [est]'),
+    ('hook_l',     1.5, 'Two small hooks either side of the rail, reaching this far along it (x); the rail is 3.0 [est]'),
+    ('hook_w',     1.6, 'Hook width (y) [est]'),
+    ('hook_play',  0.2, 'Play per side between hook and rail [est]'),
+    ('slope_deg', 45.0, 'Slanted flanks from the C back to the spoke arms, against the bar (builder 2026-12-22) [est]'),
 ]
 P = {n: v for n, v, _ in PARAMS}
 
@@ -86,17 +88,23 @@ def derive():
 
 def build():
     t, bw, ye = P['plate_t'], P['bw'], P['y_end']
-    s = box(-bw / 2, bw / 2, -ye, ye, 0, t).fuse(cyl(P['hub_d'], t))
-    # arms thicker towards the middle, up to the collar's height there, plate_t at the ends (builder 2026-12-22)
-    h = P['collar_h']
-    for sg in (1, -1):
-        w = Part.Face(Part.makePolygon([V(-bw / 2, sg * y, z) for y, z in ((0, 0), (ye, 0), (ye, t), (0, t + h), (0, 0))]))
-        s = s.fuse(w.extrude(V(bw, 0, 0)))
-    s = s.cut(cyl(2 * (P['stem_d'] / 2 + P['stem_play'] / 2 + P['collar_wall'] + P['collar_free']), h + 1, z=t))
-    # tab to a wide flat face at the rail's inner face (x = rx0): the rail's two outer edges bear on it
-    x0 = P['rx0']
-    s = s.fuse(box(0, x0, -P['tab_w'] / 2, P['tab_w'] / 2, 0, t))
-    s = s.fuse(box(x0 - P['face_d'], x0, -P['face_w'] / 2, P['face_w'] / 2, 0, t))
+    # arms wider towards the middle, as wide as the hub there, bw at the ends; plate_t throughout (builder
+    # 2026-12-22: not higher, wider)
+    hm = P['hub_d'] / 2
+    pts = [(-bw / 2, -ye), (bw / 2, -ye), (hm, 0), (bw / 2, ye), (-bw / 2, ye), (-hm, 0)]
+    s = Part.Face(Part.makePolygon([V(x, y, 0) for x, y in pts + [pts[0]]])).extrude(V(0, 0, t)).fuse(cyl(P['hub_d'], t))
+    # support: a flat C on the rail (builder 2026-12-22): the back's face at the rail's inner face (x = rx0), two
+    # small hooks either side of the rail, slanted flanks back to the spoke arms
+    x0, xb = P['rx0'], P['rx0'] - P['face_d']
+    yh = P['rail_w'] / 2 + P['hook_play']              # hooks' inner faces
+    fw = yh + P['hook_w']                              # half width of the C
+    tn, k = math.tan(math.radians(P['slope_deg'])), (hm - bw / 2) / ye
+    P['c_w'] = 2 * fw
+    P['flank_y'] = (xb - hm + fw * tn) / (tn - k)        # where the flank meets the tapered bar edge
+    ys = fw + xb / math.tan(math.radians(P['slope_deg']))   # flank run on to x = 0, inside the bar; the slots are cut after
+    pts = [(0, -ys), (xb, -fw), (x0 + P['hook_l'], -fw), (x0 + P['hook_l'], -yh), (x0, -yh),
+           (x0, yh), (x0 + P['hook_l'], yh), (x0 + P['hook_l'], fw), (xb, fw), (0, ys)]
+    s = s.fuse(Part.Face(Part.makePolygon([V(x, y, 0) for x, y in pts + [pts[0]]])).extrude(V(0, 0, t)))
     # collar: thinner upwards, bore narrowing upwards, four slits: the fingers spring in a little
     b0, b1, h = P['stem_d'] + P['stem_play'], P['bore'], P['collar_h']
     s = s.fuse(Part.makeCone(b0 / 2 + P['collar_wall'], b1 / 2 + P['collar_top'], h, V(0, 0, t)))
@@ -109,8 +117,8 @@ def build():
     for sg in (1, -1):
         x = sg * P['spoke_dx']
         y0, y1 = sorted((sg * P['y_s0'], sg * (ye + 1)))
-        s = s.cut(box(x - P['sw'] / 2, x + P['sw'] / 2, y0, y1, -1, t + P['collar_h'] + 1))
-        s = s.cut(cyl(P['sw'], t + P['collar_h'] + 2, x, sg * P['y_s0'], -1))   # round slot bottom
+        s = s.cut(box(x - P['sw'] / 2, x + P['sw'] / 2, y0, y1, -1, t + 1))
+        s = s.cut(cyl(P['sw'], t + 2, x, sg * P['y_s0'], -1))   # round slot bottom
     return s.removeSplitter()
 
 
@@ -126,13 +134,15 @@ def check(s):
         if not inside(sg * P['spoke_dx'] + P['sw'] / 2 + 0.5, sg * P['span_min'] / 2, t / 2): bad('slot wall missing')
     if inside(0, 0, t / 2): bad('stem bore missing')
     if not inside(P['stem_d'] / 2 + 0.6, 0, t + 0.5): bad('collar missing')
-    if inside(0, P['stem_d'] / 2 + P['stem_play'] / 2 + P['collar_wall'] + P['collar_free'] / 2, t + 0.5): bad('arm touches the collar')
-    if not inside(P['bw'] / 2 - 0.3, P['hub_d'] / 2 + 1, t + 0.5): bad('arm not thickened')
+    if inside(0, 8, t + 0.5): bad('arm higher than the plate')
+    if not inside(-P['hub_d'] / 2 + 0.6, 2, t / 2): bad('arm not wider at the middle')
     if inside(P['stem_d'] / 2 - 0.05, 0, t + P['collar_h'] - 0.2): pass
     else: bad('collar top does not grip')
     for yy in (-P['rail_w'] / 2, P['rail_w'] / 2):
         if not inside(P['rx0'] - 0.5, yy, t / 2): bad('face misses a rail edge')
-        if inside(P['rx0'] + 0.05, yy, t / 2): bad('face past the rail')
+        if inside(P['rx0'] + 0.05, yy * 0.99, t / 2): bad('face past the rail')
+        if not inside(P['rx0'] + P['hook_l'] / 2, math.copysign(abs(yy) + P['hook_play'] + P['hook_w'] / 2, yy), t / 2): bad('hook missing')
+    if P['flank_y'] + 1 > P['y_s0'] - P['sw'] / 2 and P['spoke_dx'] + P['sw'] / 2 > P['bw'] / 2 - 1: bad('flank runs into a slot')
     if P['y_s0'] < P['hub_d'] / 2 + 2: bad('slot runs into the hub')
     return ok
 
@@ -156,7 +166,8 @@ def main():
           % (P['sw'], P['y_s0'], P['y_end'], P['span_min'], P['span_max'], P['spoke_dx']))
     print('Collar      bore %.1f at the foot to %.1f at the top on the %.1f stem, wall %.1f to %.1f, %.1f high, %d slits %.1f'
           % (P['stem_d'] + P['stem_play'], P['bore'], P['stem_d'], P['collar_wall'], P['collar_top'], P['collar_h'], P['slits'], P['slit']))
-    print('Face        at x %.1f (rail inner face), %.1f wide for the %.1f rail' % (P['rx0'], P['face_w'], P['rail_w']))
+    print('Support     flat C, back face at x %.1f (rail inner face), %.1f wide, hooks %.1f long beside the %.1f rail, flanks %.0f deg to the arms at y +-%.1f'
+          % (P['rx0'], P['c_w'], P['hook_l'], P['rail_w'], P['slope_deg'], P['flank_y']))
     print('Valid       %s, solids %d' % (s.isValid(), len(s.Solids)))
     print('Plausible   %s' % ok)
 

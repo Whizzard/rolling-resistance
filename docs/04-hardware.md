@@ -3074,18 +3074,19 @@ Fill the stem between the AirSpy and the spoke, gap 10 to 30 mm (builder's estim
 Steadies the valve stem and keeps the C frame of the valve lever (§16.0b clamp) from turning (builder
 2026-12-22). [valve_brace.py](../hardware/valve_brace.py) makes `valve-brace.step`. Not printed.
 
-- **Bar:** flat, lying on the AirSpy, 3 mm thick at the ends [est] and rising to the collar's height (7 mm)
-  towards the middle (builder 2026-12-22), stopping 0.8 mm short of the collar [est] so its fingers stay free; between the two spokes beside the valve. Long slots
+- **Bar:** flat, 3 mm thick throughout [est], lying on the AirSpy, 7 mm wide at the ends [est] and widening
+  to the 12 mm hub round the collar towards the middle (builder 2026-12-22: not higher, wider); between the two spokes beside the valve. Long slots
   (2.2 mm for the 2.0 mm spoke [est]) open at both ends, from 12.8 to 32.5 mm off the valve: one brace for
   spoke distances of 30 to 60 mm (622 to 406, two-cross, builder's estimate). No screw (builder).
 - **Collar:** in the middle, 4 mm high [est], thinner upwards (wall 1.6 to 0.8 mm [est]), four slits, the
   bore narrowing from 6.1 to 5.5 mm on the 5.8 mm stem [est]: the fingers spring in a little (builder
   2026-12-22). It slides over the 5.4 mm Clik Valve and sits tight on the stem right on the AirSpy. Stem above the
   AirSpy assumed 5.8 mm like below it.
-- **Tab:** to +x, the lever's side, ending in a wide flat face (18 mm [est]) exactly at the rail's inner
-  face; the rail's two outer edges bear on it, so the frame cannot turn about the valve axis. Only against
-  turning, no closed clip (builder 2026-12-22). The spring steel wire on the spokes is no longer needed.
+- **Support:** to +x, the lever's side, a flat C (builder 2026-12-22): its back exactly at the rail's inner
+  face, 14.1 mm wide, so the rail's two outer edges bear on it; two small hooks (1.5 mm along the 3 mm rail,
+  1.6 mm wide, 0.2 mm play [est]) either side of the rail. Slanted flanks (45° [est]) run back to the spoke
+  arms. Only against turning about the valve axis; the spring steel wire on the spokes is no longer needed.
 - **Spoke offset:** the two spokes come from opposite flanges, so at the brace they sit off the valve plane,
   one each side. The slots follow `spoke_dx`, **TBD** (measure on the wheel); 0 for now.
 - **Order:** brace over the Clik Valve onto the AirSpy with the spokes in the slots, then the clamp from −y.
-- **Print:** flat, collar up, no support. 17.5 × 65.0 × 7.0 mm, 2.0 cm³.
+- **Print:** flat, collar up, no support. 19.0 × 65.0 × 7.0 mm, 1.9 cm³.
