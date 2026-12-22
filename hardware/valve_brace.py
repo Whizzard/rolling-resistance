@@ -5,14 +5,13 @@ AirSpy, that steadies the valve stem and keeps the bleeder's C frame (valve_leve
 
     - long slots open at both ends take the two spokes: one brace for spoke distances of 30 to 60 mm at
       its height, 622 down to 406 two-cross (builder: no screw, just long open slots)
-    - in the middle a small collar, slit so it springs, grips the stem right on top of the AirSpy
-    - a tab to the side (+x, the lever's side) ends in a pocket round the C frame's rail: open to -y, where the
-      clamp comes from (its fork snaps onto the stem from -y), with a nub at the mouth that the rail clicks
-      past. It reaches exactly to the rail and holds it both ways about the valve axis (replaces the spring
-      steel wire on the spokes) and against tilting towards or away from the valve.
+    - in the middle a small collar, thinner towards the top, four slits, its bore narrowing a little towards
+      the top: the four fingers spring in a little onto the stem, right on top of the AirSpy (builder 2026-12-22)
+    - a tab to the side (+x, the lever's side) ends in a wide flat face exactly at the C frame rail's inner
+      face: the rail's two outer edges bear on it, so the frame cannot turn about the valve axis (builder
+      2026-12-22: only against turning, no closed clip; a click pocket round the rail before)
 
-Order: brace over the Clik Valve down onto the AirSpy, spokes in the slots; then the clamp from -y, its
-rail clicks into the pocket.
+Order: brace over the Clik Valve down onto the AirSpy, spokes in the slots; then the clamp from -y.
 
 The two spokes beside the valve come from opposite flanges (rim holes alternate), so at the brace they sit
 off the valve's plane by +-spoke_dx, one each side; the slots follow. spoke_dx is TBD (measure on the wheel
@@ -53,14 +52,16 @@ PARAMS = [
     ('end_room',   2.5, 'Slot runs this far past span_max / 2 [est]'),
     ('hub_d',     12.0, 'Round hub round the stem [est]'),
     ('collar_h',   4.0, 'Collar above the bar [est]'),
-    ('collar_wall', 1.6, 'Collar wall [est]'),
-    ('grip',       0.3, 'Collar bore this much smaller than the stem: sits tight; it still slides over the 5.4 Clik Valve [est]'),
-    ('slit',       1.0, 'Slit through the collar (to -x) so it springs [est]'),
-    ('stem_play',  0.3, 'Bore through the bar: stem + this [est]'),
-    ('pk_wall',    2.0, 'Pocket walls round the rail [est]'),
-    ('pk_fit',     0.2, 'Pocket play round the rail, total [est]'),
-    ('nub',        0.4, 'Nub at the pocket mouth (-y): the rail clicks past it [est]'),
-    ('tab_w',      7.0, 'Tab from hub to pocket, width (y) [est]'),
+    ('collar_wall', 1.6, 'Collar wall at its foot [est]'),
+    ('collar_top', 0.8, 'Collar wall at its top: thinner upwards (builder 2026-12-22) [est]'),
+    ('grip',       0.3, 'Bore at the collar top this much under the stem: the fingers spring in a little (builder 2026-12-22: not much); still over the 5.4 Clik Valve [est]'),
+    ('slits',      4,   'Slits in the collar (builder 2026-12-22)'),
+    ('slit',       0.8, 'Slit width [est]'),
+    ('stem_play',  0.3, 'Bore through the bar and at the collar foot: stem + this [est]'),
+    ('collar_free', 0.8, 'Gap round the collar foot where the thickened arms stop: the fingers stay free [est]'),
+    ('tab_w',      7.0, 'Tab from hub to the face, width (y) [est]'),
+    ('face_w',    18.0, 'Face against the rail, width (y); the rail is 10.5 [est]'),
+    ('face_d',     3.0, 'Face part, depth (x) [est]'),
 ]
 P = {n: v for n, v, _ in PARAMS}
 
@@ -86,30 +87,30 @@ def derive():
 def build():
     t, bw, ye = P['plate_t'], P['bw'], P['y_end']
     s = box(-bw / 2, bw / 2, -ye, ye, 0, t).fuse(cyl(P['hub_d'], t))
-    # tab and pocket round the rail section (x rx0..rx1, y +-rail_w/2), open to -y
-    f = P['pk_fit'] / 2
-    px0, px1 = P['rx0'] - f, P['rx1'] + f
-    py0, py1 = -P['rail_w'] / 2 - f, P['rail_w'] / 2 + f
-    w = P['pk_wall']
-    s = s.fuse(box(0, px0, -P['tab_w'] / 2, P['tab_w'] / 2, 0, t))
-    s = s.fuse(box(px0 - w, px1 + w, py0, py1 + w, 0, t))
-    s = s.cut(box(px0, px1, py0 - 1, py1, -1, t + 1))
-    n = P['nub']
-    for x, d in ((px0, 1), (px1, -1)):                 # nubs on both walls at the mouth, 45 deg lead-in
-        tri = Part.Face(Part.makePolygon([V(x, py0, 0), V(x + d * n, py0 + n, 0), V(x + d * n, py0 + 2 * n, 0),
-                                          V(x, py0 + 3 * n, 0), V(x, py0, 0)])).extrude(V(0, 0, t))
-        s = s.fuse(tri)
-    # collar
-    s = s.fuse(cyl(P['bore'] + 2 * P['collar_wall'], t + P['collar_h']))
-    s = s.cut(cyl(P['stem_d'] + P['stem_play'], t + 2, z=-1))
-    s = s.cut(cyl(P['bore'], t + P['collar_h'] + 2, z=-1).common(box(-10, 10, -10, 10, t - 0.01, t + P['collar_h'] + 1)))
-    s = s.cut(box(-10, 0, -P['slit'] / 2, P['slit'] / 2, t, t + P['collar_h'] + 1))   # slit to -x, collar only
+    # arms thicker towards the middle, up to the collar's height there, plate_t at the ends (builder 2026-12-22)
+    h = P['collar_h']
+    for sg in (1, -1):
+        w = Part.Face(Part.makePolygon([V(-bw / 2, sg * y, z) for y, z in ((0, 0), (ye, 0), (ye, t), (0, t + h), (0, 0))]))
+        s = s.fuse(w.extrude(V(bw, 0, 0)))
+    s = s.cut(cyl(2 * (P['stem_d'] / 2 + P['stem_play'] / 2 + P['collar_wall'] + P['collar_free']), h + 1, z=t))
+    # tab to a wide flat face at the rail's inner face (x = rx0): the rail's two outer edges bear on it
+    x0 = P['rx0']
+    s = s.fuse(box(0, x0, -P['tab_w'] / 2, P['tab_w'] / 2, 0, t))
+    s = s.fuse(box(x0 - P['face_d'], x0, -P['face_w'] / 2, P['face_w'] / 2, 0, t))
+    # collar: thinner upwards, bore narrowing upwards, four slits: the fingers spring in a little
+    b0, b1, h = P['stem_d'] + P['stem_play'], P['bore'], P['collar_h']
+    s = s.fuse(Part.makeCone(b0 / 2 + P['collar_wall'], b1 / 2 + P['collar_top'], h, V(0, 0, t)))
+    s = s.cut(cyl(b0, t + 2, z=-1))
+    s = s.cut(Part.makeCone(b0 / 2, b1 / 2, h + 0.02, V(0, 0, t - 0.01)))
+    for k in range(int(P['slits'])):
+        sl = box(0, 10, -P['slit'] / 2, P['slit'] / 2, t, t + h + 1)
+        s = s.cut(sl.rotated(V(0, 0, 0), V(0, 0, 1), 45 + 360 / P['slits'] * k))
     # spoke slots, open at the ends
     for sg in (1, -1):
         x = sg * P['spoke_dx']
         y0, y1 = sorted((sg * P['y_s0'], sg * (ye + 1)))
-        s = s.cut(box(x - P['sw'] / 2, x + P['sw'] / 2, y0, y1, -1, t + 1))
-        s = s.cut(cyl(P['sw'], t + 2, x, sg * P['y_s0'], -1))   # round slot bottom
+        s = s.cut(box(x - P['sw'] / 2, x + P['sw'] / 2, y0, y1, -1, t + P['collar_h'] + 1))
+        s = s.cut(cyl(P['sw'], t + P['collar_h'] + 2, x, sg * P['y_s0'], -1))   # round slot bottom
     return s.removeSplitter()
 
 
@@ -124,10 +125,14 @@ def check(s):
             if inside(sg * P['spoke_dx'], sg * h, t / 2): bad('spoke at %.1f not free' % (sg * h))
         if not inside(sg * P['spoke_dx'] + P['sw'] / 2 + 0.5, sg * P['span_min'] / 2, t / 2): bad('slot wall missing')
     if inside(0, 0, t / 2): bad('stem bore missing')
-    if not inside(P['bore'] / 2 + 0.3, 2, t + 1): bad('collar missing')
-    rc = ((P['rx0'] + P['rx1']) / 2, 0.0)
-    if inside(rc[0], rc[1], t / 2) or inside(rc[0], -P['rail_w'] / 2 + 0.1, t / 2): bad('rail pocket blocked')
-    if not inside(P['rx0'] - 0.5, 0, t / 2) or not inside(P['rx1'] + 0.5, 0, t / 2): bad('pocket walls missing')
+    if not inside(P['stem_d'] / 2 + 0.6, 0, t + 0.5): bad('collar missing')
+    if inside(0, P['stem_d'] / 2 + P['stem_play'] / 2 + P['collar_wall'] + P['collar_free'] / 2, t + 0.5): bad('arm touches the collar')
+    if not inside(P['bw'] / 2 - 0.3, P['hub_d'] / 2 + 1, t + 0.5): bad('arm not thickened')
+    if inside(P['stem_d'] / 2 - 0.05, 0, t + P['collar_h'] - 0.2): pass
+    else: bad('collar top does not grip')
+    for yy in (-P['rail_w'] / 2, P['rail_w'] / 2):
+        if not inside(P['rx0'] - 0.5, yy, t / 2): bad('face misses a rail edge')
+        if inside(P['rx0'] + 0.05, yy, t / 2): bad('face past the rail')
     if P['y_s0'] < P['hub_d'] / 2 + 2: bad('slot runs into the hub')
     return ok
 
@@ -149,8 +154,9 @@ def main():
     print('Outer size  %.1f x %.1f x %.1f mm, %.2f cm3' % (bb.XLength, bb.YLength, bb.ZLength, s.Volume / 1000))
     print('Slots       %.1f wide from y %.1f to the ends at %.1f (spokes %.0f to %.0f apart), at x +-%.1f (spoke_dx TBD)'
           % (P['sw'], P['y_s0'], P['y_end'], P['span_min'], P['span_max'], P['spoke_dx']))
-    print('Collar      bore %.1f on the %.1f stem, %.1f high, slit %.1f to -x' % (P['bore'], P['stem_d'], P['collar_h'], P['slit']))
-    print('Pocket      rail x %.1f to %.1f, y +-%.2f, open to -y, nubs %.1f' % (P['rx0'], P['rx1'], P['rail_w'] / 2, P['nub']))
+    print('Collar      bore %.1f at the foot to %.1f at the top on the %.1f stem, wall %.1f to %.1f, %.1f high, %d slits %.1f'
+          % (P['stem_d'] + P['stem_play'], P['bore'], P['stem_d'], P['collar_wall'], P['collar_top'], P['collar_h'], P['slits'], P['slit']))
+    print('Face        at x %.1f (rail inner face), %.1f wide for the %.1f rail' % (P['rx0'], P['face_w'], P['rail_w']))
     print('Valid       %s, solids %d' % (s.isValid(), len(s.Solids)))
     print('Plausible   %s' % ok)
 
