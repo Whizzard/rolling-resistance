@@ -39,6 +39,10 @@ A run whose tire is UNKNOWN_TIRE goes to PENDING on upload instead of /logs: not
 run) gives it to its wheel in the list.
 
 Admin login (2026-12-13, auth.py): HTTP Basic (curl), or the session cookie of
+Stand revisions (2026-12-22, builder): which revisions the chart legend ticks by default.
+  GET  /api/stands              {"<revision>": "on"|"off"|"obsolete"} (public; runs.js reads it)
+  GET  /admin/stands            one row per revision of runs.js STAND_REVS, a choice each
+  POST /admin/stands            form: s_<revision>=on|off|obsolete
   GET  /admin/login             form for the password manager; POST /admin/login sets the cookie
   GET  /admin/logout            ends the session
   GET  /admin/passkey/login     options for navigator.credentials.get; POST it with the assertion
@@ -82,7 +86,7 @@ ORIGIN = "https://vmrr.de"
 STATS = pathlib.Path(os.environ.get("VMRR_STATS_HTML", "/var/lib/vmrr-stats/html"))   # tools/vmrr_monitor
 PORT = int(os.environ.get("VMRR_API_PORT", "8091"))
 CHUNK = 1 << 16   # read/write block, not a limit
-ADMIN_MENU = (("/admin", "Runs"), ("/admin/parts", "Parts"), ("/admin/stats", "Stats 14 days"),
+ADMIN_MENU = (("/admin", "Runs"), ("/admin/parts", "Parts"), ("/admin/stands", "Stand revisions"), ("/admin/stats", "Stats 14 days"),
               ("/admin/stats/all", "Stats all"))
 # scoped to #vab, a div: the goaccess reports bring Bootstrap and a fixed left <nav> along
 ADMIN_BAR_CSS = """<style>
@@ -98,6 +102,9 @@ ADMIN_BAR_CSS = """<style>
 PENDING = pathlib.Path(os.environ.get("VMRR_PENDING", "/var/www/vmrr-pending"))   # same file system: rename
 PARTS_FILE = os.environ.get("VMRR_PARTS", "/var/lib/vmrr/parts.tsv")
 WEBROOT = pathlib.Path(os.environ.get("VMRR_WEBROOT", "/var/www/vmrr"))
+STANDS_FILE = pathlib.Path(os.environ.get("VMRR_STANDS", "/var/lib/vmrr/stands.json"))
+STAND_STATES = ("on", "off", "obsolete")
+STAND_REV_RE = re.compile(r'\["([^"]*)",\s*"([0-9.]+)",\s*\[([^\]]*)\]')   # runs.js STAND_REVS: [since, revision, [drums]]
 CALC = ROOT / "tools/vmrr_api/calc_cli"
 REPORT = ROOT / "tools/report_pdf/report_pdf"
 SESSIONS_FILE = os.environ.get("VMRR_SESSIONS", "/var/lib/vmrr/sessions.json")   # auth.py
@@ -444,6 +451,75 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
         out.append("</table>")
         self.send_page("vmrr parts", "".join(out), "/admin/parts")
 
+    # ---- stand revisions (2026-12-22)
+
+    @staticmethod
+    def stand_revs():
+        """[(since, revision, drums)] from the site's runs.js, the one list of revisions."""
+        try:
+            src = (WEBROOT / "runs.js").read_text()
+            src = src[src.index("const STAND_REVS"):]
+            src = src[:src.index(".map(")]
+        except (OSError, ValueError):
+            return []
+        return [(t, v, d.replace('"', "").replace(" ", "").replace(",", " / ")) for t, v, d in STAND_REV_RE.findall(src)]
+
+    @staticmethod
+    def stand_changes():
+        """{revision: short text} from the "What changed" column of stand.md (the one place for it):
+        every sentence without its brackets and without what follows a colon."""
+        out = {}
+        try:
+            lines = (WEBROOT / "stand.md").read_text().splitlines()
+        except OSError:
+            return out
+        for line in lines:
+            c = [x.strip() for x in line.strip().strip("|").split("|")]
+            if len(c) != 4 or not re.fullmatch(r"[0-9.]+", c[0]):
+                continue
+            txt = re.sub(r"\s*\([^()]*\)", "", c[3])
+            sent = [x.split(": ")[0].rstrip(". ") for x in re.split(r"(?<=\.)\s+(?=[A-Z])", txt)]
+            out[c[0]] = ". ".join(x for x in sent if x) + "."
+        return out
+
+    @staticmethod
+    def stand_states():
+        try:
+            js = json.loads(STANDS_FILE.read_text())
+            return {k: v for k, v in js.items() if v in STAND_STATES} if isinstance(js, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def stands_page(self):
+        e = html.escape
+        cur = self.stand_states()
+        what = self.stand_changes()
+        rows = []
+        for t, v, d in self.stand_revs():
+            st = cur.get(v, "")
+            opts = "".join(f'<label style="margin-right:14px;white-space:nowrap"><input type="radio" style="width:auto" name="s_{e(v)}" '
+                           f'value="{s}"{" checked" if st == s else ""}> {s}</label>' for s in STAND_STATES)
+            link = f' <a href="/stand#revisions" title="{e(what.get(v, ""))}">what changed</a>'
+            rows.append(f"<tr><td><b>{e(v)}</b>{link}</td><td>{e(t[:10]) or '—'}</td><td>{e(d)}</td><td>{opts}</td></tr>")
+        body = ('<h1>Stand revisions</h1><p>Default of the chart legend: <b>on</b> ticked, <b>off</b> unticked, '
+                '<b>obsolete</b> unticked and labelled so. Runs of a revision that is not on are drawn pale. '
+                'Without a choice the newest revision with runs is on, the others off. '
+                f'What changed: <a href="/stand#revisions">/stand#revisions</a>.</p>'
+                '<form method="post" action="/admin/stands"><table><tr><th>Revision</th><th>Since</th><th>Drum</th><th>Default</th></tr>'
+                + "".join(rows) + '</table><p><button>Save</button></p></form>')
+        self.send_page("vmrr stand revisions", body, "/admin/stands")
+
+    def stands_post(self, form):
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(form).items()}
+        known = {v for _, v, _ in self.stand_revs()}
+        new = {v: q[f"s_{v}"] for v in sorted(known) if q.get(f"s_{v}") in STAND_STATES}
+        with LOCK:
+            STANDS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = STANDS_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(new, indent=1) + "\n")
+            tmp.replace(STANDS_FILE)
+        sys.stderr.write(f"stands {new}\n")
+
     def bifilar(self, w):
         vals = [w.get(k, "") for k in ("m", "bif_d", "bif_l", "bif_n", "bif_t")]
         if not all(vals):
@@ -639,6 +715,10 @@ button{{font:inherit;padding:4px 10px}} .del{{color:#b00}} h2{{margin-top:28px}}
             js = {partslib.LISTS[t].lower(): P.items[t] for t in partslib.FIELDS}
             js["wheels"] = [dict(w, missing=P.missing(w)) for w in P.wheels]
             return self.send_body(json.dumps(js, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        if path == "/api/stands":
+            return self.send_body(json.dumps(self.stand_states()).encode(), "application/json")
+        if path == "/admin/stands":
+            return self.stands_page() if self.admin_ok() else None
         if path == "/admin/parts":
             err = (urllib.parse.parse_qs(self.path.partition("?")[2]).get("err") or [""])[0]
             return self.parts_page(err) if self.admin_ok() else None
@@ -742,6 +822,9 @@ document.getElementById("pkAdd").onclick = function () {{
             why = self.parts_post(form)
             lst = (urllib.parse.parse_qs(form).get("list") or [""])[0]
             return self.redirect("/admin/parts" + ("?err=" + urllib.parse.quote(why) if why else "") + "#" + urllib.parse.quote(lst))
+        if what == "stands":
+            self.stands_post(form)
+            return self.redirect("/admin/stands")
         if what == "assign":
             q = urllib.parse.parse_qs(form)
             rid = (q.get("id") or [""])[0]
