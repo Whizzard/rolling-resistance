@@ -191,8 +191,7 @@ function pkAdd(name) {
 # Key figures of every run in the /admin lists (builder 2026-12-22), filled in the browser by the site's
 # own parse() (runs.js), so the values are the ones vmrr.de shows: date, tire, tube, power, speeds and
 # the tire pressure per plateau (mean of its measuring points in points.csv), lists comma separated.
-RUN_HEAD = ("<tr><th>Date</th><th>Tire</th><th>Tube</th><th>P W</th><th>v km/h</th><th>p bar</th>"
-            "<th></th><th></th></tr>")
+RUN_HEAD = ("<tr><th></th><th></th><th>Date</th><th>Tire</th><th>Tube</th><th>P W</th><th>v km/h</th><th>p bar</th></tr>")
 RUN_FIGURES_JS = r"""
 (function () {
   const list = (a) => a.join(", ");
@@ -790,12 +789,13 @@ table.runs{{display:block;overflow-x:auto;white-space:nowrap}} table.runs td{{wo
 
         def rows(items, act, label, base="/logs/"):
             return RUN_HEAD + "".join(
-                f'<tr data-run="{base}{html.escape(i)}/"><td><a class="k-date" href="/logs/{html.escape(i)}" title="{html.escape(i)}">{html.escape(i)}</a></td>'
-                f'<td class="k-tire">{html.escape(t)}</td><td class="k-tube"></td><td class="k-P"></td><td class="k-v"></td><td class="k-p"></td>'
+                f'<tr data-run="{base}{html.escape(i)}/">'
                 f'<td><form method="post" action="/admin/{act}"><input type="hidden" name="id" value="{html.escape(i)}">'
                 f'<button>{label}</button></form></td>'
                 f'<td><form method="post" action="/admin/delete" onsubmit="return confirm(\'Delete {html.escape(i)} for good?\')">'
-                f'<input type="hidden" name="id" value="{html.escape(i)}"><button class="del">Delete</button></form></td></tr>'
+                f'<input type="hidden" name="id" value="{html.escape(i)}"><button class="del">Delete</button></form></td>'
+                f'<td><a class="k-date" href="/logs/{html.escape(i)}" title="{html.escape(i)}">{html.escape(i)}</a></td>'
+                f'<td class="k-tire">{html.escape(t)}</td><td class="k-tube"></td><td class="k-P"></td><td class="k-v"></td><td class="k-p"></td></tr>'
                 for i, t in items)
         err = (urllib.parse.parse_qs(self.path.partition("?")[2]).get("err") or [""])[0]
         err = f'<p class="err">{html.escape(err)}</p>' if err else ""
