@@ -30,7 +30,7 @@ Frame: origin = axle axis on the arm's bed face, z along the axle (the fingers' 
 along -y (hanging).
 Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/pendulum_arm.py
 Produces hardware/pendulum-arm.FCStd, pendulum-arm.step, pendulum-arm-fingers.step
-build(t) makes the arm t thick and the finger plate; pendulum_arm_split.py cuts that arm in two.
+build(t, spoke_slot) makes the arm t thick and the finger plate; pendulum_arm_split.py cuts that arm in two.
 """
 import ast
 import math
@@ -73,7 +73,7 @@ P = dict(
     s_r=250.0,                             # scale point (builder 2026-12-18: 250, prints diagonally on a 10 inch bed)
     wire_hole=2.0,                         # wire stirrup to the pull scale (builder 2026-12-18; drilled out if needed)
     knife_h=2.0,                           # knife edge on one long edge, 90 deg [est]
-    end_r=8.0,                             # arm beyond the scale point [est]
+    end_r=0.0,                             # arm's round end centred this far beyond the scale point (builder 2026-12-24: shorter, was 8)
     # vial (builder 2026-12-21): block vial as §7.8, measured 2026-11-23
     vial_l=40.0, vial_w=15.1,              # [meas] 15.1 x 15.1 x 40
     vial_clr=0.3,                          # [est] across, total (as level_clip.py)
@@ -86,6 +86,7 @@ P = dict(
     nose_pre=0.3,                          # [est] nose this far into the vial beyond seating: preload
     tongue_t=1.2, tongue_a=12.0,           # [est] spring tongue: thickness, root to nose (PETG strain under 2 %)
     tongue_gap=1.0,                        # [est] slots around the tongue
+    tongue_back=2.0,                       # [est] room behind the tongue to spring into (builder 2026-12-24: more, was tongue_gap)
     tongue_face=0.3,                       # [est] tongue face to the vial's end face, seated
     # finger plate
     fin_gap=27.5,                          # finger centres (builder 2026-12-18: 17.5; 2026-12-23: 10 mm further apart)
@@ -132,8 +133,9 @@ def ruled(lo, hi):
     return Part.Solid(Part.Shell(fs))
 
 
-def build(t=p.arm_t):
-    """arm t thick and the finger plate; returns the locals (pendulum_arm_split.py builds on it)"""
+def build(t=p.arm_t, spoke_slot=True, fin_r_=fin_r):
+    """arm t thick (with or without the bleeder spoke slot, finger plate hole at fin_r_) and the finger plate; returns the locals (pendulum_arm_split.py builds on it)"""
+    fin_r = fin_r_
     # --- arm
     r_end = p.s_r + p.end_r
     arm = cyl(2 * ro, t)
@@ -144,7 +146,9 @@ def build(t=p.arm_t):
     arm = arm.fuse(knife).removeSplitter()
     arm = arm.cut(hub_cut(t))
     h = t + 2
-    arm = arm.cut(slot(p.spk_w, p.spk_r0, p.spk_r1, h)).cut(cyl(p.w_hole, h, 0, -fin_r, -1))
+    if spoke_slot:
+        arm = arm.cut(slot(p.spk_w, p.spk_r0, p.spk_r1, h))
+    arm = arm.cut(cyl(p.w_hole, h, 0, -fin_r, -1))
     arm = arm.cut(cyl(p.w_hole, h, 0, -p.w_r, -1)).cut(cyl(p.wire_hole, h, 0, -p.s_r, -1)).removeSplitter()
 
     # --- vial pocket: vial along the arm, centred on the arm's mid-plane (stands out on both faces), axis at x_v
@@ -154,7 +158,7 @@ def build(t=p.arm_t):
     x_root = x_v - p.tongue_a                            # tongue roots on the side away from the knife
     x_lo_boss = x_root - p.vial_wall                     # boss edge there
     z_v = t / 2
-    half = p.vial_l / 2 + p.tongue_face + p.tongue_t + p.tongue_gap + p.vial_end_wall
+    half = p.vial_l / 2 + p.tongue_face + p.tongue_t + p.tongue_back + p.vial_end_wall
     r_v = p.s_r - p.wire_hole / 2 - p.vial_scale_gap - half   # vial centre radius
     rd = p.dimple_d / 2
     nose_R = (rd ** 2 + p.nose_seat ** 2) / (2 * p.nose_seat)  # sphere through the recess rim, nose_seat deep
@@ -174,7 +178,7 @@ def build(t=p.arm_t):
     arm = arm.cut(Part.makeBox(x_hi - (x_v - vw / 2), 2 * r_face, hz, V(x_v - vw / 2, -(r_v + r_face), -1)))
     noses = []
     for sg in (1, -1):                                   # outer (+r) and inner end
-        a, b = r_v + sg * (r_face - p.tongue_gap), r_v + sg * (r_face + p.tongue_t + p.tongue_gap)
+        a, b = r_v + sg * (r_face - p.tongue_gap), r_v + sg * (r_face + p.tongue_t + p.tongue_back)
         arm = arm.cut(Part.makeBox(x_hi - x_root, abs(b - a), hz, V(x_root, -max(a, b), -1)))
         a, b = r_v + sg * r_face, r_v + sg * (r_face + p.tongue_t)
         tongue = Part.makeBox(x_hi - p.tongue_gap - x_root, abs(b - a), t, V(x_root, -max(a, b), 0))
@@ -219,7 +223,8 @@ def build(t=p.arm_t):
     for n, s in (('arm', arm), ('fingers', fin)):
         assert s.isValid() and len(s.Solids) == 1, n
     assert p.arm_w / 2 - p.w_hole / 2 >= B.wall                                              # webs beside the holes
-    assert p.spk_r0 - p.spk_w / 2 > ro and fin_r - p.w_hole / 2 - (p.spk_r1 + p.spk_w / 2) >= p.spk_web - 1e-9 and p.w_r - fin_r >= 10  # nothing runs into the next
+    assert not spoke_slot or (p.spk_r0 - p.spk_w / 2 > ro and fin_r - p.w_hole / 2 - (p.spk_r1 + p.spk_w / 2) >= p.spk_web - 1e-9)
+    assert p.w_r - fin_r >= 10  # nothing runs into the next
     assert m3r + B.m3_drill / 2 <= ro - B.wall / 2                                           # M3 in the hub wall
     assert p.fin_gap / 2 - pw / math.sqrt(3) - p.m6_af / 2 > 0.5 and p.fin_root < p.fin_l - p.fin_ch   # root taper clear of the nut pocket
     assert p.fin_gap / 2 - p.fin_d / 2 - p.m6_af / 2 > 0.5 and pw / 2 - r_nut >= 1.0   # nut pocket (flats to the fingers) clear of them, wall to the sides
@@ -227,12 +232,13 @@ def build(t=p.arm_t):
     assert rd > t / 2 - 1.5, "rim contact left and right of the arm's faces"
     assert nose_base <= x_hi - p.tongue_gap - x_v, "nose clear of the tongue's free end"
     assert strain <= 0.02, "tongue strain when the vial goes in"
+    assert travel <= p.tongue_back - 0.5, "room behind the tongue while the vial goes in"
     assert r_v - half - taper - p.w_r - p.w_hole / 2 >= 20, "boss clear of the weights"
     assert r_v + half <= p.s_r - p.wire_hole / 2 - p.vial_scale_gap + 1e-6, "pocket ends before the wire hole"
     m_w, g = 0.75, 9.81                                   # 2026-12-18: about 750 g, two cylinders
     M = m_w * g * p.w_r / 1000
     print("arm %.0f mm to the scale point (%.0f long), %.0f wide, %.0f thick; hub %.0f for the 61902, M3 at %s deg r %.1f (heads over the outer ring %.1f mm)"
-          % (p.s_r, r_end + ro, p.arm_w, t, 2 * ro, '/'.join('%d' % a for a in p.m3_a), m3r, p.brg_od / 2 - m3r + B.m3_head / 2))
+          % (p.s_r, r_end + p.arm_w / 2 + ro, p.arm_w, t, 2 * ro, '/'.join('%d' % a for a in p.m3_a), m3r, p.brg_od / 2 - m3r + B.m3_head / 2))
     print("bleeder spoke slot %.1f wide r %.0f to %.0f; finger plate M6 hole at r %.1f (plate sweeps to r %.1f); weights hole %.1f at r %.0f; wire hole %.1f and knife edge at r %.0f"
           % (p.spk_w, p.spk_r0, p.spk_r1, fin_r, fin_r + fin_sweep, p.w_hole, p.w_r, p.wire_hole, p.s_r))
     print("0.75 kg at r %.0f: M about %.2f Nm, scale at r %.0f reads about %.0f g plus the arm's own share" % (p.w_r, M, p.s_r, M / (p.s_r / 1000) / g * 1000))

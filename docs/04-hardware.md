@@ -2968,7 +2968,7 @@ The physical pendulum about the wheel axis for J_wheel ([09-measurement-theory](
 [10-firmware](10-firmware.md) §13a). [pendulum_arm.py](../hardware/pendulum_arm.py) makes `pendulum-arm.step` and
 `pendulum-arm-fingers.step`. Untried; values marked [est] in the script are placeholders.
 
-- **Arm:** one flat part, 8 mm thick, 20 mm wide [est], prints lying (277 mm, diagonally on a 10 inch bed). Its own
+- **Arm:** one flat part, 8 mm thick, 20 mm wide [est], prints lying (279 mm, diagonally on a 10 inch bed; builder 2026-12-24: the round end centred on the scale point, 8 mm shorter). Its own
   bearing 61902 (15 × 28 × 7, builder 2026-12-18: little load, only for swinging) straight on the 15 mm thru-axle;
   seat, lip and M3 retention as on the bleeder ring (§16), two M3 at the edge across the arm.
 - **Along the arm**, from the axle: a 2.1 mm slot (r 28 to 100 mm, 4 mm short of the finger plate's hole; builder 2026-12-21: as long as possible) for the bleeder ring's spoke, so the ring
@@ -2979,12 +2979,13 @@ The physical pendulum about the wheel axis for J_wheel ([09-measurement-theory](
   stainless cylinders, one either side on a common bolt); the scale point at r 250 mm (builder 2026-12-18): a 2 mm
   hole for a wire stirrup to a pull scale and a 90° knife edge on one long edge for a scale under the horizontal arm.
 - **Vial** (builder 2026-12-21): a block vial 15.1 × 15.1 × 40 mm (§7.8) along the arm just inside the scale point
-  (centre r 219.5 mm) shows the arm level for the scale reading. It sits in a window through the arm, centred on the
+  (centre r 218.5 mm) shows the arm level for the scale reading. It sits in a window through the arm, centred on the
   arm's mid-plane and standing out 3.55 mm on both faces; the arm stays 8 mm thick and widens to 23.7 mm there only on
   the side away from the knife edge, so a scale under the arm still meets the knife first. At each end face a spring
   tongue (1.2 mm, 12 mm from its root to the nose) with a flat spherical nose (R 10.6 mm, cut to the arm's 8 mm) that
   seats on the rim of the vial's end recess, Ø 9 mm [est] (**TBD** measure), 1 mm deep, with 0.3 mm preload: about
-  1.2 N seated, 1.3 mm of spring and 5.2 N while the vial goes in. The vial reads from both faces; a vial with a marked
+  1.2 N seated, 1.3 mm of spring and 5.2 N while the vial goes in; 2 mm of room behind each tongue (builder
+  2026-12-24: more room to give way, was 1 mm). The vial reads from both faces; a vial with a marked
   top goes in top towards the edge without the knife.
 - **Finger plate:** two hexagonal fingers, 6 mm across flats, 27.5 mm apart, 60 mm long (builder 2026-12-23: the
   first, round 6 mm, 17.5 mm apart and 30 mm long, printed standing, broke off along a layer; now hexagonal, 30 mm
@@ -3002,27 +3003,27 @@ The physical pendulum about the wheel axis for J_wheel ([09-measurement-theory](
 The lower part comes off without tools (builder 2026-12-23). [pendulum_arm_split.py](../hardware/pendulum_arm_split.py)
 builds the one-piece arm 10 mm thick (builder 2026-12-23: may be 2 mm thicker; the lip under the bearing takes the
 2 mm, the wheel face stays flush with the bearing) and cuts it into `pendulum-arm-split-upper.step` and
-`pendulum-arm-split-lower.step`. Fingers, holes, vial, knife edge and radii as above. Not printed; values marked [est]
-in the script are placeholders.
+`pendulum-arm-split-lower.step`. No bleeder spoke slot (builder 2026-12-24: not needed); the finger plate hole 30 mm
+nearer the axle, at r 78 mm (builder 2026-12-24); weights, vial, knife edge and scale point as above. Not printed;
+values marked [est] in the script are placeholders.
 
 - **Upper part:** hub and a stub 40 mm beyond the hub (builder 2026-12-23: at most 40), to r 59 mm, 30 to 23 mm
-  wide. Its outer half (the side away from the wheel) is a dovetail seat: two lips with 12° undercut flanks either
-  side of a 5 mm deep channel that narrows outwards from 24 to 17 mm; the wheel half is the backing over it. Prints
-  on its wheel face.
-- **Lower part:** the arm from r 69.3 mm on, with a tongue up to r 31.3 mm: a 5 mm plate whose beveled edges fit the
-  lips, wide at the top and narrow at the bottom (builder 2026-12-23: cone, slender dovetail), 14.3 mm at its root.
-  Prints on its outer face.
-- **Joint:** the tongue goes in from the outer face 10 mm higher than seated (builder 2026-12-23); its taper, 1.26 mm
+  wide. The half away from the wheel is the backing; on its wheel side the dovetail seat: two lips with 12° undercut
+  flanks either side of a 5 mm deep channel that narrows outwards from 24 to 17 mm (builder 2026-12-24: dovetail on
+  the wheel side, so the part prints on its bed face like the one-piece arm and nothing bridges).
+- **Lower part:** the arm from r 69.3 mm on, with a tongue up to r 31.3 mm: a 5 mm plate on the wheel side whose
+  beveled edges fit the lips, wide at the top and narrow at the bottom (builder 2026-12-23: cone, slender dovetail),
+  14.3 mm at its root. Prints on its wheel face.
+- **Joint:** the tongue goes in from the wheel side 10 mm higher than seated (builder 2026-12-23); its taper, 1.26 mm
   per side over the 10 mm, is more than the 1.06 mm undercut, so it passes between the lips. It slides 10 mm down. A
-  lug under the backing (6 × 4 × 2 mm) meets the closed top end of a pocket in the tongue: the stop, which sets the
-  radius. A nub on a spring tongue in the backing drops into a dimple 0.3 mm deep (flat detent, about 6.8 N to deflect
-  it going in); it stays 0.5 mm deflected, which pushes the tongue's bevels onto the lips' flanks (0.05 mm per side
-  [est], **TBD** first print): centred, no play across or through the arm, about 2 N left. Lift it 10 mm and it comes
-  out sideways. The script checks by boolean that the seated, sliding and lifted-out positions clear the upper part.
-- **Bleeder spoke slot:** r 28 to 101 mm through both parts, closed at r 31.3 to 35.3 mm (the tongue's top end, over
-  the pocket) and 55 to 59 mm (the stub's end), so each part stays a closed frame.
+  lug on the backing (6 × 4 × 2 mm) meets the closed top end of a pocket in the tongue: the stop, which sets the
+  radius. A nub on the centre line, on a spring tongue in the backing, drops into a dimple 0.3 mm deep (flat detent,
+  about 6.8 N to deflect it going in); it stays 0.5 mm deflected, which pushes the tongue's bevels onto the lips'
+  flanks (0.05 mm per side [est], **TBD** first print): centred, no play across or through the arm, about 2 N left.
+  Lift it 10 mm and it comes out towards the wheel. The script checks by boolean that the seated, sliding and
+  lifted-out positions clear the upper part.
 - **Weakest sections:** 5 mm half thickness over the 10 mm travel in each part: the upper part's backing at r 21 to
-  31.3 mm (30 mm wide), the lower part's tongue at r 59 to 69.3 mm (14.3 mm wide), both less the 2.1 mm slot.
+  31.3 mm (30 mm wide), the lower part's tongue at r 59 to 69.3 mm (14.3 mm wide).
 - The two parts and the thicker arm change M and J_arm: take the scale reading and swing the empty arm again.
 
 ## 19 Balance clip for 406, 584 and 622 rims (draft 2026-12-19)
