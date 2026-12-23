@@ -60,6 +60,7 @@ PARAMS = [
     ('head2_d',  27.0, '200 g head, measured 2026-11-26'),
     ('head2_top', 8.0, '200 g neck centre to head top, measured 2026-11-26'),
     ('fit',       0.6, 'Play at the neck, total (as the clips before)'),
+    ('grip',      2.5, 'Preload on the 200 g neck per jaw: at rest the jaws sit this much inside the neck (builder 2026-12-23: the 200 g sat slack, 5 mm tighter in all) [est]'),
     # Jaws [est]
     ('jaw_h',     5.0, 'Jaw height on the bed [est]; nose in the middle'),
     ('jaw_t',     4.0, 'Jaw radial thickness at the nose [est]'),
@@ -71,7 +72,7 @@ PARAMS = [
     ('head_clear', 9.0, 'Head to post, per side [est]; 1.5, then 6 before, builder 2026-12-22: larger, more flex'),
     ('post_h_min', 22.0, 'Vertical part of the posts at least this high (builder 2026-12-22: higher again, more flex; was about 12) [est]'),
     ('top_clear', 2.5, 'Heads to the V underside [est]'),
-    ('post_in',   5.0, 'Posts lean in: foot this much further in per side than at the bend (builder 2026-12-22: bottom 10 mm narrower, the 200 g slipped through; webs half as long) [est]'),
+    ('post_in',  10.0, 'Posts lean in: foot this much further in per side than at the bend (builder 2026-12-22: bottom 10 mm narrower, the 200 g slipped through; webs half as long; 2026-12-23 another 10 mm, less wide) [est]'),
     ('post_h_max', 22.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less, then not so wide: 14 gives 48 mm instead of 61; 22 since 2026-12-22 for longer, softer arms, with post_h_min); the posts move out until the V clears the heads'),
     ('v_deg',    35.0, 'V underside against the horizontal, deg (builder 2026-12-21: flatter than 45; 55 deg overhang in print) [est]'),
     ('apex_t',    5.0, 'Gable thickness at the apex, string hole to top (builder 2026-12-21: only the gable thick, the legs thin; 9 before, builder 2026-12-22: less clunky) [est]'),
@@ -88,7 +89,7 @@ P = {n: v for n, v, _ in PARAMS}
 def derive():
     P['r1'] = (P['neck1_d'] + P['fit']) / 2          # jaw inner radius (1000 g neck)
     P['r2'] = (P['neck2_d'] + P['fit']) / 2          # 200 g neck with play
-    P['d'] = P['r1'] - P['r2']                       # jaw offset inwards at rest
+    P['d'] = P['r1'] - P['r2'] + P['grip']           # jaw offset inwards at rest (preload on the 200 g neck)
     P['r_o'] = P['r1'] + P['jaw_t']
     P['zc'] = P['jaw_h'] / 2                         # neck centre height
     # posts: outside the 200 g head at rest and outside the 1000 g head when sprung out by d
@@ -213,11 +214,12 @@ def check(s):
         nonlocal ok; ok = False; print('ERROR ' + m)
     inside = lambda x, y, z: s.isInside(V(x, y, z), 1e-6, True)
     zc = P['zc']
-    # 200 g neck at rest: touched by both jaws, never cut
+    # 200 g neck at rest: both jaws reach grip into it (preload), never further
+    r2g = P['r2'] - P['grip']
     for side in (1, -1):
-        if not inside(side * (P['r2'] + 0.3), 0, zc): bad('jaw nose missing at the 200 g neck')
+        if not inside(side * (r2g + 0.3), 0, zc): bad('jaw nose missing at the 200 g neck')
     for ang in range(0, 360, 5):
-        for rr in (P['r2'] - 0.05, P['r2'] * 0.6):
+        for rr in (r2g - 0.05, r2g * 0.6):
             if inside(rr * math.cos(math.radians(ang)), rr * math.sin(math.radians(ang)), zc): bad('200 g neck cut at %d deg' % ang)
     # heads: 200 g at rest, 1000 g with each half sprung out by d (checked on the rest shape
     # shifted inwards by d per side)
@@ -266,7 +268,7 @@ def main():
         sp = max(0.0, rn - tip)
         print('Snap %-6s each jaw opens %.1f mm going in; strain approx. %.1f %% (cantilever %.0f mm, %.1f mm thick)'
               % (name, sp, 300 * P['post_w'] * sp / (2 * L * L), L, P['post_w']))
-    print('Rest        jaws %.1f mm inwards; 1000 g holds with each jaw %.1f mm out' % (P['d'], P['d']))
+    print('Rest        jaws %.1f mm inwards (200 g: %.1f mm preload per jaw); 1000 g holds with each jaw %.1f mm out' % (P['d'], P['grip'], P['d']))
     print('Posts       inside at x %.1f, vertical part %.1f mm (limit %.1f)' % (P['x_pi'], P['z_v'], P['post_h_max']))
     print('Heights     neck centre z %.1f, V underside from z %.1f, apex inside %.1f, top %.1f' % (P['zc'], P['z_v'], P['z_vi_top'], P['z_top']))
 
