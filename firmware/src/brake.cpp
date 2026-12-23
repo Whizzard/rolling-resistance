@@ -2,15 +2,18 @@
 
 #include "config.h"
 #include "logger.h"
+#include "evlog.h"
+#include "rest.h"
 #include "revsrc.h"
+#include "webui.h"
 #include "vesc/vesc.h"
 
 namespace brake {
 namespace {
 
-enum St : uint8_t { RELEASED, PENDING, ENGAGED };
+enum St : uint8_t { RELEASED, PENDING, ENGAGED, IDLE_OFF };
 St       g_st = ENGAGED;
-uint32_t g_sinceMs = 0, g_releasedMs = 0, g_stillMs = 0;
+uint32_t g_sinceMs = 0, g_releasedMs = 0, g_stillMs = 0, g_restMs = 0;   // g_restMs: at rest since (0 = not)
 
 void setPin(bool release) { digitalWrite(PIN_BRAKE_RELEASE, release ? HIGH : LOW); }
 
@@ -41,9 +44,26 @@ void engage() {
   g_st = PENDING; g_sinceMs = millis();   // first RELAY_DRIVER_OFF_MS, then drop out (N2)
 }
 
+void wake() {
+  if (!RELAY_BRAKE_WIRED || g_st != IDLE_OFF) return;
+  setPin(true); g_st = RELEASED; g_releasedMs = millis(); g_restMs = 0;
+  evlog::add("relays idle on");
+}
+
 void service() {
   if (!RELAY_BRAKE_WIRED) return;
   const uint32_t now = millis();
+  // Idle drop (RELAY_IDLE_DROP_MS): at rest, the controller idle and nobody at the page.
+  const bool quiet = rest::still() && !vesc::driving() && !webui::operatorPresent();
+  if (g_st == IDLE_OFF && !quiet) wake();
+  if (g_st == RELEASED) {
+    if (!quiet) g_restMs = 0;
+    else if (!g_restMs) g_restMs = now | 1;
+    else if (now - g_restMs >= RELAY_IDLE_DROP_MS) {
+      setPin(false); g_st = IDLE_OFF; g_sinceMs = now;
+      evlog::add("relays idle off");
+    }
+  }
   if (g_st == PENDING && now - g_sinceMs >= RELAY_DRIVER_OFF_MS) {
     setPin(false); g_st = ENGAGED; g_sinceMs = now; g_stillMs = 0;
     logger::note("Relay brake: motor shorted");
@@ -63,12 +83,13 @@ void service() {
   }
 }
 
-bool active()  { return RELAY_BRAKE_WIRED && g_st != RELEASED; }
-bool engaged() { return RELAY_BRAKE_WIRED && g_st == ENGAGED; }
+bool active()  { return RELAY_BRAKE_WIRED && (g_st == PENDING || g_st == ENGAGED); }
+bool engaged() { return RELAY_BRAKE_WIRED && (g_st == ENGAGED || g_st == IDLE_OFF); }
+bool idleOff() { return RELAY_BRAKE_WIRED && g_st == IDLE_OFF; }
 uint32_t releasedForMs() { return g_st == RELEASED ? millis() - g_releasedMs : 0; }
 const char* stateName() {
   if (!RELAY_BRAKE_WIRED) return "not wired";
-  switch (g_st) { case RELEASED: return "energized"; case PENDING: return "dropping"; default: return "shorted"; }
+  switch (g_st) { case RELEASED: return "energized"; case PENDING: return "dropping"; case IDLE_OFF: return "idle off"; default: return "shorted"; }
 }
 
 }  // namespace brake

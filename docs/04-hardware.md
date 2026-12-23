@@ -1583,7 +1583,7 @@ regeneration and without a controller fault, so the builder decided: every stop 
 relays, the controller brakes only descents within a run. Everything else stays as it was — the
 spin-down test coasts with the motor free, the zero check turns the drum by hand against
 a free rotor, descents within a run brake via the controller. The price is 140 mA in the
-coils while the stand is powered; the gain is that no start has to wait for contacts and
+coils while the stand is powered (since 2026-12-23 only until it has rested `RELAY_IDLE_DROP_MS` without an operator page, see the table); the gain is that no start has to wait for contacts and
 no hand check meets a shorted motor. N6 ("braked on reset") therefore holds for the
 reset itself, until `begin()` runs — with R2 on the gate that is guaranteed by hardware.
 
@@ -1593,6 +1593,7 @@ reset itself, until `begin()` runs — with R2 on the gate that is guaranteed by
 | Stop (`s`, FAULT, end of a run), any speed | `vesc::release()` → `RELAY_DRIVER_OFF_MS` → GPIO40 low → motor shorted ("Relaisbremse: Motor kurzgeschlossen"). The controller stays released; N2 by software. |
 | … while shorted | The criterion "no motor on the controller" is muted (`speedctl`), drive commands are refused ("Relaisbremse aktiv"). Speed from `revsrc`: drum marks, below 267 rpm also the controller's Hall sensors. |
 | Drum at standstill for `RELAY_RELEASE_STILL_MS` | relays pull in again, the stand is ready. |
+| At rest for `RELAY_IDLE_DROP_MS` without an operator page (since 2026-12-23) | relays drop to save the coil current (state "idle off", `idle off` in events.log); motor shorted. They pull in when the operator's page checks in, the drum turns or a drive command comes (refused once, "Relays settling"). |
 | Descent within a run (setpoint lowered) | Controller released, **never** braking via the controller. If the coasting time to the setpoint exceeds `DESCENT_MIN_COAST_S`, the relays brake **once**, full, and are pulled in again at setpoint + lead (`DESCENT_*`); the rest is coasted, then the controller takes over. At most one braking per setpoint, speed only from the drum marks. The console logs braking point and release point (`# Abstieg: …`). First attempt on 2026-11-25 read the speed from the controller, which sees 0 rpm with the motor shorted: the relays switched 26 times, every switch knocked the weighing arm into its end stop. |
 | Hand emergency stop during a run | unchanged: relays drop, the controller reports no current, the criterion fires rightly. |
 | `RELAY_BRAKE_WIRED` = false | the module does nothing: GPIO40 stays low, a stop brakes via the controller below `BRAKE_MAX_KMH` and coasts above. true since the rebuild of 2026-11-25. |

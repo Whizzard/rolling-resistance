@@ -255,6 +255,7 @@ bool setTargetKmh(float kmh) {
   }
   // Relay brake: shorted, nothing drives, and freshly closed contacts bounce.
   if (brake::active()) { g_refusal = "Relay brake active"; return false; }
+  brake::wake();   // after an idle drop: pull in now; this command is refused while they settle
   if (brake::available() && brake::releasedForMs() < RELAY_SETTLE_MS) { g_refusal = "Relays settling"; return false; }
 
   // Reversing direction while running is a brake command (docs/07-safety.md §3.3).
@@ -687,6 +688,7 @@ bool crawl(int8_t dir, float kmh) {
   if (g_run || g_brk || g_learn)               { g_crawlWhy = "drive busy"; return false; }
   if (fabsf(kmhSigned()) >= STANDSTILL_KMH)    { g_crawlWhy = "drum not standing"; return false; }
   if (brake::active())                         { g_crawlWhy = "relay brake active"; return false; }
+  brake::wake();
   if (brake::available() && brake::releasedForMs() < RELAY_SETTLE_MS) { g_crawlWhy = "relays settling"; return false; }
   if (!(kmh > STANDSTILL_KMH && kmh <= CRAWL_KMH_MAX)) { g_crawlWhy = "crawl speed out of range"; return false; }
   coast();

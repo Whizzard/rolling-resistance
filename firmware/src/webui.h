@@ -76,5 +76,6 @@ bool webOperator();
 
 bool clientSeen();
 uint32_t msSinceClient();
+bool operatorPresent();   // the operator's page checked in within LINK_TIMEOUT_MS (brake.cpp idle drop)
 
 }  // namespace webui

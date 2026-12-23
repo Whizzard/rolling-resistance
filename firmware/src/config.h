@@ -883,6 +883,11 @@ constexpr uint32_t RELAY_SETTLE_MS        = 100;    // [est] after pulling in, d
 constexpr uint32_t RELAYTEST_WIN_MS       = 2000;
 constexpr uint8_t  RELAYTEST_MAX_CYCLES   = 20;     // [est] console X<n>: n is clamped to 1 .. this
 constexpr uint32_t RELAY_RELEASE_STILL_MS = 1000;   // [est] this long at standstill, then the relays pull in again
+// [est] IDLE DROP (builder 2026-12-23): the stand at rest (rest.h: drum still, no run, no bleed test, no pendulum,
+// no lift travel), the controller not driving and no operator page for this long: the relays drop, saving the
+// coils' 140 mA; the motor is shorted meanwhile. They pull in again as soon as the operator's page checks in, the
+// drum turns or a drive command comes (that one is refused once, "Relays settling").
+constexpr uint32_t RELAY_IDLE_DROP_MS     = 600000;
 // REJECTED 2026-11-25: descents in the run via the relays, pulling in before the ramp target.
 // The weighing arm rattled considerably on opening and closing, mechanically unusable
 // (builder). Rule since then: braking is always FULL -- a stop via the relays down

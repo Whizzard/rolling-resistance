@@ -9,6 +9,8 @@
 // drum has stood for RELAY_RELEASE_STILL_MS. In addition a descent during a run: ONE braking
 // action per setpoint, released with releaseEarly() before the target (config.h DESCENT
 // IN THE RUN). Coast-down test and manual zero check stay as before.
+// IDLE DROP (builder 2026-12-23, config.h RELAY_IDLE_DROP_MS): at rest without an operator page the relays drop to
+// save the coil current; any activity pulls them in again. Not active(): nothing waits for it.
 // At reset GPIO40 is low (R2), so braked until begin() runs (N6).
 #include <Arduino.h>
 
@@ -19,8 +21,10 @@ void service();
 bool available();        // RELAY_BRAKE_WIRED
 void engage();           // request braking via the relays: releases the controller, drops RELAY_DRIVER_OFF_MS later (N2)
 void releaseEarly();     // descent over: energise the relays without waiting for standstill
+void wake();             // after an idle drop: energise now (a drive command); RELAY_SETTLE_MS applies
+bool idleOff();          // dropped for rest (idle drop)
 bool active();           // requested or dropped out, until the drum stands
-bool engaged();          // dropped out = shorted
+bool engaged();          // dropped out = shorted (also the idle drop)
 uint32_t releasedForMs();// since the last energising (0 while not energised)
 const char* stateName(); // for status and /api/state
 
