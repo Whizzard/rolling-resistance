@@ -330,12 +330,15 @@ void build(char* buf, size_t len) {
     constexpr size_t NM = sizeof(CAL_MASSES_G) / sizeof(CAL_MASSES_G[0]);
     char ms[NM * 7 + 1] = ""; size_t mp = 0;
     for (size_t i = 0; i < NM; i++) mp += snprintf(ms + mp, sizeof(ms) - mp, "%s%u", i ? "," : "", static_cast<unsigned>(CAL_MASSES_G[i]));
+    constexpr size_t ND = sizeof(CAL_DRUM_MASSES_G) / sizeof(CAL_DRUM_MASSES_G[0]);
+    char md[ND * 7 + 1] = ""; size_t dp = 0;
+    for (size_t i = 0; i < ND; i++) dp += snprintf(md + dp, sizeof(md) - dp, "%s%u", i ? "," : "", static_cast<unsigned>(CAL_DRUM_MASSES_G[i]));
     char steps[STEPS_JSON_MAX]; run::stepsJson(steps, sizeof(steps));
     const size_t u = strlen(buf);
     if (u < 2 || buf[u - 1] != '}') return;
     const int w = snprintf(buf + u - 1, len - u + 1,
       ",\"ui\":{\"linkMs\":%lu,\"pollMs\":%lu,\"battLow\":%g,\"airOldMs\":%lu,\"tmotWarn\":%g,\"tfetWarn\":%g,\"sensMs\":%lu,\"pendKB\":%lu,\"bifN\":%u,"
-      "\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"calMasses\":[%s],\"calMax\":%u,\"calWaitMs\":%lu,\"uncK\":%g,"
+      "\"otaRestartMs\":%lu,\"otaRebootMs\":%lu,\"otaConfirmMs\":%lu,\"calMasses\":[%s],\"calDrum\":[%s],\"calDet\":%g,\"calMax\":%u,\"calWaitMs\":%lu,\"uncK\":%g,"
       "\"spin\":{\"dt\":%g,\"n\":%u,\"s\":%g,\"half\":%g,\"loc\":%u,\"fit\":%u},"
       "\"reqMs\":%lu,\"slowMs\":%lu,\"stateMs\":%lu,\"runPollMs\":%lu,\"runMs\":%lu,\"runStuckMs\":%lu,\"cmdRepollMs\":%lu,"
       "\"busyMs\":%lu,\"clockKeepMs\":%lu,\"stopStaleMs\":%lu,\"stopTickMs\":%lu,\"reopenMs\":%lu,\"filesMs\":%lu,\"fmtMs\":%lu,\"noteMs\":%lu,\"vsyncFlashMs\":%lu,\"vsyncShowMs\":%lu,"
@@ -343,7 +346,7 @@ void build(char* buf, size_t len) {
       static_cast<unsigned long>(LINK_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_POLL_MS), AIRSPY_BATT_LOW_PCT, static_cast<unsigned long>(AIRSPY_BOOK_VALUES_MS), MOTOR_TEMP_WARN_C, FET_TEMP_WARN_C,
       static_cast<unsigned long>(SENSOR_ACTIVE_MS), static_cast<unsigned long>(RAWLOG_PEND_WARN_KB), static_cast<unsigned>(BIFILAR_N_DEFAULT),
       static_cast<unsigned long>(OTA_RESTART_MS), static_cast<unsigned long>(OTA_REBOOT_MS), static_cast<unsigned long>(OTA_CONFIRM_MS),
-      ms, static_cast<unsigned>(CAL_MAX_POINTS), static_cast<unsigned long>(CAL_READ_TIMEOUT_MS), UNC_K_REL,
+      ms, md, CAL_DETECT_FRAC, static_cast<unsigned>(CAL_MAX_POINTS), static_cast<unsigned long>(CAL_READ_TIMEOUT_MS), UNC_K_REL,
       SPIN_ETA_SAMPLE_S, static_cast<unsigned>(SPIN_ETA_MIN_PTS), SPIN_ETA_MIN_S, SPIN_ETA_HALF_S,
       static_cast<unsigned>(SPIN_ETA_LOCAL_N), static_cast<unsigned>(SPIN_ETA_FIT_N),
       static_cast<unsigned long>(WEBUI_REQ_TIMEOUT_MS), static_cast<unsigned long>(WEBUI_SLOW_TIMEOUT_MS),

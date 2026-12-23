@@ -369,6 +369,7 @@ constexpr uint16_t CAL_MASSES_G[] = {200, 500, 1000, 2000};    // [spec]
 // m g (R + d/2) / cell arm. 1000 g is 110 % FS tared, 130 % with the arm's preload: allowed up
 // to the stop's upper limit RUN_STOP_MAX_PCT, the reading may sit on the stop (docs/07-safety.md).
 constexpr uint16_t CAL_DRUM_MASSES_G[] = {200, 500, 1000};     // [spec] builder 2026-12-21
+constexpr float    CAL_DETECT_FRAC = 0.25f;     // [est] web UI (builder 2026-12-23): a live load within this fraction of a mass (of the smallest for the zero) counts as that mass hanging
 constexpr float    CAL_STRING_D_MAX_M = 0.005f;   // [est] a string diameter above this is a typo
 constexpr float    CAL_ARM_SAME_M     = 0.00005f; // [est] cell arm unchanged within this (set in 0.1 mm); a drum calibration holds only for its arm
 constexpr uint32_t CAL_READ_TIMEOUT_MS = 3 * CAL_AVG_MS;   // [est] web UI compare (test only): no reading within this, give up

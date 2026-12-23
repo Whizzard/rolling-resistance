@@ -215,10 +215,16 @@ button { touch-action: manipulation; }
 .calp svg .pt { fill: var(--cal-pt); }
 .calp svg .eb { stroke: var(--cal-bar); stroke-width: 2; }
 .calp svg text { fill: var(--cal-axis); }
-/* Method switch, drum edge or stirrup (2026-12-21) */
-.calp .seg { display: flex; margin: 4px 0 8px; border: 2px solid #2f6f99; border-radius: 8px; overflow: hidden; }
-.calp .seg button { float: none; flex: 1; margin: 0; border-radius: 0; background: #fff; color: #2f6f99; }
-.calp .seg button.on { background: #2f6f99; color: #fff; }
+/* Live beam (builder 2026-12-23): pointer = load now, marks at the masses, red from the end stop's lower limit */
+.calp .calbeam { position: relative; height: 34px; margin: 26px 8px 6px; background: #e3e8ec; border-radius: 6px; }
+.calp .calbeam .red { position: absolute; top: 0; bottom: 0; right: 0; background: #f2b8b0; border-radius: 0 6px 6px 0; }
+.calp .calbeam .mk { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: #64737f; }
+.calp .calbeam .mk span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 14px; color: #64737f; white-space: nowrap; }
+.calp .calbeam .mk.on { background: #1f8a5c; width: 4px; margin-left: -2px; } .calp .calbeam .mk.on span { color: #1f8a5c; font-weight: 700; }
+.calp .calbeam .ptr { position: absolute; top: 3px; bottom: 3px; width: 8px; margin-left: -4px; background: #16202a; border-radius: 3px; transition: left .3s; }
+.calp .calnow { font-size: 24px; font-weight: 700; margin: 4px 8px 8px; } .calp .calnow span { font-size: 16px; font-weight: 400; color: #64737f; }
+.calp table.calcnt td { padding: 5px 4px; } .calp table.calcnt small.bad { color: #c0392b; font-weight: 700; }
+.calp .row button.go { background: #2f6f99; color: #fff; }
 .calp .calin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 15px; color: #64737f; margin: 8px 0; }
 .calp .calin input { width: 5em; font-size: 19px; padding: 6px; margin: 0 4px; }
 .calp .calm { font-size: 15px; color: #64737f; margin: 4px 0 6px; }
@@ -1413,8 +1419,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      arm lifted, stirrup on the Bowden cable (C0). Zero, loads, zero again, evaluate, accept.
      The stand keeps the readings; the page shows them and, after Evaluate, judges them against
      the factor in use and the calibration book. Method and string Ø stay in the browser. */
-  var calOpen = false, calHad = false, calM = "drum", calStr = "", calBook = null, calBookBusy = false;
-  try { calM = localStorage.getItem("calMethod") === "direct" ? "direct" : "drum"; calStr = localStorage.getItem("calStr") || ""; } catch (e) {}
+  var calOpen = false, calHad = false, calStr = "", calBook = null, calBookBusy = false;
+  try { calStr = localStorage.getItem("calStr") || ""; } catch (e) {}
   $("eCalib").onclick = function () { calOpen = !calOpen; if (calOpen && !calBook) loadBook(); if (lastJ) paintCalib(lastJ); };
   /* Calibration book /vmrr/calibration.md, flash mirror first, else SD: text to cb, "" if none. */
   function fetchBook(media, cb) {
@@ -1586,8 +1592,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   function calBtn(label, cmd, cls, dis) { return '<button type="button" class="' + (cls || "") + '" data-c="' + esc(cmd) + '"' + (dis ? " disabled" : "") + '>' + label + '</button>'; }
   $("calPanel").onclick = function (e) {
     var b = e.target.closest ? e.target.closest("button") : null; if (!b || b.disabled) return;
-    var m = b.getAttribute("data-m");
-    if (m) { calM = m; try { localStorage.setItem("calMethod", m); } catch (e2) {} if (lastJ) paintCalib(lastJ); return; }
     var c = b.getAttribute("data-c");
     if (c === "Cx") calOpen = false;
     if (c === "C0d") c += String(calNum(calStr));
@@ -1596,9 +1600,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   $("calPanel").oninput = function (e) {
     if (e.target.id !== "calStr") return;
     calStr = e.target.value; try { localStorage.setItem("calStr", calStr); } catch (e2) {}
-    var d = calNum(calStr), z = $("calZero");
-    $("calLever").textContent = lastJ && d > 0 ? de((lastJ.drumU / (2 * Math.PI) + d / 2000) * 1000, 2) : "—";
-    if (z) z.disabled = !(d > 0);
+    $("calPanel").removeAttribute("data-h");   /* repaint at the next state: beam and button need the Ø */
   };
   function calNum(v) { var x = parseFloat(String(v).replace(",", ".")); return isFinite(x) ? x : NaN; }
   /* Graphic after Evaluate: counts above the fitted zero against the load, with the fit
@@ -1752,44 +1754,89 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (p.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;   /* typing the string Ø */
     p.innerHTML = h; p.setAttribute("data-h", h);
   }
-  /* Before the zero: method switch, for the drum the string Ø and the lever it gives. */
+  /* Drum edge only since 2026-12-23 (builder: stirrup taken off; the console keeps C0). One flow (builder
+     2026-12-23): a beam with the live load as a pointer, marks at the masses and red from the end stop's
+     lower limit on; what hangs now is recognised (zero or one of the masses, ui.calDet), one button reads
+     it; a checklist counts what was read; Evaluate, Accept or Cancel. Reference: the session's last zero,
+     before it the tare. Counts to kg with the factor in use and N at the cell per kg (k.kF in a session,
+     else m g (R + d/2) / arm from the string Ø typed here). */
+  function calKF(j, k) {
+    if (k && k.kF) return k.kF;
+    var d = calNum(calStr);
+    return d > 0 && j.arm > 0 ? j.g * (j.drumU / (2 * Math.PI) + d / 2000) / j.arm : NaN;
+  }
+  function calLive(j, k) {
+    var kF = calKF(j, k), ref = j.tare, sgn = 0, i, z = null, q;
+    var pts = k ? k.pts : [];
+    for (i = 0; i < pts.length; i++) if (pts[i][0] === 0) z = pts[i][1];
+    if (z !== null) ref = z;
+    for (i = 0; i < pts.length && z !== null; i++) { q = pts[i]; if (q[0] > 0) sgn = q[1] > z ? 1 : -1; }
+    var c = (j.raw - ref) * j.npc / kF, kg = sgn ? sgn * c : Math.abs(c);
+    var ms = [0].concat(j.ui.calDrum.map(function (g) { return g / 1000; })), det = null, best = Infinity;
+    for (i = 0; i < ms.length; i++) {
+      var tol = j.ui.calDet * Math.max(ms[i], ms[1]), e = Math.abs(kg - ms[i]);
+      if (e <= tol && e < best) { best = e; det = ms[i]; }
+    }
+    return { kg: isFinite(kg) ? kg : null, det: isFinite(kg) ? det : null, kF: kF, zero: z !== null,
+             red: (j.stopMin / 100 * j.fsN - j.preN) / kF, end: (j.stopMax / 100 * j.fsN - j.preN) / kF };
+  }
+  function calBeam(j, L) {
+    var ms = j.ui.calDrum, top = Math.max(L.end, ms[ms.length - 1] / 1000 * 1.1), i, h = '<div class="calbeam">';
+    var x = function (kg) { return Math.max(0, Math.min(100, kg / top * 100)); };
+    h += '<div class="red" style="left:' + x(L.red) + '%"></div>';
+    for (i = -1; i < ms.length; i++) {
+      var m = i < 0 ? 0 : ms[i] / 1000;
+      h += '<div class="mk' + (L.det === m ? " on" : "") + '" style="left:' + x(m) + '%"><span>' + (m ? calKg(m) : "0") + "</span></div>";
+    }
+    if (L.kg !== null) h += '<div class="ptr" style="left:' + x(L.kg) + '%"></div>';
+    return h + "</div>" + '<div class="calnow">' + (L.kg === null ? "—" : de(L.kg * 1000, 0) + " g")
+      + ' <span>' + (L.det === null ? "between marks" : L.det ? calKg(L.det) + " hangs" : "zero") + (L.zero ? "" : " · vs. tare") + "</span></div>";
+  }
   function calStart(j) {
-    var dr = calM === "drum", d = calNum(calStr);
-    var h = '<div class="seg"><button type="button" data-m="drum" class="' + (dr ? "on" : "") + '">Drum edge</button>'
-      + '<button type="button" data-m="direct" class="' + (dr ? "" : "on") + '">Stirrup</button></div>';
-    if (dr) {
-      h += '<div class="calin"><span>String Ø<input id="calStr" inputmode="decimal" placeholder="measure" value="' + esc(calStr) + '">mm</span>'
-        + '<span>lever <b id="calLever">' + (d > 0 ? de((j.drumU / (2 * Math.PI) + d / 2000) * 1000, 2) : "—") + '</b> mm · cell arm ' + de(j.arm * 1000, 1) + ' mm</span></div>'
-        + '<div class="act">Arm on rotor stop · string on, no weight</div>';
-    } else h += '<div class="act">Lift arm, hang stirrup</div>';
-    return h + '<div class="row">' + (dr ? '<button type="button" id="calZero" data-c="C0d"' + (d > 0 ? "" : " disabled") + ">Zero</button>" : calBtn("Zero", "C0"))
-      + calBtn("Cancel", "Cx", "plain") + "</div>";
+    var d = calNum(calStr), L = calLive(j, null);
+    var h = '<div class="calin"><span>String Ø<input id="calStr" inputmode="decimal" placeholder="measure" value="' + esc(calStr) + '">mm</span>'
+      + '<span>lever <b id="calLever">' + (d > 0 ? de((j.drumU / (2 * Math.PI) + d / 2000) * 1000, 2) : "—") + '</b> mm · cell arm ' + de(j.arm * 1000, 1) + ' mm</span></div>';
+    if (d > 0) h += calBeam(j, L);
+    var ok = d > 0 && L.det === 0;
+    return h + calChk(j, L, []) + '<div class="row"><button type="button" id="calZero" data-c="C0d" class="go"' + (ok ? "" : " disabled") + ">Calibrate<small>"
+      + (d > 0 ? (L.det === 0 ? "zero" : "zero first: no weight") : "string Ø first") + "</small></button>" + calBtn("Cancel", "Cx", "plain") + "</div>";
+  }
+  /* Checklist: zero and every mass, how often read; a mass in the red is marked. */
+  function calChk(j, L, pts) {
+    var ms = [0].concat(j.ui.calDrum.map(function (g) { return g / 1000; })), h = '<table class="calchk calcnt">', i, n, p;
+    for (i = 0; i < ms.length; i++) {
+      for (n = 0, p = 0; p < pts.length; p++) if (Math.abs(pts[p][0] - ms[i]) < 1e-4) n++;
+      h += '<tr><td>' + (n ? mark("good") : '<span class="ok-mark"></span>') + (ms[i] ? calKg(ms[i]) : "Zero")
+        + (ms[i] > L.red ? ' <small class="bad">end stop</small>' : "") + '</td><td class="v">' + (n ? "× " + n : "") + "</td></tr>";
+    }
+    return h + "</table>";
   }
   /* Absolute load on the cell of a mass, % FS: the preload the zero hides (drum: arm) on top. */
   function calPct(k, kg) { return (kg * k.kF + k.pre) / k.fs * 100; }
   function calSession(j, k) {
-    var dr = !!k.drum, lim = j.ui.uncK * 100, i, q, rows = [], loads = 0;
-    var h = '<div class="calm">' + (dr ? "Drum edge · lever " + de(k.lever * 1000, 2) + " mm · string " + de(k.str * 1000, 2) + " mm · arm " + de(j.arm * 1000, 1) + " mm"
-      : "Stirrup · F = m g") + "</div>";
-    for (i = 0; i < k.pts.length; i++) {
-      q = k.pts[i]; if (q[0] > 0) loads++;
-      rows.push([q[0] > 0 ? calKg(q[0]) : "zero", de(calPct(k, q[0]), 0) + " %", de(q[1], 0), "±" + de(q[2], 0),
-                 q[4] === null ? "" : { t: (q[4] > 0 ? "+" : "") + de(q[4], 3), c: Math.abs(q[4]) <= lim ? "good" : "warn" }]);
-    }
-    if (rows.length) h += tbl(["Load", "Cell", "Counts", "σ", k.st === 3 ? "Dev. %" : ""], rows);
-    if (k.st === 1) return h + '<div class="act">Hands off' + (dr ? ", drum still" : "") + " · " + (k.reading > 0 ? calKg(k.reading) : "zero") + " · "
-      + de(Math.max(0, (k.avgMs - k.ms) / 1000), 0) + " s</div>";
+    var lim = j.ui.uncK * 100, i, q, rows = [], loads = 0, L = calLive(j, k);
+    var h = '<div class="calm">Drum edge · lever ' + de(k.lever * 1000, 2) + " mm · string " + de(k.str * 1000, 2) + " mm · arm " + de(j.arm * 1000, 1) + " mm</div>";
+    for (i = 0; i < k.pts.length; i++) if (k.pts[i][0] > 0) loads++;
+    h += calBeam(j, L) + calChk(j, L, k.pts);
     var v = null;
-    if (k.st === 3) { v = calJudge(j, k, lim); h += v.html + calSvg(k); }
-    else h += '<div class="act">' + (dr ? "Weight on the string · tap drum" : "Weight in stirrup") + "</div>";
-    var r = '<div class="row">';
-    for (i = 0; i < k.masses.length; i++) {
-      var kg = k.masses[i] / 1000, pc = calPct(k, kg);
-      r += '<button type="button" data-c="Cm' + kg + '"' + (pc > j.stopMin ? ' class="over"' : "") + (kg > k.maxKg ? " disabled" : "") + ">"
-        + calKg(kg) + "<small>" + de(pc, 0) + " % FS</small></button>";
+    if (k.st === 3) {
+      for (i = 0; i < k.pts.length; i++) {
+        q = k.pts[i];
+        rows.push([q[0] > 0 ? calKg(q[0]) : "zero", de(calPct(k, q[0]), 0) + " %", de(q[1], 0), "±" + de(q[2], 0),
+                   q[4] === null ? "" : { t: (q[4] > 0 ? "+" : "") + de(q[4], 3), c: Math.abs(q[4]) <= lim ? "good" : "warn" }]);
+      }
+      v = calJudge(j, k, lim); h += v.html + tbl(["Load", "Cell", "Counts", "σ", "Dev. %"], rows) + calSvg(k);
     }
-    r += calBtn("Zero again", "Cz", "plain") + "</div>";
-    r += '<div class="row">' + calBtn("Evaluate", "Ce", k.st === 3 ? "plain" : "", !(loads > 0 && k.pts.length >= 2))
+    var r = '<div class="row">';
+    if (k.st === 1) r += '<button type="button" class="go busy" disabled>' + (k.reading > 0 ? calKg(k.reading) : "Zero") + "<small>hands off · "
+      + de(Math.max(0, (k.avgMs - k.ms) / 1000), 0) + " s</small></button>";
+    else {
+      var c = L.det === null ? "" : L.det ? "Cm" + L.det : "Cz";
+      r += '<button type="button" class="go" data-c="' + c + '"' + (c ? "" : " disabled") + ">Calibrate<small>"
+        + (L.det === null ? "between marks" : L.det ? calKg(L.det) : "zero") + " · tap drum first</small></button>";
+    }
+    r += "</div>";
+    r += '<div class="row">' + calBtn("Evaluate", "Ce", k.st === 3 ? "plain" : "", k.st === 1 || !(loads > 0 && k.pts.length >= 2))
        + (k.st === 3 ? calBtn("Accept", "Ca", v.lvl === "good" ? "" : "plain") : "") + calBtn("Cancel", "Cx", "plain") + "</div>";
     return h + r;
   }

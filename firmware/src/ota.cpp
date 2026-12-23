@@ -20,6 +20,7 @@
 #include "config.h"
 #include "evlog.h"
 #include "net.h"
+#include "pendulum.h"
 #include "rawlog.h"
 #include "relaytest.h"
 #include "revsrc.h"
@@ -28,9 +29,11 @@
 #include "state.h"
 #include "storage.h"
 #include "tirepressure.h"
+#include "torque.h"
 #include "uifile.h"
 #include "upload.h"
 #include "vesc/vesc.h"
+#include "wheel.h"
 
 // The Arduino core would confirm a new image by itself before setup(); ours is confirmed below.
 extern "C" bool verifyRollbackLater() { return true; }
@@ -265,10 +268,15 @@ bool pullMacOk(const calc::PullInfo& r) {
   return macOk(msg, calc::pullSigned(msg, sizeof(msg), r), sizeof(msg), r.mac);
 }
 
-// Worth a look now? Only in the home WLAN with the drive off and no run, upload or update.
+// Worth a look now? Only in the home WLAN with the drive off and no run, upload or update -- and only
+// while the stand sits in plain manual mode (builder 2026-12-23: updates are pulled in Manual only, never
+// during a calibration, the run wizard, learning, direction detection, a pendulum or a tare).
 bool pullIdle() {
   return net::online() && !run::busy() && (state::phase() == state::IDLE || state::phase() == state::COAST)
-      && !upload::busy() && g_req == NONE && !g_restart;
+      && !upload::busy() && g_req == NONE && !g_restart
+      && calib::state() == calib::OFF && (state::wizardStep() == state::WS_OFF || state::wizardStep() >= state::WS_DONE) && !speedctl::learning()
+      && !speedctl::detectingDirection() && !torque::tareBusy() && !wheel::spindownActive()
+      && !pendulum::requested() && !tirepressure::scanning();
 }
 
 // The event log gets a pull reason once, not with every check.

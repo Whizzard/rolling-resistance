@@ -87,6 +87,7 @@ UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battL
       "tmotWarn": _cfg("MOTOR_TEMP_WARN_C"), "tfetWarn": _cfg("FET_TEMP_WARN_C"), "sensMs": _cfg("SENSOR_ACTIVE_MS"),
       "pendKB": _cfg("RAWLOG_PEND_WARN_KB"), "bifN": _cfg("BIFILAR_N_DEFAULT"), "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"),
       "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "calMasses": [int(m) for m in _cfg_list("CAL_MASSES_G")],
+      "calDrum": [int(m) for m in _cfg_list("CAL_DRUM_MASSES_G")], "calDet": _cfg("CAL_DETECT_FRAC"),
       "calMax": _cfg("CAL_MAX_POINTS"), "calWaitMs": _cfg("CAL_READ_TIMEOUT_MS"), "uncK": _cfg("UNC_K_REL"),
       "spin": {"dt": _cfg("SPIN_ETA_SAMPLE_S"), "n": _cfg("SPIN_ETA_MIN_PTS"), "s": _cfg("SPIN_ETA_MIN_S"),
                "half": _cfg("SPIN_ETA_HALF_S"), "loc": _cfg("SPIN_ETA_LOCAL_N"), "fit": _cfg("SPIN_ETA_FIT_N")},
@@ -310,6 +311,8 @@ class Stand:
         c = self.cal_json()
         if c:
             d["calib"] = c
+            if self.cal.get("drum"):
+                d["raw"] = round(self.cal_counts(self.cal_hang()))   # the live beam follows the fake weight
         return d
 
     # ---- calibration procedure as calib.cpp: direct at the cell (F = m g) or at the drum edge
@@ -330,6 +333,10 @@ class Stand:
             f = min(t / self.cal["arm"], 1.2 * FS_N - pre)
             return 81234 + f / k * (1 - 0.0002 * kg) + random.gauss(0, 30)
         return 81234 + f / k * (1 - 0.0002 * kg) * (1 + random.gauss(0, 0.0001)) + random.gauss(0, 1.5)
+
+    def cal_hang(self):
+        """FAKE: what hangs at the drum edge, cycling every 10 s (zero, 200 g, 500 g, 1000 g, 350 g = between)."""
+        return [0.0, 0.2, 0.5, 1.0, 0.35][int(time.time() / 10) % 5]
 
     def cal_json(self):
         k = self.cal

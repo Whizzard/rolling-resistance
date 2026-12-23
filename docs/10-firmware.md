@@ -1175,7 +1175,7 @@ Not yet tried on the stand. Besides the push above, the stand fetches releases i
 - **Version:** `FW_EPOCH` = build time in Unix seconds (`build_id.h`). The stand takes a release only
   when it is newer than its own, so a firmware sent by hand after the release stays until the next one.
 - **Check:** right after joining the home WLAN and every `OTA_PULL_CHECK_MS` while the stand is idle
-  (drive off, no run, upload or update), `GET http://vmrr.de/firmware/latest.json`. Plain HTTP on
+  (drive off, no run, upload or update; since 2026-12-23 only in plain manual mode, builder: no calibration, run wizard, learning, direction detection, pendulum, tare or AirSpy read in progress), `GET http://vmrr.de/firmware/latest.json`. Plain HTTP on
   purpose: the signature protects the image, and without TLS a check needs no Bluetooth pause.
   Pull task on core 0 (`ota.cpp`); the event log gets a reason once, not every check.
 - **Update:** newer and signed right: the same grant by the main loop as for the push, the same
