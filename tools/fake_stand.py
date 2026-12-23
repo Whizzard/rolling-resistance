@@ -250,7 +250,7 @@ class Stand:
             "err": self.err or ("Several AirSpy: choose one" if self.air_list()["pMulti"] else ""), "cal": True, "saturated": False, "cellOk": True, "dir": getattr(self, "dir", 1), "learning": False,
             "brk": time.time() < getattr(self, "jog_until", 0), "brkDuty": (0.042 if getattr(self, "jog_until", 0) and time.time() >= self.jog_until else 0),
             "brkAmps": 0, **self.dir_json(), "up": self.up_ms(),
-            "sensors": [[1200 + int(v * 40), 12, False]] * 3, "mSrc": "hall", "mPpr": 90, "mRes": 0.1, "mMiss": 0,
+            "sensors": [[1200 + int(v * 40), 12, False]] * 2, "mSrc": "hall", "mPpr": 90, "mRes": 0.1, "mMiss": 0,
             "mGl": 0, "hallF": [getattr(self, "hallF", 1 if _cfg_bool("HALL_PCNT_DEFAULT") else 0), _cfg("HALL_PCNT_FILTER_US")], "ldEmpty": 2.1, "ldWeight": 25.0, "ldArm": 0.42, "ld0": getattr(self, "ld0", _cfg("LOAD_NO_WHEEL_KG")), "nDrum": 8, "uWheel": 2105,
             "uWheelN": 10, "uWheelMin": 10, "plateaus": self.set["plateaus"], "phase": "SETTLE" if v > 0.5 and not steady else ("POINT" if steady else "IDLE"),
             "run": 0, "plateau": 0, "seq": [0, 0, len(self.set.get("plateaus", [])), 0.0], "bleed": getattr(self, "bleed", [0, None, None]), "sfault": "", "load": self.set["load_n"], "motorOpen": False,

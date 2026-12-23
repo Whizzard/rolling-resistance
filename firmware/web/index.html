@@ -1925,7 +1925,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* ---------- Sensors: wiring test ----------
      Per channel [pulses, ms since the last one, level low]. "detected" only
      means: at least one pulse since the last reset. */
-  var SENSORS = ["Drum marks", "Wheel", "Motor Hall"];
+  var SENSORS = ["Drum marks", "Wheel"];   /* motor Hall dropped 2026-12-23, never wired */
   function paintSensors(g, activeMs) {
     if (!g || g.length !== SENSORS.length) return;
     var html = "", i, c, ms, low, st, cls;

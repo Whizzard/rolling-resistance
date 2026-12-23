@@ -120,14 +120,14 @@ that the firmware does not yet touch.
 | 4 | `PIN_MARK` | speed marks drum | in, interrupt | **8** marks/revolution |
 | ~~5~~ | ~~`PIN_INDEX`~~ | ~~index mark drum~~ | — | **free since 2026-12-07**: no sensor was ever fitted, removed (builder); the 8 marks count the revolutions (§8.6) |
 | 6 | `PIN_WHEEL` | speed of the test wheel | in, interrupt | **1** magnet/revolution (`WHEEL_MARKS_PER_REV`); provides the effective wheel circumference (§14.1), later the wheel spin-down test |
-| 7 | `PIN_MOTOR_HALL` | motor Hall (one phase) | in, interrupt | **never wired** (zero edges in every raw log; slip check from the controller's tachometer since 2026-12-08); the firmware still listens |
-| 8 | `PIN_I2C_SDA` | I²C SDA | bidir | S3 default assignment; free for the IR sensor |
-| 9 | `PIN_I2C_SCL` | I²C SCL | out | ditto |
+| ~~7~~ | ~~`PIN_MOTOR_HALL`~~ | ~~motor Hall (one phase)~~ | — | **free since 2026-12-23**: never wired (zero edges in every raw log), dropped with its interrupt (builder); the slip check uses the controller's tachometer since 2026-12-08 |
+| ~~8~~ | ~~`PIN_I2C_SDA`~~ | ~~I²C SDA~~ | — | **free since 2026-12-23**: reservation dropped, there will never be an LCD (builder) |
+| ~~9~~ | ~~`PIN_I2C_SCL`~~ | ~~I²C SCL~~ | — | ditto |
 | 10 | `PIN_SD_CS` | microSD, chip select (SD contact 1) | out | 10 kΩ pull-up at the adapter, §15 |
 | 11 | `PIN_SD_MOSI` | microSD, MOSI (SD contact 2, CMD) | out | SPI2 via IO-MUX, §15 (since 2026-11-25; D-pad up until 2026-11-22) |
 | 12 | `PIN_SD_SCK` | microSD, clock (SD contact 5) | out | §15 |
 | 13 | `PIN_SD_MISO` | microSD, MISO (SD contact 7, DAT0) | in | 10 kΩ pull-up at the adapter, §15 |
-| 14 | `PIN_BLEED_SERVO` | servo of the valve bleeder (§16.1) | out, PWM 50 Hz | reserved 2026-12-03, not wired yet; 10 kΩ to GND (D-pad out until 2026-11-22) |
+| 14 | `PIN_BLEED_SERVO` | servo of the valve bleeder (§16.1) | out, PWM 50 Hz | since 2026-12-03, wired; 10 kΩ to GND (D-pad out until 2026-11-22) |
 | 15 | `PIN_HX711_DOUT` | HX711 #1 DOUT (torque) | in | |
 | 1 | `PIN_WLOAD_L_SCK` | HX711 wheel load left, SCK | out | **planned 2026-12-23** |
 | 16 | `PIN_HX711_SCK` | HX711 #1 SCK (torque) | out | its own clock since 2026-12-23 (shared with the wheel load until then, planned) |
@@ -137,8 +137,8 @@ that the firmware does not yet touch.
 | 18 | `PIN_DRIVE_TX` | UART1 TX → controller | out | |
 | 21 | `PIN_DRIVE_RX` | UART1 RX ← controller | in | |
 | 40 | `PIN_BRAKE_RELEASE` | low-side transistor (2N5551) in the coil ground of the brake relays, in series with the emergency stop (§9.1) | out | **high = relays on = brake released.** 10 kΩ base–emitter: braked on reset. Wired and driven by `brake.cpp` since 2026-11-25 (`RELAY_BRAKE_WIRED`); sequence in §9.4 |
-| 41 | `PIN_LIFT_DOWN` | relay "lower" of the wheel lift (§17), IN1 (raise until 2026-12-13) | out | since 2026-12-08, not wired yet; high = pulled in (jumper H); 10 kΩ to GND |
-| 42 | `PIN_LIFT_UP` | relay "raise" of the wheel lift (§17), IN2 (lower until 2026-12-13) | out | since 2026-12-08, not wired yet; high = pulled in (jumper H); 10 kΩ to GND |
+| 41 | `PIN_LIFT_DOWN` | relay "lower" of the wheel lift (§17), IN1 (raise until 2026-12-13) | out | since 2026-12-08, wired; high = pulled in (jumper H); 10 kΩ to GND |
+| 42 | `PIN_LIFT_UP` | relay "raise" of the wheel lift (§17), IN2 (lower until 2026-12-13) | out | since 2026-12-08, wired; high = pulled in (jumper H); 10 kΩ to GND |
 | 48 | `PIN_STATUS_LED` | status LED | out | on DevKitC-1 **v1.0** this is the RGB LED, on v1.1 it is on GPIO 38 |
 
 ### Which GPIOs are blocked on this board
@@ -170,8 +170,7 @@ That GPIO 39…42 are the JTAG pins (MTCK/MTDO/MTDI/MTMS) only costs an **extern
 JTAG adapter. The on-chip USB-Serial-JTAG of the S3 runs over the native USB socket and
 remains usable.
 
-Display: `LCD_I2C_ADDR` = 0x27 (**TBD**, usual alternative 0x3F), `LCD_COLS` = 20,
-`LCD_ROWS` = 4.
+Display: none. There will never be an LCD (builder 2026-12-23); `LCD_*` and the I²C pins were dropped.
 
 ## 5 Power supply and logic levels
 
@@ -1728,7 +1727,7 @@ PWM setpoint input. Of no relevance for the test stand — control is via UART.
 | SENSE | Hall cable of the motor | wire colors and assignment in §11; the white wire to `TMP` only after A5 |
 | CAN, SWD | free | CAN only needed when a second controller is added; SWD only for flashing the bootloader |
 
-The ESP32 additionally taps one Hall phase at `PIN_MOTOR_HALL` = GPIO 7 (§4).
+The ESP32 tap of one Hall phase (GPIO 7) was planned but never wired; dropped 2026-12-23 (§4).
 **TBD:** At what level the Hall lines sit at the SENSE input is not
 documented. If there is a pull-up to 5 V, the line must not go directly to the
 S3 (§5.2) — measure on the connected controller, if necessary fit a divider or level shifter.
@@ -2011,10 +2010,10 @@ Without supply, with the multimeter:
    input resistance of the Hall board, not a short circuit.
 3. Only then apply **5 V to red/black**, current-limited. Measure each of the three Hall wires
    against black and slowly turn the wheel by hand: the level must
-   toggle. Count edges per revolution — that is `MOTOR_PULSES_PER_REV`
-   ([03-parameters](03-parameters.md) §3).
+   toggle. Count edges per revolution — one phase gives the pole pairs (`MOTOR_POLE_PAIRS`,
+   [03-parameters](03-parameters.md) §3).
 4. **Note the high level.** If it is at 5 V, the wire must not go directly to
-   `PIN_MOTOR_HALL` = GPIO 7; the ESP32-S3 is not 5 V tolerant (§5.2). The same
+   an ESP32 pin (the GPIO 7 tap, dropped 2026-12-23); the ESP32-S3 is not 5 V tolerant (§5.2). The same
    applies to the tap at the SENSE input of the controller (§10.3).
 
 ### 11.4 Where the white wire goes
@@ -2170,7 +2169,7 @@ open question B3):
    costs two plug points.
 
 Beforehand measure SDA against VCC on the unpowered backpack — whether the pull-ups are
-fitted at all. And scan the I²C address, `LCD_I2C_ADDR` is TBD (0x27 or 0x3F).
+fitted at all. And scan the I²C address (0x27 or 0x3F). (LCD dropped for good 2026-12-23.)
 
 **Five buttons, not four.** Four are the mandatory minimum
 ([10-firmware](10-firmware.md) B1), the fifth is "should" there. With four,

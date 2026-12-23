@@ -99,13 +99,15 @@ with schemdraw.Drawing(show=False) as d:
     d += elm.Label().at((RX+2.2, -3.4)).label('OPERATION · LOGGING', fontsize=8,
                                                  color=AUX, halign='left')
     ui  = box(d, RX+2.2, -4.4, 3.4, 1.0, 'Control panel via WLAN\nphone / iPad', AUX)
-    sd  = box(d, RX+2.2, -6.1, 2.7, 1.0, 'microSD\nSPI 3.3 V', AUX)
-    tmp = box(d, RX+2.2, -7.8, 2.7, 1.0, 'Temperature\nI²C   (TBD)', AUX)
-    ble = box(d, RX+2.2, -9.2, 2.7, 1.0, 'BLE pressure sensor\n(wireless)', AUX)
+    sd  = box(d, RX+2.2, -5.8, 2.7, 1.0, 'microSD\nSPI 3.3 V', AUX)
+    srv = box(d, RX+2.2, -7.2, 3.4, 1.0, 'Valve bleeder servo\nanalog, 5 V of its own', AUX)
+    lft = box(d, RX+2.2, -8.6, 3.4, 1.0, 'Wheel lift: 2 relays\nactuator 12 V, end switches', AUX)
+    ble = box(d, RX+2.2, -10.0, 3.4, 1.0, 'BLE: AirSpy pressure,\npendulum IMU (wireless)', AUX)
 
     d += elm.Line().at((RX, ui.W[1])).to(ui.W).color(AUX).linestyle(':').linewidth(1.1)
     wire(d, (RX, sd.W[1]),  sd.W,  'SPI 10-13', AUX)
-    d += elm.Line().at((RX, tmp.W[1])).to(tmp.W).color(AUX).linestyle('--').linewidth(1.1)
+    wire(d, (RX, srv.W[1]), srv.W, 'PWM GPIO14', AUX)
+    wire(d, (RX, lft.W[1]), lft.W, 'up 42 · down 41', AUX)
     d += elm.Line().at((RX, ble.W[1])).to(ble.W).color(AUX).linestyle(':').linewidth(1.1)
 
     # ------------------------- signals from the ESP32 upwards, at right angles
@@ -117,7 +119,6 @@ with schemdraw.Drawing(show=False) as d:
             label, fontsize=7, color=color))
 
     up(ESPX+1.4, ESPY+3.2, ctrl.S[0], ctrl.S[1], 'UART1   TX 18 · RX 21', SIG, dy=0.0)
-    up(ESPX+3.6, ESPY+3.2, mot.S[0], mot.S[1], 'Motor Hall GPIO7 (not wired) · TMP', SIG, dy=-0.75, lx=0.6)
     up(ESPX+4.8, ESPY+3.2, brk.S[0]+1.0, brk.S[1], 'Brake release GPIO40', SIG, dy=-2.25, lx=2.85)
 
     # --------------------------------------------------------- footnotes
@@ -134,7 +135,7 @@ with schemdraw.Drawing(show=False) as d:
         '           green LED in the sensor housing. Soldering and connection template: hardware/hall-plan.pdf.',
         fontsize=7.5, color='#4a5560', halign='left')
     d += elm.Label().at((-12.0, -17.85)).label(
-        'Not usable on the N16R8:  GPIO26…37 (flash + octal PSRAM), GPIO19/20 (USB), GPIO0/45/46 (strapping).',
+        'Not usable on the N16R8:  GPIO26…37 (flash + octal PSRAM), GPIO19/20 (USB), GPIO0/3/45/46 (strapping), 43/44 (console).   Free:  GPIO 2, 5, 7, 8, 9.',
         fontsize=7.5, color='#4a5560', halign='left')
     d += elm.Label().at((-12.0, -13.80)).label(
         'Supply:  since 2026-11-25 the logic is fed via the 5V pin from an XL7015 buck on the bus (5-80 V in, 0.8 A, common ground; docs/04-hardware.md §5.1), not via USB-C. Behind each USB socket sits a Schottky (D1, D7) to VCC_5V --',
@@ -152,7 +153,7 @@ with schemdraw.Drawing(show=False) as d:
         'Brake:  coil chain on the bus, E-stop at the bottom, then ONE lead to the 2N5551 at the ESP (GPIO40 high = energised = released; 10 kohm base-emitter, braked on reset). Detail: hardware/brake_plan.py.',
         fontsize=7.5, color='#4a5560', halign='left')
     d += elm.Label().at((-12.0, -15.60)).label(
-        '           the logic part hangs on USB. Motor Hall and TMP are on the SENSE header (− · H3 · H2 · H1 · TMP · 5V), see docs/04-hardware.md §10.',
+        '           the logic part hangs on USB. Motor Hall and TMP stay on the controller\'s SENSE header (− · H3 · H2 · H1 · TMP · 5V), docs/04-hardware.md §10.',
         fontsize=7.5, color='#4a5560', halign='left')
     d += elm.Label().at((-12.0, -17.40)).label(
         'Motor temperature:  sensor on TMP of the CONTROLLER, not on the ESP32 — a resistive sensor tolerates only ONE pull-up. The ESP32 reads the value via UART.',
@@ -162,7 +163,7 @@ with schemdraw.Drawing(show=False) as d:
         fontsize=7.5, color='#4a5560', halign='left')
 
     d += elm.Label().at((-12.0, -16.95)).label(
-        'Valve bleeder servo (reserved 2026-12-03, not wired):  signal GPIO14, 10 kohm to GND, 5 V of its own, common ground. docs/04-hardware.md §16.1.',
+        'Valve bleeder servo:  signal GPIO14, 10 kohm to GND, 5 V of its own, common ground (§16.1).  Wheel lift:  relay board, inputs GPIO42 up / GPIO41 down, 10 kohm to GND, high = pulled in (§17).',
         fontsize=7.5, color='#4a5560', halign='left')
 
     d.save('hardware/schematic.pdf')

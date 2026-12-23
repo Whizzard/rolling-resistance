@@ -78,7 +78,7 @@ uint32_t  extraPulses();      // short intervals without the intermediate magnet
 // separate pulse counter that does not touch the measurement counters and may
 // therefore be reset at any time, plus the time since the last pulse and the pin level.
 // Turn the drum or wheel by hand, the counters must follow.
-enum Channel : uint8_t { CH_MARK = 0, CH_WHEEL, CH_MOTOR, CH_N };
+enum Channel : uint8_t { CH_MARK = 0, CH_WHEEL, CH_N };   // CH_MOTOR (GPIO 7) dropped 2026-12-23: never wired
 struct ChannelState {
   uint32_t count;     // pulses since begin() or resetCounters()
   uint32_t sinceMs;   // since the last pulse; 0xFFFFFFFF if none came yet

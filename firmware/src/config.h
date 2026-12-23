@@ -275,12 +275,6 @@ constexpr float    SLIP_EXTRAP_MARKS  = 4.0f;   // [est] drum position runs on a
 // derived from it is wrong.
 constexpr uint8_t MOTOR_POLE_PAIRS = 15;
 
-// Motor Hall edges per motor revolution, one evaluated phase = number of pole pairs.
-// With direct drive this is at the same time a high-resolution drum speed source;
-// the comparison with the drum marks remains useful as a plausibility check
-// (detects a failed sensor).
-constexpr uint8_t MOTOR_PULSES_PER_REV = MOTOR_POLE_PAIRS;   // [calc]
-constexpr uint32_t MOTOR_HALL_MIN_US = 100;      // [est] noise filter on the motor Hall; at 480 rpm and 15 edges the spacing is 8.3 ms
 // [est] Drum: no mark for this long = standing (2026-12-06). Until then the speed is capped at one
 // mark spacing over the time since the last mark: at 2 s that is 0.66 km/h (U 2.934 m, 8 marks).
 constexpr uint32_t SPEED_STOP_US = 2000000;
@@ -1037,7 +1031,6 @@ constexpr uint32_t ESTOP_DETECT_MS  = 1000;   // [est] the finding must persist 
 
 constexpr uint8_t PIN_MARK       = 4;   // drum speed marks (interrupt), 8/rev
 constexpr uint8_t PIN_WHEEL      = 6;   // speed of the test wheel (interrupt)
-constexpr uint8_t PIN_MOTOR_HALL = 7;   // motor Hall, one phase (interrupt)
 constexpr uint8_t PIN_HX711_DOUT = 15;  // cell 1, torque
 constexpr uint8_t PIN_HX711_SCK  = 16;  // cell 1, torque (its own clock since 2026-12-23)
 // Wheel load, two cells at the axle (hardware/wheel_load_cells.py), PLANNED 2026-12-23: one HX711 per fork side, each
@@ -1046,8 +1039,6 @@ constexpr uint8_t PIN_WLOAD_L_DOUT = 17;   // [spec] wheel load, left (+y) cell
 constexpr uint8_t PIN_WLOAD_L_SCK  = 1;    // [spec]
 constexpr uint8_t PIN_WLOAD_R_DOUT = 39;   // [spec] wheel load, right (-y) cell
 constexpr uint8_t PIN_WLOAD_R_SCK  = 47;   // [spec]
-constexpr uint8_t PIN_I2C_SDA    = 8;   // S3 default assignment for I²C
-constexpr uint8_t PIN_I2C_SCL    = 9;
 constexpr uint8_t PIN_SD_CS      = 10;  // microSD, chip select (SD contact 1), 10 kOhm pull-up
 constexpr uint8_t PIN_DRIVE_TX   = 18;  // UART1 → motor controller
 constexpr uint8_t PIN_DRIVE_RX   = 21;  // UART1 ← motor controller
@@ -1098,7 +1089,7 @@ constexpr uint8_t PIN_LIFT_DOWN = 41;   // [spec] relay "lower", IN1
 // through reset with 10 kOhm GPIO to GND.
 constexpr bool    LIFT_RELAY_ACTIVE_LOW = false;   // [spec] jumper H
 //
-// GPIO 1, 39 and 47 remain free.
+// Free (builder 2026-12-23: no motor Hall, no emergency-stop feedback, never an LCD): GPIO 2, 5, 7, 8, 9.
 
 // ------------------------------------------------------- Storage and raw data
 // storage.cpp / rawlog.cpp, since 2026-11-25. Rationale docs/10-firmware.md §11.
@@ -1691,12 +1682,6 @@ constexpr uint32_t STATUS_BLINK_MS      = 600;   // [spec] half period of the bl
 constexpr uint8_t  STATUS_RGB_LINK[3]   = {0, 190, 0};      // [spec] a browser checks in
 constexpr uint8_t  STATUS_RGB_FAULT[3]  = {220, 0, 0};      // [spec] network fault
 constexpr uint8_t  STATUS_RGB_WLAN[3]   = {0, 0, 220};      // [spec] WLAN up / looking (blinking)
-
-// --------------------------------------------------------------------- LCD
-
-constexpr uint8_t LCD_I2C_ADDR = 0x27;  // [TBD] 0x27 or 0x3F
-constexpr uint8_t LCD_COLS = 20;
-constexpr uint8_t LCD_ROWS = 4;
 
 // ------------------------------------------------------------- Conversions
 

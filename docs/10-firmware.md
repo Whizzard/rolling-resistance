@@ -145,7 +145,7 @@ go through a queue to the main loop. Nothing is actuated from the network task. 
 longest loop iteration is shown by `i`.
 
 **The LCD is thus optional.** `display::present()` is false if nobody answers at
-`LCD_I2C_ADDR`; then everything runs via console and web UI. The LCD shows the same
+its I²C address; then everything runs via console and web UI (LCD dropped for good 2026-12-23). The LCD shows the same
 once more; it replaces nothing and nothing depends on it.
 
 ## 4.1 Status LED
@@ -318,7 +318,7 @@ in IRAM (`esp_timer_get_time`, not Arduino's `micros()`, which is in flash and c
 | | P | Requirement |
 |---|---|---|
 | D13 | – | ~~**Index**~~: dropped 2026-12-07, no index Hall (the 8 marks count the revolutions). |
-| D14 | M | **Motor Hall**: counter and **pulses per drum revolution**; this determines `MOTOR_PULSES_PER_REV`, so far TBD. |
+| D14 | M | **Motor Hall**: counter and **pulses per drum revolution**; dropped 2026-12-23: the motor Hall was never wired to the ESP32. |
 | D15 | S | **Wheel**: counter, rotational speed, pulses per revolution. *Counter and rotational speed available since 2026-11-22, plus since 2026-11-23 the effective wheel circumference from the speed ratio, integrated over a window of steady running ([04-hardware](04-hardware.md) §14.1).* |
 | D16 | S | **Light barrier**: state and edge counter. |
 

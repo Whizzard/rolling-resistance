@@ -72,12 +72,11 @@ void service() {
   } else if (g_ph == SWITCHED && now - g_t0 >= RELAYTEST_WIN_MS) {
     uint32_t d[speed::CH_N + 2]; deltas(d);
     const long dev = g_num ? max(labs(g_hi - g_qMean), labs(g_lo - g_qMean)) : 0;
-    Serial.printf("# Relay test %u/%u  edges quiet|switched: marks %lu|%lu (echo %lu|%lu)  wheel %lu|%lu (echo %lu|%lu)  motor %lu|%lu"
+    Serial.printf("# Relay test %u/%u  edges quiet|switched: marks %lu|%lu (echo %lu|%lu)  wheel %lu|%lu (echo %lu|%lu)"
                   "  load cell p-p quiet %ld, switched max dev %ld counts (%lu values)\n",
                   g_k + 1, g_n,
                   (unsigned long)g_quiet[speed::CH_MARK], (unsigned long)d[speed::CH_MARK], (unsigned long)g_quiet[speed::CH_N + 1], (unsigned long)d[speed::CH_N + 1],
                   (unsigned long)g_quiet[speed::CH_WHEEL], (unsigned long)d[speed::CH_WHEEL], (unsigned long)g_quiet[speed::CH_N], (unsigned long)d[speed::CH_N],
-                  (unsigned long)g_quiet[speed::CH_MOTOR], (unsigned long)d[speed::CH_MOTOR],
                   g_qPp, dev, (unsigned long)g_num);
     g_ph = WAIT; g_t0 = now;
   } else if (g_ph == WAIT && !brake::active() && brake::releasedForMs() >= RELAY_SETTLE_MS) {

@@ -52,7 +52,6 @@ bool     g_prevShort = false;
 uint32_t g_resyncs = 0, g_missed = 0, g_glitches = 0, g_extra = 0;
 uint32_t g_patternSeen = 0, g_patternResets = 0;   // diagnostics: pattern seen, state reset
 
-volatile uint32_t g_motorLastUs = 0;
 calc::TachoSlip g_slip;
 bool g_slipBad = false;
 uint32_t g_slipPkt = 0;
@@ -83,8 +82,8 @@ volatile uint32_t g_armUs[ARM_RING];
 volatile bool     g_armLow[ARM_RING];
 volatile uint32_t g_armHead = 0;
 uint32_t g_armTail = 0;   // main loop
-constexpr uint8_t CH_PIN[CH_N] = {PIN_MARK, PIN_WHEEL, PIN_MOTOR_HALL};
-const char* const CH_NAME[CH_N] = {"Marks", "Wheel", "Motor"};
+constexpr uint8_t CH_PIN[CH_N] = {PIN_MARK, PIN_WHEEL};
+const char* const CH_NAME[CH_N] = {"Marks", "Wheel"};
 
 // One spinlock for all pairs (counter + timestamp). Until 2026-11-25 noInterrupts()
 // only locked its own core -- the web task reads on core 0, the ISRs run on core 1,
@@ -165,16 +164,6 @@ void IRAM_ATTR markEdge(uint32_t now) {
   g_markUs[g_markCount % BUF] = now;
   g_markCount++;
   tick(CH_MARK, now);
-  portEXIT_CRITICAL_ISR(&g_mux);
-}
-
-void IRAM_ATTR onMotorHall() {
-  const uint32_t now = micros();
-  const uint32_t dt = now - g_motorLastUs;
-  if (dt < MOTOR_HALL_MIN_US) return;  // noise filter (config.h)
-  portENTER_CRITICAL_ISR(&g_mux);
-  g_motorLastUs = now;
-  tick(CH_MOTOR, now);
   portEXIT_CRITICAL_ISR(&g_mux);
 }
 
@@ -279,10 +268,8 @@ inline void newRev() { g_revCount++; g_revFlag = true; g_pulseInRev = 0; }
 void begin() {
   pinMode(PIN_MARK, INPUT_PULLUP);
   pinMode(PIN_WHEEL, INPUT_PULLUP);
-  pinMode(PIN_MOTOR_HALL, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(PIN_MARK), onMark, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_WHEEL), onWheel, FALLING);
-  attachInterrupt(digitalPinToInterrupt(PIN_MOTOR_HALL), onMotorHall, FALLING);
   // The pulse counters listen on the same pins through the GPIO matrix; which path delivers is g_pcntOn.
   pcntUnit(PCNT_MARK, PIN_MARK);
   pcntUnit(PCNT_WHEEL, PIN_WHEEL);
