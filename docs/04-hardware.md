@@ -2997,6 +2997,34 @@ The physical pendulum about the wheel axis for J_wheel ([09-measurement-theory](
   M = 0.9684 N·m, entered on the stand (Setup → Pendulum arm, NVS). The reading enters J_wheel 1:1: 5 to 10 g resolution is 1.3 to 2.6 %, a scale with 0.1 to 1 g is
   0.03 to 0.3 %.
 
+### 18.1 Two-part variant (draft 2026-12-23)
+
+The lower part comes off without tools (builder 2026-12-23). [pendulum_arm_split.py](../hardware/pendulum_arm_split.py)
+builds the one-piece arm 10 mm thick (builder 2026-12-23: may be 2 mm thicker; the lip under the bearing takes the
+2 mm, the wheel face stays flush with the bearing) and cuts it into `pendulum-arm-split-upper.step` and
+`pendulum-arm-split-lower.step`. Fingers, holes, vial, knife edge and radii as above. Not printed; values marked [est]
+in the script are placeholders.
+
+- **Upper part:** hub and a stub 40 mm beyond the hub (builder 2026-12-23: at most 40), to r 59 mm, 30 to 23 mm
+  wide. Its outer half (the side away from the wheel) is a dovetail seat: two lips with 12° undercut flanks either
+  side of a 5 mm deep channel that narrows outwards from 24 to 17 mm; the wheel half is the backing over it. Prints
+  on its wheel face.
+- **Lower part:** the arm from r 69.3 mm on, with a tongue up to r 31.3 mm: a 5 mm plate whose beveled edges fit the
+  lips, wide at the top and narrow at the bottom (builder 2026-12-23: cone, slender dovetail), 14.3 mm at its root.
+  Prints on its outer face.
+- **Joint:** the tongue goes in from the outer face 10 mm higher than seated (builder 2026-12-23); its taper, 1.26 mm
+  per side over the 10 mm, is more than the 1.06 mm undercut, so it passes between the lips. It slides 10 mm down. A
+  lug under the backing (6 × 4 × 2 mm) meets the closed top end of a pocket in the tongue: the stop, which sets the
+  radius. A nub on a spring tongue in the backing drops into a dimple 0.3 mm deep (flat detent, about 6.8 N to deflect
+  it going in); it stays 0.5 mm deflected, which pushes the tongue's bevels onto the lips' flanks (0.05 mm per side
+  [est], **TBD** first print): centred, no play across or through the arm, about 2 N left. Lift it 10 mm and it comes
+  out sideways. The script checks by boolean that the seated, sliding and lifted-out positions clear the upper part.
+- **Bleeder spoke slot:** r 28 to 101 mm through both parts, closed at r 31.3 to 35.3 mm (the tongue's top end, over
+  the pocket) and 55 to 59 mm (the stub's end), so each part stays a closed frame.
+- **Weakest sections:** 5 mm half thickness over the 10 mm travel in each part: the upper part's backing at r 21 to
+  31.3 mm (30 mm wide), the lower part's tongue at r 59 to 69.3 mm (14.3 mm wide), both less the 2.1 mm slot.
+- The two parts and the thicker arm change M and J_arm: take the scale reading and swing the empty arm again.
+
 ## 19 Balance clip for 406, 584 and 622 rims (draft 2026-12-19)
 
 A clip for balance weights on 406, 584 and 622 rims with 32 or 36 spokes, opposite the valve (builder
