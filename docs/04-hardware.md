@@ -3017,7 +3017,8 @@ values marked [est] in the script are placeholders.
 - **Joint:** the tongue goes in from the wheel side 10 mm higher than seated (builder 2026-12-23); its taper, 1.26 mm
   per side over the 10 mm, is more than the 1.06 mm undercut, so it passes between the lips. It slides 10 mm down. A
   lug on the backing (6 × 4 × 2 mm) meets the closed top end of a pocket in the tongue: the stop, which sets the
-  radius. A nub on the centre line, on a spring tongue in the backing, drops into a dimple 0.3 mm deep (flat detent,
+  radius. A nub on the centre line, on a spring tongue in the backing (conical from the spring's full 5 mm width up to its
+  3 mm tip; builder 2026-12-24: the 3 mm pin broke off), drops into a dimple 0.3 mm deep (flat detent,
   about 6.8 N to deflect it going in); it stays 0.5 mm deflected, which pushes the tongue's bevels onto the lips'
   flanks (0.05 mm per side [est], **TBD** first print): centred, no play across or through the arm, about 2 N left.
   Lift it 10 mm and it comes out towards the wheel. The script checks by boolean that the seated, sliding and
