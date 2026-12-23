@@ -3,6 +3,8 @@
 #include "config.h"
 #include "build_id.h"
 #include "net.h"
+#include "tirepressure.h"
+#include "upload.h"
 #include "storage.h"
 #include "wallclock.h"
 #include <esp_system.h>
@@ -135,6 +137,15 @@ void service() {
         static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMinFreeHeap()),
         static_cast<unsigned>(ESP.getFreePsram()), net::linkName(), static_cast<int>(net::rssi()),
         net::ip().toString().c_str(), static_cast<unsigned long>(g_dropped));
+  }
+  // Internal heap low-water (2026-12-23): minima of 6-9 kB showed up in the alive lines with nothing logged
+  // around them; say what was busy when the minimum moved (it only falls, so this logs a few times per boot).
+  static uint32_t lowLogged = UINT32_MAX;
+  const uint32_t mn = ESP.getMinFreeHeap();
+  if (mn < EVLOG_HEAP_LOW_B && (lowLogged == UINT32_MAX || mn + EVLOG_HEAP_STEP_B <= lowLogged)) {
+    lowLogged = mn;
+    add("heap low min=%u now=%u upload=%d ble=%s link=%s", static_cast<unsigned>(mn), static_cast<unsigned>(ESP.getFreeHeap()),
+        upload::busy() ? 1 : 0, tirepressure::paused() ? "off" : tirepressure::connected() ? "conn" : "scan", net::linkName());
   }
   if (now - g_lastFlush >= EVLOG_FLUSH_MS) { g_lastFlush = now; writeSd(); }
 }

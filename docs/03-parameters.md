@@ -615,7 +615,7 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `CAL_FIT_MIN_DEN_N2` | 1e-9 | N² | est | Least-squares line of the calibration (calc/linfit.h): a denominator n·ΣF² − (ΣF)² at or below this means all readings at one mass, no slope. Numerical guard only; any zero plus one load is far above it. |
 | `CAL_READ_TIMEOUT_MS` | 15000 | ms | est | Web UI method comparison (test only): no reading within 3 × `CAL_AVG_MS`, give up. |
 | `CAL_MASSES_G` | 200, 500, 1000, 2000 | g | spec | Calibration procedure: the masses offered in the UI, hung one after the other in the stirrup on the Bowden cable with the arm lifted (builder 2026-11-28). 1000 g certified, 2000, 500 and 200 g nominal until weighed. Console `Cm<kg>` takes any mass. 2000 g = 19.6 N = 40 % FS. |
-| `CAL_DRUM_MASSES_G` | 200, 500, 1000 | g | spec | Calibration at the drum edge (method "drum", builder 2026-12-21): arm on the rotor stop, the weight on a string from the hook at the drum edge, cell force m g (R + d/2) / cell arm. With R 467.0 mm and arm 85.0 mm 1000 g is 53.9 N = 110 % FS tared, 130 % with the arm's preload (`CELL_PRELOAD_N`); masses are accepted up to `RUN_STOP_MAX_PCT` absolute, a reading above the stop's lower limit may sit on the stop ([07-safety](07-safety.md)). |
+| `CAL_DRUM_MASSES_G` | 200, 500 | g | spec | Calibration at the drum edge (method "drum", builder 2026-12-21; 1000 g dropped 2026-12-23, builder: it lies in the end stop's range, the 17:23 calibration's 1 kg point bent the fit to 0.26 % linearity): arm on the rotor stop, the weight on a string from the hook at the drum edge, cell force m g (R + d/2) / cell arm. With R 467.0 mm and arm 85.0 mm 1000 g is 53.9 N = 110 % FS tared, 130 % with the arm's preload (`CELL_PRELOAD_N`); masses are accepted up to `RUN_STOP_MAX_PCT` absolute, a reading above the stop's lower limit may sit on the stop ([07-safety](07-safety.md)). |
 | `CAL_DETECT_FRAC` | 0.25 | – | est | Calibration in Setup (builder 2026-12-23): the live load counts as a mass hanging (or as the zero) within this fraction of that mass (of the smallest mass for the zero); the button reads what is recognised. |
 | `CAL_STRING_D_MAX_M` | 0.005 | m | est | Drum calibration: a string diameter above this is a typo. The diameter itself is measured and entered at the start (`C0d<mm>`), kept in the calibration book. |
 | `CAL_ARM_SAME_M` | 0.00005 | m | est | A drum calibration holds only for the cell arm it was made with (the factor is torque per count over that arm); another arm set makes it invalid. The arm is set in 0.1 mm. |
@@ -762,6 +762,7 @@ controller every 150 ms).
 | `AIRSPY_PROBE_MS` | 4000 | est | Then each sensor heard is connected in turn for at most this long, until pressure and battery came (neither is in the advertisement; the stream sends 2 Hz, alternating). The stand holds one BLE connection, so the chosen sensor is dropped meanwhile and connects again afterwards. Refused during a run. |
 | `AIRSPY_BOOK_MAX` | 16 | spec | AirSpy book `/vmrr/airspy.csv` (SD, mirrored in the flash): every sensor ever heard (builder 2026-12-23: once seen it stays listed) with when it was last heard, battery and pressure last read. Full: a deleted entry gives way first, then the one unseen longest. |
 | `AIRSPY_BOOK_SAVE_MS` | 600000 | est | A sensor that stays in range (or a lasting connection) is written to the book again this often; a new sensor, new readings, connect and disconnect are written at once (the flash at standstill). |
+| `AIRSPY_BOOK_RETRY_MS` | 60000 | est | A failed write of the AirSpy book (SD or flash) stays due and is tried again after this; logged once per streak (2026-12-23: a flash write failed and the change waited for the next one). |
 | `AIRSPY_BOOK_VALUES_MS` | 3600000 | est | Setup › AirSpy (builder 2026-12-23): battery and pressure of a sensor not heard this long show "?" (the row is grey once out of range, `AIRSPY_LIST_MS`). |
 | `AIRSPY_NAME_LEN` | 23 | spec | Longest sensor name kept ("AIRSPY-<serial>"). |
 
@@ -881,6 +882,8 @@ As of 2026-11-27. Firmware `storage.cpp`, `rawlog.cpp`; reasoning in
 | `EVLOG_LINE_BYTES` | 200 | B | est | Longest event text. |
 | `EVLOG_CHUNK_BYTES` | 512 | B | est | Copied out of the ring per SD write. |
 | `EVLOG_FLUSH_MS` | 2000 | ms | est | Event log appended to `/vmrr/events.log` this often; at most this much lost on a power failure. |
+| `EVLOG_HEAP_LOW_B` | 16384 | B | est | Event log: when the internal heap's minimum falls below this, a line says what was busy (upload, Bluetooth, link) (2026-12-23: minima of 6–9 kB in the alive lines, cause unknown). |
+| `EVLOG_HEAP_STEP_B` | 2048 | B | est | ... and again each time the minimum falls this much further. |
 | `EVLOG_HEARTBEAT_MS` | 600000 | ms | est | "alive" line with heap, link and RSSI; dates a crash or power loss to within this. |
 | `EVLOG_MAX_BYTES` | 4 MiB | B | est | Above this `events.log` becomes `events-old.log`. |
 | `SD_ALLOC_UNIT_BYTES` | 16384 | B | est | FAT cluster when mounting with format and when formatting. |

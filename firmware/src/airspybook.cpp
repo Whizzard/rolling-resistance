@@ -19,6 +19,7 @@ portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;   // json() reads from the we
 bool g_loaded = false;           // flash read once at boot
 uint16_t g_mountSeen = 0xFFFF;   // storage::sdMounts() already merged
 bool g_dirtySd = false, g_dirtyFlash = false;
+uint32_t g_failSdMs = 0, g_failFlMs = 0;   // a failed write waits AIRSPY_BOOK_RETRY_MS, then again (0 = none failed)
 uint16_t g_ver = 0;
 char g_con[AIRSPY_NAME_LEN + 1] = "";   // connected at the last pass
 uint32_t g_savedMs = 0;                 // last write of a running connection
@@ -108,14 +109,22 @@ void save() {
     if (ch) { g_ver++; g_dirtyFlash = true; }
     g_dirtySd = true;   // the card gets the merged list (or its first one)
   }
-  if (g_dirtySd && sdOk && storage::sdMounts() == g_mountSeen && storage::tryLockSd()) {
-    if (!writeBook(storage::fs(storage::SD_CARD))) evlog::add("airspy book: SD write failed");
+  // A failed write stays due and is tried again after AIRSPY_BOOK_RETRY_MS; logged once per streak.
+  const auto wait = [](uint32_t f) { return f && millis() - f < AIRSPY_BOOK_RETRY_MS; };
+  if (g_dirtySd && !wait(g_failSdMs) && sdOk && storage::sdMounts() == g_mountSeen && storage::tryLockSd()) {
+    const bool ok = writeBook(storage::fs(storage::SD_CARD));
     storage::unlockSd();
-    g_dirtySd = false;
+    if (!ok && !g_failSdMs) evlog::add("airspy book: SD write failed, again in %lu s", static_cast<unsigned long>(AIRSPY_BOOK_RETRY_MS / 1000));
+    if (ok && g_failSdMs) evlog::add("airspy book: SD write ok again");
+    g_failSdMs = ok ? 0 : (millis() | 1);
+    g_dirtySd = !ok;
   }
-  if (g_dirtyFlash && flOk && storage::flashWritable() && !run::busy()) {
-    if (!writeBook(storage::fs(storage::FLASH))) evlog::add("airspy book: flash write failed");
-    g_dirtyFlash = false;
+  if (g_dirtyFlash && !wait(g_failFlMs) && flOk && storage::flashWritable() && !run::busy()) {
+    const bool ok = writeBook(storage::fs(storage::FLASH));
+    if (!ok && !g_failFlMs) evlog::add("airspy book: flash write failed, again in %lu s", static_cast<unsigned long>(AIRSPY_BOOK_RETRY_MS / 1000));
+    if (ok && g_failFlMs) evlog::add("airspy book: flash write ok again");
+    g_failFlMs = ok ? 0 : (millis() | 1);
+    g_dirtyFlash = !ok;
   }
 }
 

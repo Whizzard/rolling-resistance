@@ -368,7 +368,7 @@ constexpr uint16_t CAL_MASSES_G[] = {200, 500, 1000, 2000};    // [spec]
 // rotor stop, the weight on a thin string from the hook at the drum edge, cell force
 // m g (R + d/2) / cell arm. 1000 g is 110 % FS tared, 130 % with the arm's preload: allowed up
 // to the stop's upper limit RUN_STOP_MAX_PCT, the reading may sit on the stop (docs/07-safety.md).
-constexpr uint16_t CAL_DRUM_MASSES_G[] = {200, 500, 1000};     // [spec] builder 2026-12-21
+constexpr uint16_t CAL_DRUM_MASSES_G[] = {200, 500};           // [spec] builder 2026-12-21; 1000 g dropped 2026-12-23 (builder): it sits in the end stop's range (bent the 17:23 fit)
 constexpr float    CAL_DETECT_FRAC = 0.25f;     // [est] web UI (builder 2026-12-23): a live load within this fraction of a mass (of the smallest for the zero) counts as that mass hanging
 constexpr float    CAL_STRING_D_MAX_M = 0.005f;   // [est] a string diameter above this is a typo
 constexpr float    CAL_ARM_SAME_M     = 0.00005f; // [est] cell arm unchanged within this (set in 0.1 mm); a drum calibration holds only for its arm
@@ -1111,6 +1111,8 @@ constexpr uint32_t EVLOG_RING_BYTES    = 8192;    // [est] RAM ring until writte
 constexpr uint32_t EVLOG_LINE_BYTES    = 200;     // [est] longest event text
 constexpr uint32_t EVLOG_CHUNK_BYTES   = 512;     // [est] copied out of the ring per write
 constexpr uint32_t EVLOG_FLUSH_MS      = 2000;    // [est] append to the file this often: at most this much is lost on a power failure
+constexpr uint32_t EVLOG_HEAP_LOW_B    = 16384;   // [est] internal heap minimum below this: log what was busy (2026-12-23: minima of 6-9 kB, cause unknown)
+constexpr uint32_t EVLOG_HEAP_STEP_B   = 2048;    // [est] ... and again each time it falls this much further
 constexpr uint32_t EVLOG_HEARTBEAT_MS  = 600000;  // [est] "alive" line with heap, link, RSSI: dates a crash to within this
 constexpr uint32_t EVLOG_MAX_BYTES     = 4UL << 20; // [est] then events.log becomes events-old.log
 constexpr uint32_t SD_FMT_PRINT_MS     = 2000;    // [est] formatting progress on the console this often
@@ -1744,6 +1746,7 @@ constexpr uint32_t AIRSPY_PROBE_MS        = 4000;  // [est] per sensor: wait thi
 // Every sensor ever heard (airspybook.h, builder 2026-12-23: once seen it stays listed): kept on the SD and in the flash.
 constexpr uint8_t  AIRSPY_BOOK_MAX       = 16;      // [spec] room in the book; full: a deleted one, then the longest unseen gives way
 constexpr uint32_t AIRSPY_BOOK_SAVE_MS   = 600000;  // [est] a sensor that stays in range is written again this often (last seen)
+constexpr uint32_t AIRSPY_BOOK_RETRY_MS  = 60000;   // [est] a failed write of the book is tried again after this (2026-12-23: one flash write failed, the change waited for the next)
 constexpr uint32_t AIRSPY_BOOK_VALUES_MS = 3600000; // [est] Setup list: battery and pressure of a sensor unheard this long show "?" (builder 2026-12-23)
 constexpr uint8_t  AIRSPY_NAME_LEN      = 23;     // [spec] "AIRSPY-<serial>" plus room
 
