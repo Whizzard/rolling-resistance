@@ -3027,33 +3027,44 @@ values marked [est] in the script are placeholders.
   31.3 mm (30 mm wide), the lower part's tongue at r 59 to 69.3 mm (14.3 mm wide).
 - The two parts and the thicker arm change M and J_arm: take the scale reading and swing the empty arm again.
 
-## 19 Balance clip for 406, 584 and 622 rims (draft 2026-12-19)
+## 19 Balance clip, one per rim (draft 2026-12-19, per rim 2026-12-24)
 
-A clip for balance weights on 406, 584 and 622 rims with 32 or 36 spokes, opposite the valve (builder
-2026-12-19). [balance_clip.py](../hardware/balance_clip.py) makes `balance-clip.step`. Not printed; values marked
-[est] in the script are placeholders.
+A clip for balance weights on the rim, opposite the valve (builder 2026-12-19). The first one, for 406, 584 and 622
+rims of 19 to 25 mm, fitted the Fratelli but not the MD25 nor the wide 30 mm rim; now one version per rim (builder
+2026-12-24). [balance_clip.py](../hardware/balance_clip.py) makes `balance-clip-<rim>.step` for each rim of the
+parts list on vmrr.de (/admin/parts, 2026-12-24), spoke counts from the wheels there. Values marked [est] in the
+script are placeholders; the rim data and their sources are in its `RIMS` table.
 
-- **Saddle:** a U over the rim's inner face between two spokes, 68 × 26 mm, about 6.0 g PETG. Along the rim it
-  is curved to the widest 622 bed (r 305 mm [est]), so the 2 mm bridge bears on every bed in the middle, under the
-  screw head; on a 406 bed (r 186 mm [est]) its ends stand 1.2 mm off it. Two legs 12 mm long and 0.8 mm thick run down the rim flanks, 25.5 mm apart at the root and
-  18.5 mm at the tips, straight to the end (builder 2026-12-19: no flare). The bends are rounded (builder 2026-12-19:
-  hardly any rim is that boxy), 3 mm inside [est], no larger than the rims' corners so the bridge still bears on
-  the bed. They spring open for rims of 19 to 25 mm [est]; on the 25 mm
-  rim each tip opens 3.25 mm, 2.7 % strain at the root (1.0 mm legs would be 3.4 %). 30 mm rims need their own
-  version.
+| Rim | Size | Spokes | Outside × height mm | Source | Clip mm |
+|---|---|---|---|---|---|
+| Fratelli FX18XCR | 406 | 32 or 36 | 19 to 25 [est] | first clip, fits (builder) | 46 long, tips 18.5 |
+| Alexrims MD25 | 406 | 32 | 30 × 19 | meinhartje.com (29" article, same extrusion assumed) | 46 long, tips 29.0 |
+| Kinlin TL-21 | 406 | 36 | 26 × 22 | spacycles.co.uk | 41 long, tips 25.0 |
+| Kinlin TL-21 | 584 | 32 | 26 × 22 | spacycles.co.uk | 62 long, tips 25.0 |
+| DT Swiss XR 331 | 622 | 32 | 23.5 to 24 × 18 | steedcycles.com, starbike.com | 67 long, tips 22.5 |
+
+The wide 30 mm rim (2026-12-13, for the Michelin Radial) is not in the parts list yet: **TBD** maker and model.
+
+- **Saddle:** a U over the rim's inner face between two spokes, curved along the rim to its bed radius (bead seat
+  radius plus 6 mm hook [est] less the rim height, ±2 mm), so the 2 mm bridge bears in the middle, under the screw
+  head. Two legs 0.8 mm thick, 17 mm long (16 on the 18 mm high XR 331: 2 mm short of the tire [est]), run down the
+  rim flanks straight to the end (builder 2026-12-19: no flare); the root 0.5 mm wider than the rim, the tips
+  1 mm narrower: each tip springs open 0.5 mm on the rim, preload as before (builder 2026-12-24). On the Fratelli as
+  the first clip: tips 18.5 mm for 19 to 25 mm. Inner corners rounded, 5 mm [est], no larger than the rims' corners so
+  the bridge still bears on the bed.
 - **Slits:** one at each end, open at the end, 3.7 mm wide [est: nipple shank 3.9 less 0.2]. The nipple shanks
-  pass through them as the clip is pushed onto the rim and clamp it. They run from 16.2 to 33.8 mm from the
-  middle: half the nipple pitch of 36 and 32 spokes on bed radii of 186 to 196 (406), 275 to 290 (584) and 293 to
-  305 mm (622) [est] lies between 16.2 and 29.9 mm. Offset-drilled rims are not covered, the slits sit in the
-  middle.
+  pass through them as the clip is pushed onto the rim and clamp it; they cover half the nipple pitch of the rim's
+  spokes over its bed range. Offset-drilled rims are not covered, the slits sit in the middle.
 - **Boss:** in the middle a cone 13 mm at the root to 9 mm, 4.5 mm high (builder 2026-12-19: M12 to M8 washer
-  bores). An M5 countersunk screw (DIN 7991) goes in from the rim side, its head flush in the underside and so
-  on the rim; the printed M5 thread (3.9 mm, about 5 turns, [printed_thread.py](../hardware/printed_thread.py) as
-  on the spring fork) holds it, the thread stands inwards for body washers and a nut. The weights' centrifugal
-  force goes through the head straight into the rim, the clip only locates.
+  bores). An M5 button head screw (ISO 7380, head 9.5 × 2.75 mm) goes in from the rim side, its head flush in a flat
+  counterbore of 10 mm in the underside and so on the rim (builder 2026-12-24: button head with a flat counterbore,
+  no countersunk head); the printed M5 thread (3.75 mm, about 4.7 turns,
+  [printed_thread.py](../hardware/printed_thread.py) as on the spring fork) holds it, the thread stands inwards for
+  body washers and a nut. The weights' centrifugal force goes through the head straight into the rim, the clip only
+  locates.
 - **Print:** standing on one end, the boss's axis horizontal (hence the cone), no support.
-- **TBD measure:** bed radius (or nipple pitch) per rim size, rim width at the legs' contact, rim corner radius, rim flank depth to
-  the tire (legs 12 mm), nipple shank diameter at the bed.
+- **TBD measure:** rim outer width at the legs' contact and height per rim (dealer data so far), bed radius, rim
+  corner radius, nipple shank diameter at the bed.
 
 ## 20 Hook for the calibration string at the drum edge (draft 2026-12-19)
 
