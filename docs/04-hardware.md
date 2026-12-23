@@ -113,6 +113,7 @@ Reconciled with `firmware/src/config.h` and `firmware/platformio.ini`.
 
 The authoritative source is `hardware/schematic.py` — it also wires the peripherals
 that the firmware does not yet touch.
+The full GPIO list with free pins is generated from `config.h`: [../hardware/gpio-pins.md](../hardware/gpio-pins.md) (`hardware/gpio_pins.py`).
 
 | GPIO | Constant | Function | Direction | Note |
 |---|---|---|---|---|

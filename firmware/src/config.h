@@ -1026,23 +1026,24 @@ constexpr uint32_t ESTOP_DETECT_MS  = 1000;   // [est] the finding must persist 
 //   GPIO 22…25  do not exist on the S3
 // The old assignment came from the classic ESP32 and, with 25/26/27/32/33/34/35/22,
 // lay almost entirely on reserved or non-existent pins.
+// hardware/gpio_pins.py lists every GPIO from the PIN_* below (hardware/gpio-pins.md).
 // The authority is hardware/schematic.py — all peripherals are wired there,
 // including the parts the firmware does not touch yet.
 
 constexpr uint8_t PIN_MARK       = 4;   // drum speed marks (interrupt), 8/rev
 constexpr uint8_t PIN_WHEEL      = 6;   // speed of the test wheel (interrupt)
-constexpr uint8_t PIN_HX711_DOUT = 15;  // cell 1, torque
-constexpr uint8_t PIN_HX711_SCK  = 16;  // cell 1, torque (its own clock since 2026-12-23)
+constexpr uint8_t PIN_HX711_DOUT = 15;  // HX711 #1 torque, DOUT
+constexpr uint8_t PIN_HX711_SCK  = 16;  // HX711 #1 torque, SCK (its own clock since 2026-12-23)
 // Wheel load, two cells at the axle (hardware/wheel_load_cells.py), PLANNED 2026-12-23: one HX711 per fork side, each
 // with its own clock (a shared one would clock the others' words out while one is read), 80 SPS (RATE cut).
-constexpr uint8_t PIN_WLOAD_L_DOUT = 17;   // [spec] wheel load, left (+y) cell
-constexpr uint8_t PIN_WLOAD_L_SCK  = 1;    // [spec]
-constexpr uint8_t PIN_WLOAD_R_DOUT = 39;   // [spec] wheel load, right (-y) cell
-constexpr uint8_t PIN_WLOAD_R_SCK  = 47;   // [spec]
+constexpr uint8_t PIN_WLOAD_L_DOUT = 17;   // [spec] HX711 #2 wheel load left (+y), DOUT, planned
+constexpr uint8_t PIN_WLOAD_L_SCK  = 1;    // [spec] HX711 #2 wheel load left, SCK, planned
+constexpr uint8_t PIN_WLOAD_R_DOUT = 39;   // [spec] HX711 #3 wheel load right (-y), DOUT, planned
+constexpr uint8_t PIN_WLOAD_R_SCK  = 47;   // [spec] HX711 #3 wheel load right, SCK, planned
 constexpr uint8_t PIN_SD_CS      = 10;  // microSD, chip select (SD contact 1), 10 kOhm pull-up
 constexpr uint8_t PIN_DRIVE_TX   = 18;  // UART1 → motor controller
 constexpr uint8_t PIN_DRIVE_RX   = 21;  // UART1 ← motor controller
-constexpr uint8_t PIN_STATUS_LED = 48;  // [meas] addressable RGB LED of the DevKit, see below
+constexpr uint8_t PIN_STATUS_LED = 48;  // [meas] status LED, addressable RGB of the DevKit (v1.0), see below
 
 // The D-pad (GPIO 11…14, 39) was removed on 2026-11-22; since 2026-11-25
 // 11…13 carry the microSD.
@@ -1051,18 +1052,18 @@ constexpr uint8_t PIN_STATUS_LED = 48;  // [meas] addressable RGB LED of the Dev
 // of SPI2 (FSPICS0/FSPID/FSPICLK/FSPIQ) — no detour via the GPIO matrix — and
 // at the same time the SPI default of the DevKitC-1. Wiring via a microSD-to-SD
 // adapter: docs/04-hardware.md §15, hardware/sd_plan.py.
-constexpr uint8_t PIN_SD_MOSI    = 11;  // SD contact 2 (CMD/DI)
-constexpr uint8_t PIN_SD_SCK     = 12;  // SD contact 5 (CLK)
-constexpr uint8_t PIN_SD_MISO    = 13;  // SD contact 7 (DAT0/DO), 10 kOhm pull-up
+constexpr uint8_t PIN_SD_MOSI    = 11;  // microSD, MOSI (SD contact 2, CMD/DI)
+constexpr uint8_t PIN_SD_SCK     = 12;  // microSD, clock (SD contact 5)
+constexpr uint8_t PIN_SD_MISO    = 13;  // microSD, MISO (SD contact 7, DAT0/DO), 10 kOhm pull-up
 
 // Transistor (2N5551) in the coil ground of the brake relays, in series with the emergency stop
 // (docs/04-hardware.md §9.1). high = relays pulled in = brake released. 10 kOhm
 // base-emitter, so braked during reset.
-constexpr uint8_t PIN_BRAKE_RELEASE = 40;
+constexpr uint8_t PIN_BRAKE_RELEASE = 40;   // relay brake: Q1 in the coil ground, high = released
 
 // Servo of the valve bleeder (bleeder.h), reserved 2026-12-03, not wired yet. 10 kOhm to GND, so
 // the line is low during reset; the servo has its own 5 V supply, GND in common.
-constexpr uint8_t PIN_BLEED_SERVO = 14;   // [spec]
+constexpr uint8_t PIN_BLEED_SERVO = 14;   // [spec] valve bleeder servo, PWM 50 Hz
 
 // NO PIN_MOTOR_PTC: the motor's temperature sensor is connected to the TMP input of the
 // CONTROLLER, not to the ESP32. The controller limits by itself, the ESP32 reads the value via
@@ -1081,8 +1082,8 @@ constexpr uint8_t PIN_BLEED_SERVO = 14;   // [spec]
 // then the other.
 // Roles as wired (builder 2026-12-13): the stand ran with "Reverse" ticked since 2026-12-09; that direction
 // is now the normal one (GPIO 42 raises); the checkbox is gone, the direction is fixed here.
-constexpr uint8_t PIN_LIFT_UP   = 42;   // [spec] relay "raise", IN2
-constexpr uint8_t PIN_LIFT_DOWN = 41;   // [spec] relay "lower", IN1
+constexpr uint8_t PIN_LIFT_UP   = 42;   // [spec] wheel lift relay "raise", IN2
+constexpr uint8_t PIN_LIFT_DOWN = 41;   // [spec] wheel lift relay "lower", IN1
 // Relay board: RUNCCI-YUN 2-channel 5 V, optocoupler, SRD-05VDC-SL-C (10 A 30 V DC), trigger level
 // by jumper (builder 2026-12-08). Jumper on HIGH: a 3.3 V output cannot switch a low-trigger input
 // fed from 5 V off for sure (3.3 V leaves 1.7 V across its LED), and low = released also holds
