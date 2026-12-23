@@ -137,6 +137,11 @@ void sample(const Item& it) {
     const calc::pend::Phase before = g_auto.phase();
     const calc::pend::Fault why = g_auto.feed(g_cyc, static_cast<int>(n + 1));
     if (g_auto.phase() != before) evlog::add("pendulum phase %u -> %u at swing %lu", static_cast<unsigned>(before), static_cast<unsigned>(g_auto.phase()), static_cast<unsigned long>(n + 1));
+    {   // every swing with the fit so far (builder 2026-12-23: everything must be reconstructable from the log)
+      const calc::pend::T0Fit& f = g_auto.fit();
+      evlog::add("pendulum swing #%lu T %.5f pp %.2f sway %.3f why %u ph %u fit %.5f +- %.5f n %d", static_cast<unsigned long>(n + 1),
+                 g_cyc[n].T, g_cyc[n].pp, g_cyc[n].sway, static_cast<unsigned>(g_cyc[n].why), static_cast<unsigned>(g_auto.phase()), f.T0, f.u, f.n);
+    }
     AutoView v; v.phase = g_auto.phase(); v.ready = g_auto.ready(); v.first = g_auto.first(); v.okRun = g_auto.okRun(); v.fit = g_auto.fit(); v.why = why; v.sway = c.sway; v.any = true;
     portENTER_CRITICAL(&g_autoMux); g_av = v; portEXIT_CRITICAL(&g_autoMux);
   }

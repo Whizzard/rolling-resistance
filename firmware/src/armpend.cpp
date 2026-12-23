@@ -63,9 +63,14 @@ void pass(double tc, double tau) {
   const calc::pend::Phase before = g_auto.phase();
   const calc::pend::Fault why = g_auto.feed(g_cyc, static_cast<int>(n + 1));
   if (g_auto.phase() != before) evlog::add("arm pendulum phase %u -> %u at swing %lu", static_cast<unsigned>(before), static_cast<unsigned>(g_auto.phase()), static_cast<unsigned long>(n + 1));
-  // The result into the log too (builder 2026-12-23: a valve-down T0 was lost with the page; the log kept only the phase).
-  if (g_auto.phase() != before && g_auto.phase() == calc::pend::P_DONE)
-    evlog::add("arm pendulum slot %d T0 %.5f +- %.5f s, %d swings", g_slot, g_auto.fit().T0, g_auto.fit().u, g_auto.fit().n);
+  // Everything into the log (builder 2026-12-23: a valve-down T0 was lost with the page, "log everything, all must
+  // be reconstructable"): every swing with the fit so far; the result of every phase change.
+  const calc::pend::T0Fit& f = g_auto.fit();
+  evlog::add("arm swing slot %d #%lu T %.5f pp %.3f why %u ph %u fit %.5f +- %.5f n %d", g_slot, static_cast<unsigned long>(n + 1),
+             c.T, c.pp, static_cast<unsigned>(g_cyc[n].why), static_cast<unsigned>(g_auto.phase()), f.T0, f.u, f.n);
+  if (g_auto.phase() != before && (g_auto.phase() == calc::pend::P_DONE || g_auto.phase() == calc::pend::P_FAIL))
+    evlog::add("arm pendulum slot %d %s T0 %.5f +- %.5f s, %d swings, extrap %d", g_slot, g_auto.phase() == calc::pend::P_DONE ? "done" : "failed",
+               f.T0, f.u, f.n, f.extrap ? 1 : 0);
   if (g_slot >= 0 && g_auto.ready()) { g_res[g_slot].T0 = g_auto.fit().T0; g_res[g_slot].u = g_auto.fit().u; }
   publish(why, true);
 }
@@ -83,7 +88,9 @@ void clearWheel() { g_clearWheel = true; }
 bool useArm() {
   Res r;
   portENTER_CRITICAL(&g_mux); r = g_v.res[S_ARM]; portEXIT_CRITICAL(&g_mux);
-  return !isnan(r.T0) && settings::setArmT0(r.T0, r.u);
+  const bool ok = !isnan(r.T0) && settings::setArmT0(r.T0, r.u);
+  if (ok) evlog::add("arm pendulum: empty arm T0 %.5f +- %.5f s stored", r.T0, r.u);
+  return ok;
 }
 
 bool wheelJ(float& j, float& u, float& jd, float& ju) {

@@ -617,7 +617,8 @@ carried over to another combination.
   The server takes the wheel model from every published run that measured it (first pressure of a
   series only) and drops it when J or mass of the wheel change, as the stand did. The Setup pages
   for wheels (and with them the IMU pendulum form) are gone.
-- **Step 1 of the run:** the complete wheels of the list, and **Unknown wheel** (the default): a
+- **Step 1 of the run:** the complete wheels of the list, chosen in stages (builder 2026-12-23): tire size (ETRTO),
+  then the tire's maker (first word of its name), then the wheel; and **Unknown wheel** (the default, always on top): a
   wheel not in the list yet, only tire width and bead seat diameter entered (ETRTO, `Rmr=<w>-<d>`
   before `Rmq=-2`, `profiles::UNKNOWN`). The run is named `unknown-<etrto>-<time>` (tire
   `UNKNOWN_TIRE`), wheel load and estimated J use `UNKNOWN_WHEEL_KG` as a placeholder, the wheel

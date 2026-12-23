@@ -2,6 +2,7 @@ extern "C" {
 #include "heatshrink_encoder.h"
 }
 #include "relaytest.h"
+#include "evlog.h"
 #include "videosync.h"
 #include "psram.h"
 #include "net.h"
@@ -887,7 +888,7 @@ void handleCommand(const String& cmd) {
       else fail(why);
       break; }
     case 'Y':
-      if (settings::setWheelJKgm2(arg)) note(arg == 0.0f ? "J_wheel cleared, estimate used" : "J_wheel set");
+      if (settings::setWheelJKgm2(arg)) { note(arg == 0.0f ? "J_wheel cleared, estimate used" : "J_wheel set"); evlog::add("console: J_wheel %.5f", arg); }
       else { char t[64]; snprintf(t, sizeof(t), "J_wheel implausible (%g to %g kg m^2)", WHEEL_J_MIN_KGM2, WHEEL_J_MAX_KGM2); fail(t); }
       break;
     case 'A': {   // lever balance: Ae<kg> empty weight, Aw<kg> sliding weight, Aa<m> wheel arm, Ap<m> position -> wheel load
