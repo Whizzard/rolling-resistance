@@ -2986,9 +2986,12 @@ The physical pendulum about the wheel axis for J_wheel ([09-measurement-theory](
   seats on the rim of the vial's end recess, Ø 9 mm [est] (**TBD** measure), 1 mm deep, with 0.3 mm preload: about
   1.2 N seated, 1.3 mm of spring and 5.2 N while the vial goes in. The vial reads from both faces; a vial with a marked
   top goes in top towards the edge without the knife.
-- **Finger plate:** two 6 mm fingers 17.5 mm apart (builder 2026-12-18: 15 to 20 mm), 30 mm long (**TBD**: reach to
-  the spokes); the spoke or a spoke crossing lies between them, turning the plate clamps it, an M6 (wing screw)
-  through the arm's hole into a nut pocket in the plate holds it.
+- **Finger plate:** two hexagonal fingers, 6 mm across flats, 27.5 mm apart, 60 mm long (builder 2026-12-23: the
+  first, round 6 mm, 17.5 mm apart and 30 mm long, printed standing, broke off along a layer; now hexagonal, 30 mm
+  longer, 10 mm further apart, printed lying with one flat of each finger flush with the plate's bed face); the
+  spoke or a spoke crossing lies between them, turning the plate clamps it, an M6 (wing screw) through the arm's
+  hole into a nut pocket in the plate holds it. The plate is part of the arm's torque M and of J_arm: after the
+  new one, take the scale reading and swing the empty arm again.
 - **Scale resolution:** 0.75 kg at 130 mm give about 0.96 Nm, the scale at 250 mm reads about 390 g plus the arm's
   own share. Measured on the built arm 2026-12-21 (builder, scale resolution 5 to 10 g): **395 g at 250 mm**,
   M = 0.9684 N·m, entered on the stand (Setup → Pendulum arm, NVS). The reading enters J_wheel 1:1: 5 to 10 g resolution is 1.3 to 2.6 %, a scale with 0.1 to 1 g is
