@@ -759,8 +759,9 @@ controller every 150 ms).
 | `AIRSPY_LIST_MAX` | 6 | spec | Room in that list. |
 | `AIRSPY_PROBE_LISTEN_MS` | 5000 | est | Scan in Setup › AirSpy (builder 2026-12-23): listening first; an awake sensor advertises about once a second. |
 | `AIRSPY_PROBE_MS` | 4000 | est | Then each sensor heard is connected in turn for at most this long, until pressure and battery came (neither is in the advertisement; the stream sends 2 Hz, alternating). The stand holds one BLE connection, so the chosen sensor is dropped meanwhile and connects again afterwards. Refused during a run. |
-| `AIRSPY_BOOK_MAX` | 16 | spec | AirSpy book `/vmrr/airspy.csv` (SD, mirrored in the flash): every sensor ever connected with its last connection, battery and pressure. Full: a deleted entry gives way first, then the one unseen longest. |
-| `AIRSPY_BOOK_SAVE_MS` | 600000 | est | A lasting connection is written to the book again this often; connect and disconnect are written at once (the flash at standstill). |
+| `AIRSPY_BOOK_MAX` | 16 | spec | AirSpy book `/vmrr/airspy.csv` (SD, mirrored in the flash): every sensor ever heard (builder 2026-12-23: once seen it stays listed) with when it was last heard, battery and pressure last read. Full: a deleted entry gives way first, then the one unseen longest. |
+| `AIRSPY_BOOK_SAVE_MS` | 600000 | est | A sensor that stays in range (or a lasting connection) is written to the book again this often; a new sensor, new readings, connect and disconnect are written at once (the flash at standstill). |
+| `AIRSPY_BOOK_VALUES_MS` | 3600000 | est | Setup › AirSpy (builder 2026-12-23): battery and pressure of a sensor not heard this long show "?" (the row is grey once out of range, `AIRSPY_LIST_MS`). |
 | `AIRSPY_NAME_LEN` | 23 | spec | Longest sensor name kept ("AIRSPY-<serial>"). |
 
 ### 9.1 IMU pendulum (XIAO nRF52840 Sense, 2026-12-02)

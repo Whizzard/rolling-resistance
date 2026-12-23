@@ -22,6 +22,7 @@ bool g_dirtySd = false, g_dirtyFlash = false;
 uint16_t g_ver = 0;
 char g_con[AIRSPY_NAME_LEN + 1] = "";   // connected at the last pass
 uint32_t g_savedMs = 0;                 // last write of a running connection
+uint32_t g_heardMs = 0;                 // last write for the sensors in range
 
 bool readBook(fs::FS* f, calc::AirBook& b) {
   if (!f || !storage::recoverTmp(*f, PATH, TMP)) return false;
@@ -53,11 +54,31 @@ bool writeBook(fs::FS* f) {
 
 void changed() { g_dirtySd = g_dirtyFlash = true; g_ver++; }
 
-// The connected sensor into the book: at connect, every AIRSPY_BOOK_SAVE_MS while it stays, and its last
-// values when it goes.
+// Every sensor heard goes into the book (builder 2026-12-23: once seen it stays listed). Its last-seen time
+// follows in memory; the files are written when a sensor is new, a scan read new values, or every
+// AIRSPY_BOOK_SAVE_MS while any stays in range.
+void trackHeard(uint32_t now) {
+  tirepressure::Heard h[AIRSPY_LIST_MAX];
+  const int n = tirepressure::heard(h, AIRSPY_LIST_MAX);
+  bool news = false;
+  portENTER_CRITICAL(&g_mux);
+  for (int i = 0; i < n; i++) {
+    const int had = g_book.find(h[i].name);
+    const calc::AirKnown old = had >= 0 ? g_book.e[had] : calc::AirKnown{};
+    const uint32_t ago = h[i].ageMs / 1000;
+    g_book.seen(h[i].name, now > ago ? now - ago : now, h[i].batt, h[i].bar);
+    news |= had < 0 || !old.shown() || (std::isfinite(h[i].batt) && h[i].batt != old.batt) || (std::isfinite(h[i].bar) && h[i].bar != old.bar);
+  }
+  portEXIT_CRITICAL(&g_mux);
+  if (news || (n && millis() - g_heardMs >= AIRSPY_BOOK_SAVE_MS)) { g_heardMs = millis(); changed(); }
+}
+
+// The connected sensor (it stops advertising): at connect, every AIRSPY_BOOK_SAVE_MS while it stays, and its
+// last values when it goes.
 void track() {
   const uint32_t now = wallclock::now();
   if (!now) return;   // no clock yet: the browser brings it within a second
+  trackHeard(now);
   const bool con = tirepressure::connected();
   const char* n = con ? tirepressure::name() : "";
   const bool fresh = strcmp(n, g_con) != 0;

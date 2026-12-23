@@ -301,9 +301,10 @@ button { touch-action: manipulation; }
 .airList button.go { background: #2f6f99; color: #fff; } .airList button:active { background: #16202a; color: #fff; }
 .airList, .wiz .airList { width: auto; } .airList td, .wiz .airList td { padding: 3px 18px 3px 0; text-align: left; }
 .airbox .row { margin-top: 8px; }
-/* Setup › AirSpy (2026-12-23): grey = from the last connection, not live */
+/* Setup › AirSpy (2026-12-23): bold = in range, grey = not heard within AIRSPY_LIST_MS (as the sensor list in Manual) */
 .airSet th { text-align: left; font-size: 14px; font-weight: 600; color: #64737f; padding: 3px 18px 3px 0; }
-.airSet td.old { color: #8a96a0; } .airSet td.bad { color: #c0392b; font-weight: 700; }
+.airSet tr.in td { font-weight: 700; } .airSet tr.gone td { color: #8a96a0; } .airSet td.bad { color: #c0392b; font-weight: 700; }
+.airSet td { height: 50px; white-space: nowrap; }
 #airSet button { float: none; width: auto; margin: 2px 8px 2px 0; padding: 10px 22px; font-size: 17px; }
 #airSet .row button.go { background: #2f6f99; color: #fff; }
 #airSet button[data-a="del"] { padding: 10px 14px; }
@@ -1890,19 +1891,21 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
 
   /* ---------- Setup › AirSpy (builder 2026-12-23) ----------
-     One table: the sensors in range (pList: signal; battery and pressure live for the connected one, else from the
-     last Scan) and every one ever connected (/api/airspy, refetched when pBook changes: battery and pressure of
-     its last connection, grey). Tap Use: connect that one (Q<name>); × deletes it from the book (Qd<name>,
-     back with its next connection). Scan (Qs) listens and then reads each sensor heard in turn; the connected
-     one drops meanwhile. A button stays busy until its effect shows (U.busyMs at most). */
-  var airBook = [], airBookV = null, airBookX = null, airPend = null;
+     One table, never emptied: every sensor ever heard (/api/airspy, refetched when pBook changes) joined with
+     the ones in range now (pList: signal; battery and pressure live for the connected one, else from the last
+     read). Last heard on top. Bold = in range, grey = not (as the sensors in Manual); battery and pressure "?"
+     once unheard for ui.airOldMs. Use: connect that one (Q<name>); × deletes it (Qd<name>, back when heard
+     again). Status last. Read (Qs): the background scan only hears names and signal; Read connects each
+     sensor in range in turn for its battery and pressure (the connected one drops meanwhile). A button stays
+     busy until its effect shows (U.busyMs at most). */
+  var airBook = [], airBookV = null, airBookX = null, airBookAt = 0, airPend = null;
   function airBookLoad(v) {
     if (airBookX) return;
     var x = new XMLHttpRequest(); airBookX = x;
     x.open("GET", "/api/airspy", true);
     x.onload = function () {
       airBookX = null;
-      if (x.status === 200) { try { airBook = JSON.parse(x.responseText); airBookV = v; } catch (e) {} }
+      if (x.status === 200) { try { airBook = JSON.parse(x.responseText); airBookV = v; airBookAt = Date.now(); } catch (e) {} }
       if (lastJ) paintAirSet(lastJ);
     };
     x.onerror = function () { airBookX = null; };
@@ -1926,39 +1929,45 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   function airPendOn(a, n) { return !!airPend && airPend.a === a && airPend.n === n; }
   function airSetHtml(j) {
-    var L = j.pList || [], rows = {}, ord = [], k, r, n, b, h = "";
-    for (k = 0; k < L.length; k++) {
-      n = String(L[k][0]);
-      rows[n] = { n: n, rssi: L[k][1], on: !!L[k][3], bar: L[k][4], batt: L[k][5], age: L[k][3] ? 0 : null };
+    var L = j.pList || [], rows = {}, ord = [], k, r, n, b, h = "", since = (Date.now() - airBookAt) / 1000;
+    var nul = function (v) { return v === null || v === undefined; };
+    for (k = 0; k < airBook.length; k++) {
+      b = airBook[k]; n = String(b[0]);
+      rows[n] = { n: n, rssi: null, on: false, inR: false, known: true, age: nul(b[1]) ? null : b[1] + since, batt: b[2], bar: b[3] };
       ord.push(n);
     }
-    for (k = 0; k < airBook.length; k++) {
-      b = airBook[k]; n = String(b[0]); r = rows[n];
-      if (!r) { r = rows[n] = { n: n, rssi: null, on: false, bar: null, batt: null, age: null }; ord.push(n); }
-      r.known = true;
-      if (!r.on) r.age = b[1];
-      if ((r.batt === null || r.batt === undefined) && b[2] !== null) { r.batt = b[2]; r.oldB = true; }
-      if ((r.bar === null || r.bar === undefined) && b[3] !== null) { r.bar = b[3]; r.oldP = true; }
+    for (k = 0; k < L.length; k++) {
+      n = String(L[k][0]); r = rows[n];
+      if (!r) { r = rows[n] = { n: n, batt: null, bar: null }; ord.push(n); }
+      r.inR = true; r.on = !!L[k][3]; r.rssi = L[k][1];
+      r.age = r.on || nul(L[k][2]) ? 0 : L[k][2];
+      if (!nul(L[k][5])) r.batt = L[k][5];
+      if (!nul(L[k][4])) r.bar = L[k][4];
     }
-    ord.sort(function (x, y) { return (rows[y].on ? 1 : 0) - (rows[x].on ? 1 : 0); });
+    ord.sort(function (x, y) {
+      var a = rows[x].age, c = rows[y].age;
+      return (nul(a) ? Infinity : a) - (nul(c) ? Infinity : c);
+    });
     var sc = j.pScan;
-    h += '<div class="row">' + airBt("Scan", "scan", "", "go", "", !!sc || airPendOn("scan", "")) + ' '
+    h += '<div class="row">' + airBt("Read", "scan", "", "go", "Connect each sensor in range in turn for battery and pressure", !!sc || airPendOn("scan", "")) + ' '
       + '<span class="sub">' + (sc ? (sc[0] ? 'reading ' + sc[0] + ' / ' + sc[1] : 'listening …') : '') + '</span></div>';
     if (j.pPick === "-") h += '<div class="txt warn">' + mark("warn") + 'released — choose one</div>';
     else if (j.pMulti) h += '<div class="txt warn">' + mark("warn") + 'several in range — choose one</div>';
-    if (!ord.length) return h + '<div class="txt">none heard — spin wheel, Scan</div>';
-    h += '<table class="airList airSet"><tr><th>Serial</th><th>Battery</th><th>Pressure</th><th>Last</th><th>Signal</th><th></th></tr>';
+    if (!ord.length) return h + '<div class="txt">none heard — spin wheel</div>';
+    h += '<table class="airList airSet"><tr><th>Serial</th><th>Battery</th><th>Pressure</th><th>Last</th><th>Signal</th><th></th><th></th></tr>';
     for (k = 0; k < ord.length; k++) {
       r = rows[ord[k]];
-      var lowB = r.batt !== null && r.batt !== undefined && r.batt < j.ui.battLow;
-      var act = r.on ? 'current' : r.n === j.pPick ? 'waiting' : airBt("Use", "use", r.n, "", "", airPendOn("use", r.n));
-      if (r.known && !r.on) act += ' ' + airBt("×", "del", r.n, "", "Delete from the list", airPendOn("del", r.n));
-      h += '<tr' + (r.on ? ' class="on"' : '') + '><td>' + esc(serial(r.n)) + '</td>'
-        + '<td class="' + (lowB ? 'bad' : r.oldB ? 'old' : '') + '">' + (r.batt === null || r.batt === undefined ? '—' : de(r.batt, 0) + ' %') + '</td>'
-        + '<td class="' + (r.oldP ? 'old' : '') + '">' + (r.bar === null || r.bar === undefined ? '—' : de(r.bar, 2) + ' bar') + '</td>'
-        + '<td>' + (r.on ? 'connected' : ageTxt(r.age)) + '</td>'
-        + '<td>' + (r.rssi === null || r.rssi === undefined ? '—' : r.rssi + ' dBm') + '</td>'
-        + '<td>' + act + '</td></tr>';
+      var old = !r.inR && (nul(r.age) || r.age * 1000 > j.ui.airOldMs);
+      var lowB = !old && !nul(r.batt) && r.batt < j.ui.battLow;
+      var act = r.on ? '' : airBt("Use", "use", r.n, "", "", airPendOn("use", r.n));
+      if (r.known && !r.on) act += airBt("×", "del", r.n, "", "Delete from the list", airPendOn("del", r.n));
+      var st = r.on ? 'connected' : r.n === j.pPick ? 'waiting' : '';
+      h += '<tr class="' + (r.inR ? 'in' : 'gone') + '"><td>' + esc(serial(r.n)) + '</td>'
+        + '<td' + (lowB ? ' class="bad"' : '') + '>' + (old ? '?' : nul(r.batt) ? '—' : de(r.batt, 0) + ' %') + '</td>'
+        + '<td>' + (old ? '?' : nul(r.bar) ? '—' : de(r.bar, 2) + ' bar') + '</td>'
+        + '<td>' + ageTxt(r.age) + '</td>'
+        + '<td>' + (nul(r.rssi) ? '—' : r.rssi + ' dBm') + '</td>'
+        + '<td>' + act + '</td><td>' + st + '</td></tr>';
     }
     return h + '</table>';
   }

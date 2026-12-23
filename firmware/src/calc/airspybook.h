@@ -1,6 +1,6 @@
 #pragma once
-// Every AirSpy the stand was ever connected to (builder 2026-12-23): name, when it was last connected,
-// battery and pressure then. Kept as /vmrr/airspy.csv on the SD and mirrored in the flash (airspybook.cpp).
+// Every AirSpy the stand ever heard (builder 2026-12-23: once seen it stays listed): name, when it was last
+// heard, battery and pressure from its last connection or scan. Kept as /vmrr/airspy.csv on the SD and mirrored in the flash (airspybook.cpp).
 //
 // A deleted sensor stays as a tombstone (del = when it was deleted) so that the other medium, which may have
 // missed the delete, does not bring it back on the next merge; connecting it again makes it visible again
@@ -18,10 +18,10 @@ namespace calc {
 
 struct AirKnown {
   char name[AIRSPY_NAME_LEN + 1] = "";
-  uint32_t last = 0;   // local time of the last connection [s], 0 = never (tombstone only)
+  uint32_t last = 0;   // local time it was last heard [s], 0 = never (tombstone only)
   uint32_t del = 0;    // local time of the delete [s], 0 = never deleted
-  float batt = NAN;    // battery [%] at the last connection
-  float bar = NAN;     // pressure [bar] at the last connection
+  float batt = NAN;    // battery [%], last read
+  float bar = NAN;     // pressure [bar], last read
   bool used() const { return name[0] != 0; }
   bool shown() const { return used() && last > del; }
 };
@@ -49,7 +49,7 @@ struct AirBook {
     if (i < 0) { i = slot(); e[i] = AirKnown{}; snprintf(e[i].name, sizeof(e[i].name), "%s", n); }
     return i;
   }
-  // Connected now (t = local time); battery and pressure only when known (NAN keeps the old value).
+  // Heard or connected at t (local time); battery and pressure only when known (NAN keeps the old value).
   void seen(const char* n, uint32_t t, float batt, float bar) {
     if (!n[0] || !t) return;
     AirKnown& k = e[take(n)];
@@ -72,7 +72,11 @@ struct AirBook {
       const int had = find(k.name);
       AirKnown& m = e[had >= 0 ? had : take(k.name)];
       if (had < 0) { m = k; ch = true; continue; }
-      if (k.last > m.last) { m.last = k.last; m.batt = k.batt; m.bar = k.bar; ch = true; }
+      if (k.last > m.last) {
+        m.last = k.last; ch = true;
+        if (std::isfinite(k.batt)) m.batt = k.batt;   // heard only: the older reading stays
+        if (std::isfinite(k.bar)) m.bar = k.bar;
+      }
       if (k.del > m.del) { m.del = k.del; ch = true; }
     }
     return ch;

@@ -83,7 +83,7 @@ def _run_steps():
 STEPS = _run_steps()
 ST = type("ST", (), STEPS)
 # /api/state "ui": the constants the web UI takes from the stand (statejson.cpp)
-UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battLow": _cfg("AIRSPY_BATT_LOW_PCT"),
+UI = {"linkMs": _cfg("LINK_TIMEOUT_MS"), "pollMs": _cfg("WEBUI_POLL_MS"), "battLow": _cfg("AIRSPY_BATT_LOW_PCT"), "airOldMs": _cfg("AIRSPY_BOOK_VALUES_MS"),
       "tmotWarn": _cfg("MOTOR_TEMP_WARN_C"), "tfetWarn": _cfg("FET_TEMP_WARN_C"), "sensMs": _cfg("SENSOR_ACTIVE_MS"),
       "pendKB": _cfg("RAWLOG_PEND_WARN_KB"), "bifN": _cfg("BIFILAR_N_DEFAULT"), "otaRestartMs": _cfg("OTA_RESTART_MS"), "otaRebootMs": _cfg("OTA_REBOOT_MS"),
       "otaConfirmMs": _cfg("OTA_CONFIRM_MS"), "calMasses": [int(m) for m in _cfg_list("CAL_MASSES_G")],
@@ -125,12 +125,21 @@ def m_idle(v):
 
 
 class AirBook:
-    """airspybook.h: every AirSpy ever connected, [name, s since the last connection, battery %, bar]."""
+    """airspybook.h: every AirSpy ever heard, [name, s since last heard, battery %, bar]."""
     def __init__(self):
         now = time.time()
         self.e = {"AIRSPY-14203": [now, 88, 6.5], "AIRSPY-09911": [now - 3 * 3600, 64, 4.1],
                   "AIRSPY-07702": [now - 9 * 86400, 18, None]}
         self.ver = 1
+
+    def seen(self, n, batt=None, bar=None):
+        """Heard now (airspybook.cpp trackHeard): new ones and new readings bump the version."""
+        old = self.e.get(n)
+        news = old is None or (batt is not None and batt != old[1]) or (bar is not None and bar != old[2])
+        self.e[n] = [time.time(), batt if batt is not None else (old[1] if old else None),
+                     bar if bar is not None else (old[2] if old else None)]
+        if news:
+            self.ver += 1
 
     def forget(self, n):
         if n not in self.e:
@@ -398,6 +407,8 @@ class Stand:
         lst = [[n, -58 if n.endswith("203") else -71, 1, 1 if n == con else 0,
                 (self.tire_bar if n.endswith("203") else 6.1) if n == con or probed else None,
                 (88 if n.endswith("203") else 21) if n == con or probed else None] for n in names]
+        for x in lst:
+            AIRBOOK.seen(x[0], x[5], x[4])
         t0 = getattr(self, "p_scan_t", 0)   # scan (Qs): 5 s listening, then 4 s per sensor not connected
         el = time.time() - t0 if t0 else None
         n_pr = len([n for n in names if n != con])

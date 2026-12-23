@@ -1740,9 +1740,10 @@ constexpr uint8_t  AIRSPY_LIST_MAX      = 6;      // [spec] room in the list
 // sensor is dropped meanwhile and connects again afterwards. Never during a run.
 constexpr uint32_t AIRSPY_PROBE_LISTEN_MS = 5000;  // [est] listening before the probes; awake sensors advertise about once a second
 constexpr uint32_t AIRSPY_PROBE_MS        = 4000;  // [est] per sensor: wait this long for pressure and battery (2 Hz stream, alternating)
-// Every sensor ever connected (airspybook.h): kept on the SD and in the flash.
+// Every sensor ever heard (airspybook.h, builder 2026-12-23: once seen it stays listed): kept on the SD and in the flash.
 constexpr uint8_t  AIRSPY_BOOK_MAX       = 16;      // [spec] room in the book; full: a deleted one, then the longest unseen gives way
-constexpr uint32_t AIRSPY_BOOK_SAVE_MS   = 600000;  // [est] a connection that lasts is written again this often (last seen)
+constexpr uint32_t AIRSPY_BOOK_SAVE_MS   = 600000;  // [est] a sensor that stays in range is written again this often (last seen)
+constexpr uint32_t AIRSPY_BOOK_VALUES_MS = 3600000; // [est] Setup list: battery and pressure of a sensor unheard this long show "?" (builder 2026-12-23)
 constexpr uint8_t  AIRSPY_NAME_LEN      = 23;     // [spec] "AIRSPY-<serial>" plus room
 
 // ---- IMU pendulum (2026-12-02): Seeed XIAO nRF52840 Sense taped to the hub of the wheel on the

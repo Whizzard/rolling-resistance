@@ -27,6 +27,7 @@
 // still open in the protocol project (§3.4) -- hence UNC_P_REL stays in the budget.
 //
 #include <Arduino.h>
+#include "config.h"
 
 namespace tirepressure {
 
@@ -57,8 +58,8 @@ bool choose(const char* name);   // "" = automatic; false if too long
 // Released (2026-11-29): connection dropped, nothing connects until one is chosen (Qx).
 void release();
 bool released();
-// Scan (Qs, Setup › AirSpy, 2026-12-23): forget the sensors heard (except the connected one), listen
-// AIRSPY_PROBE_LISTEN_MS, then connect each one heard in turn for its pressure and battery (listJson). The
+// Scan (Qs, Setup › AirSpy, 2026-12-23): listen AIRSPY_PROBE_LISTEN_MS, then connect each one heard meanwhile
+// in turn for its pressure and battery (listJson; neither is in the advertisement). The
 // measuring sensor is dropped meanwhile and reconnects afterwards. The caller refuses it during a run.
 void scan();
 bool scanning();
@@ -76,6 +77,10 @@ bool held(uint8_t who);
 void pause(bool on);     // the console's hold (Qp)
 bool paused();
 bool pauseRequested();   // any hold (paused() lags while BLE goes down or up)
+// Sensors in range (airspybook.cpp books them): name, ms since heard, pressure and battery read by the last scan
+// (NAN without). Returns how many went into out.
+struct Heard { char name[AIRSPY_NAME_LEN + 1]; uint32_t ageMs; float bar, batt; };
+int heard(Heard* out, int max);
 // Sensors in range as JSON array [[name, rssi dBm, age s, connected 0/1, bar, battery %], ...]; bar and
 // battery live for the connected one, else from the last scan (null without)
 void listJson(char* buf, size_t len);

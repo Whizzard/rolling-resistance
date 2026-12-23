@@ -202,22 +202,20 @@ void waitGone(uint32_t n0) {
 // A run started meanwhile needs its sensor back: the scan stops between two probes.
 bool scanBreak() { return g_holds != 0 || pendulum::wanted() || run::busy(); }
 
-// Scan (Setup › AirSpy, builder 2026-12-23): forget what was heard, listen, then connect each sensor heard in
-// turn until its pressure and battery came. One connection only: the measuring sensor is dropped meanwhile;
+// Scan (Setup › AirSpy, builder 2026-12-23): listen, then connect each sensor heard meanwhile in turn until its
+// pressure and battery came (the list stays: nothing is forgotten, builder 2026-12-23). One connection only: the measuring sensor is dropped meanwhile;
 // the normal pass connects it again afterwards (same name: its values stay).
 void probeAll() {
   g_scanI = 0; g_scanN = 0; g_scanning = true;
   evlog::add("airspy scan");
-  portENTER_CRITICAL(&g_mux);
-  for (Seen& e : g_list) if (!(g_connected && strcmp(e.name, g_name) == 0)) e = Seen{};
-  portEXIT_CRITICAL(&g_mux);
   startScan();
   const uint32_t t0 = millis();
   while (millis() - t0 < AIRSPY_PROBE_LISTEN_MS && !scanBreak()) vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS));
   Seen l[AIRSPY_LIST_MAX]; uint8_t n = 0;
   const uint32_t now = millis();
   portENTER_CRITICAL(&g_mux);
-  for (const Seen& e : g_list) if (inRange(e, now) && !(g_connected && strcmp(e.name, g_name) == 0)) l[n++] = e;
+  for (const Seen& e : g_list) if (e.ms && e.ms - t0 <= now - t0 &&   // heard while listening
+                                       !(g_connected && strcmp(e.name, g_name) == 0)) l[n++] = e;
   portEXIT_CRITICAL(&g_mux);
   g_scanN = n;
   bool stale = false;
@@ -411,6 +409,22 @@ bool ambiguous() {
   for (const Seen& e : g_list) if (inRange(e, now) && !(g_connected && strcmp(e.name, g_name) == 0)) n++;
   portEXIT_CRITICAL(&g_mux);
   return n > 1;
+}
+
+int heard(Heard* out, int max) {
+  Seen l[AIRSPY_LIST_MAX];
+  portENTER_CRITICAL(&g_mux);
+  memcpy(l, g_list, sizeof(l));
+  portEXIT_CRITICAL(&g_mux);
+  const uint32_t now = millis();
+  int n = 0;
+  for (const Seen& e : l) {
+    if (!inRange(e, now) || n >= max) continue;
+    Heard& h = out[n++];
+    snprintf(h.name, sizeof(h.name), "%s", e.name);
+    h.ageMs = now - e.ms; h.bar = e.pBar; h.batt = e.pBatt;
+  }
+  return n;
 }
 
 void listJson(char* buf, size_t len) {
