@@ -98,7 +98,7 @@ hw_c = j.det_w / 2 + j.det_gap
 cav = [(-hw_c, d_r0), (hw_c, d_r0), (hw_c, d_r1 + j.det_gap), (-hw_c, d_r1 + j.det_gap)]
 up = up.cut(prism_xy(cav, j.det_t, zf + 0.01))
 up = up.cut(prism_xy(cav, -1, j.det_t + 0.01).cut(prism_xy([(-j.det_w / 2, d_r0 - 1), (j.det_w / 2, d_r0 - 1), (j.det_w / 2, d_r1), (-j.det_w / 2, d_r1)], -2, j.det_t + 1)))
-nub = Part.makeCone(j.det_w / 2, nr, zf - j.det_t + 0.01, V(0, -r_n, j.det_t - 0.01)).fuse(   # cone from the spring's full width (builder 2026-12-24: the cylinder broke off)
+nub = Part.makeCone(j.det_w / 2 - 0.2, nr, zf - j.det_t + 0.01, V(0, -r_n, j.det_t - 0.01)).fuse(   # cone from the spring's full width (builder 2026-12-24: the cylinder broke off)
     Part.makeCone(nr, nr - j.nub_h, j.nub_h, V(0, -r_n, zf)))
 up = up.fuse(nub).removeSplitter()
 
