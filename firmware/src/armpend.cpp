@@ -63,6 +63,9 @@ void pass(double tc, double tau) {
   const calc::pend::Phase before = g_auto.phase();
   const calc::pend::Fault why = g_auto.feed(g_cyc, static_cast<int>(n + 1));
   if (g_auto.phase() != before) evlog::add("arm pendulum phase %u -> %u at swing %lu", static_cast<unsigned>(before), static_cast<unsigned>(g_auto.phase()), static_cast<unsigned long>(n + 1));
+  // The result into the log too (builder 2026-12-23: a valve-down T0 was lost with the page; the log kept only the phase).
+  if (g_auto.phase() != before && g_auto.phase() == calc::pend::P_DONE)
+    evlog::add("arm pendulum slot %d T0 %.5f +- %.5f s, %d swings", g_slot, g_auto.fit().T0, g_auto.fit().u, g_auto.fit().n);
   if (g_slot >= 0 && g_auto.ready()) { g_res[g_slot].T0 = g_auto.fit().T0; g_res[g_slot].u = g_auto.fit().u; }
   publish(why, true);
 }
