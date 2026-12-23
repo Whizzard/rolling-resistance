@@ -1214,7 +1214,7 @@ constexpr uint8_t  WEBUI_AP_IP[4] = {4, 3, 2, 1};
 // pushed to vmrr.de (upload.h) and published there at once.
 constexpr uint8_t  NET_MODE_DEFAULT   = 1;        // [spec] 0 autark, 1 home WLAN with fallback to the access point (builder 2026-12-04: no switch in the page); console N0/N1
 constexpr uint32_t NET_STA_CONNECT_MS = 15000;    // [est] wait this long for the home WLAN, then the access point alone
-constexpr uint32_t NET_STA_LOST_MS    = 30000;    // [est] home WLAN gone this long: logged and reconnect forced (no access point since 2026-11-30)
+constexpr uint32_t NET_STA_LOST_MS    = 30000;    // [est] home WLAN gone: a full rejoin this often while it lasts (no access point since 2026-11-30; one reconnect only until 2026-12-23)
 // Roaming (2026-12-10): two access points carry the home SSID; after a drop the stand took the far one
 // (-79 dBm, the page broke off) and stayed. Idle and weak: look for a stronger one now and then.
 constexpr int8_t   NET_ROAM_RSSI_DBM  = -70;      // [est] weaker than this: look for a better access point

@@ -20,6 +20,7 @@ const IPAddress AP_IP(WEBUI_AP_IP[0], WEBUI_AP_IP[1], WEBUI_AP_IP[2], WEBUI_AP_I
 volatile Link  g_link = AP;
 volatile uint8_t g_req = 0xFF;   // mode requested by the main loop, 0xFF = none
 uint32_t g_since = 0;            // JOINING: start; STA: when the link was lost (0 = up)
+uint16_t g_lostTries = 0;   // rejoins since the home WLAN was lost
 uint32_t g_lastTry = 0;          // last attempt at the home WLAN (0 = none yet)
 uint32_t g_ntpAt = 0;
 bool     g_ntpOn = false;
@@ -183,15 +184,22 @@ void service() {
       }
       break;
     case STA:
-      if (up) { g_since = 0; ntp(); roam(now); }
-      // Lost: stay in the home WLAN, the driver reconnects by itself (setAutoReconnect); no
-      // access point, which would only cut the stand off from home (builder, 2026-11-30).
-      // A long gap is logged once; the disconnect reasons come from onEvent().
+      if (up) {
+        if (g_lostTries) evlog::add("wlan home back after %u rejoins", static_cast<unsigned>(g_lostTries));
+        g_since = 0; g_lostTries = 0; ntp(); roam(now);
+      }
+      // Lost: stay in the home WLAN, no access point, which would only cut the stand off from home
+      // (builder, 2026-11-30). The driver's auto-reconnect alone is not enough: on 2026-12-23 the stand sat
+      // 30 min at status 6 (disconnected) during a run, one WiFi.reconnect() after 30 s had not helped. So:
+      // every NET_STA_LOST_MS a full rejoin (begin again), logged at tries 1, 2, 4, 8, ...
       else if (!g_since) g_since = now ? now : 1;
-      else if (now - g_since > NET_STA_LOST_MS && g_since != 0xFFFFFFFFu) {
-        evlog::add("wlan home gone for %lu s, still trying", static_cast<unsigned long>(NET_STA_LOST_MS / 1000));
-        WiFi.reconnect();
-        g_since = 0xFFFFFFFFu;   // logged; up again resets it
+      else if (now - g_since > NET_STA_LOST_MS) {
+        g_lostTries++;
+        if ((g_lostTries & (g_lostTries - 1)) == 0)
+          evlog::add("wlan home gone, rejoin %u (status %d)", static_cast<unsigned>(g_lostTries), static_cast<int>(WiFi.status()));
+        WiFi.disconnect(false, false);
+        WiFi.begin(HOME_SSID, HOME_PASSWORD[0] ? HOME_PASSWORD : nullptr);
+        g_since = now ? now : 1;
       }
       break;
     case AP:
