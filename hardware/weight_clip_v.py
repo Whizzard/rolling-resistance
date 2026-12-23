@@ -71,7 +71,7 @@ PARAMS = [
     ('head_clear', 9.0, 'Head to post, per side [est]; 1.5, then 6 before, builder 2026-12-22: larger, more flex'),
     ('post_h_min', 22.0, 'Vertical part of the posts at least this high (builder 2026-12-22: higher again, more flex; was about 12) [est]'),
     ('top_clear', 2.5, 'Heads to the V underside [est]'),
-    ('post_in',   5.0, 'Posts lean in: foot this much further in per side than at the bend (builder 2026-12-22: bottom 10 mm narrower, the 200 g slipped through; webs half as long) [est]'),
+    ('post_in',  10.0, 'Posts lean in: foot this much further in per side than at the bend (builder 2026-12-22: bottom 10 mm narrower, the 200 g slipped through; webs half as long; 2026-12-23 another 10 mm, still slack) [est]'),
     ('post_h_max', 22.0, 'Vertical part of the posts at most this high (builder 2026-12-21: half or less, then not so wide: 14 gives 48 mm instead of 61; 22 since 2026-12-22 for longer, softer arms, with post_h_min); the posts move out until the V clears the heads'),
     ('v_deg',    35.0, 'V underside against the horizontal, deg (builder 2026-12-21: flatter than 45; 55 deg overhang in print) [est]'),
     ('apex_t',    5.0, 'Gable thickness at the apex, string hole to top (builder 2026-12-21: only the gable thick, the legs thin; 9 before, builder 2026-12-22: less clunky) [est]'),

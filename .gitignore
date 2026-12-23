@@ -36,3 +36,5 @@ firmware/src/build_id.h
 
 # UI recordings for run videos (tools/record_ui.py): local only (builder 2026-12-08)
 data/video/
+# Slicer files are made from the STEP files at the printer, not versioned (builder 2026-12-23)
+*.3mf
