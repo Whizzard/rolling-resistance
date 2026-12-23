@@ -389,7 +389,7 @@ int main(int argc, char** argv) {
     char t[320];
     if (jEst) snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² estimated from the weighed mass (was %.4f), wheel-loss model ×%.3f", jNew, d.jWheel, k);
     else if (jSrc.empty()) snprintf(t, sizeof(t), "R1 Revised 2026-11-28: J_wheel %.4f kg·m² bifilar (was %.4f estimated), wheel-loss model ×%.3f", jNew, d.jWheel, k);
-    else if (ownJ) snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² bifilar of this wheel, %s (was %.4f %s), wheel-loss model ×%.3f",
+    else if (ownJ) snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² of this wheel, %s (was %.4f %s), wheel-loss model ×%.3f",
                             jNew, src.c_str(), d.jWheel, was, k);
     else snprintf(t, sizeof(t), "R1 Revised: J_wheel %.4f kg·m² taken from %s, not measured on this wheel (was %.4f %s), wheel-loss model ×%.3f",
                   jNew, src.c_str(), d.jWheel, was, k);
@@ -400,7 +400,7 @@ int main(int argc, char** argv) {
     char w[600];
     if (jEst) snprintf(w, sizeof(w), "J_wheel still estimated (WHEEL_J_FACTOR m r²), now from the wheel mass weighed after the run. The spin-down fit gives "
              "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's points.csv is unchanged.", d.a1, d.b1);
-    else if (ownJ) snprintf(w, sizeof(w), "J_wheel of this wheel measured with the bifilar pendulum (%s); the run had used %s. The spin-down fit gives "
+    else if (ownJ) snprintf(w, sizeof(w), "J_wheel of this wheel, %s; the run had used %s. The spin-down fit gives "
              "A1/J and B1/J, so A1 and B1 scale with J. A1 / B1 now %.6f / %.8f. The stand's protocol.md and points.csv are unchanged.", src.c_str(),
              !strcmp(was, "estimated") ? "an estimate (WHEEL_J_FACTOR m r²)" : "the J of another wheel's profile", d.a1, d.b1);
     else if (!jSrc.empty()) snprintf(w, sizeof(w), "J_wheel not measured on this wheel yet: taken from %s. The spin-down fit gives "
