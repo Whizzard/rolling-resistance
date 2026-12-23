@@ -3003,8 +3003,8 @@ The physical pendulum about the wheel axis for J_wheel ([09-measurement-theory](
 The lower part comes off without tools (builder 2026-12-23). [pendulum_arm_split.py](../hardware/pendulum_arm_split.py)
 builds the one-piece arm 10 mm thick (builder 2026-12-23: may be 2 mm thicker; the lip under the bearing takes the
 2 mm, the wheel face stays flush with the bearing) and cuts it into `pendulum-arm-split-upper.step` and
-`pendulum-arm-split-lower.step`. No bleeder spoke slot (builder 2026-12-24: not needed); the finger plate hole 30 mm
-nearer the axle, at r 78 mm (builder 2026-12-24); weights, vial, knife edge and scale point as above. Not printed;
+`pendulum-arm-split-lower.step`. No bleeder spoke slot (builder 2026-12-24: not needed); the finger plate hole 20 mm
+nearer the axle, at r 88 mm (builder 2026-12-24: 30 mm, then 1 cm lower); weights, vial, knife edge and scale point as above. Not printed;
 values marked [est] in the script are placeholders.
 
 - **Upper part:** hub and a stub 40 mm beyond the hub (builder 2026-12-23: at most 40), to r 59 mm, 30 to 23 mm

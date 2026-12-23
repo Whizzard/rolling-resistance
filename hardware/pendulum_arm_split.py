@@ -9,7 +9,7 @@ comes off the axle without tools. DRAFT: values marked [est] are placeholders. F
              wheel side, the part prints on its bed face like the one-piece arm, nothing bridges).
     Lower    the arm from below the stub on, with a tongue: a plate half the arm's thickness on the wheel side
              whose beveled edges fit the lips, wide at the top and narrow at the bottom (builder 2026-12-23: cone,
-             slender dovetail). No bleeder spoke slot (builder 2026-12-24: not needed). Finger plate hole 30 mm
+             slender dovetail). No bleeder spoke slot (builder 2026-12-24: not needed). Finger plate hole 20 mm
              further up than on the one-piece arm (builder 2026-12-24).
     Joint    The tongue goes in from the wheel side (+z) a travel higher than seated: the taper over the travel is
              larger than the undercut, so it passes between the lips. It slides the travel down; a lug on the
@@ -41,7 +41,7 @@ J = dict(
     t=10.0,                 # arm thickness (builder 2026-12-23: may be 2 mm thicker); the lip under the bearing takes the 2 mm
     stub_l=40.0,            # stub beyond the hub's edge (builder 2026-12-23: at most 40)
     travel=10.0,            # the tongue goes in this much higher and slides down (builder 2026-12-23: 1 cm)
-    fin_up=30.0,            # finger plate hole this much nearer the axle than on the one-piece arm (builder 2026-12-24)
+    fin_up=20.0,            # finger plate hole this much nearer the axle than on the one-piece arm (builder 2026-12-24: 30, then 1 cm lower)
     end_clr=0.3,            # [est] end clearances on the travel
     neck=2.0,               # [est] full-thickness stub between hub and the free end of the tongue's way in
     pl_t=5.0,               # [est] tongue plate thickness = dovetail depth; the backing is the rest
