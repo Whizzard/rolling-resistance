@@ -548,7 +548,7 @@ The value goes into the firmware as `l<kg>` or, in the measurement run, as the m
 Uncertainty `UNC_N_REL` = 0.5 %: scale, pull direction, residual clearance.
 
 **Way b, later:** two load cells directly at the wheel axle, displayed live
-(`PIN_HX7112_DOUT` is reserved). That eliminates the manual step, and the wheel load is
+(`PIN_WLOAD_*` planned, [04-hardware](04-hardware.md) §4). That eliminates the manual step, and the wheel load is
 in the log per measurement point.
 
 **Setup, once:** measure `a` horizontally (±0.5 mm), tape measure on the beam,

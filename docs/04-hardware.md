@@ -120,7 +120,7 @@ that the firmware does not yet touch.
 | 4 | `PIN_MARK` | speed marks drum | in, interrupt | **8** marks/revolution |
 | ~~5~~ | ~~`PIN_INDEX`~~ | ~~index mark drum~~ | — | **free since 2026-12-07**: no sensor was ever fitted, removed (builder); the 8 marks count the revolutions (§8.6) |
 | 6 | `PIN_WHEEL` | speed of the test wheel | in, interrupt | **1** magnet/revolution (`WHEEL_MARKS_PER_REV`); provides the effective wheel circumference (§14.1), later the wheel spin-down test |
-| 7 | `PIN_MOTOR_HALL` | motor Hall (one phase) | in, interrupt | also the high-resolution speed source |
+| 7 | `PIN_MOTOR_HALL` | motor Hall (one phase) | in, interrupt | **never wired** (zero edges in every raw log; slip check from the controller's tachometer since 2026-12-08); the firmware still listens |
 | 8 | `PIN_I2C_SDA` | I²C SDA | bidir | S3 default assignment; free for the IR sensor |
 | 9 | `PIN_I2C_SCL` | I²C SCL | out | ditto |
 | 10 | `PIN_SD_CS` | microSD, chip select (SD contact 1) | out | 10 kΩ pull-up at the adapter, §15 |
@@ -129,11 +129,13 @@ that the firmware does not yet touch.
 | 13 | `PIN_SD_MISO` | microSD, MISO (SD contact 7, DAT0) | in | 10 kΩ pull-up at the adapter, §15 |
 | 14 | `PIN_BLEED_SERVO` | servo of the valve bleeder (§16.1) | out, PWM 50 Hz | reserved 2026-12-03, not wired yet; 10 kΩ to GND (D-pad out until 2026-11-22) |
 | 15 | `PIN_HX711_DOUT` | HX711 #1 DOUT (torque) | in | |
-| 16 | `PIN_HX711_SCK` | HX711 SCK | out | **shared clock of both HX711** |
-| 17 | `PIN_HX7112_DOUT` | HX711 #2 DOUT (wheel load) | in | second cell not yet fitted |
+| 1 | `PIN_WLOAD_L_SCK` | HX711 wheel load left, SCK | out | **planned 2026-12-23** |
+| 16 | `PIN_HX711_SCK` | HX711 #1 SCK (torque) | out | its own clock since 2026-12-23 (shared with the wheel load until then, planned) |
+| 17 | `PIN_WLOAD_L_DOUT` | HX711 wheel load left (+y), DOUT | in | **planned 2026-12-23**, two cells at the axle (`hardware/wheel_load_cells.py`), 80 SPS |
+| 39 | `PIN_WLOAD_R_DOUT` | HX711 wheel load right (−y), DOUT | in | **planned 2026-12-23** |
+| 47 | `PIN_WLOAD_R_SCK` | HX711 wheel load right, SCK | out | **planned 2026-12-23** |
 | 18 | `PIN_DRIVE_TX` | UART1 TX → controller | out | |
 | 21 | `PIN_DRIVE_RX` | UART1 RX ← controller | in | |
-| ~~39~~ | ~~`PIN_BTN_OK`~~ | ~~D-pad center~~ | — | **free since 2026-11-22** |
 | 40 | `PIN_BRAKE_RELEASE` | low-side transistor (2N5551) in the coil ground of the brake relays, in series with the emergency stop (§9.1) | out | **high = relays on = brake released.** 10 kΩ base–emitter: braked on reset. Wired and driven by `brake.cpp` since 2026-11-25 (`RELAY_BRAKE_WIRED`); sequence in §9.4 |
 | 41 | `PIN_LIFT_DOWN` | relay "lower" of the wheel lift (§17), IN1 (raise until 2026-12-13) | out | since 2026-12-08, not wired yet; high = pulled in (jumper H); 10 kΩ to GND |
 | 42 | `PIN_LIFT_UP` | relay "raise" of the wheel lift (§17), IN2 (lower until 2026-12-13) | out | since 2026-12-08, not wired yet; high = pulled in (jumper H); 10 kΩ to GND |

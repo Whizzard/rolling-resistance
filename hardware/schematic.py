@@ -37,7 +37,7 @@ with schemdraw.Drawing(show=False) as d:
     d += elm.Label().at((-2.0, 3.4)).label(
         'Rolling-resistance test stand — wiring', fontsize=15, color=INK)
     d += elm.Label().at((-2.0, 2.7)).label(
-        'ESP32-S3-DevKitC-1 N16R8  ·  As of 2026-12-07  ·  Source: hardware/schematic.py',
+        'ESP32-S3-DevKitC-1 N16R8  ·  As of 2026-12-23  ·  Source: hardware/schematic.py  ·  dashed = planned',
         fontsize=7.5, color='#4a5560')
 
     # ---------------------------------------------------- power path at the top
@@ -76,15 +76,21 @@ with schemdraw.Drawing(show=False) as d:
     # --------------------------------------------------- sensors on the left
     cell = box(d, -12.0, -4.4, 2.8, 1.1, 'Load cell 5 kg\nbeam  L = 80 mm', SIG)
     hx1   = box(d,  -8.4, -4.4, 2.4, 1.1, 'HX711 #1  torque\nVCC 5V · VDD 3.3V', SIG)
-    cell2= box(d, -12.0, -6.1, 2.8, 1.1, 'Load cell 2\nwheel load (later)', SIG)
-    hx2   = box(d,  -8.4, -6.1, 2.4, 1.1, 'HX711 #2  load\nVCC 5V · VDD 3.3V', SIG)
-    hall1 = box(d, -12.0, -7.6, 2.8, 1.0, 'TLE4905L  × 8\ndrum marks', SIG)
-    hall3 = box(d, -12.0, -8.9, 2.8, 1.0, 'TLE4905L\nwheel speed', SIG)
+    # wheel load, planned 2026-12-23: one cell and one HX711 per fork side, each with its own clock
+    cellL = box(d, -12.0, -5.8, 2.8, 1.1, 'Load cell 40 kg\nwheel load left', SIG)
+    hxL   = box(d,  -8.4, -5.8, 2.4, 1.1, 'HX711 #2  load L\n80 SPS (RATE cut)', SIG)
+    cellR = box(d, -12.0, -7.2, 2.8, 1.1, 'Load cell 40 kg\nwheel load right', SIG)
+    hxR   = box(d,  -8.4, -7.2, 2.4, 1.1, 'HX711 #3  load R\n80 SPS (RATE cut)', SIG)
+    for b in (cellL, hxL, cellR, hxR): b.linestyle('--')
+    hall1 = box(d, -12.0, -8.6, 2.8, 1.0, 'TLE4905L  × 8\ndrum marks', SIG)
+    hall3 = box(d, -12.0, -9.9, 2.8, 1.0, 'TLE4905L\nwheel speed', SIG)
 
     wire(d, cell.E,  hx1.W, None, SIG)
-    d += elm.Line().at(cell2.E).to(hx2.W).color(SIG).linestyle('--').linewidth(1.1)
+    wire(d, cellL.E, hxL.W, None, SIG, ls='--')
+    wire(d, cellR.E, hxR.W, None, SIG, ls='--')
     wire(d, hx1.E, (ESPX, hx1.E[1]), 'DOUT 15 · SCK 16', SIG)
-    wire(d, hx2.E, (ESPX, hx2.E[1]), 'DOUT 17 · SCK 16', SIG)
+    wire(d, hxL.E, (ESPX, hxL.E[1]), 'DOUT 17 · SCK 1', SIG, ls='--')
+    wire(d, hxR.E, (ESPX, hxR.E[1]), 'DOUT 39 · SCK 47', SIG, ls='--')
     wire(d, hall1.E, (ESPX, hall1.E[1]), 'GPIO4  MARK', SIG)
     wire(d, hall3.E, (ESPX, hall3.E[1]), 'GPIO6  WHEEL', SIG)
 
@@ -111,7 +117,7 @@ with schemdraw.Drawing(show=False) as d:
             label, fontsize=7, color=color))
 
     up(ESPX+1.4, ESPY+3.2, ctrl.S[0], ctrl.S[1], 'UART1   TX 18 · RX 21', SIG, dy=0.0)
-    up(ESPX+3.6, ESPY+3.2, mot.S[0], mot.S[1], 'Motor Hall GPIO7 · TMP', SIG, dy=-0.75, lx=0.6)
+    up(ESPX+3.6, ESPY+3.2, mot.S[0], mot.S[1], 'Motor Hall GPIO7 (not wired) · TMP', SIG, dy=-0.75, lx=0.6)
     up(ESPX+4.8, ESPY+3.2, brk.S[0]+1.0, brk.S[1], 'Brake release GPIO40', SIG, dy=-2.25, lx=2.85)
 
     # --------------------------------------------------------- footnotes
@@ -119,7 +125,7 @@ with schemdraw.Drawing(show=False) as d:
         'Ground:  connect logic and power ground at EXACTLY ONE point (star ground at the power supply).',
         fontsize=7.5, color='#4a5560', halign='left')
     d += elm.Label().at((-12.0, -12.45)).label(
-        'HX711:  module with SEPARATE VCC/VDD. VCC = 5 V feeds the bridge, VDD = 3.3 V sets the logic level — the ESP32-S3 is not 5 V tolerant.',
+        'HX711:  module with SEPARATE VCC/VDD. VCC = 5 V feeds the bridge, VDD = 3.3 V sets the logic level — the ESP32-S3 is not 5 V tolerant. Each HX711 its own SCK.',
         fontsize=7.5, color='#4a5560', halign='left')
     d += elm.Label().at((-12.0, -12.9)).label(
         'TLE4905L:  V_S from 5 V (min. 3.8 V), open collector. Level via pull-up 470 ohm to 5 V and Zener diode 3.3 V AT THE ESP32, 4.7 nF each at the sensor,',

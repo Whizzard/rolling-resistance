@@ -1039,8 +1039,13 @@ constexpr uint8_t PIN_MARK       = 4;   // drum speed marks (interrupt), 8/rev
 constexpr uint8_t PIN_WHEEL      = 6;   // speed of the test wheel (interrupt)
 constexpr uint8_t PIN_MOTOR_HALL = 7;   // motor Hall, one phase (interrupt)
 constexpr uint8_t PIN_HX711_DOUT = 15;  // cell 1, torque
-constexpr uint8_t PIN_HX711_SCK  = 16;  // common clock of both HX711
-constexpr uint8_t PIN_HX7112_DOUT = 17; // cell 2, wheel load — not yet fitted
+constexpr uint8_t PIN_HX711_SCK  = 16;  // cell 1, torque (its own clock since 2026-12-23)
+// Wheel load, two cells at the axle (hardware/wheel_load_cells.py), PLANNED 2026-12-23: one HX711 per fork side, each
+// with its own clock (a shared one would clock the others' words out while one is read), 80 SPS (RATE cut).
+constexpr uint8_t PIN_WLOAD_L_DOUT = 17;   // [spec] wheel load, left (+y) cell
+constexpr uint8_t PIN_WLOAD_L_SCK  = 1;    // [spec]
+constexpr uint8_t PIN_WLOAD_R_DOUT = 39;   // [spec] wheel load, right (-y) cell
+constexpr uint8_t PIN_WLOAD_R_SCK  = 47;   // [spec]
 constexpr uint8_t PIN_I2C_SDA    = 8;   // S3 default assignment for I²C
 constexpr uint8_t PIN_I2C_SCL    = 9;
 constexpr uint8_t PIN_SD_CS      = 10;  // microSD, chip select (SD contact 1), 10 kOhm pull-up
@@ -1075,9 +1080,8 @@ constexpr uint8_t PIN_BLEED_SERVO = 14;   // [spec]
 // [TBD] Which sensor type it is remains open (A5) — that only decides which
 // curve is set in the VESC Tool, no longer where the wire goes.
 
-// PIN_HX7112_DOUT is reserved and wired in hardware/schematic.py, but not yet used
-// by the firmware. It is listed here so that the assignment is maintained in exactly
-// one place.
+// PIN_WLOAD_* are planned and drawn in hardware/schematic.py, but not yet used by the
+// firmware. They are listed here so that the assignment is maintained in exactly one place.
 //
 // Wheel lift (lift.h, builder 2026-12-08): linear actuator DCHOUSE 12 V, 1500 N, 100 mm stroke,
 // end switches built in, two wires; its direction by polarity. Two changeover relays form the
