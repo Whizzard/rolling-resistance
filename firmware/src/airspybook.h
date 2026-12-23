@@ -13,6 +13,7 @@
 namespace airspybook {
 
 void service();
+void setupSeen();   // web task: an open Setup page reported in; the book is kept only then (AIRSPY_BOOK_SETUP_MS)
 // Delete a sensor from the list (it comes back when connected again); false if unknown.
 bool forget(const char* name);
 // [[name, s since last heard | null, battery % | null, bar | null], ...], newest first.

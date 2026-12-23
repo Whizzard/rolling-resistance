@@ -19,7 +19,8 @@ portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;   // json() reads from the we
 bool g_loaded = false;           // flash read once at boot
 uint16_t g_mountSeen = 0xFFFF;   // storage::sdMounts() already merged
 bool g_dirtySd = false, g_dirtyFlash = false;
-uint32_t g_failSdMs = 0, g_failFlMs = 0;   // a failed write waits AIRSPY_BOOK_RETRY_MS, then again (0 = none failed)
+uint32_t g_failSdMs = 0, g_failFlMs = 0;
+volatile uint32_t g_setupMs = 0;   // last sign of an open Setup page (web task), 0 = none yet   // a failed write waits AIRSPY_BOOK_RETRY_MS, then again (0 = none failed)
 uint16_t g_ver = 0;
 char g_con[AIRSPY_NAME_LEN + 1] = "";   // connected at the last pass
 uint32_t g_savedMs = 0;                 // last write of a running connection
@@ -138,9 +139,14 @@ void service() {
     g_loaded = true; g_ver++;
   }
   if (!g_loaded) return;
+  // Only while Setup is open and no run (builder 2026-12-23: its SD write held the main loop up to 365 ms in a
+  // run). What is due waits; the book keeps what it had.
+  if (run::busy() || !g_setupMs || millis() - g_setupMs > AIRSPY_BOOK_SETUP_MS) return;
   track();
   save();
 }
+
+void setupSeen() { g_setupMs = millis() | 1; }
 
 bool forget(const char* name) {
   const uint32_t now = wallclock::now();

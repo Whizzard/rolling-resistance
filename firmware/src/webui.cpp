@@ -1131,10 +1131,14 @@ void wsEvent(uint8_t i, WStype_t type, uint8_t* p, size_t n) {
         strncpy(c.tok, t, sizeof(c.tok) - 1); c.tok[sizeof(c.tok) - 1] = '\0';
         c.named = true;
         g_wsStateAt = g_wsViewAt = millis() - WEBUI_VIEW_POLL_MS;   // answer at once in its new role
-      } else if (p[0] == 'a' && wsHolder(c)) {
-        g_lease.seen(millis());
-        checkIn();
-        if (n > 2) wallclock::set(strtoul(reinterpret_cast<const char*>(p) + 2, nullptr, 10));
+      } else if (p[0] == 'a') {
+        // "a <local time>[ A]": A = Setup is open on this page (AirSpy list kept only then, builder 2026-12-23)
+        if (memchr(p, 'A', n)) airspybook::setupSeen();
+        if (wsHolder(c)) {
+          g_lease.seen(millis());
+          checkIn();
+          if (n > 2) wallclock::set(strtoul(reinterpret_cast<const char*>(p) + 2, nullptr, 10));
+        }
       }
       return;
     default:

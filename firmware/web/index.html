@@ -2023,6 +2023,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     return h + '</table>';
   }
   function paintAirSet(j) {
+    if ($("pageSetup").hidden) return;   /* the list lives in Setup only (builder 2026-12-23) */
     if (j.pBook !== airBookV) airBookLoad(j.pBook);
     airPendDone(j);
     var el = $("airSet"), h = airSetHtml(j);
@@ -4145,7 +4146,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   }
   function wsTick() {
     if (ws && ws.readyState === 1 && Date.now() - wsAt >= wsCfg.staleMs) { var s = ws; ws = null; try { s.close(); } catch (e) {} poll(); }
-    wsSend("a " + localNow());
+    wsSend("a " + localNow() + ($("pageSetup").hidden ? "" : " A"));   /* A: Setup open, the stand keeps the AirSpy list */
     wsOpen();
   }
 
