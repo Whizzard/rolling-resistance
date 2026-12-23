@@ -991,6 +991,7 @@ void loopSection(const char* name, uint32_t ms) {
 void loopPeakReset() { g_pkRoundMs = g_pkSectMs = 0; g_pkSect = "-"; }
 uint32_t loopPeakMs() { return g_pkRoundMs; }
 const char* loopPeakSect() { return g_pkSect; }
+uint32_t loopPeakSectMs() { return g_pkSectMs; }
 const char* lastNote() { return g_note; }
 bool lastNoteBad() { return g_noteBad; }
 

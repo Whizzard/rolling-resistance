@@ -337,9 +337,9 @@ constexpr uint32_t TARE_TIMEOUT_MS  = 15000;
 // [est 2026-12-23] RATE WATCH (calc/ratewatch.h). The HX711 converts on its own clock and keeps
 // only the latest value: one the main loop does not fetch within a conversion period is
 // overwritten, so a rate below the converter's is lost data, never a slower cell. Reference is
-// the rate measured at calibration (CalRecord spsMeas), HX711_RATE_SPS without one. 94 protocols
+// the rate measured at calibration (CalRecord spsMeas), never below HX711_RATE_SPS. 94 protocols
 // up to 2026-12-22: 83.0 to 84.0 values/s over the run. A point below this fraction of the
-// reference -> W30 with the longest loop round of that point; the point stays valid.
+// reference -> W30 with the longest loop round and section of that point; the point stays valid.
 constexpr float HX711_RATE_MIN_REL = 0.95f;
 
 // [spec] Moving average for the DISPLAY, not for the measurement. The

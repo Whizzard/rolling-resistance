@@ -27,5 +27,6 @@ void loopSection(const char* name, uint32_t ms);
 void loopPeakReset();
 uint32_t loopPeakMs();          // longest round since the reset
 const char* loopPeakSect();     // longest timed section since the reset, "-" = none
+uint32_t loopPeakSectMs();      // ... and its time
 
 }  // namespace console

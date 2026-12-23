@@ -471,10 +471,10 @@ void finishPoint() {
   }
 
   // Rate and loop of this point (calc/ratewatch.h): the accumulator holds every value of the point.
-  float sps; uint32_t loopMs; const char* loopSect;
+  float sps; uint32_t loopMs, loopSectMs; const char* loopSect;
   { const uint32_t now = millis();
     sps = calc::rateOf(torque::sampleCount(), now - g_pointMs);
-    loopMs = console::loopPeakMs(); loopSect = console::loopPeakSect();
+    loopMs = console::loopPeakMs(); loopSect = console::loopPeakSect(); loopSectMs = console::loopPeakSectMs();
     calc::timeAdd(g_times, calc::TK_POINT, (now - g_pointMs) / 1000.0f * v);
     event("point_end seq=%u k=%u v=%.2f m_nm=%.4f dt_s=%.1f sps=%.1f loop_ms=%lu", static_cast<unsigned>(g_plateau), static_cast<unsigned>(g_k), v, mNm,
           (now - g_pointMs) / 1000.0f, sps, static_cast<unsigned long>(loopMs));
@@ -513,7 +513,7 @@ void finishPoint() {
     ps.ok = !g_rs.fault && pointOk(dvdtNet, mInert, mNm)
             && fabsf(ps.v - g_seq[g_plateau]) < STEADY_TOL_KMH;
     ps.tMs = millis();
-    ps.sps = sps; ps.loopMs = loopMs; ps.loopSect = loopSect;
+    ps.sps = sps; ps.loopMs = loopMs; ps.loopSect = loopSect; ps.loopSectMs = loopSectMs;
     g_onPoint(ps);
   }
 

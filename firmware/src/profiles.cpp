@@ -721,6 +721,7 @@ void json(String& o) {
     o += ",\"run\":"; jstr(o, p.run); o += ",\"ep\":"; o += p.epoch;
     o += ",\"bd\":"; jnum(o, p.bifD, 1); o += ",\"bl\":"; jnum(o, p.bifL, 1); o += ",\"bn\":"; jnum(o, p.bifN, 0); o += ",\"bt\":"; jnum(o, p.bifT, 2);
     o += ",\"jl\":"; jnum(o, p.jList, 5); o += ",\"jep\":"; o += p.jEp;
+    o += ",\"jm\":\""; if (p.jMethod) o += p.jMethod; o += "\"";   // method of the J in use (calc/wheelj.h), "" = the list's
     { std::vector<calc::JRec> h; o += ",\"js\":"; o += jhOf(p, h); o += ",\"jh\":[";
       for (size_t k = h.size(); k-- > 0;) {   // newest first
         o += k + 1 < h.size() ? ",[" : "["; o += h[k].ep; o += ","; jnum(o, h[k].j, 5); o += ","; jnum(o, h[k].u, 5);

@@ -61,6 +61,8 @@ bool     g_manual = false;
 bool     g_autoRefused = false;  // run active, but no storage: do not report again every round
 Encoder  g_enc;
 uint32_t g_dropped = 0, g_gapBytes = 0;
+uint32_t g_droppedTotal = 0;                // since boot, never reset (droppedTotal)
+uint32_t g_runFails = 0; const char* g_runFailWhy = "";   // a run's log ended by an error (runFails)
 uint32_t g_lastSync = 0;
 uint32_t g_edgeFrom = 0;
 uint32_t g_vescSeen = 0;
@@ -92,7 +94,7 @@ void put(uint32_t us, F encode) {
   if (!k) return;                       // did not fit the line buffer: cannot happen with REC_MAX
   const size_t n = gap + k;
   if (n > freeBytes()) {
-    g_gapBytes += k; g_dropped += k;
+    g_gapBytes += k; g_dropped += k; g_droppedTotal += k;
     return;
   }
   g_gapBytes = 0;
@@ -293,6 +295,7 @@ void service(bool loadcellFresh) {
 
   // Report errors of the writer task (from the main loop: logger is not thread-safe).
   if (const char* e = g_err.exchange(nullptr)) {
+    if (g_rec && !g_manual) { g_runFails++; g_runFailWhy = e; }
     g_rec = false; g_manual = false;
     g_autoRefused = runWantsRaw();   // do not restart and fail again every round
     logger::fail(e);
@@ -425,6 +428,9 @@ String fileName() {
 uint32_t bytesWritten() { return g_written.load(); }
 uint32_t bytesPending() { return g_head.load() - g_tail.load(); }
 uint32_t bytesDropped() { return g_dropped; }
+uint32_t droppedTotal() { return g_droppedTotal; }
+uint32_t runFails() { return g_runFails; }
+const char* runFailWhy() { return g_runFailWhy; }
 
 void imu(uint32_t us, uint32_t imuUs, const int16_t g[3], const int16_t a[3]) {
   put(us, [&](char* o, size_t k) { return g_enc.imu(o, k, us, imuUs, g, a); });

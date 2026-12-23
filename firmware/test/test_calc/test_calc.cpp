@@ -1232,23 +1232,24 @@ void test_arm_ratio_low_current_not_judged() {
 void test_ratewatch() {
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 83.8f, calc::rateRef(83.8f, 80.0f));
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 80.0f, calc::rateRef(NAN, 80.0f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 80.0f, calc::rateRef(41.0f, 80.0f));   // calibrated with a slow loop: nominal
   TEST_ASSERT_FLOAT_WITHIN(0.05f, 83.8f, calc::rateOf(838, 10000));
   TEST_ASSERT_TRUE(std::isnan(calc::rateOf(5, 0)));
   TEST_ASSERT_FALSE(calc::rateLow(80.0f, 83.8f, 0.95f));   // 79.6 is the limit
   TEST_ASSERT_TRUE(calc::rateLow(79.0f, 83.8f, 0.95f));
   TEST_ASSERT_FALSE(calc::rateLow(NAN, 83.8f, 0.95f));
-  TEST_ASSERT_FALSE(calc::loopLoses(11, 83.8f));            // 11.9 ms per conversion
-  TEST_ASSERT_TRUE(calc::loopLoses(13, 83.8f));
   calc::RateWatch w;
-  TEST_ASSERT_FALSE(w.add(83.7f, 83.8f, 0.95f, 6, "webui"));
-  TEST_ASSERT_TRUE(w.add(60.0f, 83.8f, 0.95f, 40, "run"));    // first low point: warn
-  TEST_ASSERT_FALSE(w.add(55.0f, 83.8f, 0.95f, 30, "state")); // second: counted only
-  TEST_ASSERT_FALSE(w.add(NAN, 83.8f, 0.95f, 90, "x"));       // not judged, not counted
-  TEST_ASSERT_EQUAL_UINT8(3, w.n);
-  TEST_ASSERT_EQUAL_UINT8(2, w.lowN);
+  TEST_ASSERT_FALSE(w.add(83.7f, 83.8f, 0.95f, 6, "webui", 3));
+  TEST_ASSERT_TRUE(w.add(60.0f, 90.0f, 0.95f, 40, "run", 35));    // first low point: warn; the first ref stays
+  TEST_ASSERT_FALSE(w.add(55.0f, 83.8f, 0.95f, 30, "state", 20)); // second: counted only
+  TEST_ASSERT_FALSE(w.add(NAN, 83.8f, 0.95f, 90, "x", 90));       // not judged, not counted
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 83.8f, w.ref);
+  TEST_ASSERT_EQUAL_UINT16(3, w.n);
+  TEST_ASSERT_EQUAL_UINT16(2, w.lowN);
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 55.0f, w.spsMin);
   TEST_ASSERT_EQUAL_UINT32(40, w.loopMaxMs);
-  TEST_ASSERT_EQUAL_STRING("run", w.loopSect);
+  TEST_ASSERT_EQUAL_UINT32(35, w.sectMaxMs);
+  TEST_ASSERT_EQUAL_STRING("run", w.sect);
 }
 
 // Drum marks with missed pulses (calc/markspeed.h): spacings of run 2026-11-29-1857, 28.8 km/h.

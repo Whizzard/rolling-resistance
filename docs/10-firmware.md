@@ -526,7 +526,7 @@ the absolute pressure p = p_gauge + `ATM_BAR`. With the air volume V and a valve
   comparing set-ups later.
 
 **Events** in the console (`# event ...`) and as notes in the raw log: `plateau`, `settled` /
-`settle_giveup` (with the plateau change time), `point_begin`, `point_end` (M, duration), `wheel_model` (with `m_cmp_nm` at `WHEEL_CMP_KMH`),
+`settle_giveup` (with the plateau change time), `point_begin`, `point_end` (M, duration, load-cell values per second `sps`, longest loop round `loop_ms`; W30), `wheel_model` (with `m_cmp_nm` at `WHEEL_CMP_KMH`),
 `step_stopped`, `step_repeat`, `step_back`, `jfit` (inertia the run-up measured, J in kg m²). Not through `logger::note`, which is the
 UI's message line.
 

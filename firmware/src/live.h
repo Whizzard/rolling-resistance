@@ -9,7 +9,7 @@
 
 namespace live {
 
-struct Result { float mNm, pW, crr; bool corrected; uint16_t n; float dvdtNet; };
+struct Result { float mNm, pW, crr; bool corrected; uint16_t n; float dvdtNet; bool wheelCorrected; };   // corrected: idle loss subtracted, wheelCorrected: wheel loss
 
 void   service(bool newSample);   // every pass; newSample: a new cell value is available
 Result result();                  // all NAN while not steady, not calibrated or window empty

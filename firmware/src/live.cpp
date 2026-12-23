@@ -128,7 +128,7 @@ void armClear() { g_armRes = {NAN, NAN, false, g_armRes.seq}; g_armBadN = 0; g_a
 // Result: all NAN while not steady, not calibrated or window empty.
 // Corrected for idle and wheel losses as far as the models exist.
 Result result() {
-  Result r = {NAN, NAN, NAN, false, g_liveCount, NAN};
+  Result r = {NAN, NAN, NAN, false, g_liveCount, NAN, false};
   if (!g_steady || g_liveCount < LIVE_MIN_N || !settings::calibrated()) return r;
   // Only the values of the last LIVE_WINDOW_MS; with a slow cell the ring can be older.
   const uint32_t now = millis();
@@ -154,6 +154,7 @@ Result result() {
   m -= calc::lossNm(w, settings::drumRadiusM(), settings::baselineA0(), settings::baselineB0(), settings::haveBaseline(),
                     settings::wheelA1(), settings::wheelB1(), settings::haveWheelModel(), uWheel);
   r.corrected = settings::haveBaseline();
+  r.wheelCorrected = settings::haveWheelModel();
   r.mNm = m;
   r.pW  = m * w;
   const float load = state::loadN();
@@ -164,7 +165,7 @@ Result result() {
 // Live values for the guided measurement run (run.h): warm-up course per minute.
 bool forRun(run::LiveVals& out) {
   const Result lv = result();
-  out.mNm = lv.mNm; out.pW = lv.pW; out.crr = lv.crr; out.corr = lv.corrected;
+  out.mNm = lv.mNm; out.pW = lv.pW; out.crr = lv.crr; out.corr = lv.corrected; out.corrW = lv.wheelCorrected;
   return !isnan(lv.pW);
 }
 

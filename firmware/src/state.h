@@ -56,6 +56,7 @@ struct PointStats {
   float    sps;      // load-cell values per second over the point (calc/ratewatch.h)
   uint32_t loopMs;   // longest main-loop round during the point, ms
   const char* loopSect;   // longest timed loop section during the point
+  uint32_t loopSectMs;    // ... and its time, ms
 };
 typedef void (*PointFn)(const PointStats&);
 typedef void (*SeqDoneFn)(bool completed);

@@ -106,6 +106,12 @@ void rawNote(const char* fmt, ...) {
   char t[96]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof(t), fmt, a); va_end(a);
   rawlog::text(t);
 }
+// Start of a record (new run, next pressure): the rate watch and the raw-data watch (W30, W31) afresh.
+void rawWatchBase(Record& r) {
+  r.rate = calc::RateWatch();
+  r.rawDropBase = rawlog::droppedTotal(); r.rawDropEnd = 0; r.rawFailBase = rawlog::runFails();
+  r.rawDropWarned = r.rawFailWarned = false;
+}
 void go(Step s, uint8_t sub = 0) {
   g_step = s; g_sub = sub; g_subMs = millis(); rawMark();
   state::tireWatch(s == S_WARMUP || s == S_PLATEAUS || s == S_ANCHOR);   // wheel on the driven drum
@@ -194,12 +200,6 @@ void fromStats(Point& p, const state::PointStats& st) {
   p.tfet = st.tfet; p.tmot = st.tmot; p.dvdt = st.dvdtMax; p.plateau = st.plateau; p.k = st.k;
   p.revs = st.revs; p.ok = st.ok; p.realRevs = st.realRevs; p.tMs = st.tMs;
   p.bar = tirepressure::bar(); p.tTire = tirepressure::tempC();
-  // Load-cell rate and main loop (calc/ratewatch.h, config.h HX711_RATE_MIN_REL): warned at the first point
-  // below the limit; the protocol states the lowest rate and how many points fell short.
-  const float ref = calc::rateRef(settings::calRecord().spsMeas, HX711_RATE_SPS);
-  if (g_r.rate.add(st.sps, ref, HX711_RATE_MIN_REL, st.loopMs, st.loopSect))
-    warn("W30", "Load cell %.1f values/s at %.1f km/h (expected %.1f): values lost, longest loop %lu ms (%s)",
-         st.sps, st.v, ref, static_cast<unsigned long>(st.loopMs), st.loopSect ? st.loopSect : "-");
   // Load arm on its stop (calc/armcheck.h): the cell must see what the motor drives.
   const float r = calc::armRatio(p.mRaw, p.imot, MOTOR_KT_NM_PER_A, ARM_MIN_A);
   if (!calc::armRatioOk(r, ARM_RATIO_MIN, ARM_RATIO_MAX)) {
@@ -213,7 +213,15 @@ void addPoint(Point* list, uint8_t& n, uint8_t max, const Point& p) {
   list[n] = p;
   publish(n);
 }
+// Load-cell rate and main loop of every point (calc/ratewatch.h, config.h HX711_RATE_MIN_REL), also of one a
+// full list no longer keeps: warned at the first point below the limit; the protocol counts them.
+void watchRate(const state::PointStats& st) {
+  if (g_r.rate.add(st.sps, calc::rateRef(settings::calRecord().spsMeas, HX711_RATE_SPS), HX711_RATE_MIN_REL, st.loopMs, st.loopSect, st.loopSectMs))
+    warn("W30", "Load cell %.1f values/s at %.1f km/h (expected %.1f): values lost; longest loop round %lu ms, section %s %lu ms",
+         st.sps, st.v, g_r.rate.ref, static_cast<unsigned long>(st.loopMs), st.loopSect, static_cast<unsigned long>(st.loopSectMs));
+}
 void addStats(Point* list, uint8_t& n, uint8_t max, const state::PointStats& st) {
+  watchRate(st);
   if (n >= max) return;
   Point p; fromStats(p, st); addPoint(list, n, max, p);
 }
@@ -228,6 +236,7 @@ void onMeasPoint(const state::PointStats& st) {
     else addStats(g_r.mid, g_r.midN, MEAS_N, st);   // keeps the sequence index as plateau
     return;
   }
+  watchRate(st);
   if (g_r.measN >= MEAS_N) return;
   Point p;
   fromStats(p, st);
@@ -302,7 +311,7 @@ void finishRun() {
 }
 // Warnings of the measurement are each pressure's own; those of the preparation stay with the
 // next pressure (W02, W20, W24, W26 ...).
-constexpr const char* PRESSURE_OWN_WARN[] = {"W03", "W04", "W11", "W14", "W23", "W25", "W28"};
+constexpr const char* PRESSURE_OWN_WARN[] = {"W03", "W04", "W11", "W14", "W23", "W25", "W28", "W30", "W31"};
 bool pressureOwnWarn(const char* w) {
   for (const char* c : PRESSURE_OWN_WARN) if (isWarn(w, c)) return true;
   return false;
@@ -312,7 +321,7 @@ bool pressureOwnWarn(const char* w) {
 void nextPressure() {
   if (g_ser.n >= RUN_SERIES_MAX) { logger::fail("Series full: end it"); return; }
   g_r.meta.tempEndC = tirepressure::tempC();
-  g_r.endMs = millis(); g_r.readsEnd = torque::readsTotal(); g_r.rawDropEnd = rawlog::bytesDropped();
+  g_r.endMs = millis(); g_r.readsEnd = torque::readsTotal(); g_r.rawDropEnd = rawlog::droppedTotal();
   g_ser.r[g_ser.n++] = g_r;
   const uint32_t epochPrev = g_r.meta.epoch, epochPrevMs = g_r.meta.epochMs;
   {
@@ -327,8 +336,8 @@ void nextPressure() {
     g_r.byServo = g_step == S_BLEED;
     g_r.blVolM3 = g_r.byServo ? g_dose.b.vol : NAN; g_r.blCM3 = g_r.byServo ? g_dose.b.c : NAN;
     g_r.startMs = millis(); g_r.readsStart = torque::readsTotal();
-    g_r.endMs = 0; g_r.readsEnd = 0;
-    g_r.rate = calc::RateWatch(); g_r.rawDropStart = rawlog::bytesDropped(); g_r.rawDropEnd = 0; g_r.rawWarned = false;   // set when this pressure ends (writeFiles keeps a set one)
+    g_r.endMs = 0; g_r.readsEnd = 0;   // set when this pressure ends (writeFiles keeps a set one)
+    rawWatchBase(g_r);
     // Without a clock the time base of the pressure before goes on (review 2026-12-06: it was
     // overwritten with 0, and the id grew "-p2-p3" or overran its end).
     const uint32_t clock = wallclock::now(), now = millis();
@@ -603,7 +612,7 @@ bool checksHard() {
 
 void writeFiles(Record& r, bool completed) {
   // The end of an earlier pressure of a series was taken when the next one began (nextPressure).
-  if (!r.endMs) { r.endMs = millis(); r.readsEnd = torque::readsTotal(); r.rawDropEnd = rawlog::bytesDropped(); }
+  if (!r.endMs) { r.endMs = millis(); r.readsEnd = torque::readsTotal(); r.rawDropEnd = rawlog::droppedTotal(); }
   if (isnan(r.meta.tempEndC)) r.meta.tempEndC = tirepressure::tempC();
   if (!r.rawFile[0] && rawlog::fileName()[0]) {
     snprintf(r.rawFile, sizeof(r.rawFile), "%s (%s)", rawlog::fileName().c_str(), storage::name(rawlog::media()));
@@ -769,6 +778,7 @@ void startRun() {
   state::runTimesReset();
   state::tireWatchNewRun();
   g_r.readsStart = torque::readsTotal();
+  rawWatchBase(g_r);
   // Preselected (builder 2026-12-12): every Setup speed and the pressure series down to RUN_SERIES_END_BAR,
   // start empty = the tire as is (only the reference speed and no series until then).
   g_r.plateauN = settings::plateauCount();
@@ -1232,18 +1242,17 @@ void begin(LiveFn live) {
   // unreadable flash is no longer formatted silently.
 }
 
-// Raw data of the run (W31, builder 2026-12-23): bytes dropped from the full ring, or the recording
-// stopped (storage lost, full, write error) while the run goes on. Once per record.
+// Raw data of the run (W31, builder 2026-12-23): bytes dropped from the full ring, or the run's log ended by an
+// error (storage lost, full, write error) while the run goes on. Counted by rawlog since boot, so neither a
+// restarted file nor a manual log or one still draining confuses it. Once each per record.
 static void rawWatch() {
-  if (rawlog::active()) g_r.rawWas = true;
-  if (g_r.rawWarned) return;
-  const uint32_t lost = rawlog::bytesDropped() - g_r.rawDropStart;
-  if (rawlog::active() && rawlog::bytesDropped() >= g_r.rawDropStart && lost > 0) {
-    g_r.rawWarned = true;
-    warn("W31", "Raw data: %lu bytes dropped, the ring ran full", static_cast<unsigned long>(lost));
-  } else if (g_r.rawWas && !rawlog::active()) {
-    g_r.rawWarned = true;
-    warn("W31", "Raw data stopped during the run: %s", logger::lastNote());
+  if (!g_r.rawDropWarned && rawlog::droppedTotal() != g_r.rawDropBase) {
+    g_r.rawDropWarned = true;
+    warn("W31", "Raw data: %lu bytes dropped, the ring ran full", static_cast<unsigned long>(rawlog::droppedTotal() - g_r.rawDropBase));
+  }
+  if (!g_r.rawFailWarned && rawlog::runFails() != g_r.rawFailBase) {
+    g_r.rawFailWarned = true;
+    warn("W31", "Raw data stopped during the run: %s", rawlog::runFailWhy());
   }
 }
 void service() {

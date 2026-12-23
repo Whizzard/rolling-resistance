@@ -241,7 +241,7 @@ class Stand:
             "raw": 81234 + round(f / self.set["npc"]), "rawNow": True, "tare": self.set["tare"], "ripple": 0.04,
             "n": round(f, 3), "pct": round(abs(nm / self.set["arm"]) / FS_N * 100, 1), "kg": round(nm / self.set["arm"] / G, 3),
             "nm": round(nm, 4), "roll": round(f, 3) if self.loaded else None, "pw": round(pw, 2),
-            "crr": crr, "corr": crr, "steady": steady, "a0": self.set["a0"], "b0": self.set["b0"],
+            "crr": crr, "corr": crr, "corrW": crr, "steady": steady, "a0": self.set["a0"], "b0": self.set["b0"],
             "a1": self.set["a1"], "b1": self.set["b1"], "mWheel": self.set["m_wheel"], "jWheel": 0.098,
             "jMeas": self.set["j_wheel"], **self.spin_json(), "tTire": 21.5, "pSrc": "ble",
             "pBatt": 88, "pAge": 2, "revSrc": "drum", **self.air_list(),
@@ -1120,7 +1120,7 @@ class Run:
             "wMinMs": _cfg("WARMUP_MIN_MS"), "wStMin": _cfg("WARMUP_STABLE_MIN"), "wStepS": _cfg("MS_PER_MIN") / 1000, "wStNm": _cfg("WARMUP_STABLE_NM"), "wTtK": _cfg("WARMUP_TTIRE_K_PER_MIN"), "spEndKmh": _cfg("SPINDOWN_MIN_KMH"),
             "arm": [0.81, 0.16, True] if getattr(S, "arm_stop", False) else [0.97, 0.085, False],
             "lvP": round(self.live_crr() * LOAD_N * 8 * random.uniform(0.98, 1.02), 1) if live else None,
-            "lvCrr": round(self.live_crr(), 5) if live else None, "lvM": round(self.live_crr() * LOAD_N * R_DRUM, 4) if live else None,
+            "lvCrr": round(self.live_crr(), 5) if live else None, "lvM": round(self.live_crr() * LOAD_N * R_DRUM, 4) if live else None, "lvCorr": [live, live],
             "prog": self.prog, "progTxt": self.prog_txt, "tareSigma": self.tare_sigma,
             "tareSigmaN": self.tare_sigma, "tareChk": self.tare_chk, "zeroEnd": self.zero_end, "zeroLim": _cfg("RUN_ZERO_LIMIT_N"),
             "stopZero": getattr(self, "stop_zero", None),
@@ -1533,7 +1533,7 @@ class Profiles:
             # J history (profiles.cpp, calc/wheelj.h): the chosen record, else the newest, else the list's
             h, sel = self.jh.get(self.key(p), []), self.js.get(self.key(p), 0)
             pick = None if sel == 1 or not h else next((x for x in h if x[0] == sel), max(h))
-            p.update(jl=p["j"], js=sel, jh=sorted(h, reverse=True), jep=pick[0] if pick else 0)
+            p.update(jl=p["j"], js=sel, jh=sorted(h, reverse=True), jep=pick[0] if pick else 0, jm=pick[3] if pick else "")
             if pick: p["j"] = pick[1]
         o["pend"] = False
         return o

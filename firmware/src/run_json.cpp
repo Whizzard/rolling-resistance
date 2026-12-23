@@ -289,7 +289,8 @@ void json(char* buf, size_t len) {
   J(",\"spEndKmh\":"); JN(SPINDOWN_MIN_KMH, 1);   // wheel spin-down ends below this (graph, ETA)
   { const live::Arm a = live::arm(); J(",\"arm\":["); JN(a.ratio, 3); J(","); JN(a.sdNm, 3); J(",%s]", g_r.armBad ? "true" : "false"); }
   { LiveVals lv; const bool ok = g_live && g_live(lv);   // live values for the display, NAN while not steady
-    J(",\"lvP\":"); JN(ok ? lv.pW : NAN, 1); J(",\"lvCrr\":"); JN(ok ? lv.crr : NAN, 5); J(",\"lvM\":"); JN(ok ? lv.mNm : NAN, 4); }
+    J(",\"lvP\":"); JN(ok ? lv.pW : NAN, 1); J(",\"lvCrr\":"); JN(ok ? lv.crr : NAN, 5); J(",\"lvM\":"); JN(ok ? lv.mNm : NAN, 4);
+    J(",\"lvCorr\":[%s,%s]", ok && lv.corr ? "true" : "false", ok && lv.corrW ? "true" : "false"); }
   // PROGRESS where something is measured: fraction 0..1 and one line of text with it.
   { char ptxt[PROG_TXT]; const float prog = progress(ptxt, sizeof(ptxt)); J(",\"prog\":"); JN(prog, 3); J(",\"progTxt\":"); JS(ptxt); }
   // Live raw-value trace while zeroing (step 4) and at the zero point after the run

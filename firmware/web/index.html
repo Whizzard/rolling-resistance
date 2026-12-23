@@ -427,6 +427,15 @@ button { touch-action: manipulation; }
 .wjh th { font-size: 11px; color: #64737f; text-transform: uppercase; letter-spacing: .06em; }
 .wjh .r { text-align: right; }
 .wjh input { width: auto; margin: 0; }
+.sub b.hi { color: #c0392b; }   /* P/Crr live without a loss subtracted: too high */
+/* Source of the J in use (2026-12-23): measured green, vmrr.de list blue, estimated red */
+.jsrc { display: inline-block; margin: 4px 0 2px; padding: 3px 9px; border-radius: 6px; font-size: 15px; line-height: 1.35; }
+.jsrc svg.bi { width: 17px; height: 17px; margin: 0 6px -3px 0; }
+.jsrc b { font-size: 17px; }
+.jsrc-meas { background: #e5f3ea; color: #1f6b3a; }
+.jsrc-list { background: #eaf2f8; color: #2f6f99; }
+.jsrc-est  { background: #fdecea; color: #c0392b; font-weight: 700; }
+.wjh svg.bi { width: 16px; height: 16px; margin: 0 5px -3px 0; color: #64737f; }
 /* Bifilar pendulum in step 1 (2026-12-15): live curve, one dot per swing, result buttons. */
 .pend svg { width: 100%; height: 90px; display: block; margin-top: 6px; color: #2f6f99; }
 .pend .bad { color: #c0392b; font-weight: 700; }
@@ -578,8 +587,8 @@ a.link.fbentry svg.bi.big { width: 36px; height: 36px; margin: 0 10px -10px 0; }
 .wiz label.ack input { width: 20px; height: 20px; margin: 0 8px -4px 0; }
 #runOk:disabled { opacity: .4; cursor: default; }
 /* Pressed, answer pending (2026-11-30): a ring after the label, button locked. */
-.wiz button.busy { opacity: 1 !important; cursor: progress; }
-.wiz button.busy::after { content: ""; display: inline-block; width: .9em; height: .9em; margin-left: .5em;
+.wiz button.busy, #pageWheels button.busy { opacity: 1 !important; cursor: progress; }
+.wiz button.busy::after, #pageWheels button.busy::after { content: ""; display: inline-block; width: .9em; height: .9em; margin-left: .5em;
   vertical-align: -.12em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
   animation: btnspin .8s linear infinite; }
 @keyframes btnspin { to { transform: rotate(360deg); } }
@@ -2787,9 +2796,27 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     return '<div class="pcard' + (on ? ' on' : '') + (p.miss ? ' off' : '') + '" data-i="' + i + '">'
       + '<b>' + esc(p.t) + (t && t.e ? ' <span class="sub">' + esc(t.e) + '</span>' : '') + '</b> \u00b7 ' + esc(p.s || "no tube") + (itemA("tube", p.s)[2] ? ' <span class="sub">(' + esc(itemA("tube", p.s)[2]) + ')</span>' : '')
       + '<div>' + esc(p.r || "?") + (itemA("rim", p.r)[2] ? ' <span class="sub">(' + esc(itemA("rim", p.r)[2]) + ' mm, BSD ' + esc(itemA("rim", p.r)[3] || "?") + ')</span>' : '') + ' \u00b7 ' + esc(p.h || "?") + (hd ? ' <span class="sub">(' + esc(hd) + ')</span>' : '') + '</div>'
-      + '<div class="sub">' + (p.miss ? '<span class="bad">missing: ' + esc(p.miss) + '</span>'
-          : (p.m !== null ? de(p.m * 1000, 0) + " g \u00b7 " : "") + (p.j !== null ? "J " + de(p.j, 4) + " kg\u00b7m\u00b2" : "J estimated")
-            + " \u00b7 " + (p.a1 !== null ? "wheel model " + epTxt(p.ep) + (p.bar !== null ? ", " + de(p.bar, 2) + " bar" : "") : "no wheel model yet")) + '</div></div>';
+      + (p.miss ? '<div class="sub"><span class="bad">missing: ' + esc(p.miss) + '</span></div>'
+          : '<div>' + jBadge(p) + '</div><div class="sub">' + (p.m !== null ? de(p.m * 1000, 0) + " g \u00b7 " : "")
+            + (p.a1 !== null ? "wheel model " + epTxt(p.ep) + (p.bar !== null ? ", " + de(p.bar, 2) + " bar" : "") : "no wheel model yet") + '</div>') + '</div>';
+  }
+  /* P and Crr live with a loss not subtracted (builder 2026-12-23): say so, the value is too high. "" = both subtracted. */
+  function lossNote(idle, wheel) {
+    var m = [idle ? "" : "idle", wheel ? "" : "wheel"].filter(function (x) { return x; });
+    return m.length ? '<b class="hi">without ' + m.join(" and ") + " loss \u00b7 too high</b>" : "";
+  }
+  /* Where the J in use comes from (builder 2026-12-23): icon, method, date. Codes of calc/wheelj.h JRec.m;
+     "l" the vmrr.de list, "e" none (estimated from the mass). */
+  var J_SRC = {
+    a: ["Arm pendulum", "M2.5 2.5h5M5 2.5l5.2 8.3M9 12.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "meas"],
+    l: ["vmrr.de list", "M6 4h7.5M6 8h7.5M6 12h7.5M2.5 4h.5M2.5 8h.5M2.5 12h.5", "list"],
+    e: ["estimated", "M8 2l6.5 11.5h-13zM8 6.5v3.2M8 11.6v.4", "est"]
+  };
+  function jSrc(m) { return J_SRC[m] || J_SRC.a; }
+  function jBadge(p) {
+    var s = jSrc(p.j === null ? "e" : p.jep ? (p.jm || "a") : "l");
+    return '<span class="jsrc jsrc-' + s[2] + '">' + ico(s[1]) + (p.j !== null ? "J <b>" + de(p.j, 4) + "</b> kg\u00b7m\u00b2 \u00b7 " : "No J \u00b7 ")
+      + s[0] + (p.jep ? " \u00b7 " + epTxt(p.jep).substr(0, 10) : "") + "</span>";
   }
   /* Wheel mass of step 1 in kg: entered, else the profile's; null if neither. */
   function wheelKg() {
@@ -2971,10 +2998,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     return null;
   }
   function wGroup(p) { return p.j === null ? 0 : p.jep ? 2 : 1; }
-  function wJTxt(p) {
-    return p.j === null ? '<span class="bad">No J</span> \u00b7 estimated'
-      : "J " + de(p.j, 4) + " kg\u00b7m\u00b2 \u00b7 " + (p.jep ? epTxt(p.jep) : "vmrr.de");
-  }
   function wQuery(p) { return "&t=" + encodeURIComponent(p.t) + "&s=" + encodeURIComponent(p.s) + "&r=" + encodeURIComponent(p.r) + "&h=" + encodeURIComponent(p.h); }
   function wAsk(q, then) {
     var x = new XMLHttpRequest();
@@ -3013,12 +3036,12 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         + '<div class="svSteps"><button type="button" class="go" id="wNew">New measurement</button></div>'
         + '<div class="wmeas" id="wAP" hidden></div>'
         + '<div id="wHist"></div>'
-        + '<div class="svSteps">' + (wFromRun ? '<button type="button" id="wBackB">Back to measurement</button>' : '<button type="button" id="wAll">All wheels</button>') + '</div>';
+        + '<div class="svSteps">' + (wFromRun ? '<button type="button" id="wBackB">Back to measurement</button>' : '<button type="button" id="wAll">Back</button>') + '</div>';
       $("wBody").innerHTML = h;
       $("wNew").onclick = function () {
         if (wMeas) { wMeas = false; armClose(true); $("wAP").hidden = true; this.innerHTML = "New measurement"; return; }
         wMeas = true; armOn = true; armP = "w"; armLast = null; $("wAP").hidden = false; $("wAP").innerHTML = "";
-        this.innerHTML = "Close measurement";
+        this.innerHTML = "Close measurement"; wBusy(this);   /* the stand answers slowly: ring until wMeasShow */
         armAsk("clear");
       };
       if ($("wBackB")) $("wBackB").onclick = wBack;
@@ -3035,18 +3058,21 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       return '<tr><td><input type="radio" name="wJs" value="' + v + '"' + (v === cur ? " checked" : "") + "></td>" + c + "</tr>";
     }
     for (i = 0; i < jh.length; i++)
-      h += row(jh[i][0], "<td>" + epTxt(jh[i][0]) + '</td><td class="r"><b>' + de(jh[i][1], 5) + "</b>"
+      h += row(jh[i][0], '<td title="' + jSrc(jh[i][3])[0] + '">' + ico(jSrc(jh[i][3])[1]) + epTxt(jh[i][0]) + '</td><td class="r"><b>' + de(jh[i][1], 5) + "</b>"
         + (jh[i][2] !== null ? " ± " + de(100 * jh[i][2] / jh[i][1], 1) + " %" : "") + '</td><td class="r">'
         + (jh[i][5] !== null && jh[i][5] !== undefined ? de(jh[i][5], 5) : "—") + " / " + (jh[i][4] !== null && jh[i][4] !== undefined ? de(jh[i][4], 5) : "—") + "</td>");
-    if (jh.length) h += row(1, "<td>" + (p.jl !== null ? "vmrr.de list" : "Estimate") + '</td><td class="r">' + (p.jl !== null ? "<b>" + de(p.jl, 5) + "</b>" : "—") + "</td><td></td>");
+    if (jh.length) h += row(1, "<td>" + ico(jSrc(p.jl !== null ? "l" : "e")[1]) + (p.jl !== null ? "vmrr.de list" : "Estimate") + '</td><td class="r">' + (p.jl !== null ? "<b>" + de(p.jl, 5) + "</b>" : "—") + "</td><td></td>");
     $("wHist").innerHTML = jh.length ? '<table class="wjh"><tr><th></th><th>Date</th><th class="r">J kg·m²</th><th class="r">up / down</th></tr>' + h + "</table>" : "";
     var rs = $("wHist").getElementsByTagName("input");
     for (i = 0; i < rs.length; i++) rs[i].onchange = function () {
       var v = +this.value; wAsk("op=sel&sel=" + (jh.length && v === jh[0][0] ? 0 : v) + wQuery(p));
     };
   }
+  /* Pressed, the stand's answer pending (instant feedback, 2026-12-21): ring and locked until the next wMeasShow. */
+  function wBusy(b) { b.classList.add("busy"); b.disabled = true; }
   /* The measurement, drawn from every /api/parm answer while it is open. */
   function wMeasShow(d) {
+    $("wNew").classList.remove("busy"); $("wNew").disabled = false;
     var run = d.cur > 0 && (d.ph === 1 || d.ph === 2), ready = d.M !== null && d.Jarm !== null, h = "", ja = d.Jarm;
     function jOf(T) { return d.M * T * T / (4 * Math.PI * Math.PI) - ja; }
     if (!ready) { $("wAP").innerHTML = '<div class="pst"><span class="bad">Arm not set up</span> · Setup → Pendulum arm</div>'; return; }
@@ -3070,9 +3096,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         + '<div class="svSteps"><button type="button" class="go" id="wUse">Use</button><button type="button" id="wRe">Retry</button></div>';
     $("wAP").innerHTML = h;
     var bs = $("wAP").getElementsByClassName("wpos"), i;
-    for (i = 0; i < bs.length; i++) bs[i].onclick = function () { armAsk("meas&s=" + this.getAttribute("data-k")); };
-    if ($("wUse")) $("wUse").onclick = function () { var c = wWheel(); if (c) wSave(c); };
-    if ($("wRe")) $("wRe").onclick = function () { armAsk("clear"); };
+    for (i = 0; i < bs.length; i++) bs[i].onclick = function () { wBusy(this); armAsk("meas&s=" + this.getAttribute("data-k")); };
+    if ($("wUse")) $("wUse").onclick = function () { var c = wWheel(); if (c) { wBusy(this); wSave(c); } };
+    if ($("wRe")) $("wRe").onclick = function () { wBusy(this); armAsk("clear"); };
   }
   /* From step 1: park the run, the wheel page with this wheel, back with wBack. */
   function wheelPend(i) {
@@ -3495,11 +3521,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
       if (s === ST.WARMUP) {
         warmTrack(r);
         var min = Math.floor(r.subMs / 60000), w = r.warm || [], last = w.length ? w[w.length - 1] : null;
-        var live = (r.lvP !== null && r.lvP !== undefined);
+        var live = (r.lvP !== null && r.lvP !== undefined), ln = live && r.lvCorr ? lossNote(r.lvCorr[0], r.lvCorr[1]) : "";
         body = '<div class="bar"><div style="width:' + Math.min(100, r.subMs / r.warmMs * 100) + '%"></div></div>'
           + '<div class="txt">' + min + ' of ' + Math.round(r.warmMs / 60000) + ' min</div>'
-          + '<div class="tiles"><div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">P live</div><div class="val">' + fm(r.lvP, 1) + '<small>W</small></div><div class="sub">' + (live ? 'steady speed' : 'waiting for steady speed') + '</div></div></div>'
-          + '<div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">Crr live</div><div class="val">' + fm(r.lvCrr, 5) + '</div><div class="sub">' + (last ? 'minute ' + last[0] + ': ' + fm(last[1], 1) + ' W · ' + fm(last[2], 5) : 'first minute point pending') + '</div></div></div></div>'
+          + '<div class="tiles"><div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">P live</div><div class="val">' + fm(r.lvP, 1) + '<small>W</small></div><div class="sub">' + (live ? (ln || 'steady speed') : 'waiting for steady speed') + '</div></div></div>'
+          + '<div class="tile half ' + (live ? '' : 'warn') + '"><div><div class="lab">Crr live</div><div class="val">' + fm(r.lvCrr, 5) + '</div><div class="sub">' + (ln ? ln + '<br>' : '') + (last ? 'minute ' + last[0] + ': ' + fm(last[1], 1) + ' W · ' + fm(last[2], 5) : 'first minute point pending') + '</div></div></div></div>'
           + warmTire(lastJ) + warmSvg(r) + warmCrit(r) + warmRefs(r);
       }
       if (s === ST.PLATEAUS || s === ST.ANCHOR || s === ST.STOP || s === ST.REPORT || s === ST.ABORT) {
@@ -3724,8 +3750,8 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     show("crrLive",    j.crr,        5);
     var rl = !(j.pw === null || j.pw === undefined);
     $("tilePw").classList.toggle("warn", !rl); $("tileCrr").classList.toggle("warn", !rl);
-    $("pwSub").textContent = rl ? "steady speed" : "waiting for steady speed";
-    $("rollSub").innerHTML = !rl ? "—" : j.corr ? "Approx.: last idle loss" : "Raw: no idle loss";
+    $("pwSub").innerHTML = rl ? (lossNote(j.corr, j.corrW) || "steady speed") : "waiting for steady speed";
+    $("rollSub").innerHTML = !rl ? "—" : (lossNote(j.corr, j.corrW) || "Approx.: last idle loss");
 
     /* Drive direction (A/B) and the slow test. Hints are rewritten completely -- NO access to an
        element inside it: exactly that froze the page after the first poll

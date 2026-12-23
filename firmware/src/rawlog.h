@@ -41,6 +41,11 @@ String fileName();                   // "/vmrr/<session>/raw_<session>.csv" or "
 uint32_t bytesWritten();
 uint32_t bytesPending();             // still in the ring
 uint32_t bytesDropped();             // dropped since start
+// For a run's watch (run.cpp W31): both count since boot and never reset, so a restarted file does not hide
+// what an earlier one lost. runFails counts the run logs (not manual) an error ended; runFailWhy is the last reason.
+uint32_t droppedTotal();
+uint32_t runFails();
+const char* runFailWhy();
 
 // One sample of the pendulum IMU (pendulum.cpp, main loop): received at us, taken at imuUs.
 void imu(uint32_t us, uint32_t imuUs, const int16_t g[3], const int16_t a[3]);

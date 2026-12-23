@@ -75,7 +75,7 @@ constexpr size_t JSON_MAX = JSON_FIXED_MAX
     + TRACE_N * JSON_TRACE_MAX;
 
 // Live values come from main.cpp (power loss and Crr at steady speed).
-struct LiveVals { float mNm, pW, crr; bool corr; };
+struct LiveVals { float mNm, pW, crr; bool corr, corrW; };   // corr: idle loss subtracted, corrW: wheel loss
 typedef bool (*LiveFn)(LiveVals& out);
 
 void begin(LiveFn live);

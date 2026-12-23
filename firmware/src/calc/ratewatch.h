@@ -11,9 +11,10 @@
 
 namespace calc {
 
-// Reference rate: as measured at calibration when known, else the nominal rate.
+// Reference rate: the one measured at calibration, never below the nominal one (a calibration taken while the
+// loop was slow would otherwise blind the watch).
 inline float rateRef(float spsMeas, float nominal) {
-  return (std::isfinite(spsMeas) && spsMeas > 0.0f) ? spsMeas : nominal;
+  return (std::isfinite(spsMeas) && spsMeas > nominal) ? spsMeas : nominal;
 }
 // Values per second; NAN without time.
 inline float rateOf(uint32_t n, uint32_t ms) { return ms ? n * 1000.0f / ms : NAN; }
@@ -23,21 +24,20 @@ inline float rateMin(float ref, float minRel) { return ref * minRel; }
 inline bool rateLow(float sps, float ref, float minRel) {
   return std::isfinite(sps) && sps < rateMin(ref, minRel);
 }
-// A loop round longer than one conversion period loses at least one value.
-inline bool loopLoses(uint32_t roundMs, float ref) {
-  return ref > 0.0f && roundMs > 1000.0f / ref;
-}
 
-// Per run: the lowest point rate, how many points fell short, the longest loop round in a point.
+// Per run: the reference in use, the lowest point rate, how many points fell short, the longest loop round and
+// the longest timed section seen in a point (not necessarily of the same round).
 struct RateWatch {
-  float spsMin = NAN; uint8_t n = 0, lowN = 0;
-  uint32_t loopMaxMs = 0; const char* loopSect = nullptr;
-  // true when this point is the first one below the limit (warn once per run)
-  bool add(float sps, float ref, float minRel, uint32_t loopMs, const char* sect) {
+  float ref = NAN, spsMin = NAN; uint16_t n = 0, lowN = 0;
+  uint32_t loopMaxMs = 0, sectMaxMs = 0; const char* sect = nullptr;
+  // true when this point is the first one below the limit (warn once per record)
+  bool add(float sps, float refNow, float minRel, uint32_t loopMs, const char* sectNow, uint32_t sectMs) {
     if (!std::isfinite(sps)) return false;
+    if (!std::isfinite(ref)) ref = refNow;   // one reference per record: the protocol judges with the same one
     n++;
     if (!std::isfinite(spsMin) || sps < spsMin) spsMin = sps;
-    if (loopMs > loopMaxMs) { loopMaxMs = loopMs; loopSect = sect; }
+    if (loopMs > loopMaxMs) loopMaxMs = loopMs;
+    if (sectMs > sectMaxMs) { sectMaxMs = sectMs; sect = sectNow; }
     if (!rateLow(sps, ref, minRel)) return false;
     return ++lowN == 1;
   }

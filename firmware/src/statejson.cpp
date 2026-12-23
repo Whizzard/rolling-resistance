@@ -240,7 +240,7 @@ void build(char* buf, size_t len) {
     "\"vin\":%.1f,\"imot\":%.2f,\"iin\":%.2f,\"watt\":%.0f,"
     "\"tfet\":%.1f,\"tmot\":%s,\"tmotOpen\":%s,"
     "\"counts\":%ld,\"raw\":%ld,\"rawNow\":%ld,\"tare\":%ld,\"ripple\":%ld,\"n\":%s,\"pct\":%s,\"kg\":%s,"
-    "\"nm\":%s,\"roll\":%s,\"pw\":%s,\"crr\":%s,\"corr\":%s,\"steady\":%s,"
+    "\"nm\":%s,\"roll\":%s,\"pw\":%s,\"crr\":%s,\"corr\":%s,\"corrW\":%s,\"steady\":%s,"
     "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"jDrive\":%s,\"jDrum\":%s,\"jRuns\":%u,\"dMarks\":%u,\"dLoss\":%s,\"dLearn\":[%d,%d,%d,\"%s\"],\"lift\":%s,\"loop\":[%.4f,%.2f,%.4f,%.2f,%.3f,%.2f,%.2f],\"spindown\":%s,\"spindownN\":%lu,"
     "%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"revSrc\":\"%s\","
     "\"relayBrake\":\"%s\",\"mot\":\"%s\",\"trend\":\"%s\",\"wiz\":%u,\"wizKmh\":%.0f,\"taring\":%s,\"descending\":%s,\"uWheelMem\":%s,"
@@ -266,7 +266,7 @@ void build(char* buf, size_t len) {
     ok ? v.vIn * v.currentIn : 0.0f,
     ok ? v.tempFet : 0.0f, sTmot, tmotOpen ? "true" : "false",
     counts, mean, torque::lastRaw(), torque::tareOffset(), ripple, sN, sPct, sKg, sM, sRoll, sPW, sCrr,
-    lv.corrected ? "true" : "false", live::steady() ? "true" : "false",
+    lv.corrected ? "true" : "false", lv.wheelCorrected ? "true" : "false", live::steady() ? "true" : "false",
     sA0, sB0, sA1, sB1, sMWheel, sJ, sJMeas, sJDrive, sJDrum, static_cast<unsigned>(settings::drumJRuns()), static_cast<unsigned>(settings::drumMarks()),
     settings::idleLossLearned() ? "true" : "false", dlPh, dlRun, dlRuns, dlWhy, sLift,
     li[0], li[1], li[2], li[3], li[4], li[5], li[6], wheel::spindownActive() ? "true" : "false",

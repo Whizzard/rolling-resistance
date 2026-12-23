@@ -140,28 +140,31 @@ void loop() {
   // In the measuring state every new raw value of the cell is sorted into the
   // revolution-synchronous accumulator. This must be HERE, where update() is called:
   // only this call knows that a new value has just arrived.
+  // Each service timed on its own (2026-12-23): W30 names the longest section of a point, so a block of
+  // several would hide which one held the loop up.
+  bool fresh = false;
   TIMED("torque", {
-    const bool fresh = torque::update();
+    fresh = torque::update();
     if (fresh && state::phase() == state::POINT) torque::accumulate(revsrc::markIndexInRev());
-    live::service(fresh);
-    settings::service();      // pending settings into NVS, at standstill
-    profiles::service();      // pending profile changes, written at standstill
-    pendulum::service();      // IMU pendulum: swings, raw samples
-    armpend::service();       // arm pendulum: wheel Hall passes, swings
-    rawlog::service(fresh);   // raw data: edges, cell, controller, pressure, setpoints
   });
+  TIMED("live", live::service(fresh));
+  TIMED("settings", settings::service());   // pending settings into NVS, at standstill
+  TIMED("profiles", profiles::service());   // pending profile changes, written at standstill
+  TIMED("pendulum", pendulum::service());   // IMU pendulum: swings, raw samples
+  TIMED("armpend", armpend::service());     // arm pendulum: wheel Hall passes, swings
+  TIMED("rawlog", rawlog::service(fresh));  // raw data: edges, cell, controller, pressure, setpoints
 
   TIMED("revsrc", revsrc::service());
   TIMED("wheel", wheel::service());
   TIMED("speedctl", speedctl::service());
-  drumlearn::service();
-  lift::service();
+  TIMED("drumlearn", drumlearn::service());
+  TIMED("lift", lift::service());
   TIMED("brake", brake::service());
-  bleeder::service();
-  bleedtest::service();
-  relaytest::service();
-  calib::service();
-  autozero::service();   // console Z only (autozero.h)
+  TIMED("bleeder", bleeder::service());
+  TIMED("bleedtest", bleedtest::service());
+  TIMED("relaytest", relaytest::service());
+  TIMED("calib", calib::service());
+  TIMED("autozero", autozero::service());   // console Z only (autozero.h)
   TIMED("state", state::service());
   TIMED("run", run::service());
   TIMED("ota", ota::service());
