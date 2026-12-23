@@ -1129,7 +1129,7 @@ As of 2026-12-16. Builds and passes the host tests; **not yet tried on the stand
   the J in use, default the newest; empty without entries). "New measurement" opens Valve up (left) and Valve
   down (right); a button starts its position with the instruction, live status and dots, greys out once done,
   Retry on no result. With both: J ± u and the up/down difference, Use (into the history, back to the list or
-  the run) or Retry (both anew); builder 2026-12-21. Nothing is saved without Use (`GET /api/wheelj?op=save`, every J kept in `/jhist.tsv`, profiles.h). The
+  the run) or Retry (both anew); builder 2026-12-21. Nothing is saved without Use (`GET /api/wheelj?op=save`, every J kept in `/jhist.tsv`, profiles.h). A tubeless tire's sealant is entered in ml beside Use (`&seal=`, builder 2026-12-23): the pendulum does not see it (a puddle that only damps), so its J as a ring at the tread's inside (`calc::arm::sealantJ`, from the tire's ETRTO) is added, half of it to the uncertainty. The
   history chooses the J in use (`op=sel`): the newest by default, or the list's. A wheel model fitted with another
   J is left out, step 6 measures a new one. The protocol names the J's source ("arm pendulum <date>"); vmrr.de
   takes such a J into its list together with the run's wheel model (`learn_model`).

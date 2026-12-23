@@ -1827,7 +1827,11 @@ constexpr uint16_t PEND_MEAS_MAX_CYCLES = 200;     // [est] measurement ends aft
 // valve down and valve up, 1/T^2 averaged (the wheel's imbalance cancels).
 constexpr uint16_t ARM_RING            = 256;      // [spec] Hall edges between the ISR and the main loop, power of two
 constexpr uint32_t ARM_GLITCH_US       = 500;      // [est] a level held shorter than this is a spike (lift actuator: a few us), the edge pair is dropped
-constexpr float    ARM_AMP_MIN_REL     = 1.5f;     // [est] swings narrower than this many Hall half-zones are not used, the swing has died out
+constexpr float    ARM_AMP_MIN_REL     = 1.2f;     // [est] swings narrower than this many Hall half-zones are not used, the swing has died out (1.5 until 2026-12-23: a tubeless wheel with sealant gave only 5 swings)
+constexpr float    ARM_ACCEPT_REL_U    = 0.005f;   // [est] arm: swing died out first, still a result up to this (bifilar PEND_ACCEPT_REL_U 0.003; builder 2026-12-23: faster J, sealant damps hard)
+constexpr float    SEALANT_DENSITY_KG_M3 = 1050.0f; // [est] tubeless sealant (latex in water with fillers), for its J (calc/armpend.h sealantJ)
+constexpr float    SEALANT_CASING_M    = 0.003f;   // [est] tread + casing thickness: the sealant ring lies this far inside BSD/2 + width
+constexpr float    SEALANT_U_REL       = 0.5f;     // [est] the sealant's J is rough (amount guessed, spread unknown): half of it goes into J's uncertainty
 constexpr float    ARM_EXTRAP_RATIO    = 1.5f;     // [est] widest / narrowest swing at least this: T extrapolated to zero amplitude (else no result: the amplitude is only relative)
 constexpr float    ARM_T_MIN_S         = 0.5f;     // [est] plausible period of the arm, s
 constexpr float    ARM_T_MAX_S         = 10.0f;    // [est]

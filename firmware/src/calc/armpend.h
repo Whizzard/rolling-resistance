@@ -28,7 +28,7 @@ namespace calc { namespace arm {
 
 // The arm's swings for the shared fit and measurement (calc::pend::Auto): pp in Hall half-zones, never swaying,
 // always extrapolated (without a known alpha a mean period has an unknown amplitude in it).
-constexpr pend::Limits LIMITS = {2.0f * ARM_AMP_MIN_REL, INFINITY, ARM_EXTRAP_RATIO, 0.0f, ARM_T_MIN_S, ARM_T_MAX_S, false};
+constexpr pend::Limits LIMITS = {2.0f * ARM_AMP_MIN_REL, INFINITY, ARM_EXTRAP_RATIO, 0.0f, ARM_T_MIN_S, ARM_T_MAX_S, false, ARM_ACCEPT_REL_U};
 
 // Passes from the Hall edges. low = the level after the edge (true: magnet at the sensor). An edge is taken once
 // the next one is ARM_GLITCH_US away or that much time has gone by (tick); two edges closer than that are a spike
@@ -122,6 +122,15 @@ inline double uTEff2(double Ta, double uA, double Tb, double uB) {
 
 // J of the wheel and its standard error (periods only, not the scale): torque M, the empty arm's T0 and u, the
 // wheel valve down (Ta, uA) and up (Tb, uB). J NAN if anything is missing or J is outside WHEEL_J_MIN/MAX_KGM2.
+// Tubeless sealant (builder 2026-12-23): while the wheel swings it lies as a puddle at the bottom and only damps;
+// in a run it spreads round the tread and turns with it. Added as a ring at the tread's inside: r = BSD / 2 + tire
+// width (section height taken as the width) - SEALANT_CASING_M. ETRTO width and BSD in mm; 0 without sealant.
+inline float sealantJ(float ml, float widthMm, float bsdMm) {
+  if (!(ml > 0 && widthMm > 0 && bsdMm > 0)) return 0.0f;
+  const double r = (bsdMm / 2.0 + widthMm) * 1e-3 - SEALANT_CASING_M;
+  return static_cast<float>(ml * 1e-6 * SEALANT_DENSITY_KG_M3 * r * r);
+}
+
 struct WheelJ { float J = NAN, u = NAN; };
 inline WheelJ wheelJ(float M, float T0arm, float uArm, float Ta, float uA, float Tb, float uB) {
   WheelJ r;

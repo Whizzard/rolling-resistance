@@ -3147,10 +3147,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
      Valve up left, Valve down right. A half's button starts that position: instruction, live status and dots until
      it worked (button grey, T0 and J of that position) or not (Retry). Both done: the J of both with its
      uncertainty, Use (into the history, back to the list or to the run) and Retry (both anew). */
-  var wMeas = false;
+  var wMeas = false, wSealMl = "";   /* sealant ml of a tubeless tire, kept across redraws */
   var W_POS = [[2, "Valve up"], [1, "Valve down"]];
   function wSave(p) {
-    wAsk("op=save" + wQuery(p), function () { wMeas = false; armClose(true); if (wFromRun) wBack(); });
+    var ml = $("wSeal") ? parseFloat($("wSeal").value) : 0;
+    wAsk("op=save" + wQuery(p) + (ml > 0 ? "&seal=" + ml : ""), function () { wMeas = false; armClose(true); if (wFromRun) wBack(); });
   }
   function wRender() {
     if ($("pageWheels").hidden) return;
@@ -3207,6 +3208,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
   /* The measurement, drawn from every /api/parm answer while it is open. */
   function wMeasShow(d) {
     $("wNew").classList.remove("busy"); $("wNew").disabled = false;
+    if (document.activeElement && document.activeElement.id === "wSeal") return;   /* typing the sealant */
     var run = d.cur > 0 && (d.ph === 1 || d.ph === 2), ready = d.M !== null && d.Jarm !== null, h = "", ja = d.Jarm;
     function jOf(T) { return d.M * T * T / (4 * Math.PI * Math.PI) - ja; }
     if (!ready) { $("wAP").innerHTML = '<div class="pst"><span class="bad">Arm not set up</span> · Setup → Pendulum arm</div>'; return; }
@@ -3214,7 +3216,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     W_POS.forEach(function (ps) {
       var k = ps[0], me = d.cur === k, done = !!d.res[k], t = "";
       h += '<div class="wcol"><button type="button" class="wpos" data-k="' + k + '"' + (done || run ? " disabled" : "") + ">" + ps[1] + "</button>";
-      if (me && d.ph === 1) t = "<b>Deflect the wheel 20\u201330\u00b0, let go.</b><br>" + (d.cyc.length ? "Swinging \u00b7 " : "Waiting \u00b7 ")
+      if (me && d.ph === 1) t = "<b>Deflect the wheel 40\u201345\u00b0, let go.</b><br>" + (d.cyc.length ? "Swinging \u00b7 " : "Waiting \u00b7 ")
         + (d.why > 0 ? '<span class="bad">' + PEND_WHY[d.why] + "</span> \u00b7 " : "") + "Clean " + d.okN + "/" + d.okNeed;
       else if (me && d.ph === 2) t = "Measuring, do not touch<br>T₀ " + (d.aT0 !== null ? de(d.aT0, 4) + " s · " + d.aN + " swings" : "…")
         + (d.amp !== null ? " · ±" + de(d.amp, 1) + "°" : "");
@@ -3227,8 +3229,10 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     if (d.J !== null && d.res[1] && d.res[2])
       h += '<div class="pst wtot">J <b>' + de(d.J, 5) + "</b> ± " + de(100 * d.uJ / d.J, 2) + " % · up/down differ by "
         + de(100 * Math.abs(jOf(d.res[2][0]) - jOf(d.res[1][0])) / d.J, 1) + " %</div>"
+        + '<div class="pst">Sealant <input id="wSeal" type="number" min="0" step="5" inputmode="decimal" style="width:5em" value="' + wSealMl + '"> ml</div>'
         + '<div class="svSteps"><button type="button" class="go" id="wUse">Use</button><button type="button" id="wRe">Retry</button></div>';
     $("wAP").innerHTML = h;
+    if ($("wSeal")) $("wSeal").oninput = function () { wSealMl = this.value; };
     var bs = $("wAP").getElementsByClassName("wpos"), i;
     for (i = 0; i < bs.length; i++) bs[i].onclick = function () { wBusy(this); armAsk("meas&s=" + this.getAttribute("data-k")); };
     if ($("wUse")) $("wUse").onclick = function () { var c = wWheel(); if (c) { wBusy(this); wSave(c); } };

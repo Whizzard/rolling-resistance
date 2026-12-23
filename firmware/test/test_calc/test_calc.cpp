@@ -1209,6 +1209,14 @@ void test_pdf_all_nan_does_not_crash() {
 }
 
 // Load arm on its stop (calc/armcheck.h, 2026-11-29): numbers of run 2026-11-29-1615.
+void test_sealant_j() {
+  // 30 ml in a 28-622: ring at r = 0.311 + 0.028 - SEALANT_CASING_M
+  const double r = 0.339 - SEALANT_CASING_M;
+  TEST_ASSERT_FLOAT_WITHIN(1e-7, 30e-6 * SEALANT_DENSITY_KG_M3 * r * r, calc::arm::sealantJ(30, 28, 622));
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, calc::arm::sealantJ(0, 28, 622));
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, calc::arm::sealantJ(30, 0, 622));
+}
+
 void test_arm_ratio_free_and_on_stop() {
   calc::ArmBlock b;
   for (int k = 0; k < 100; k++) b.add(1.07f + (k % 2 ? 0.08f : -0.08f), 2.85f);   // freed: M 1.07, kt*I 1.109
@@ -2090,6 +2098,7 @@ int main(int, char**) {
   RUN_TEST(test_pendulum_auto);
   RUN_TEST(test_pendulum_swingstats);
   RUN_TEST(test_armpend_t0);
+  RUN_TEST(test_sealant_j);
   RUN_TEST(test_armpend_j);
   RUN_TEST(test_pendulum_vertical);
   RUN_TEST(test_pendulum_packet);

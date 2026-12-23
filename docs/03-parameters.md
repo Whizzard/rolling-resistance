@@ -831,7 +831,11 @@ fits the period over the amplitude and extrapolates to zero amplitude ([09-measu
 | `PEND_MEAS_MAX_CYCLES` | 200 | est | The measurement ends after this many swings, result or not. |
 | `ARM_RING` | 256 | spec | Arm pendulum (2026-12-16, [09-measurement-theory](09-measurement-theory.md) §9.2a): wheel Hall edges between the ISR and the main loop; power of two. |
 | `ARM_GLITCH_US` | 500 | est | A Hall level held shorter than this is a spike (lift actuator: a few µs); both edges are dropped. A real pass lasts tens of ms. |
-| `ARM_AMP_MIN_REL` | 1.5 | est | Swings narrower than this many Hall half-zones are not used; the swing has died out. |
+| `ARM_AMP_MIN_REL` | 1.2 | est | Swings narrower than this many Hall half-zones are not used, the swing has died out (1.5 until 2026-12-23: a tubeless wheel with sealant lost 17 % per swing and gave only 5 usable swings). |
+| `ARM_ACCEPT_REL_U` | 0.005 | est | Arm pendulum: the swing died out first, still a result up to this standard error / T0 (bifilar keeps `PEND_ACCEPT_REL_U` 0.003). J then about ±1 % (builder 2026-12-23: faster J). |
+| `SEALANT_DENSITY_KG_M3` | 1050 | est | Tubeless sealant, for its share of J_wheel (entered in ml when the arm pendulum's J is used): a ring at the tread's inside, r = BSD/2 + ETRTO width − `SEALANT_CASING_M`. The pendulum does not see it (it lies as a puddle and only damps), in a run it turns with the tire (builder 2026-12-23). |
+| `SEALANT_CASING_M` | 0.003 | est | Tread and casing thickness for the sealant ring's radius. |
+| `SEALANT_U_REL` | 0.5 | est | Half of the sealant's J goes into J's uncertainty (amount guessed, spread unknown). |
 | `ARM_EXTRAP_RATIO` | 1.5 | est | Widest / narrowest swing at least this: T extrapolated to zero amplitude. Without it no result (the amplitude is only known relative to the Hall zone). |
 | `ARM_T_MIN_S` | 0.5 | est | Shortest plausible period of the arm, s. |
 | `ARM_T_MAX_S` | 10 | est | Longest plausible period of the arm, s. |

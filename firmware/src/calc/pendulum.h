@@ -165,9 +165,10 @@ class Detector {
 // arm: Hall zone half-widths), only its square and its ratios matter. ppMin/ppMax: swings used by the fit,
 // below ppMin the swing has died out; extrapRatio: widest / narrowest at least this, else the mean period;
 // noExtrapPp: without extrapolation only swings up to this count as certain; sway: judge the sway.
-struct Limits { float ppMin, ppMax, extrapRatio, noExtrapPp, tMin, tMax; bool sway; };
+// acceptU: the swing died out first, still a result up to this (standard error / T0).
+struct Limits { float ppMin, ppMax, extrapRatio, noExtrapPp, tMin, tMax; bool sway; float acceptU; };
 constexpr Limits BIFILAR = {PEND_FIT_PP_MIN_DEG, PEND_FIT_PP_MAX_DEG, PEND_EXTRAP_PP_RATIO, PEND_NOEXTRAP_PP_DEG,
-                            BIFILAR_T_MIN_S, BIFILAR_T_MAX_S, true};
+                            BIFILAR_T_MIN_S, BIFILAR_T_MAX_S, true, PEND_ACCEPT_REL_U};
 
 // Period at zero amplitude from the swings: T = T0 + k * theta0^2, theta0 = pp / 2 (taken as degrees).
 // Uses swings PEND_SKIP_CYCLES on with ppMin <= pp <= ppMax, not marked unclean (why).
@@ -262,7 +263,7 @@ class Auto {
  public:
   explicit Auto(const Limits& l = BIFILAR) : L_(l) {}
   void start(int n) { phase_ = P_WAIT; ok_ = bad_ = 0; first_ = n; prevT_ = prevPp_ = NAN; fit_ = T0Fit(); }
-  bool ready() const { return phase_ == P_DONE || (phase_ == P_MEAS && certain(fit_, PEND_ACCEPT_REL_U, L_)); }
+  bool ready() const { return phase_ == P_DONE || (phase_ == P_MEAS && certain(fit_, L_.acceptU, L_)); }
   void stop() { phase_ = P_IDLE; }
   Phase phase() const { return phase_; }
   int first() const { return first_; }
@@ -283,7 +284,7 @@ class Auto {
       ok_ = ok ? ok_ + 1 : 0;
       if (ok_ >= PEND_OK_START) { phase_ = P_MEAS; bad_ = 0; first_ = n - ok_; fit_ = fitT0(cy + first_, n - first_, L_); }
     } else {
-      if (c.pp < L_.ppMin) { finish(fitT0(cy + first_, n - 1 - first_, L_), PEND_ACCEPT_REL_U); return why; }
+      if (c.pp < L_.ppMin) { finish(fitT0(cy + first_, n - 1 - first_, L_), L_.acceptU); return why; }
       if (!ok) {
         if (++bad_ >= PEND_BAD_RESTART) { phase_ = P_WAIT; ok_ = 0; prevT_ = c.T; fit_ = T0Fit(); }
         return why;
@@ -291,7 +292,7 @@ class Auto {
       bad_ = 0; prevT_ = c.T;
       fit_ = fitT0(cy + first_, n - first_, L_);
       if (certain(fit_, PEND_DONE_REL_U, L_)) phase_ = P_DONE;
-      else if (n - first_ >= PEND_MEAS_MAX_CYCLES) finish(fit_, PEND_ACCEPT_REL_U);
+      else if (n - first_ >= PEND_MEAS_MAX_CYCLES) finish(fit_, L_.acceptU);
     }
     return why;
   }

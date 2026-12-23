@@ -22,6 +22,7 @@
 #include <esp_random.h>
 #include <lwip/sockets.h>
 
+#include "calc/armpend.h"
 #include "calc/crc32.h"
 #include "calc/lease.h"
 #include "build_id.h"
@@ -441,8 +442,18 @@ void handleWheelJ() {
   bool ok = true;
   if (op == "save") {
     float j, u, jd, ju;
-    ok = armpend::wheelJ(j, u, jd, ju) ? profiles::addJ(t.c_str(), s.c_str(), r.c_str(), h.c_str(), j, u, jd, ju, 'a', &why) : (why = "No result", false);
-    if (ok) evlog::add("wheel J %.5f +- %.5f saved for %s", j, u, t.c_str());
+    ok = armpend::wheelJ(j, u, jd, ju);
+    if (!ok) why = "No result";
+    // Sealant in ml (tubeless, builder 2026-12-23): its J from the tire's ETRTO, half of it as uncertainty.
+    const float ml = g_server.arg("seal").toFloat();
+    float dj = 0;
+    if (ok && ml > 0) {
+      int w = 0, bsd = 0;
+      if (sscanf(profiles::etrto(t.c_str()).c_str(), "%d-%d", &w, &bsd) != 2) { ok = false; why = "Tire without ETRTO: sealant unknown"; }
+      else { dj = calc::arm::sealantJ(ml, w, bsd); j += dj; jd += dj; ju += dj; u = hypotf(u, SEALANT_U_REL * dj); }
+    }
+    if (ok) ok = profiles::addJ(t.c_str(), s.c_str(), r.c_str(), h.c_str(), j, u, jd, ju, 'a', &why);
+    if (ok) evlog::add("wheel J %.5f +- %.5f saved for %s (sealant %.0f ml: +%.5f)", j, u, t.c_str(), ml, dj);
   } else if (op == "sel") ok = profiles::selectJ(t.c_str(), s.c_str(), r.c_str(), h.c_str(), strtoul(g_server.arg("sel").c_str(), nullptr, 10), &why);
   else { ok = false; why = "op?"; }
   if (!ok) { g_server.send(409, "text/plain", why); return; }
