@@ -3118,8 +3118,8 @@ Steadies the valve stem and keeps the C frame of the valve lever (§16.0b clamp)
   (2.2 mm for the 2.0 mm spoke [est]) open at both ends, from 12.8 to 32.5 mm off the valve: one brace for
   spoke distances of 30 to 60 mm (622 to 406, two-cross, builder's estimate). No screw (builder).
 - **Collar:** in the middle, 4 mm high [est], thinner upwards (wall 1.6 to 0.8 mm [est]), four slits, the
-  bore narrowing from 6.1 to 5.5 mm on the 5.8 mm stem [est]: the fingers spring in a little (builder
-  2026-12-22). It slides over the 5.4 mm Clik Valve and sits tight on the stem right on the AirSpy. Stem above the
+  bore narrowing from 5.9 to 5.3 mm on the 5.8 mm stem [est] (builder 2026-12-24: 0.2 mm tighter): the fingers spring in a little (builder
+  2026-12-22). Its fingers spring over the 5.4 mm Clik Valve and it sits tight on the stem right on the AirSpy. Stem above the
   AirSpy assumed 5.8 mm like below it.
 - **Support:** to +x, the lever's side, a flat C (builder 2026-12-22): its back exactly at the rail's inner
   face, 14.1 mm wide, so the rail's two outer edges bear on it; two small hooks (1.5 mm along the 3 mm rail,
