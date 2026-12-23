@@ -8,6 +8,19 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-23
+
+**First 622 wheel, tubeless: Vittoria Corsa Pro Speed 28-622** on DT Swiss XR 331 and the drive hub, pressure
+series 6.5 to 3.1 bar (vmrr.de runs `vittoria-corsa-pro-speed-28-622-2026-12-23-1840` to `-1937`). **Not clean:**
+at times the stand shook hard and went into resonance, the builder damped it by hand during the run (note on
+each run). The home WLAN dropped for 30 min during the series and the firmware did not rejoin (fixed in
+fw-2026-12-23). Arm pendulum: with sealant the swing loses about 17 % per period; the valve-down T₀ was lost with
+the page and rebuilt from the raw recording `data/sd/vmrr/2026-12-23-175611` (tools/armpend_replay):
+J_wheel 0.0721 kg·m², plus about 30 ml sealant estimated, 0.0757 provisional.
+
+**Drum calibration** without the stirrup: 1000 g lies in the end stop's range and bent the fit (linearity
+0.26 %), dropped; 23.573 µN/count accepted with 200 and 500 g (`calibration.md` on the stand).
+
 ## 2026-12-21
 
 **Pendulum arm built** ([04-hardware](04-hardware.md) §18). Scale reading with weights and finger plate, arm level:
