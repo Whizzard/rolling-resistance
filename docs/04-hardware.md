@@ -1571,8 +1571,11 @@ current in series is only **once** 140 mA, not three times.
 
 ### 9.4 Control by the ESP32 — firmware since 2026-11-25 (`brake.cpp`)
 
-**Rule: the relays are energized as long as the firmware runs.** `brake::begin()` sets
-GPIO40 high right after the settings are loaded. The firmware drops them for exactly one
+**Rule until 2026-12-23: the relays are energized as long as the firmware runs.** Since then they are
+energized only while something drives (run, bleed test, any drive mode, drum learning, relay test) and drop
+`RELAY_IDLE_DROP_MS` after the drum stands with nothing driving (builder: the pauses in Manual; the shorted motor
+is hardly felt when the drum is turned by hand, it brakes mainly above about 10 km/h). Until then `brake::begin()` set
+GPIO40 high right after the settings were loaded. The firmware drops them for exactly one
 thing: a **stop** (`s`, FAULT, end of a run), **at any speed**. Until the evening of
 2026-11-25 this held only above 40 km/h (`RELAY_BRAKE_ABOVE_KMH`), where the controller
 must not brake ([07-safety](07-safety.md) §3.2d); the brake comparison from 35.9 km/h then
@@ -1583,17 +1586,17 @@ regeneration and without a controller fault, so the builder decided: every stop 
 relays, the controller brakes only descents within a run. Everything else stays as it was — the
 spin-down test coasts with the motor free, the zero check turns the drum by hand against
 a free rotor, descents within a run brake via the controller. The price is 140 mA in the
-coils while the stand is powered (since 2026-12-23 only until it has rested `RELAY_IDLE_DROP_MS` without an operator page, see the table); the gain is that no start has to wait for contacts and
+coils while the stand is powered (since 2026-12-23 only while something drives, see the table); the gain is that no start has to wait for contacts and
 no hand check meets a shorted motor. N6 ("braked on reset") therefore holds for the
 reset itself, until `begin()` runs — with R2 on the gate that is guaranteed by hardware.
 
 | Situation | What happens |
 |---|---|
-| Reset, boot | GPIO40 low → braked (R2), then `begin()` → relays pull in. The first drive command is refused for `RELAY_SETTLE_MS` ("Relays settling"). |
+| Reset, boot | GPIO40 low → braked (R2); `begin()` leaves them dropped (idle drop) until something drives. |
 | Stop (`s`, FAULT, end of a run), any speed | `vesc::release()` → `RELAY_DRIVER_OFF_MS` → GPIO40 low → motor shorted ("Relaisbremse: Motor kurzgeschlossen"). The controller stays released; N2 by software. |
 | … while shorted | The criterion "no motor on the controller" is muted (`speedctl`), drive commands are refused ("Relaisbremse aktiv"). Speed from `revsrc`: drum marks, below 267 rpm also the controller's Hall sensors. |
 | Drum at standstill for `RELAY_RELEASE_STILL_MS` | relays pull in again, the stand is ready. |
-| At rest for `RELAY_IDLE_DROP_MS` without an operator page (since 2026-12-23) | relays drop to save the coil current (state "idle off", `idle off` in events.log); motor shorted. They pull in when the operator's page checks in, the drum turns or a drive command comes (refused once, "Relays settling"). |
+| Drum standing, nothing driving for `RELAY_IDLE_DROP_MS` (since 2026-12-23) | relays drop (state "idle off", `relays idle off` in events.log); after a stop they stay dropped. A drive command pulls them in and the drive waits `RELAY_SETTLE_MS` released before its first output; a run holds them from step 1. |
 | Descent within a run (setpoint lowered) | Controller released, **never** braking via the controller. If the coasting time to the setpoint exceeds `DESCENT_MIN_COAST_S`, the relays brake **once**, full, and are pulled in again at setpoint + lead (`DESCENT_*`); the rest is coasted, then the controller takes over. At most one braking per setpoint, speed only from the drum marks. The console logs braking point and release point (`# Abstieg: …`). First attempt on 2026-11-25 read the speed from the controller, which sees 0 rpm with the motor shorted: the relays switched 26 times, every switch knocked the weighing arm into its end stop. |
 | Hand emergency stop during a run | unchanged: relays drop, the controller reports no current, the criterion fires rightly. |
 | `RELAY_BRAKE_WIRED` = false | the module does nothing: GPIO40 stays low, a stop brakes via the controller below `BRAKE_MAX_KMH` and coasts above. true since the rebuild of 2026-11-25. |

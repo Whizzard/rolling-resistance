@@ -1315,7 +1315,6 @@ void setWebOperator(bool web) { g_webOperator = web; }
 bool webOperator() { return g_webOperator; }
 
 bool clientSeen() { return g_seen; }
-bool operatorPresent() { return g_seen && seenAgeMs() < static_cast<int32_t>(LINK_TIMEOUT_MS); }
 uint32_t msSinceClient() { const int32_t a = seenAgeMs(); return g_seen && a > 0 ? static_cast<uint32_t>(a) : 0; }
 
 }  // namespace webui

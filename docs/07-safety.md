@@ -77,8 +77,9 @@ not count.
 > and the criterion "no motor on the controller" (§4) is **muted** while the firmware
 > itself has dropped the relays — otherwise every programmatic brake ends in a FAULT with
 > the wrong reason. The hand emergency stop stays detected as before. The relays are
-> energized whenever the firmware runs and drop only for such a stop; details in
-> [04-hardware](04-hardware.md) §9.4.
+> energized while something drives and drop for such a stop; since 2026-12-23 they also stay dropped while
+> nothing drives (`RELAY_IDLE_DROP_MS`, the safe side: motor shorted), and a drive waits `RELAY_SETTLE_MS`
+> released after pulling them in (N2); details in [04-hardware](04-hardware.md) §9.4.
 > A new target during a STOP braked by the relays (2026-12-03, builder) turns the stop into a
 > descent: the relays let go at the target (at once if it lies above), then the drive picks up
 > from the turning drum -- only once the controller speed matches the drum marks again (no

@@ -52,7 +52,7 @@ bool driveActive() { return speedctl::driving() || speedctl::learning() || vesc:
 bool start(uint8_t n) {
   if (g_ph != OFF) { logger::fail("Relay test already running"); return false; }
   if (!brake::available()) { logger::fail("Relay test: no relay brake"); return false; }
-  brake::wake();   // after an idle drop the first window shows the pull-in
+  brake::wake();   // idle drop: pull in for the test (relaytest::active() holds them)
   if (run::busy() || state::phase() != state::IDLE || !still() || brake::active() || driveActive()) {
     logger::fail("Relay test: only at standstill, outside a run, drive off, relays on"); return false; }
   g_n = n ? n : 1; g_k = 0; g_ph = QUIET; g_t0 = millis(); g_reads = torque::readsTotal(); snap();

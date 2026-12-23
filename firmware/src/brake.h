@@ -3,14 +3,15 @@
 // below them the emergency stop, below that Q1 on GPIO40. Energised (GPIO40 high) = motor on
 // the controller; dropped out = motor shorted = braked.
 //
-// RULE: the relays are energised as long as the firmware runs. The firmware lets them
-// drop for a STOP (command s, FAULT, end of run), at any speed
+// RULE until 2026-12-23: the relays are energised as long as the firmware runs; since then only while
+// something drives (IDLE DROP below). The firmware lets them drop for a STOP (command s, FAULT, end of run), at any speed
 // (decision 2026-11-25, config.h RELAY BRAKE), and energises them again as soon as the
 // drum has stood for RELAY_RELEASE_STILL_MS. In addition a descent during a run: ONE braking
 // action per setpoint, released with releaseEarly() before the target (config.h DESCENT
 // IN THE RUN). Coast-down test and manual zero check stay as before.
-// IDLE DROP (builder 2026-12-23, config.h RELAY_IDLE_DROP_MS): at rest without an operator page the relays drop to
-// save the coil current; any activity pulls them in again. Not active(): nothing waits for it.
+// IDLE DROP (builder 2026-12-23, config.h RELAY_IDLE_DROP_MS): the relays stay dropped while nothing drives (the
+// pauses in Manual) and pull in for a run, the bleed test, any drive mode or the relay test; a drive waits
+// RELAY_SETTLE_MS released (speedctl.cpp). Not active(): nothing waits for it to end.
 // At reset GPIO40 is low (R2), so braked until begin() runs (N6).
 #include <Arduino.h>
 

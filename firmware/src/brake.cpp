@@ -2,10 +2,13 @@
 
 #include "config.h"
 #include "logger.h"
+#include "bleedtest.h"
+#include "drumlearn.h"
 #include "evlog.h"
-#include "rest.h"
+#include "relaytest.h"
 #include "revsrc.h"
-#include "webui.h"
+#include "run.h"
+#include "speedctl.h"
 #include "vesc/vesc.h"
 
 namespace brake {
@@ -23,7 +26,7 @@ void begin() {
   pinMode(PIN_BRAKE_RELEASE, OUTPUT);
   setPin(false);                       // as at reset: braked
   g_st = ENGAGED; g_sinceMs = millis();
-  if (RELAY_BRAKE_WIRED) { setPin(true); g_st = RELEASED; g_releasedMs = millis(); }
+  if (RELAY_BRAKE_WIRED) g_st = IDLE_OFF;   // idle drop from the start: a drive pulls them in (brake.h)
 }
 
 bool available() { return RELAY_BRAKE_WIRED; }
@@ -53,11 +56,13 @@ void wake() {
 void service() {
   if (!RELAY_BRAKE_WIRED) return;
   const uint32_t now = millis();
-  // Idle drop (RELAY_IDLE_DROP_MS): at rest, the controller idle and nobody at the page.
-  const bool quiet = rest::still() && !vesc::driving() && !webui::operatorPresent();
-  if (g_st == IDLE_OFF && !quiet) wake();
+  // Idle drop (RELAY_IDLE_DROP_MS, builder 2026-12-23): dropped while nothing drives. A run, the bleed test, any
+  // drive mode, the drum learning or the relay test pulls them in; a drum turned by hand does not (the shorted motor is fine there).
+  const bool busy = run::busy() || bleedtest::phase() != bleedtest::IDLE || speedctl::driving() || speedctl::learning()
+                    || relaytest::active() || drumlearn::active() || vesc::driving();
+  if (g_st == IDLE_OFF && busy) wake();
   if (g_st == RELEASED) {
-    if (!quiet) g_restMs = 0;
+    if (busy || !revsrc::standing()) g_restMs = 0;
     else if (!g_restMs) g_restMs = now | 1;
     else if (now - g_restMs >= RELAY_IDLE_DROP_MS) {
       setPin(false); g_st = IDLE_OFF; g_sinceMs = now;
@@ -74,8 +79,9 @@ void service() {
     if (revsrc::standing()) {
       if (g_stillMs == 0) g_stillMs = now;
       else if (now - g_stillMs >= RELAY_RELEASE_STILL_MS) {
-        setPin(true); g_st = RELEASED; g_releasedMs = now;
-        logger::note("Relay brake: drum stopped, relays on");
+        // Nothing to drive next: they stay dropped (idle drop) instead of pulling in only to drop again.
+        if (!busy) { g_st = IDLE_OFF; g_sinceMs = now; evlog::add("relays idle off"); }
+        else { setPin(true); g_st = RELEASED; g_releasedMs = now; logger::note("Relay brake: drum stopped, relays on"); }
       }
     } else {
       g_stillMs = 0;
