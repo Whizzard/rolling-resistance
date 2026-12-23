@@ -14,7 +14,7 @@ namespace pendulum {
 
 void request(bool on);               // web task
 bool wanted();                       // BLE task
-bool requested();                    // asked for, whatever Bluetooth does (keeps the AirSpy idle-off away)
+bool requested();                    // asked for, whatever Bluetooth does (rest.h: the stand is not at rest)
 void session();                      // BLE task: BLE is down on entry and on return; blocks while wanted
 void service();                      // main loop
 void clear();                        // forget the swings (done by the main loop)

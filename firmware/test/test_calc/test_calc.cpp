@@ -29,6 +29,7 @@
 #include "calc/runtime.h"
 #include "calc/report_pdf.h"
 #include "calc/armcheck.h"
+#include "calc/ratewatch.h"
 #include "calc/markspeed.h"
 #include "calc/coastfit.h"
 #include "calc/markslearn.h"
@@ -1227,6 +1228,29 @@ void test_arm_ratio_low_current_not_judged() {
   TEST_ASSERT_TRUE(std::isnan(e.ratio(0.389f, 2.0f)));
 }
 
+// Load-cell rate watch (calc/ratewatch.h, 2026-12-23): 83.8 values/s measured at calibration, 0.95.
+void test_ratewatch() {
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 83.8f, calc::rateRef(83.8f, 80.0f));
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 80.0f, calc::rateRef(NAN, 80.0f));
+  TEST_ASSERT_FLOAT_WITHIN(0.05f, 83.8f, calc::rateOf(838, 10000));
+  TEST_ASSERT_TRUE(std::isnan(calc::rateOf(5, 0)));
+  TEST_ASSERT_FALSE(calc::rateLow(80.0f, 83.8f, 0.95f));   // 79.6 is the limit
+  TEST_ASSERT_TRUE(calc::rateLow(79.0f, 83.8f, 0.95f));
+  TEST_ASSERT_FALSE(calc::rateLow(NAN, 83.8f, 0.95f));
+  TEST_ASSERT_FALSE(calc::loopLoses(11, 83.8f));            // 11.9 ms per conversion
+  TEST_ASSERT_TRUE(calc::loopLoses(13, 83.8f));
+  calc::RateWatch w;
+  TEST_ASSERT_FALSE(w.add(83.7f, 83.8f, 0.95f, 6, "webui"));
+  TEST_ASSERT_TRUE(w.add(60.0f, 83.8f, 0.95f, 40, "run"));    // first low point: warn
+  TEST_ASSERT_FALSE(w.add(55.0f, 83.8f, 0.95f, 30, "state")); // second: counted only
+  TEST_ASSERT_FALSE(w.add(NAN, 83.8f, 0.95f, 90, "x"));       // not judged, not counted
+  TEST_ASSERT_EQUAL_UINT8(3, w.n);
+  TEST_ASSERT_EQUAL_UINT8(2, w.lowN);
+  TEST_ASSERT_FLOAT_WITHIN(1e-4f, 55.0f, w.spsMin);
+  TEST_ASSERT_EQUAL_UINT32(40, w.loopMaxMs);
+  TEST_ASSERT_EQUAL_STRING("run", w.loopSect);
+}
+
 // Drum marks with missed pulses (calc/markspeed.h): spacings of run 2026-11-29-1857, 28.8 km/h.
 // Idle loss from a coast-down (calc/coastfit.h): drum 2.0 lifted as measured live 2026-12-07
 // (raw_2026-12-07-232834: -dw/dt = 0.0577 + 0.0039 w + 0.00005 w^2 rad/s^2, J 1.6), 28.8 down to
@@ -2004,6 +2028,7 @@ int main(int, char**) {
   RUN_TEST(test_pdf_all_nan_does_not_crash);
   RUN_TEST(test_arm_ratio_free_and_on_stop);
   RUN_TEST(test_arm_ratio_low_current_not_judged);
+  RUN_TEST(test_ratewatch);
   RUN_TEST(test_mark_rev_overdue);
   RUN_TEST(test_mark_span_count);
   RUN_TEST(test_coast_fit);

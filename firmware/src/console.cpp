@@ -99,6 +99,8 @@ uint32_t g_liveUntil = 0, g_liveLast = 0;
 uint32_t g_loopMaxMs = 0, g_vescAgeMax = 0;
 uint32_t    g_sectMaxMs = 0;          // longest loop section of the reporting period
 const char* g_sectMaxName = "-";
+uint32_t g_pkRoundMs = 0, g_pkSectMs = 0;   // loopPeak*() window
+const char* g_pkSect = "-";
 
 void telemetry() {
   const uint32_t now = millis();
@@ -649,7 +651,6 @@ void handleCommand(const String& cmd) {
   if (cmd[0] == 'Q') {   // AirSpy choice (tirepressure.h): Q<name>; "Q" alone = the only one in range
     if (cmd == "Qx") { tirepressure::release(); note(""); return; }   // drop, connect none
     if (cmd == "Qr") { tirepressure::rescan(); note(""); return; }    // forget the list, listen afresh
-    if (cmd == "Qa") { tirepressure::wake(); note(""); return; }      // Bluetooth on again after the idle-off (play button)
     if (cmd == "Qp") { tirepressure::pause(!tirepressure::held(tirepressure::HOLD_CONSOLE));   // toggles the console's hold (2026-11-30)
     note(""); return; }   // Bluetooth off/on (as for the upload)
     if (tirepressure::choose(cmd.c_str() + 1)) note("");   // the AirSpy panel shows the choice
@@ -980,9 +981,16 @@ void pollSerial() {
 // From loop(): duration of a round and age of the controller values; longest section.
 void loopRound(uint32_t dtMs, uint32_t vescAgeMs) {
   if (dtMs > g_loopMaxMs) g_loopMaxMs = dtMs;
+  if (dtMs > g_pkRoundMs) g_pkRoundMs = dtMs;
   if (vescAgeMs > g_vescAgeMax) g_vescAgeMax = vescAgeMs;
 }
-void loopSection(const char* name, uint32_t ms) { if (ms > g_sectMaxMs) { g_sectMaxMs = ms; g_sectMaxName = name; } }
+void loopSection(const char* name, uint32_t ms) {
+  if (ms > g_sectMaxMs) { g_sectMaxMs = ms; g_sectMaxName = name; }
+  if (ms > g_pkSectMs) { g_pkSectMs = ms; g_pkSect = name; }
+}
+void loopPeakReset() { g_pkRoundMs = g_pkSectMs = 0; g_pkSect = "-"; }
+uint32_t loopPeakMs() { return g_pkRoundMs; }
+const char* loopPeakSect() { return g_pkSect; }
 const char* lastNote() { return g_note; }
 bool lastNoteBad() { return g_noteBad; }
 

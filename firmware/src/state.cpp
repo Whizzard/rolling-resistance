@@ -7,6 +7,8 @@
 #include "calc/markcheck.h"
 #include "calc/markslearn.h"
 #include "calc/runtime.h"
+#include "calc/ratewatch.h"
+#include "console.h"
 #include "rawlog.h"
 #include <stdarg.h>
 #include "config.h"
@@ -401,6 +403,7 @@ void beginFirstPoint(bool steady) {
   event("%s seq=%u dt_s=%.1f", steady ? "settled" : "settle_giveup", static_cast<unsigned>(g_plateau), s);
   calc::timeTrans(g_times, s, g_seq[g_plateau] - g_transFrom, g_run == RUN_MEASURE);
   g_pointMs = now;
+  console::loopPeakReset();
   event("point_begin seq=%u k=%u v=%.2f", static_cast<unsigned>(g_plateau), static_cast<unsigned>(g_k), revsrc::kmh());
 }
 // Into POINT: accumulator and revolution statistics afresh, then the first point begins.
@@ -467,10 +470,16 @@ void finishPoint() {
     crr = fRoll / g_loadN;
   }
 
+  // Rate and loop of this point (calc/ratewatch.h): the accumulator holds every value of the point.
+  float sps; uint32_t loopMs; const char* loopSect;
   { const uint32_t now = millis();
+    sps = calc::rateOf(torque::sampleCount(), now - g_pointMs);
+    loopMs = console::loopPeakMs(); loopSect = console::loopPeakSect();
     calc::timeAdd(g_times, calc::TK_POINT, (now - g_pointMs) / 1000.0f * v);
-    event("point_end seq=%u k=%u v=%.2f m_nm=%.4f dt_s=%.1f", static_cast<unsigned>(g_plateau), static_cast<unsigned>(g_k), v, mNm, (now - g_pointMs) / 1000.0f);
-    g_pointMs = now; }
+    event("point_end seq=%u k=%u v=%.2f m_nm=%.4f dt_s=%.1f sps=%.1f loop_ms=%lu", static_cast<unsigned>(g_plateau), static_cast<unsigned>(g_k), v, mNm,
+          (now - g_pointMs) / 1000.0f, sps, static_cast<unsigned long>(loopMs));
+    g_pointMs = now;
+    console::loopPeakReset(); }
   logger::point(name(), revsrc::revCount(), v, raw, fN, mNm, pW, crr,
                 g_loadN, tirepressure::bar(),
                 g_run == RUN_BASELINE ? "baseline" : "measure");
@@ -504,6 +513,7 @@ void finishPoint() {
     ps.ok = !g_rs.fault && pointOk(dvdtNet, mInert, mNm)
             && fabsf(ps.v - g_seq[g_plateau]) < STEADY_TOL_KMH;
     ps.tMs = millis();
+    ps.sps = sps; ps.loopMs = loopMs; ps.loopSect = loopSect;
     g_onPoint(ps);
   }
 

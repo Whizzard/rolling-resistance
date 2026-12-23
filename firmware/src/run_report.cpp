@@ -41,6 +41,13 @@ void writeBuild(Print& o, const Record& r) {
   o.print(HX711_RATE_SPS); o.print(" SPS, measured ");
   { const uint32_t ms = r.endMs - r.startMs, n = r.readsEnd - r.readsStart;
     if (r.endMs > r.startMs && ms > 0) { o.print(n * 1000.0f / ms, 1); o.print(" values/s over the run"); } else o.print("—"); }
+  // Per point (calc/ratewatch.h, W30): the lowest rate, the points below the limit, the longest loop round.
+  if (r.rate.n) {
+    const float ref = calc::rateRef(settings::calRecord().spsMeas, HX711_RATE_SPS);
+    o.print(", lowest point "); o.print(r.rate.spsMin, 1); o.print(" values/s ("); o.print(r.rate.lowN); o.print(" of "); o.print(r.rate.n);
+    o.print(" points below "); o.print(calc::rateMin(ref, HX711_RATE_MIN_REL), 1); o.print("), longest loop round in a point "); o.print(r.rate.loopMaxMs);
+    o.print(" ms ("); o.print(r.rate.loopSect ? r.rate.loopSect : "-"); o.print(")");
+  }
   o.println(" |");
   o.print("| Cell arm | "); o.print(settings::torqueArmM() * 1000.0f, 1); o.println(" mm |");
   o.print("| Wheel-load lever | empty (wheel, arm, fork at the axle) "); o.print(settings::loadEmptyKg(), 2); o.print(" kg, sliding weight "); o.print(settings::loadWeightKg(), 2);
@@ -105,6 +112,7 @@ void writeMd(Print& o, const Record& r) {
       }
       o.println(". Where the wheel was not lifted before the next pressure, the zero check is the one after the series.  "); } }
   o.print("Raw data: "); o.println(r.rawFile[0] ? r.rawFile : "none (no SD card ready)");
+  if (r.rawFile[0]) { o.print("Raw data dropped: "); o.print(r.rawDropEnd >= r.rawDropStart ? r.rawDropEnd - r.rawDropStart : r.rawDropEnd); o.println(" bytes (W31)  "); }
   o.print("Online: " REPORT_URL_BASE); o.print(r.id); o.println("  ");
   if (r.abortWhy[0]) { o.println(); o.print("**ABORTED: "); o.print(r.abortWhy); o.println("**"); }
   o.println();

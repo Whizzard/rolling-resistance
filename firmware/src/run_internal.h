@@ -16,6 +16,7 @@
 #include "calc/drift.h"
 #include "calc/runstats.h"
 #include "calc/warmup.h"
+#include "calc/ratewatch.h"
 
 namespace run {
 namespace detail {
@@ -103,6 +104,9 @@ struct Record {
   char     stopWhy[96] = "";
   uint32_t startMs = 0, endMs = 0, stopMs = 0;
   uint32_t readsStart = 0, readsEnd = 0;   // HX711 values at start and end: the rate actually reached
+  calc::RateWatch rate;                   // per point: lowest load-cell rate, points below the limit, longest loop round (W30)
+  uint32_t rawDropStart = 0, rawDropEnd = 0;   // rawlog::bytesDropped() at start and end of this record (W31)
+  bool     rawWas = false, rawWarned = false;  // raw data was recording in this record; W31 given
   float    plateaus[PLATEAU_MAX]; uint8_t plateauN = 0;
   float    seq[SEQ_MAX]; uint8_t seqN = 0;   // measurement drive: reference, plateau, reference, plateau, ...
   int8_t   seqPl[SEQ_MAX];                   // per sequence index: plateau index, or -1 for a reference point

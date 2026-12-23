@@ -334,6 +334,14 @@ constexpr uint16_t TARE_SAMPLES     = 80;  // [est] 1 s at 80 SPS; 200 until 202
 // values/s arrive, i.e. up to 4 s. 5000 ms until 2026-11-24 (with 200 samples then).
 constexpr uint32_t TARE_TIMEOUT_MS  = 15000;
 
+// [est 2026-12-23] RATE WATCH (calc/ratewatch.h). The HX711 converts on its own clock and keeps
+// only the latest value: one the main loop does not fetch within a conversion period is
+// overwritten, so a rate below the converter's is lost data, never a slower cell. Reference is
+// the rate measured at calibration (CalRecord spsMeas), HX711_RATE_SPS without one. 94 protocols
+// up to 2026-12-22: 83.0 to 84.0 values/s over the run. A point below this fraction of the
+// reference -> W30 with the longest loop round of that point; the point stays valid.
+constexpr float HX711_RATE_MIN_REL = 0.95f;
+
 // [spec] Moving average for the DISPLAY, not for the measurement. The
 // HX711 delivers HX711_RATE_SPS values per second; a number jittering at 80 Hz
 // is neither readable nor meaningful (docs/10-firmware.md W5, D6). 40 values are
@@ -1706,7 +1714,6 @@ constexpr uint32_t RUN_CHECK_STORAGE_MS = 10000;  // [est] the system check's wr
 constexpr uint32_t RUN_CHECK_ALIVE_MS   = 60000;  // [est] system check: an AirSpy value younger than this is green (Hall checks dropped 2026-11-30); turning the wheel by hand wakes the sensor (builder 2026-11-29)
 constexpr uint32_t RUN_CHECK_AIRSPY_MS  = 300000; // [est] system check: AirSpy value older than this is red (turn the wheel, wait for fresh values); between RUN_CHECK_ALIVE_MS and this orange (builder 2026-11-29)
 constexpr uint32_t AIRSPY_STALE_MS      = 10000;  // [est] after this the value counts as stale (sensor sleeps ~10 min after standstill)
-constexpr uint32_t AIRSPY_IDLE_OFF_MS = 60000;   // [spec] builder 2026-12-12: the stand standing this long (no run, no bleed test, no pendulum): Bluetooth off until the drum turns or the play button
 // Connection interval in 1.25-ms units: 400..500 ms instead of 30..50, otherwise the
 // coin cell is empty within a day (airspy/docs/20-protocol.md §3.3). A request, not a
 // requirement -- the sensor may refuse.

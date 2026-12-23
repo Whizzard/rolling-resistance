@@ -23,5 +23,9 @@ void telemetry();                // command j<s>: one line every 200 ms
 // Loop statistics from loop(), for status line and telemetry.
 void loopRound(uint32_t dtMs, uint32_t vescAgeMs);
 void loopSection(const char* name, uint32_t ms);
+// A second window of the same maxima, reset by its user (state.cpp: one per measuring point, calc/ratewatch.h).
+void loopPeakReset();
+uint32_t loopPeakMs();          // longest round since the reset
+const char* loopPeakSect();     // longest timed section since the reset, "-" = none
 
 }  // namespace console

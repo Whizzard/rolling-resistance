@@ -194,6 +194,12 @@ void fromStats(Point& p, const state::PointStats& st) {
   p.tfet = st.tfet; p.tmot = st.tmot; p.dvdt = st.dvdtMax; p.plateau = st.plateau; p.k = st.k;
   p.revs = st.revs; p.ok = st.ok; p.realRevs = st.realRevs; p.tMs = st.tMs;
   p.bar = tirepressure::bar(); p.tTire = tirepressure::tempC();
+  // Load-cell rate and main loop (calc/ratewatch.h, config.h HX711_RATE_MIN_REL): warned at the first point
+  // below the limit; the protocol states the lowest rate and how many points fell short.
+  const float ref = calc::rateRef(settings::calRecord().spsMeas, HX711_RATE_SPS);
+  if (g_r.rate.add(st.sps, ref, HX711_RATE_MIN_REL, st.loopMs, st.loopSect))
+    warn("W30", "Load cell %.1f values/s at %.1f km/h (expected %.1f): values lost, longest loop %lu ms (%s)",
+         st.sps, st.v, ref, static_cast<unsigned long>(st.loopMs), st.loopSect ? st.loopSect : "-");
   // Load arm on its stop (calc/armcheck.h): the cell must see what the motor drives.
   const float r = calc::armRatio(p.mRaw, p.imot, MOTOR_KT_NM_PER_A, ARM_MIN_A);
   if (!calc::armRatioOk(r, ARM_RATIO_MIN, ARM_RATIO_MAX)) {
@@ -306,7 +312,7 @@ bool pressureOwnWarn(const char* w) {
 void nextPressure() {
   if (g_ser.n >= RUN_SERIES_MAX) { logger::fail("Series full: end it"); return; }
   g_r.meta.tempEndC = tirepressure::tempC();
-  g_r.endMs = millis(); g_r.readsEnd = torque::readsTotal();
+  g_r.endMs = millis(); g_r.readsEnd = torque::readsTotal(); g_r.rawDropEnd = rawlog::bytesDropped();
   g_ser.r[g_ser.n++] = g_r;
   const uint32_t epochPrev = g_r.meta.epoch, epochPrevMs = g_r.meta.epochMs;
   {
@@ -321,7 +327,8 @@ void nextPressure() {
     g_r.byServo = g_step == S_BLEED;
     g_r.blVolM3 = g_r.byServo ? g_dose.b.vol : NAN; g_r.blCM3 = g_r.byServo ? g_dose.b.c : NAN;
     g_r.startMs = millis(); g_r.readsStart = torque::readsTotal();
-    g_r.endMs = 0; g_r.readsEnd = 0;   // set when this pressure ends (writeFiles keeps a set one)
+    g_r.endMs = 0; g_r.readsEnd = 0;
+    g_r.rate = calc::RateWatch(); g_r.rawDropStart = rawlog::bytesDropped(); g_r.rawDropEnd = 0; g_r.rawWarned = false;   // set when this pressure ends (writeFiles keeps a set one)
     // Without a clock the time base of the pressure before goes on (review 2026-12-06: it was
     // overwritten with 0, and the id grew "-p2-p3" or overran its end).
     const uint32_t clock = wallclock::now(), now = millis();
@@ -596,7 +603,7 @@ bool checksHard() {
 
 void writeFiles(Record& r, bool completed) {
   // The end of an earlier pressure of a series was taken when the next one began (nextPressure).
-  if (!r.endMs) { r.endMs = millis(); r.readsEnd = torque::readsTotal(); }
+  if (!r.endMs) { r.endMs = millis(); r.readsEnd = torque::readsTotal(); r.rawDropEnd = rawlog::bytesDropped(); }
   if (isnan(r.meta.tempEndC)) r.meta.tempEndC = tirepressure::tempC();
   if (!r.rawFile[0] && rawlog::fileName()[0]) {
     snprintf(r.rawFile, sizeof(r.rawFile), "%s (%s)", rawlog::fileName().c_str(), storage::name(rawlog::media()));
@@ -1225,6 +1232,20 @@ void begin(LiveFn live) {
   // unreadable flash is no longer formatted silently.
 }
 
+// Raw data of the run (W31, builder 2026-12-23): bytes dropped from the full ring, or the recording
+// stopped (storage lost, full, write error) while the run goes on. Once per record.
+static void rawWatch() {
+  if (rawlog::active()) g_r.rawWas = true;
+  if (g_r.rawWarned) return;
+  const uint32_t lost = rawlog::bytesDropped() - g_r.rawDropStart;
+  if (rawlog::active() && rawlog::bytesDropped() >= g_r.rawDropStart && lost > 0) {
+    g_r.rawWarned = true;
+    warn("W31", "Raw data: %lu bytes dropped, the ring ran full", static_cast<unsigned long>(lost));
+  } else if (g_r.rawWas && !rawlog::active()) {
+    g_r.rawWarned = true;
+    warn("W31", "Raw data stopped during the run: %s", logger::lastNote());
+  }
+}
 void service() {
   static uint32_t spinSeq = 0;   // followed outside a run too: a manual spin-up is not the run's
   const bool spinNew = live::spin().seq != spinSeq;
@@ -1232,6 +1253,7 @@ void service() {
   if (g_step == S_OFF || g_step == S_ABORT || g_step == S_REPORT) return;
   if (!revsrc::standing()) g_r.rolled = true;
   histSample();
+  rawWatch();
   if (g_r.lost) { if (state::phase() == state::IDLE) pressureLost(); return; }
   // A fault of the state machine aborts, whatever the step.
   // While stopped nothing runs: the step waits for Repeat, Back or Cancel.

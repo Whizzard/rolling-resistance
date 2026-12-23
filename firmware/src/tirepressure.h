@@ -66,19 +66,12 @@ void rescan();
 // paused() says when it is off; pause(false) brings it back and the sensor reconnects as after
 // boot. Only outside a run -- the upload runs only then.
 // Several may ask at once (2026-12-12): each holder its own bit, BLE is off while any holds it.
-enum Hold : uint8_t { HOLD_CONSOLE = 1, HOLD_OTA = 2, HOLD_UPLOAD = 4, HOLD_IDLE = 8 };
+enum Hold : uint8_t { HOLD_CONSOLE = 1, HOLD_OTA = 2, HOLD_UPLOAD = 4 };   // HOLD_IDLE (8, idle-off at standstill) dropped 2026-12-23
 void hold(uint8_t who, bool on);
 bool held(uint8_t who);
 void pause(bool on);     // the console's hold (Qp)
 bool paused();
 bool pauseRequested();   // any hold (paused() lags while BLE goes down or up)
-// IDLE OFF (builder 2026-12-12): the stand standing still AIRSPY_IDLE_OFF_MS, no run, no bleed test, no
-// pendulum: BLE off (the AirSpy sleeps at rest anyway; the WLAN gets the radio). On again as soon as the
-// drum turns, or by wake() (console Qa, the play button at the AirSpy tile) until the drum has turned and
-// stood again. service() from the main loop.
-void service();
-void wake();
-bool idleOff();
 // Sensors in range as JSON array [[name, rssi dBm, age s, connected 0/1], ...]
 void listJson(char* buf, size_t len);
 

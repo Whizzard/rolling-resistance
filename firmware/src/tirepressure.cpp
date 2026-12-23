@@ -5,8 +5,6 @@
 #include "evlog.h"
 #include "pendulum.h"
 #include "blelink.h"
-#include "rest.h"
-#include "revsrc.h"
 #include <NimBLEDevice.h>
 #include <atomic>
 
@@ -157,8 +155,6 @@ bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
 
 std::atomic<uint8_t> g_holds{0};   // Hold bits: set from both cores (upload, OTA on 0; main loop on 1)
 volatile bool g_paused = false;
-uint32_t g_stillMs = 0;         // standing since (0 = turning)
-bool g_woken = false;           // wake(): on until the drum has turned
 
 void bleUp() {
   blelink::up(&g_scanCB);
@@ -276,25 +272,10 @@ bool held(uint8_t who) { return (g_holds & who) != 0; }
 void pause(bool on) { hold(HOLD_CONSOLE, on); }
 bool paused() { return g_paused; }
 bool pauseRequested() { return g_holds != 0; }
-bool idleOff() { return held(HOLD_IDLE); }
-void wake() { g_woken = true; if (held(HOLD_IDLE)) { hold(HOLD_IDLE, false); evlog::add("airspy idle on (wake)"); } }
 
 void begin() {
   // Core 0, below the network task; the main loop runs on core 1.
   xTaskCreatePinnedToCore(bleTask, "airspy", AIRSPY_STACK, nullptr, 1, nullptr, 0);
-}
-
-void service() {
-  const bool still = rest::still();
-  if (!still) {
-    if (revsrc::standing() == false) g_woken = false;   // the drum turned: the next standstill switches off again
-    g_stillMs = 0;
-    if (held(HOLD_IDLE)) { hold(HOLD_IDLE, false); evlog::add("airspy idle on"); }
-    return;
-  }
-  const uint32_t now = millis();
-  if (!g_stillMs) g_stillMs = now | 1;
-  if (!g_woken && !held(HOLD_IDLE) && now - g_stillMs >= AIRSPY_IDLE_OFF_MS) { hold(HOLD_IDLE, true); evlog::add("airspy idle off"); }
 }
 
 bool connected() { return g_connected; }
