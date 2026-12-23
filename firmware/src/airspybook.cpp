@@ -1,0 +1,149 @@
+#include "airspybook.h"
+#include "config.h"
+#include "calc/airspybook.h"
+#include "calc/json.h"
+#include "evlog.h"
+#include "run.h"
+#include "storage.h"
+#include "tirepressure.h"
+#include "wallclock.h"
+
+namespace airspybook {
+namespace {
+
+const char* PATH = "/vmrr/airspy.csv";
+const char* TMP  = "/vmrr/airspy.tmp";
+
+calc::AirBook g_book;
+portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;   // json() reads from the web task
+bool g_loaded = false;           // flash read once at boot
+uint16_t g_mountSeen = 0xFFFF;   // storage::sdMounts() already merged
+bool g_dirtySd = false, g_dirtyFlash = false;
+uint16_t g_ver = 0;
+char g_con[AIRSPY_NAME_LEN + 1] = "";   // connected at the last pass
+uint32_t g_savedMs = 0;                 // last write of a running connection
+
+bool readBook(fs::FS* f, calc::AirBook& b) {
+  if (!f || !storage::recoverTmp(*f, PATH, TMP)) return false;
+  File in = f->open(PATH, FILE_READ);
+  if (!in) return false;
+  char l[160];
+  while (in.available()) {
+    const size_t n = in.readBytesUntil('\n', l, sizeof(l) - 1);
+    l[n] = 0;
+    calc::AirKnown k;
+    if (calc::airParse(l, k)) { const int i = b.take(k.name); b.e[i] = k; }
+  }
+  in.close();
+  return true;
+}
+
+bool writeBook(fs::FS* f) {
+  if (!f) return false;
+  calc::AirBook b;
+  portENTER_CRITICAL(&g_mux); b = g_book; portEXIT_CRITICAL(&g_mux);
+  storage::makeDir(*f, storage::ROOT_DIR);
+  return storage::replaceFile(*f, PATH, TMP, [&](File& o) {
+    bool ok = o.println(calc::AIRBOOK_HEAD) > 0;
+    char l[160];
+    for (const calc::AirKnown& k : b.e) if (k.used()) { calc::airLine(k, l, sizeof(l)); ok &= o.println(l) > 0; }
+    return ok;
+  });
+}
+
+void changed() { g_dirtySd = g_dirtyFlash = true; g_ver++; }
+
+// The connected sensor into the book: at connect, every AIRSPY_BOOK_SAVE_MS while it stays, and its last
+// values when it goes.
+void track() {
+  const uint32_t now = wallclock::now();
+  if (!now) return;   // no clock yet: the browser brings it within a second
+  const bool con = tirepressure::connected();
+  const char* n = con ? tirepressure::name() : "";
+  const bool fresh = strcmp(n, g_con) != 0;
+  if (!fresh && !(con && millis() - g_savedMs >= AIRSPY_BOOK_SAVE_MS)) return;
+  // went (or switched): its last values; came: the first ones may still be missing (NAN keeps the old)
+  if (g_con[0] && strcmp(n, g_con) != 0) {
+    portENTER_CRITICAL(&g_mux); g_book.seen(g_con, now, tirepressure::battery(), tirepressure::bleBar()); portEXIT_CRITICAL(&g_mux);
+  }
+  if (con) {
+    portENTER_CRITICAL(&g_mux); g_book.seen(n, now, tirepressure::battery(), tirepressure::liveBar()); portEXIT_CRITICAL(&g_mux);
+    g_savedMs = millis();
+  }
+  snprintf(g_con, sizeof(g_con), "%s", n);
+  changed();
+}
+
+void save() {
+  const bool sdOk = storage::info(storage::SD_CARD).state == storage::READY;
+  const bool flOk = storage::info(storage::FLASH).state == storage::READY;
+  // A new card: what it knows joins the list, then both sides get the merged list.
+  if (sdOk && storage::sdMounts() != g_mountSeen && storage::tryLockSd()) {
+    calc::AirBook b;
+    const bool had = readBook(storage::fs(storage::SD_CARD), b);
+    storage::unlockSd();
+    g_mountSeen = storage::sdMounts();
+    portENTER_CRITICAL(&g_mux); const bool ch = had && g_book.merge(b); portEXIT_CRITICAL(&g_mux);
+    if (ch) { g_ver++; g_dirtyFlash = true; }
+    g_dirtySd = true;   // the card gets the merged list (or its first one)
+  }
+  if (g_dirtySd && sdOk && storage::sdMounts() == g_mountSeen && storage::tryLockSd()) {
+    if (!writeBook(storage::fs(storage::SD_CARD))) evlog::add("airspy book: SD write failed");
+    storage::unlockSd();
+    g_dirtySd = false;
+  }
+  if (g_dirtyFlash && flOk && storage::flashWritable() && !run::busy()) {
+    if (!writeBook(storage::fs(storage::FLASH))) evlog::add("airspy book: flash write failed");
+    g_dirtyFlash = false;
+  }
+}
+
+}  // namespace
+
+void service() {
+  if (!g_loaded && storage::info(storage::FLASH).state == storage::READY) {
+    calc::AirBook b;
+    readBook(storage::fs(storage::FLASH), b);
+    portENTER_CRITICAL(&g_mux); g_book = b; portEXIT_CRITICAL(&g_mux);
+    g_loaded = true; g_ver++;
+  }
+  if (!g_loaded) return;
+  track();
+  save();
+}
+
+bool forget(const char* name) {
+  const uint32_t now = wallclock::now();
+  portENTER_CRITICAL(&g_mux); const bool ok = g_book.forget(name, now ? now : 1); portEXIT_CRITICAL(&g_mux);
+  if (ok) { changed(); evlog::add("airspy %s removed from the list", name); }
+  return ok;
+}
+
+void json(String& out) {
+  calc::AirBook b;
+  portENTER_CRITICAL(&g_mux); b = g_book; portEXIT_CRITICAL(&g_mux);
+  const uint32_t now = wallclock::now();
+  // newest first
+  int ord[AIRSPY_BOOK_MAX], n = 0;
+  for (int i = 0; i < AIRSPY_BOOK_MAX; i++) if (b.e[i].shown()) ord[n++] = i;
+  for (int i = 1; i < n; i++) for (int k = i; k > 0 && b.e[ord[k]].last > b.e[ord[k - 1]].last; k--) { const int t = ord[k]; ord[k] = ord[k - 1]; ord[k - 1] = t; }
+  out = "[";
+  char q[2 * AIRSPY_NAME_LEN + 8], v[24];
+  for (int i = 0; i < n; i++) {
+    const calc::AirKnown& k = b.e[ord[i]];
+    calc::jsonStr(q, sizeof(q), k.name);
+    if (i) out += ",";
+    out += "["; out += q; out += ",";
+    if (now && k.last && now >= k.last) { snprintf(v, sizeof(v), "%lu", static_cast<unsigned long>(now - k.last)); out += v; } else out += "null";
+    out += ",";
+    if (std::isfinite(k.batt)) { snprintf(v, sizeof(v), "%.0f", k.batt); out += v; } else out += "null";
+    out += ",";
+    if (std::isfinite(k.bar)) { snprintf(v, sizeof(v), "%.2f", k.bar); out += v; } else out += "null";
+    out += "]";
+  }
+  out += "]";
+}
+
+uint16_t version() { return g_ver; }
+
+}  // namespace airspybook

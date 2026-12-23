@@ -21,6 +21,7 @@
 //      also works if the controller or computer fails (docs/07-safety.md §3).
 //
 #include "calib.h"
+#include "airspybook.h"
 #include "autozero.h"
 #include "relaytest.h"
 #include "profiles.h"
@@ -164,6 +165,7 @@ void loop() {
   TIMED("bleedtest", bleedtest::service());
   TIMED("relaytest", relaytest::service());
   TIMED("calib", calib::service());
+  TIMED("airspybook", airspybook::service());   // sensors ever connected: SD + flash
   TIMED("autozero", autozero::service());   // console Z only (autozero.h)
   TIMED("state", state::service());
   TIMED("run", run::service());

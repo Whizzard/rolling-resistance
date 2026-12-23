@@ -33,6 +33,7 @@ extern "C" {
 #include "state.h"
 #include "logger.h"
 #include "tirepressure.h"
+#include "airspybook.h"
 #include "vesc/vesc.h"
 #include "vesc/packet.h"
 #include "wheel.h"
@@ -141,7 +142,8 @@ void printHelp() {
   Serial.println("#   t       tare load cell          (calibration: C..., below)");
   Serial.println("#   l<N>    wheel load              p<bar> tire pressure");
   Serial.println("#   Q<name> use this AirSpy        Q      AirSpy: the only one in range");
-  Serial.println("#   Qx      AirSpy: release (none) Qr     AirSpy: rescan");
+  Serial.println("#   Qx      AirSpy: release (none) Qs     AirSpy: scan (probe each for bar/battery)");
+  Serial.println("#   Qd<name> AirSpy: delete from the list of sensors ever connected");
   Serial.println("#   W|tire|etrto|tube|rim|hub|kg|bifilar mm|mm|n|s   new wheel profile");
   Serial.println("#   d<m>    drum circumference      a<m>   cell arm");
   Serial.println("#   z       reset settings");
@@ -650,7 +652,10 @@ void handleCommand(const String& cmd) {
   }
   if (cmd[0] == 'Q') {   // AirSpy choice (tirepressure.h): Q<name>; "Q" alone = the only one in range
     if (cmd == "Qx") { tirepressure::release(); note(""); return; }   // drop, connect none
-    if (cmd == "Qr") { tirepressure::rescan(); note(""); return; }    // forget the list, listen afresh
+    if (cmd == "Qs") {   // scan: listen, then probe each one heard (drops the connection meanwhile)
+      if (run::busy()) { fail("Not during a run"); return; }
+      tirepressure::scan(); note(""); return; }
+    if (cmd.startsWith("Qd")) { if (airspybook::forget(cmd.c_str() + 2)) note(""); else fail("Not in the list"); return; }
     if (cmd == "Qp") { tirepressure::pause(!tirepressure::held(tirepressure::HOLD_CONSOLE));   // toggles the console's hold (2026-11-30)
     note(""); return; }   // Bluetooth off/on (as for the upload)
     if (tirepressure::choose(cmd.c_str() + 1)) note("");   // the AirSpy panel shows the choice

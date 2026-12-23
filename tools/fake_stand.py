@@ -124,6 +124,29 @@ def m_idle(v):
     return 0.05 + 0.0008 * v + 0.000004 * v * v
 
 
+class AirBook:
+    """airspybook.h: every AirSpy ever connected, [name, s since the last connection, battery %, bar]."""
+    def __init__(self):
+        now = time.time()
+        self.e = {"AIRSPY-14203": [now, 88, 6.5], "AIRSPY-09911": [now - 3 * 3600, 64, 4.1],
+                  "AIRSPY-07702": [now - 9 * 86400, 18, None]}
+        self.ver = 1
+
+    def forget(self, n):
+        if n not in self.e:
+            return False
+        del self.e[n]
+        self.ver += 1
+        return True
+
+    def out(self):
+        now = time.time()
+        return [[n, int(now - v[0]), v[1], v[2]] for n, v in sorted(self.e.items(), key=lambda kv: -kv[1][0])]
+
+
+AIRBOOK = AirBook()
+
+
 class Stand:
     def __init__(self, sd, fast):
         self.fast = fast
@@ -370,8 +393,20 @@ class Stand:
         # connected: the chosen one, in automatic mode the first one; released ("-"): none
         con = "" if pick == "-" else (pick or getattr(self, "p_con", "AIRSPY-14203"))
         names = ["AIRSPY-14203"] + (["AIRSPY-20871"] if two else [])
-        lst = [[n, -58 if n.endswith("203") else -71, 1, 1 if n == con else 0] for n in names]
-        return {"pList": lst, "pPick": pick, "pMulti": two and not pick and not con,
+        # [name, dBm, age s, connected, bar, battery %]: live for the connected one, else from the last scan
+        probed = getattr(self, "p_probed", False)
+        lst = [[n, -58 if n.endswith("203") else -71, 1, 1 if n == con else 0,
+                (self.tire_bar if n.endswith("203") else 6.1) if n == con or probed else None,
+                (88 if n.endswith("203") else 21) if n == con or probed else None] for n in names]
+        t0 = getattr(self, "p_scan_t", 0)   # scan (Qs): 5 s listening, then 4 s per sensor not connected
+        el = time.time() - t0 if t0 else None
+        n_pr = len([n for n in names if n != con])
+        scan = None
+        if el is not None and el < _cfg("AIRSPY_PROBE_LISTEN_MS") / 1000 + n_pr * _cfg("AIRSPY_PROBE_MS") / 1000:
+            scan = [0 if el < _cfg("AIRSPY_PROBE_LISTEN_MS") / 1000 else 1 + int((el - _cfg("AIRSPY_PROBE_LISTEN_MS") / 1000) // (_cfg("AIRSPY_PROBE_MS") / 1000)), n_pr]
+        elif el is not None:
+            self.p_scan_t, self.p_probed, self.p_two = 0, True, True
+        return {"pList": lst, "pPick": pick, "pMulti": two and not pick and not con, "pScan": scan, "pBook": AIRBOOK.ver,
                 "pName": con, "pConn": bool(con), "pFresh": bool(con), "bar": (self.tire_bar if con.endswith("203") else 6.1) if con else None}
 
     OTA_SEND_S, OTA_SILENT_S, OTA_BOOT_S = 10, 6, 4   # fake: transfer, restart without an answer, unconfirmed
@@ -442,9 +477,12 @@ class Stand:
             if us:
                 self.sv_us = us
             return 200, "ok"
-        if c.startswith("Q"):   # AirSpy choice (tirepressure.h); "Q" alone = automatic, Qx release, Qr rescan
-            if c == "Qr":
+        if c.startswith("Q"):   # AirSpy choice (tirepressure.h); "Q" alone = automatic, Qx release, Qs scan, Qd<name> delete
+            if c == "Qs":
+                self.p_scan_t = time.time()
                 return 200, "ok"
+            if c.startswith("Qd"):
+                return (200, "ok") if AIRBOOK.forget(c[2:]) else (409, "Not in the list")
             self.p_pick = "-" if c == "Qx" else c[1:]
             if self.p_pick not in ("", "-"):
                 self.p_con = self.p_pick
@@ -1240,6 +1278,8 @@ class H(BaseHTTPRequestHandler):
                 return self.out(200, json.dumps({"ms": _cfg("RUN_HIST_MS") * 6, "d": d if STAND.run.id else []}))
             if u.path == "/api/profiles":
                 return self.out(200, json.dumps(PROFILES.out()))
+            if u.path == "/api/airspy":   # airspybook::json: every sensor ever connected
+                return self.out(200, json.dumps(AIRBOOK.out()))
             if u.path == "/api/wheelj":
                 return self.out(*PROFILES.wheelj(q.get("op", [""])[0], q))
             if u.path == "/api/pend":

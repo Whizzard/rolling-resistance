@@ -57,8 +57,12 @@ bool choose(const char* name);   // "" = automatic; false if too long
 // Released (2026-11-29): connection dropped, nothing connects until one is chosen (Qx).
 void release();
 bool released();
-// Forget the sensors heard (except the connected one) and listen afresh (Qr).
-void rescan();
+// Scan (Qs, Setup › AirSpy, 2026-12-23): forget the sensors heard (except the connected one), listen
+// AIRSPY_PROBE_LISTEN_MS, then connect each one heard in turn for its pressure and battery (listJson). The
+// measuring sensor is dropped meanwhile and reconnects afterwards. The caller refuses it during a run.
+void scan();
+bool scanning();
+void scanProgress(uint8_t& i, uint8_t& n);   // probe i of n; i = 0 while listening
 // NEVER SWITCHES BY ITSELF (builder 2026-11-29): with a choice only that one; in automatic mode
 // the one connected first this session, a lost one is not replaced by another one.
 // PAUSE (2026-11-30): BLE fully off (NimBLE and controller deinitialised) so its internal RAM
@@ -72,7 +76,8 @@ bool held(uint8_t who);
 void pause(bool on);     // the console's hold (Qp)
 bool paused();
 bool pauseRequested();   // any hold (paused() lags while BLE goes down or up)
-// Sensors in range as JSON array [[name, rssi dBm, age s, connected 0/1], ...]
+// Sensors in range as JSON array [[name, rssi dBm, age s, connected 0/1, bar, battery %], ...]; bar and
+// battery live for the connected one, else from the last scan (null without)
 void listJson(char* buf, size_t len);
 
 }  // namespace tirepressure

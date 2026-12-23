@@ -1735,6 +1735,14 @@ constexpr int8_t   AIRSPY_TX_POWER_DBM  = 3;      // [est] BLE transmit power
 // counts as "in range" while it was heard within AIRSPY_LIST_MS; the list holds AIRSPY_LIST_MAX.
 constexpr uint32_t AIRSPY_LIST_MS       = 30000;  // [est] the sensor advertises about once a second while awake
 constexpr uint8_t  AIRSPY_LIST_MAX      = 6;      // [spec] room in the list
+// Scan in Setup (builder 2026-12-23): listen, then connect each sensor heard in turn for its battery and pressure
+// (neither is in the advertisement, docs/03-parameters.md); the stand holds one connection, so the chosen
+// sensor is dropped meanwhile and connects again afterwards. Never during a run.
+constexpr uint32_t AIRSPY_PROBE_LISTEN_MS = 5000;  // [est] listening before the probes; awake sensors advertise about once a second
+constexpr uint32_t AIRSPY_PROBE_MS        = 4000;  // [est] per sensor: wait this long for pressure and battery (2 Hz stream, alternating)
+// Every sensor ever connected (airspybook.h): kept on the SD and in the flash.
+constexpr uint8_t  AIRSPY_BOOK_MAX       = 16;      // [spec] room in the book; full: a deleted one, then the longest unseen gives way
+constexpr uint32_t AIRSPY_BOOK_SAVE_MS   = 600000;  // [est] a connection that lasts is written again this often (last seen)
 constexpr uint8_t  AIRSPY_NAME_LEN      = 23;     // [spec] "AIRSPY-<serial>" plus room
 
 // ---- IMU pendulum (2026-12-02): Seeed XIAO nRF52840 Sense taped to the hub of the wheel on the

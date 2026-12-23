@@ -9,7 +9,7 @@
 // their RAM). The client must be gone before deinit: CONFIG_BT_NIMBLE_MAX_CONNECTIONS is 1,
 // and a client deinit finds still DISCONNECTING keeps that one slot for good -- no client
 // could be created any more until a power cycle (found 2026-11-30: "no client (NimBLE)"
-// after every rescan and every upload pause).
+// after every BLE restart and every upload pause).
 //
 // BLE task only.
 //

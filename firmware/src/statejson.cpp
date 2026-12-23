@@ -31,6 +31,7 @@
 #include "state.h"
 #include "logger.h"
 #include "tirepressure.h"
+#include "airspybook.h"
 #include "vesc/vesc.h"
 #include "vesc/packet.h"
 #include "wheel.h"
@@ -221,9 +222,13 @@ void build(char* buf, size_t len) {
   calc::jsonStr(sNote, sizeof(sNote), console::lastNote());
   calc::jsonStr(sErr, sizeof(sErr), console::currentError());
   // AirSpys in range and the choice (2026-11-29): the UI warns with pMulti and offers the list.
-  char sPList[AIRSPY_LIST_MAX * (2 * AIRSPY_NAME_LEN + 24) + 8], sPPick[2 * AIRSPY_NAME_LEN + 4];
+  char sPList[AIRSPY_LIST_MAX * (2 * AIRSPY_NAME_LEN + 48) + 8], sPPick[2 * AIRSPY_NAME_LEN + 4];
   tirepressure::listJson(sPList, sizeof(sPList));
   calc::jsonStr(sPPick, sizeof(sPPick), tirepressure::pick());
+  // Scan in Setup (2026-12-23): [probe i, of n] while it runs (i = 0: listening), else null; pBook counts
+  // the changes of the book of sensors ever connected (the page fetches /api/airspy again).
+  char sPScan[16] = "null";
+  if (tirepressure::scanning()) { uint8_t i, n; tirepressure::scanProgress(i, n); snprintf(sPScan, sizeof(sPScan), "[%u,%u]", i, n); }
   calc::jsonStr(sFault, sizeof(sFault), state::faultReason());
   char sSpin[48], sSeq[40], sBleed[24];
   spinFields(sSpin, sizeof(sSpin)); seqFields(sSeq, sizeof(sSeq)); bleedFields(sBleed, sizeof(sBleed));
@@ -242,7 +247,7 @@ void build(char* buf, size_t len) {
     "\"counts\":%ld,\"raw\":%ld,\"rawNow\":%ld,\"tare\":%ld,\"ripple\":%ld,\"n\":%s,\"pct\":%s,\"kg\":%s,"
     "\"nm\":%s,\"roll\":%s,\"pw\":%s,\"crr\":%s,\"corr\":%s,\"corrW\":%s,\"steady\":%s,"
     "\"a0\":%s,\"b0\":%s,\"a1\":%s,\"b1\":%s,\"mWheel\":%s,\"jWheel\":%s,\"jMeas\":%s,\"jDrive\":%s,\"jDrum\":%s,\"jRuns\":%u,\"dMarks\":%u,\"dLoss\":%s,\"dLearn\":[%d,%d,%d,\"%s\"],\"lift\":%s,\"loop\":[%.4f,%.2f,%.4f,%.2f,%.3f,%.2f,%.2f],\"spindown\":%s,\"spindownN\":%lu,"
-    "%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"revSrc\":\"%s\","
+    "%s,\"pConn\":%s,\"pList\":%s,\"pPick\":%s,\"pMulti\":%s,\"pScan\":%s,\"pBook\":%u,\"revSrc\":\"%s\","
     "\"relayBrake\":\"%s\",\"mot\":\"%s\",\"trend\":\"%s\",\"wiz\":%u,\"wizKmh\":%.0f,\"taring\":%s,\"descending\":%s,\"uWheelMem\":%s,"
     "\"err\":%s,"
     "\"cal\":%s,\"saturated\":%s,\"cellOk\":%s,"
@@ -271,7 +276,7 @@ void build(char* buf, size_t len) {
     settings::idleLossLearned() ? "true" : "false", dlPh, dlRun, dlRuns, dlWhy, sLift,
     li[0], li[1], li[2], li[3], li[4], li[5], li[6], wheel::spindownActive() ? "true" : "false",
     static_cast<unsigned long>(wheel::spindownRevs()),
-    sTire, tirepressure::connected() ? "true" : "false", sPList, sPPick, tirepressure::ambiguous() ? "true" : "false", revsrc::sourceName(),
+    sTire, tirepressure::connected() ? "true" : "false", sPList, sPPick, tirepressure::ambiguous() ? "true" : "false", sPScan, static_cast<unsigned>(airspybook::version()), revsrc::sourceName(),
     brake::stateName(), mo.mot, mo.trend, static_cast<unsigned>(state::wizardStep()), WIZ_KMH, torque::tareBusy() ? "true" : "false",
     speedctl::slowingDown() ? "true" : "false", sUWheelMem,
     sErr,

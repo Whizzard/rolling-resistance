@@ -4,6 +4,7 @@
 #include "calc/json.h"
 #include "evlog.h"
 #include "pendulum.h"
+#include "run.h"
 #include "blelink.h"
 #include <NimBLEDevice.h>
 #include <atomic>
@@ -22,7 +23,12 @@ char              g_name[AIRSPY_NAME_LEN + 1] = "";
 // Automatic mode: the sensor connected first this session. Lost, it is the only one taken back;
 // another one needs a choice (never switch by itself, builder 2026-11-29).
 char              g_auto[AIRSPY_NAME_LEN + 1] = "";
-volatile bool     g_rescan = false;    // rescan(): set by the main loop, done by the BLE task
+volatile bool     g_scanReq = false;   // scan(): set by the main loop, done by the BLE task
+volatile bool     g_scanning = false;  // listening and probing (Setup › AirSpy)
+volatile uint8_t  g_scanI = 0, g_scanN = 0;   // probe i of n (0 of n: still listening)
+// Probing (2026-12-23): connected to a sensor only for its values; nothing of it reaches the measurement.
+volatile bool     g_probing = false;
+volatile float    g_prBar = NAN, g_prBatt = NAN;
 volatile bool     g_resetReq = false;  // a clean BLE restart is due (stale client, failed attempts)
 uint8_t           g_fails = 0;         // failed connection attempts in a row
 volatile uint32_t g_discN = 0;         // disconnect callbacks so far (bleDown waits for the next one)
@@ -49,7 +55,8 @@ uint8_t g_ringPos = 0, g_ringFill = 0;
 
 // Every sensor heard (scan callback, NimBLE host task); read by the BLE task and the main
 // loop, so copied under a spinlock.
-struct Seen { char name[AIRSPY_NAME_LEN + 1]; NimBLEAddress addr; uint32_t ms; int8_t rssi; };
+// pBar, pBatt: what the last scan's probe read (NAN: none yet).
+struct Seen { char name[AIRSPY_NAME_LEN + 1]; NimBLEAddress addr; uint32_t ms; int8_t rssi; float pBar = NAN, pBatt = NAN; };
 Seen g_list[AIRSPY_LIST_MAX] = {};
 portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;
 bool inRange(const Seen& e, uint32_t now) { return e.ms && now - e.ms < AIRSPY_LIST_MS; }
@@ -67,6 +74,13 @@ constexpr size_t BATT_TAG_AT   = 13, BATT_AT  = 7;   // ... and battery in %
 // Runs in the context of the NimBLE host.
 void onNotify(NimBLERemoteCharacteristic*, uint8_t* d, size_t len, bool) {
   if (len != NOTIFY_LEN) return;
+  if (g_probing) {   // a scan's probe: the values of that sensor only
+    if (d[PRESS_TAG_AT] == AIRSPY_TAG_PRESSURE) {
+      const float kPa = readF32(d + PRESS_AT);
+      if (kPa > AIRSPY_KPA_MIN && kPa < AIRSPY_KPA_MAX) g_prBar = kPa / 100.0f;
+    } else if (d[TEMP_TAG_AT] == AIRSPY_TAG_TEMP && d[BATT_TAG_AT] == AIRSPY_TAG_BATTERY) g_prBatt = readF32(d + BATT_AT);
+    return;
+  }
   if (d[PRESS_TAG_AT] == AIRSPY_TAG_PRESSURE) {
     const float kPa = readF32(d + PRESS_AT);
     if (kPa > AIRSPY_KPA_MIN && kPa < AIRSPY_KPA_MAX) {
@@ -94,7 +108,7 @@ class ScanCB : public NimBLEScanCallbacks {
       if (g_list[i].ms && strncmp(g_list[i].name, n.c_str(), AIRSPY_NAME_LEN) == 0) { slot = i; break; }
       if (now - g_list[i].ms > now - g_list[oldest].ms || !g_list[i].ms) oldest = i;
     }
-    if (slot < 0) { slot = oldest; snprintf(g_list[slot].name, sizeof(g_list[slot].name), "%s", n.c_str()); }
+    if (slot < 0) { slot = oldest; g_list[slot] = Seen{}; snprintf(g_list[slot].name, sizeof(g_list[slot].name), "%s", n.c_str()); }
     g_list[slot].addr = dev->getAddress();
     g_list[slot].ms = now ? now : 1;
     g_list[slot].rssi = static_cast<int8_t>(dev->getRSSI());
@@ -108,6 +122,7 @@ class ClientCB : public NimBLEClientCallbacks {
     g_connected = false;
     g_discN++;
     g_ringFill = g_ringPos = 0;    // never average across a gap
+    if (g_probing) return;         // a scan dropped it on purpose
     g_resetReq = true;             // start clean (2026-11-30): no half-dead client left behind
     evlog::add("airspy lost reason=%d", reason);
   }
@@ -118,28 +133,37 @@ NimBLEClient* g_client = nullptr;
 
 void startScan() { blelink::scan(); }
 
-// Connect and subscribe. Blocks for up to AIRSPY_CONNECT_TIMEOUT_MS -- hence in
-// its own task.
-bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
+// Connect and subscribe to the stream; nullptr, or why not. Blocks for up to AIRSPY_CONNECT_TIMEOUT_MS --
+// hence in its own task. Measuring connection and scan probe alike.
+const char* const WHY_STALE = "stale client, BLE restart";
+const char* openStream(const NimBLEAddress& addr) {
   if (!g_client) {
     g_client = NimBLEDevice::getDisconnectedClient();   // one left over from before a restart
     if (!g_client) g_client = NimBLEDevice::createClient();
-    if (!g_client) return attemptFailed("no client (NimBLE)");
+    if (!g_client) return "no client (NimBLE)";
     g_client->setClientCallbacks(&g_clientCB, false);
     g_client->setConnectTimeout(AIRSPY_CONNECT_TIMEOUT_MS);
   }
   // The client still thinks it is connected while we are not (2026-11-30: after a tire change
   // the sensor never came back; this returned true without a word, for good): restart BLE.
-  if (g_client->isConnected()) { g_resetReq = true; return attemptFailed("stale client, BLE restart"); }
+  if (g_client->isConnected()) return WHY_STALE;
   NimBLEDevice::getScan()->stop();
-  if (!g_fails) evlog::add("airspy connecting %s", nm);   // retries are counted, not logged
-  if (!g_client->connect(addr, true)) return attemptFailed("connect failed");
+  if (!g_client->connect(addr, true)) return "connect failed";
   NimBLERemoteService* svc = g_client->getService(NimBLEUUID(AIRSPY_SVC_UUID16));
   NimBLERemoteCharacteristic* chr = svc ? svc->getCharacteristic(NimBLEUUID(AIRSPY_CHR_UUID16)) : nullptr;
   if (!chr || !chr->canNotify() || !chr->subscribe(true, onNotify)) {
-    attemptFailed("cannot subscribe to 0xFFF4");
     g_client->disconnect();
-    return false;
+    return "cannot subscribe to 0xFFF4";
+  }
+  return nullptr;
+}
+
+bool connectAndSubscribe(const NimBLEAddress& addr, const char* nm) {
+  if (!g_fails) evlog::add("airspy connecting %s", nm);   // retries are counted, not logged
+  const char* why = openStream(addr);
+  if (why) {
+    if (why == WHY_STALE) g_resetReq = true;
+    return attemptFailed(why);
   }
   // Request a slow connection interval, otherwise the coin cell is empty within a day.
   g_client->updateConnParams(AIRSPY_CONN_ITVL_MIN, AIRSPY_CONN_ITVL_MAX, AIRSPY_CONN_LATENCY, AIRSPY_CONN_SUP_10MS);
@@ -170,6 +194,62 @@ void bleDown() {
   Serial.printf("# AirSpy: paused, internal heap %u free\n", static_cast<unsigned>(ESP.getFreeHeap()));
 }
 
+// Wait for the disconnect callback after n0 (or the timeout).
+void waitGone(uint32_t n0) {
+  const uint32_t t0 = millis();
+  while (g_discN == n0 && millis() - t0 < AIRSPY_CONNECT_TIMEOUT_MS) vTaskDelay(pdMS_TO_TICKS(AIRSPY_POLL_MS / 10));
+}
+// A run started meanwhile needs its sensor back: the scan stops between two probes.
+bool scanBreak() { return g_holds != 0 || pendulum::wanted() || run::busy(); }
+
+// Scan (Setup › AirSpy, builder 2026-12-23): forget what was heard, listen, then connect each sensor heard in
+// turn until its pressure and battery came. One connection only: the measuring sensor is dropped meanwhile;
+// the normal pass connects it again afterwards (same name: its values stay).
+void probeAll() {
+  g_scanI = 0; g_scanN = 0; g_scanning = true;
+  evlog::add("airspy scan");
+  portENTER_CRITICAL(&g_mux);
+  for (Seen& e : g_list) if (!(g_connected && strcmp(e.name, g_name) == 0)) e = Seen{};
+  portEXIT_CRITICAL(&g_mux);
+  startScan();
+  const uint32_t t0 = millis();
+  while (millis() - t0 < AIRSPY_PROBE_LISTEN_MS && !scanBreak()) vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS));
+  Seen l[AIRSPY_LIST_MAX]; uint8_t n = 0;
+  const uint32_t now = millis();
+  portENTER_CRITICAL(&g_mux);
+  for (const Seen& e : g_list) if (inRange(e, now) && !(g_connected && strcmp(e.name, g_name) == 0)) l[n++] = e;
+  portEXIT_CRITICAL(&g_mux);
+  g_scanN = n;
+  bool stale = false;
+  if (n && !scanBreak()) {
+    g_probing = true;
+    if (g_connected && g_client) { const uint32_t d0 = g_discN; g_client->disconnect(); waitGone(d0); }
+    for (uint8_t i = 0; i < n && !scanBreak(); i++) {
+      g_scanI = i + 1;
+      g_prBar = g_prBatt = NAN;
+      const char* why = openStream(l[i].addr);
+      if (!why) {
+        const uint32_t c0 = millis();
+        while ((isnan(g_prBar) || isnan(g_prBatt)) && millis() - c0 < AIRSPY_PROBE_MS && g_client->isConnected())
+          vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS));
+        const uint32_t d0 = g_discN;
+        if (g_client->isConnected()) { g_client->disconnect(); waitGone(d0); }
+      } else {
+        evlog::add("airspy probe %s: %s", l[i].name, why);
+        stale |= why == WHY_STALE;
+      }
+      const float pb = g_prBar, pt = g_prBatt;
+      portENTER_CRITICAL(&g_mux);
+      for (Seen& e : g_list) if (strcmp(e.name, l[i].name) == 0) { e.pBar = pb; e.pBatt = pt; }
+      portEXIT_CRITICAL(&g_mux);
+    }
+    g_probing = false;
+  }
+  if (stale) g_resetReq = true;
+  g_scanning = false;
+  startScan();
+}
+
 void bleTask(void*) {
   bleUp();
   // Pause after a failed attempt, as elapsed time (millis() wraps after 49.7 days).
@@ -182,7 +262,7 @@ void bleTask(void*) {
     }
     if (g_paused) { vTaskDelay(pdMS_TO_TICKS(AIRSPY_TASK_MS)); continue; }
     // Clean restart: BLE host and controller down and up, a new client (builder 2026-11-30:
-    // "restart cleanly on a lost connection"). Also what rescan() does.
+    // "restart cleanly on a lost connection"). 
     if (g_resetReq) {
       g_resetReq = false; g_fails = 0;
       bleDown(); bleUp();
@@ -204,14 +284,7 @@ void bleTask(void*) {
     char pk[AIRSPY_NAME_LEN + 1];
     settings::airspyPickCopy(pk, sizeof(pk));   // the main loop may be writing it
     const bool released = strcmp(pk, AIRSPY_RELEASED) == 0;
-    if (g_rescan) {   // forget everything heard except the connected one, listen afresh
-      g_rescan = false;
-      portENTER_CRITICAL(&g_mux);
-      for (Seen& e : g_list) if (!(g_connected && strcmp(e.name, g_name) == 0)) e = Seen{};
-      portEXIT_CRITICAL(&g_mux);
-      g_resetReq = true;   // since 2026-11-30 a full BLE restart, not only a fresh list
-      evlog::add("airspy rescan");
-    }
+    if (g_scanReq) { g_scanReq = false; probeAll(); continue; }
     if (g_connected) {
       // A different sensor was chosen, or released: drop this one; the next pass connects the
       // chosen one (released: none).
@@ -316,7 +389,9 @@ bool choose(const char* n) {
 }
 bool released() { return strcmp(pick(), AIRSPY_RELEASED) == 0; }
 void release() { g_auto[0] = 0; settings::setAirspyPick(AIRSPY_RELEASED); }
-void rescan() { g_rescan = true; }
+void scan() { g_scanReq = true; }
+bool scanning() { return g_scanReq || g_scanning; }
+void scanProgress(uint8_t& i, uint8_t& n) { i = g_scanI; n = g_scanN; }
 
 int others() {
   const uint32_t now = millis();
@@ -352,13 +427,21 @@ void listJson(char* buf, size_t len) {
     if (!inRange(e, now) && !con) continue;
     conInList |= con;
     calc::jsonStr(q, sizeof(q), e.name);
-    if (o < len) o += snprintf(buf + o, len - o, "%s[%s,%d,%lu,%d]", first ? "" : ",", q, e.rssi,
-                               static_cast<unsigned long>((now - e.ms) / 1000), con ? 1 : 0);
+    // pressure and battery: live for the connected one, else what the last scan's probe read
+    const float pb = con ? bleBar() : e.pBar, pt = con ? battery() : e.pBatt;
+    char vb[12] = "null", vt[12] = "null";
+    if (!isnan(pb)) snprintf(vb, sizeof(vb), "%.2f", pb);
+    if (!isnan(pt)) snprintf(vt, sizeof(vt), "%.0f", pt);
+    if (o < len) o += snprintf(buf + o, len - o, "%s[%s,%d,%lu,%d,%s,%s]", first ? "" : ",", q, e.rssi,
+                               static_cast<unsigned long>((now - e.ms) / 1000), con ? 1 : 0, vb, vt);
     first = false;
   }
   if (g_connected && !conInList) {
     calc::jsonStr(q, sizeof(q), g_name);
-    if (o < len) o += snprintf(buf + o, len - o, "%s[%s,null,null,1]", first ? "" : ",", q);
+    char vb[12] = "null", vt[12] = "null";
+    if (!isnan(bleBar())) snprintf(vb, sizeof(vb), "%.2f", bleBar());
+    if (!isnan(battery())) snprintf(vt, sizeof(vt), "%.0f", battery());
+    if (o < len) o += snprintf(buf + o, len - o, "%s[%s,null,null,1,%s,%s]", first ? "" : ",", q, vb, vt);
   }
   if (o < len) snprintf(buf + o, len - o, "]");
 }

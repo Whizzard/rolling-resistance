@@ -12,6 +12,7 @@
 #include <cstdio>
 
 #include "calc/runid.h"
+#include "calc/airspybook.h"
 #include "calc/crc32.h"
 #include "calc/json.h"
 #include "calc/zip.h"
@@ -1229,6 +1230,49 @@ void test_arm_ratio_low_current_not_judged() {
 }
 
 // Load-cell rate watch (calc/ratewatch.h, 2026-12-23): 83.8 values/s measured at calibration, 0.95.
+void test_airspybook() {
+  using calc::AirBook; using calc::AirKnown;
+  AirBook a;
+  a.seen("AIRSPY-1", 1000, 90, 4.5f);
+  a.seen("AIRSPY-2", 2000, NAN, NAN);
+  TEST_ASSERT_EQUAL(2, a.count());
+  a.seen("AIRSPY-1", 3000, NAN, 4.2f);          // NAN keeps the battery
+  TEST_ASSERT_EQUAL_FLOAT(90, a.e[a.find("AIRSPY-1")].batt);
+  TEST_ASSERT_EQUAL_FLOAT(4.2f, a.e[a.find("AIRSPY-1")].bar);
+  TEST_ASSERT_TRUE(a.forget("AIRSPY-2", 2500));
+  TEST_ASSERT_FALSE(a.forget("AIRSPY-2", 2600));  // already gone
+  TEST_ASSERT_EQUAL(1, a.count());
+  // the other medium missed the delete: the merge keeps it deleted
+  AirBook b; b.seen("AIRSPY-2", 2000, 50, 3.0f); b.seen("AIRSPY-3", 4000, 70, NAN);
+  TEST_ASSERT_TRUE(a.merge(b));
+  TEST_ASSERT_FALSE(a.e[a.find("AIRSPY-2")].shown());
+  TEST_ASSERT_TRUE(a.e[a.find("AIRSPY-3")].shown());
+  TEST_ASSERT_FALSE(a.merge(b));                  // nothing new
+  // connected again after the delete: back
+  a.seen("AIRSPY-2", 5000, NAN, NAN);
+  TEST_ASSERT_TRUE(a.e[a.find("AIRSPY-2")].shown());
+  // a file line round trip
+  char l[160]; AirKnown k;
+  calc::airLine(a.e[a.find("AIRSPY-1")], l, sizeof(l));
+  TEST_ASSERT_TRUE(calc::airParse(l, k));
+  TEST_ASSERT_EQUAL_STRING("AIRSPY-1", k.name);
+  TEST_ASSERT_EQUAL_UINT32(3000, k.last);
+  TEST_ASSERT_EQUAL_FLOAT(90, k.batt);
+  TEST_ASSERT_FLOAT_WITHIN(0.005f, 4.2f, k.bar);
+  TEST_ASSERT_FALSE(calc::airParse(calc::AIRBOOK_HEAD, k));
+  TEST_ASSERT_TRUE(calc::airParse("AIRSPY-9,10,x,,,0", k));
+  TEST_ASSERT_TRUE(std::isnan(k.batt) && std::isnan(k.bar));
+  // full: a tombstone gives way first, then the oldest
+  AirBook f; char n[24];
+  for (int i = 0; i < AIRSPY_BOOK_MAX; i++) { snprintf(n, sizeof(n), "AIRSPY-%d", i); f.seen(n, 100 + i, NAN, NAN); }
+  f.forget("AIRSPY-5", 1000);
+  f.seen("AIRSPY-new", 2000, NAN, NAN);
+  TEST_ASSERT_EQUAL(-1, f.find("AIRSPY-5"));
+  f.seen("AIRSPY-new2", 2001, NAN, NAN);
+  TEST_ASSERT_EQUAL(-1, f.find("AIRSPY-0"));
+  TEST_ASSERT_EQUAL(AIRSPY_BOOK_MAX, f.count());
+}
+
 void test_ratewatch() {
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 83.8f, calc::rateRef(83.8f, 80.0f));
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, 80.0f, calc::rateRef(NAN, 80.0f));
@@ -2030,6 +2074,7 @@ int main(int, char**) {
   RUN_TEST(test_arm_ratio_free_and_on_stop);
   RUN_TEST(test_arm_ratio_low_current_not_judged);
   RUN_TEST(test_ratewatch);
+  RUN_TEST(test_airspybook);
   RUN_TEST(test_mark_rev_overdue);
   RUN_TEST(test_mark_span_count);
   RUN_TEST(test_coast_fit);

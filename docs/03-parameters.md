@@ -743,7 +743,7 @@ controller every 150 ms).
 | `AIRSPY_MUTE_MS` | 6 · `AIRSPY_STALE_MS` = 60000 | est | Connected but silent this long: disconnect and scan again (the sensor sleeps, the link is dead). |
 | `AIRSPY_SEEN_MS` | 3000 | est | Connect only if the sensor was heard this recently; then it answers at once. |
 | `AIRSPY_RETRY_MS` | 2000 | est | Pause after a failed connection attempt. |
-| `AIRSPY_RESET_AFTER_FAILS` | 3 | est | Failed connection attempts in a row before a clean BLE restart (host and controller down and up, new client). A lost connection, a silent sensor, a stale client and Rescan restart at once. Since 2026-11-30: after a tire change the AirSpy never came back. |
+| `AIRSPY_RESET_AFTER_FAILS` | 3 | est | Failed connection attempts in a row before a clean BLE restart (host and controller down and up, new client). A lost connection, a silent sensor and a stale client restart at once (Rescan did until 2026-12-23; the Scan in Setup restarts only after a stale client). Since 2026-11-30: after a tire change the AirSpy never came back. |
 | `AIRSPY_POLL_MS` | 500 | est | Period of the BLE task while connected. |
 | `AIRSPY_TASK_MS` | 200 | est | Period of the BLE task while searching. |
 | `AIRSPY_STACK` | 6144 | est | BLE task stack, bytes. |
@@ -757,6 +757,10 @@ controller every 150 ms).
 | `AIRSPY_BATT_LOW_PCT` | 25 | est | Web UI: sensor battery below this %: "replace soon". |
 | `AIRSPY_LIST_MS` | 30000 | est | Several sensors (builder 2026-11-29): an AirSpy counts as in range while heard within this. With more than one in range and none chosen nothing is connected, the UI warns ("Several AirSpy: choose one", red system-check row) and lists them; the choice (`Q<name>`) is stored in the NVS and survives a settings reset. Scanning continues while connected. |
 | `AIRSPY_LIST_MAX` | 6 | spec | Room in that list. |
+| `AIRSPY_PROBE_LISTEN_MS` | 5000 | est | Scan in Setup › AirSpy (builder 2026-12-23): listening first; an awake sensor advertises about once a second. |
+| `AIRSPY_PROBE_MS` | 4000 | est | Then each sensor heard is connected in turn for at most this long, until pressure and battery came (neither is in the advertisement; the stream sends 2 Hz, alternating). The stand holds one BLE connection, so the chosen sensor is dropped meanwhile and connects again afterwards. Refused during a run. |
+| `AIRSPY_BOOK_MAX` | 16 | spec | AirSpy book `/vmrr/airspy.csv` (SD, mirrored in the flash): every sensor ever connected with its last connection, battery and pressure. Full: a deleted entry gives way first, then the one unseen longest. |
+| `AIRSPY_BOOK_SAVE_MS` | 600000 | est | A lasting connection is written to the book again this often; connect and disconnect are written at once (the flash at standstill). |
 | `AIRSPY_NAME_LEN` | 23 | spec | Longest sensor name kept ("AIRSPY-<serial>"). |
 
 ### 9.1 IMU pendulum (XIAO nRF52840 Sense, 2026-12-02)

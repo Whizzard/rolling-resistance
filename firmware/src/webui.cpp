@@ -3,6 +3,7 @@
 #include "armpend.h"
 #include "ota.h"
 #include "profiles.h"
+#include "airspybook.h"
 #include "psram.h"
 #include "webui.h"
 #include "ff.h"
@@ -420,6 +421,16 @@ void handleArmPend() {
 // J history of a wheel (profiles.h, 2026-12-21): op=save stores the arm pendulum's J_wheel (both valve positions
 // measured), op=sel&sel= chooses the J in use (0 newest, 1 the list's, else a record's epoch). The wheel by its
 // four names t, s, r, h. Answers the profiles as /api/profiles.
+// Every AirSpy ever connected (airspybook.h), for Setup › AirSpy; refetched when pBook changes.
+void handleAirspy() {
+  touch();
+  g_other++;
+  String out;
+  airspybook::json(out);
+  g_server.sendHeader("Cache-Control", "no-store");
+  g_server.send(200, "application/json; charset=utf-8", out);
+}
+
 void handleWheelJ() {
   touch();
   g_other++;
@@ -1264,6 +1275,7 @@ void begin(CommandFn handler, StateJsonFn state, StateJsonFn runJson, StateJsonF
   g_server.on("/api/runhist", handleRunHist);   // viewers too: it only reads
   g_server.on("/api/profiles", ctl<handleProfiles>);
   g_server.on("/api/wheelj", ctl<handleWheelJ>);
+  g_server.on("/api/airspy", handleAirspy);   // viewers too: it only reads
   g_server.on("/api/pend", ctl<handlePend>);
   g_server.on("/api/parm", ctl<handleArmPend>);
   g_server.on("/api/files", ctl<handleFiles>);

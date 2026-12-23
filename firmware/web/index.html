@@ -300,7 +300,15 @@ button { touch-action: manipulation; }
   background: #c3ccd4; color: #16202a; border-radius: 6px; padding: 10px 22px; margin: 2px 0; }
 .airList button.go { background: #2f6f99; color: #fff; } .airList button:active { background: #16202a; color: #fff; }
 .airList, .wiz .airList { width: auto; } .airList td, .wiz .airList td { padding: 3px 18px 3px 0; text-align: left; }
-#airInfo .row, .airbox .row { margin-top: 8px; }
+.airbox .row { margin-top: 8px; }
+/* Setup › AirSpy (2026-12-23): grey = from the last connection, not live */
+.airSet th { text-align: left; font-size: 14px; font-weight: 600; color: #64737f; padding: 3px 18px 3px 0; }
+.airSet td.old { color: #8a96a0; } .airSet td.bad { color: #c0392b; font-weight: 700; }
+#airSet button { float: none; width: auto; margin: 2px 8px 2px 0; padding: 10px 22px; font-size: 17px; }
+#airSet .row button.go { background: #2f6f99; color: #fff; }
+#airSet button[data-a="del"] { padding: 10px 14px; }
+#airSet .row .sub { margin-left: 10px; }
+.lab .ico svg.bi { width: 22px; height: 22px; margin: 0; vertical-align: -3px; }
 /* Utilization scale with marks 0, overload (2026-11-26), as at the end stop. */
 .uscale { position: relative; margin: 26px 0 18px; }
 /* Warm-up graph (2026-11-29): W / Crr over the elapsed warm-up time. */
@@ -587,8 +595,8 @@ a.link.fbentry svg.bi.big { width: 36px; height: 36px; margin: 0 10px -10px 0; }
 .wiz label.ack input { width: 20px; height: 20px; margin: 0 8px -4px 0; }
 #runOk:disabled { opacity: .4; cursor: default; }
 /* Pressed, answer pending (2026-11-30): a ring after the label, button locked. */
-.wiz button.busy, #pageWheels button.busy { opacity: 1 !important; cursor: progress; }
-.wiz button.busy::after, #pageWheels button.busy::after { content: ""; display: inline-block; width: .9em; height: .9em; margin-left: .5em;
+.wiz button.busy, #pageWheels button.busy, #airSet button.busy { opacity: 1 !important; cursor: progress; }
+#airSet button.busy::after, .wiz button.busy::after, #pageWheels button.busy::after { content: ""; display: inline-block; width: .9em; height: .9em; margin-left: .5em;
   vertical-align: -.12em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
   animation: btnspin .8s linear infinite; }
 @keyframes btnspin { to { transform: rotate(360deg); } }
@@ -773,7 +781,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <div class="liftBtns" id="liftBtns" hidden><button type="button" id="bLiftUp" title="Raise">&#8593;</button><button type="button" id="bLiftDn" title="Lower">&#8595;</button><button type="button" id="bLiftSt" title="Stop">&#9632;</button></div>
       </div></div>
       <div class="tile half" id="tileBar"><div>
-        <div class="lab">AirSpy <button type="button" class="ico" id="bAir" title="Sensor">i</button><span class="bleedIco" id="bleedIco" hidden></span></div>
+        <div class="lab">AirSpy <button type="button" class="ico" id="bAir" title="AirSpy setup"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button><span class="bleedIco" id="bleedIco" hidden></span></div>
         <div class="vals mid"><div class="val"><span id="bar">—</span><small>bar</small></div>
           <div class="val"><span id="tTire">—</span><small>°C</small></div></div>
         <div class="sub" id="barSub">—</div>
@@ -796,7 +804,6 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         <div class="sub" id="rollSub">—</div>
       </div></div>
     </div>
-    <div class="note" id="airInfo" hidden></div>
 
     <h2>Load cell</h2>
     <div class="tiles">
@@ -870,6 +877,9 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     <div class="field">
       <table class="stattab" id="sto"></table>
     </div>
+
+    <h2 class="sec" id="secAir"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M8 8l2.5-2.5M5 10.5h6"/></svg>AirSpy</h2>
+    <div class="field" id="airSet"></div>
 
     <h2 class="sec"><svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13.5h10l-1.5-7h-7zM6 6.5a2 2 0 1 1 4 0"/></svg>Calibration</h2>
     <div class="field" id="fieldCalib">
@@ -1820,36 +1830,29 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     return { lvl: lvl, html: '<div class="verdict ' + lvl + '">' + head + (why.length ? "<small>" + why.join(" · ") + "</small>" : "<small>within ±" + de(lim, 2) + " % on every check</small>") + "</div>"
       + '<table class="calchk">' + ck.join("") + "</table>" };
   }
-  var airOpen = false;
-  $("bAir").onclick = function () { airOpen = !airOpen; $("airInfo").hidden = !airOpen; if (lastJ) paintAir(lastJ); };
-  /* Several AirSpys (2026-11-29, builder): every sensor heard is listed with its serial and
-     signal; the pressure only of the connected one (pressure is not in the advertisement).
-     Nothing switches by itself: "Use" asks first (inline, no browser dialog), Disconnect
-     releases (Qx: none connects until one is chosen), Rescan forgets the list (Qr). The same
-     box in Manual (under the i of Pressure) and in run step 1. */
-  var airAsk = null, airOk = "", airNeed = false;
+  /* AirSpy (builder 2026-12-23): the gear at the Manual tile leads to Setup › AirSpy, where the sensors are
+     scanned, chosen and the ones ever connected are kept (airspybook.h). Run step 1 keeps its own box:
+     with a second sensor heard only "this is the right one" is confirmed there, and Wake. */
+  $("bAir").onclick = function () {
+    tab("setup");
+    var el = $("secAir"), tabs = document.getElementsByClassName("tabs")[0];
+    window.scrollTo(0, el.getBoundingClientRect().top + window.pageYOffset - tabs.offsetHeight - 8);
+  };
+  var airOk = "", airNeed = false;
   function airClick(e) {
     var b = e.target.closest("button[data-a]"); if (!b) return;
     var a = b.getAttribute("data-a"), n = b.getAttribute("data-n") || "";
-    if (a === "use") airAsk = n;
-    else if (a === "no") airAsk = null;
-    else if (a === "yes") { send("Q" + airAsk); airAsk = null; }
-    else if (a === "rel") send("Qx");
-    else if (a === "scan") send("Qr");
-    else if (a === "wake") send("Rw");
+    if (a === "wake") send("Rw");
     else if (a === "ok") { airOk = n; airNeed = false; }
     if (lastJ) paintAir(lastJ);
   }
-  $("airInfo").onclick = airClick;
   var serial = function (n) { return String(n).replace(/^AIRSPY-/, ""); };
   function airCon(j) { var L = j.pList || [], k; for (k = 0; k < L.length; k++) if (L[k][3]) return String(L[k][0]); return ""; }
-  /* run: in step 1 nothing is switched (builder 2026-11-29): with a second sensor heard only
-     "this is the right one" is confirmed; choosing stays in Manual. */
-  function airHtml(j, run) {
+  /* Run step 1: nothing is switched there (builder 2026-11-29); choosing is in Setup. */
+  function airHtml(j) {
     var L = j.pList || [], rel = j.pPick === "-", con = airCon(j), h = "", k;
-    var age = (j.pAge === null || j.pAge === undefined) ? null : j.pAge;
     if (L.length > 1) h += '<div class="txt warn">' + mark("warn") + L.length + ' sensors in range — check serial</div>';
-    else if (rel) h += '<div class="txt warn">' + mark("warn") + 'released — choose one' + (run ? ' in Manual' : '') + '</div>';
+    else if (rel) h += '<div class="txt warn">' + mark("warn") + 'released — choose one in Setup</div>';
     else if (!L.length) h += '<div class="txt">none heard — spin wheel</div>';
     if (L.length) {
       h += '<table class="airList">';
@@ -1857,48 +1860,123 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
         var nm = String(L[k][0]), on = !!L[k][3];
         h += '<tr' + (on ? ' class="on"' : '') + '><td>' + esc(serial(nm)) + '</td><td>'
           + (on ? (j.bar !== null && j.bar !== undefined && j.pFresh ? de(j.bar, 2) + ' bar' : 'connected') : (nm === j.pPick ? 'waiting — spin wheel' : '—')) + '</td>'
-          + '<td>' + (L[k][1] === null ? '' : L[k][1] + ' dBm') + '</td><td>' + airAct(j, nm, on, run) + '</td></tr>';
+          + '<td>' + (L[k][1] === null ? '' : L[k][1] + ' dBm') + '</td><td>' + (on ? 'current' : '') + '</td></tr>';
       }
       h += '</table>';
     }
-    if (con && !run) h += '<div class="sub">' + (j.pBatt === null ? '' : 'battery ' + de(j.pBatt, 0) + ' %' + (j.pBatt < j.ui.battLow ? ' — replace soon' : '') + ' · ')
-      + (age === null ? 'no value yet' : 'value ' + (age < 60000 ? de(age / 1000, 0) + ' s' : de(age / 60000, 0) + ' min') + ' old') + '</div>';
     var row = "";
-    if (run) {
-      if (con && L.length > 1) row = airOk === con ? '<div class="txt good">' + mark("good") + esc(serial(con)) + ' confirmed</div>'
-        : (airNeed ? '<div class="txt bad">' + mark("bad") + 'confirm the sensor first</div>' : '') + '<div class="row">' + airBt("Right sensor: " + esc(serial(con)), "ok", con, "go") + '</div>';
-      /* Wake (builder 2026-12-10): with the lift the stand turns the wheel on the drum until the AirSpy reports */
-      if (j.lift && j.lift[0] === 1) {
-        if (runStep === ST.META && runSub >= 1) {
-          var wk = wheelKmh(j), aw = runAw || [0, 0];
-          row += '<div class="sub">Lift ' + (LIFT_SYM[j.lift[1]] || "?") + ' ' + (LIFT_TXT[j.lift[1]] || "") + ' · wheel ' + (wk === null ? "—" : de(wk, 1)) + ' km/h · '
-            + (aw[0] ? aw[0] + ' / ' + aw[1] + ' s' : 'not on drum yet') + '</div>';
-        } else if (!j.pFresh) row += '<div class="row">' + airBt("Wake", "wake") + '</div>';
-      }
-      return h + row;
+    if (con && L.length > 1) row = airOk === con ? '<div class="txt good">' + mark("good") + esc(serial(con)) + ' confirmed</div>'
+      : (airNeed ? '<div class="txt bad">' + mark("bad") + 'confirm the sensor first</div>' : '') + '<div class="row">' + airBt("Right sensor: " + esc(serial(con)), "ok", con, "go") + '</div>';
+    /* Wake (builder 2026-12-10): with the lift the stand turns the wheel on the drum until the AirSpy reports */
+    if (j.lift && j.lift[0] === 1) {
+      if (runStep === ST.META && runSub >= 1) {
+        var wk = wheelKmh(j), aw = runAw || [0, 0];
+        row += '<div class="sub">Lift ' + (LIFT_SYM[j.lift[1]] || "?") + ' ' + (LIFT_TXT[j.lift[1]] || "") + ' · wheel ' + (wk === null ? "—" : de(wk, 1)) + ' km/h · '
+          + (aw[0] ? aw[0] + ' / ' + aw[1] + ' s' : 'not on drum yet') + '</div>';
+      } else if (!j.pFresh) row += '<div class="row">' + airBt("Wake", "wake") + '</div>';
     }
-    return h + '<div class="row">' + airBt("Rescan", "scan") + '</div>';
+    return h + row;
   }
-  function airBt(lab, a, n, cls) { return '<button type="button" data-a="' + a + '"' + (n ? ' data-n="' + esc(n) + '"' : '') + (cls ? ' class="' + cls + '"' : '') + '>' + lab + '</button>'; }
-  /* Last cell of a sensor row (builder 2026-11-29): the connected one "current", every other one
-     "Use" (Manual only, asks first); a chosen one not yet connected waits for its next advertisement. */
-  function airAct(j, nm, on, run) {
-    if (on) return 'current';
-    if (run) return '';
-    if (nm === j.pPick) return '';
-    if (airAsk === nm) return airBt("Use " + esc(serial(nm)), "yes", "", "go") + " " + airBt("No", "no");
-    return airBt("Use", "use", nm);
+  function airBt(lab, a, n, cls, tip, busy) {
+    cls = (cls || "") + (busy ? " busy" : "");
+    return '<button type="button" data-a="' + a + '"' + (n ? ' data-n="' + esc(n) + '"' : '') + (cls ? ' class="' + cls + '"' : '')
+      + (tip ? ' title="' + tip + '"' : '') + (busy ? ' disabled' : '') + '>' + lab + '</button>';
   }
   function paintAir(j) {
     $("bAir").className = "ico" + (j.pSrc === "ble" && j.pFresh ? " busy" : "");
-    var L = j.pList || [];
-    /* opens by itself when more than one is heard or none is connected after a release */
-    if ((L.length > 1 || j.pPick === "-") && !airOpen) { airOpen = true; $("airInfo").hidden = false; }
-    var h = airHtml(j, false);
-    if (airOpen && $("airInfo").getAttribute("data-h") !== h) { $("airInfo").innerHTML = h; $("airInfo").setAttribute("data-h", h); }
-    var r = $("rAir"), hr = airHtml(j, true);
+    var r = $("rAir"), hr = airHtml(j);
     if (r && r.getAttribute("data-h") !== hr) { r.innerHTML = hr; r.setAttribute("data-h", hr); r.onclick = airClick; }
+    paintAirSet(j);
   }
+
+  /* ---------- Setup › AirSpy (builder 2026-12-23) ----------
+     One table: the sensors in range (pList: signal; battery and pressure live for the connected one, else from the
+     last Scan) and every one ever connected (/api/airspy, refetched when pBook changes: battery and pressure of
+     its last connection, grey). Tap Use: connect that one (Q<name>); × deletes it from the book (Qd<name>,
+     back with its next connection). Scan (Qs) listens and then reads each sensor heard in turn; the connected
+     one drops meanwhile. A button stays busy until its effect shows (U.busyMs at most). */
+  var airBook = [], airBookV = null, airBookX = null, airPend = null;
+  function airBookLoad(v) {
+    if (airBookX) return;
+    var x = new XMLHttpRequest(); airBookX = x;
+    x.open("GET", "/api/airspy", true);
+    x.onload = function () {
+      airBookX = null;
+      if (x.status === 200) { try { airBook = JSON.parse(x.responseText); airBookV = v; } catch (e) {} }
+      if (lastJ) paintAirSet(lastJ);
+    };
+    x.onerror = function () { airBookX = null; };
+    x.send();
+  }
+  /* seconds -> minutes / hours / days, rounded */
+  function ageTxt(s) {
+    if (s === null || s === undefined) return "—";
+    if (s < 60) return "now";
+    if (s < 3600) return Math.round(s / 60) + " min";
+    if (s < 2 * 86400) return Math.round(s / 3600) + " h";
+    return Math.round(s / 86400) + " d";
+  }
+  function airPendDone(j) {
+    if (!airPend) return;
+    var p = airPend, done = Date.now() - p.at > U.busyMs
+      || (p.a === "use" && (j.pPick === p.n || airCon(j) === p.n))
+      || (p.a === "del" && j.pBook !== p.v)
+      || (p.a === "scan" && j.pScan);
+    if (done) airPend = null;
+  }
+  function airPendOn(a, n) { return !!airPend && airPend.a === a && airPend.n === n; }
+  function airSetHtml(j) {
+    var L = j.pList || [], rows = {}, ord = [], k, r, n, b, h = "";
+    for (k = 0; k < L.length; k++) {
+      n = String(L[k][0]);
+      rows[n] = { n: n, rssi: L[k][1], on: !!L[k][3], bar: L[k][4], batt: L[k][5], age: L[k][3] ? 0 : null };
+      ord.push(n);
+    }
+    for (k = 0; k < airBook.length; k++) {
+      b = airBook[k]; n = String(b[0]); r = rows[n];
+      if (!r) { r = rows[n] = { n: n, rssi: null, on: false, bar: null, batt: null, age: null }; ord.push(n); }
+      r.known = true;
+      if (!r.on) r.age = b[1];
+      if ((r.batt === null || r.batt === undefined) && b[2] !== null) { r.batt = b[2]; r.oldB = true; }
+      if ((r.bar === null || r.bar === undefined) && b[3] !== null) { r.bar = b[3]; r.oldP = true; }
+    }
+    ord.sort(function (x, y) { return (rows[y].on ? 1 : 0) - (rows[x].on ? 1 : 0); });
+    var sc = j.pScan;
+    h += '<div class="row">' + airBt("Scan", "scan", "", "go", "", !!sc || airPendOn("scan", "")) + ' '
+      + '<span class="sub">' + (sc ? (sc[0] ? 'reading ' + sc[0] + ' / ' + sc[1] : 'listening …') : '') + '</span></div>';
+    if (j.pPick === "-") h += '<div class="txt warn">' + mark("warn") + 'released — choose one</div>';
+    else if (j.pMulti) h += '<div class="txt warn">' + mark("warn") + 'several in range — choose one</div>';
+    if (!ord.length) return h + '<div class="txt">none heard — spin wheel, Scan</div>';
+    h += '<table class="airList airSet"><tr><th>Serial</th><th>Battery</th><th>Pressure</th><th>Last</th><th>Signal</th><th></th></tr>';
+    for (k = 0; k < ord.length; k++) {
+      r = rows[ord[k]];
+      var lowB = r.batt !== null && r.batt !== undefined && r.batt < j.ui.battLow;
+      var act = r.on ? 'current' : r.n === j.pPick ? 'waiting' : airBt("Use", "use", r.n, "", "", airPendOn("use", r.n));
+      if (r.known && !r.on) act += ' ' + airBt("×", "del", r.n, "", "Delete from the list", airPendOn("del", r.n));
+      h += '<tr' + (r.on ? ' class="on"' : '') + '><td>' + esc(serial(r.n)) + '</td>'
+        + '<td class="' + (lowB ? 'bad' : r.oldB ? 'old' : '') + '">' + (r.batt === null || r.batt === undefined ? '—' : de(r.batt, 0) + ' %') + '</td>'
+        + '<td class="' + (r.oldP ? 'old' : '') + '">' + (r.bar === null || r.bar === undefined ? '—' : de(r.bar, 2) + ' bar') + '</td>'
+        + '<td>' + (r.on ? 'connected' : ageTxt(r.age)) + '</td>'
+        + '<td>' + (r.rssi === null || r.rssi === undefined ? '—' : r.rssi + ' dBm') + '</td>'
+        + '<td>' + act + '</td></tr>';
+    }
+    return h + '</table>';
+  }
+  function paintAirSet(j) {
+    if (j.pBook !== airBookV) airBookLoad(j.pBook);
+    airPendDone(j);
+    var el = $("airSet"), h = airSetHtml(j);
+    if (el.getAttribute("data-h") !== h) { el.innerHTML = h; el.setAttribute("data-h", h); }
+  }
+  $("airSet").onclick = function (e) {
+    var b = e.target.closest("button[data-a]"); if (!b || b.disabled) return;
+    var a = b.getAttribute("data-a"), n = b.getAttribute("data-n") || "";
+    b.classList.add("busy"); b.disabled = true;   /* at once; the next paint keeps it until the effect shows */
+    airPend = { a: a, n: n, at: Date.now(), v: lastJ ? lastJ.pBook : null };
+    if (a === "scan") send("Qs");
+    else if (a === "use") send("Q" + n);
+    else if (a === "del") send("Qd" + n);
+  };
   /* z was r, e was l: 'r' and 'l' are assigned differently since the variants
      were merged (rolling radius and wheel load). docs/04-hardware.md §14.1. */
   /* Drive direction (2026-11-26): detected, not chosen -- slow start, the load cell must
