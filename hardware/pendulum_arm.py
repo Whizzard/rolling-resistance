@@ -24,7 +24,7 @@ Pendulum arm (builder 2026-12-18): the physical pendulum about the wheel axis fo
     Fingers  plate with two hexagonal 6 mm fingers towards the wheel; the spoke (or a spoke crossing) lies between
              them, turning the plate clamps it free of play, an M6 (wing screw) through the arm's hole into a nut in
              the plate holds it (builder 2026-12-18). Prints lying (builder 2026-12-23: a standing finger broke off
-             along a layer): one flat of each finger flush with the plate's bed face, the nut pocket corner up.
+             along a layer): one flat of each finger flush with the plate's bed face, the nut pocket corner up. The first 30 mm of each finger taper from the plate's width down (builder 2026-12-23).
 
 Frame: origin = axle axis on the arm's bed face, z along the axle (the fingers' side +z, towards the wheel), the arm
 along -y (hanging).
@@ -90,6 +90,7 @@ P = dict(
     fin_gap=27.5,                          # finger centres (builder 2026-12-18: 17.5; 2026-12-23: 10 mm further apart)
     fin_d=6.0,                             # finger across flats, hexagonal (builder 2026-12-18: 6 mm round; 2026-12-23: hexagon will do)
     fin_l=60.0,                            # finger length (builder 2026-12-23: 30 mm longer)
+    fin_root=30.0,                         # root taper: from the plate's width down to fin_d over this length (builder 2026-12-23)
     fin_ch=1.0,                            # [est] chamfer at the finger tip
     pl_t=8.0,                              # [est] plate thickness
     pl_m=4.0,                              # [est] plate around the fingers, wall beside the nut pocket
@@ -185,9 +186,15 @@ for sx in (-1, 1):
     cx = sx * p.fin_gap / 2
     hexf = Part.Face(Part.makePolygon([V(cx + r_hex * math.cos(math.radians(60 * k)), fy + r_hex * math.sin(math.radians(60 * k)), p.pl_t - 1) for k in range(7)]))
     f = hexf.extrude(V(0, 0, p.fin_l + 1))
+    def hexw(af, z):                                    # hexagon af across flats, lower flat on the bed face
+        return [V(cx + af / math.sqrt(3) * math.cos(math.radians(60 * k)), -pw / 2 + af / 2 + af / math.sqrt(3) * math.sin(math.radians(60 * k)), z) for k in range(6)]
+    lo, hi = hexw(pw, p.pl_t), hexw(p.fin_d, p.pl_t + p.fin_root)   # similar about a point on the bed face: planar frustum
+    fr = [Part.Face(Part.makePolygon(lo + lo[:1])), Part.Face(Part.makePolygon(hi + hi[:1]))]
+    fr += [Part.Face(Part.makePolygon([lo[k], lo[(k + 1) % 6], hi[(k + 1) % 6], hi[k], lo[k]])) for k in range(6)]
+    root = Part.Face(Part.makePolygon(hexw(pw, p.pl_t - 1) + hexw(pw, p.pl_t - 1)[:1])).extrude(V(0, 0, 1)).fuse(Part.Solid(Part.Shell(fr)))
     tip = cyl(2 * r_hex + 2, p.fin_l - p.fin_ch + 1, cx, fy, p.pl_t - 1).fuse(
         Part.makeCone(r_hex, r_hex - p.fin_ch, p.fin_ch, V(cx, fy, p.pl_t + p.fin_l - p.fin_ch)))   # chamfered tip
-    fin = fin.fuse(f.common(tip))
+    fin = fin.fuse(f.common(tip)).fuse(root)
 r_nut = p.m6_af / math.sqrt(3)
 hexn = Part.Face(Part.makePolygon([V(r_nut * math.cos(math.radians(60 * k + 30)), r_nut * math.sin(math.radians(60 * k + 30)), p.pl_t - p.m6_nut_h) for k in range(7)])).extrude(V(0, 0, p.m6_nut_h + 1))
 fin = fin.cut(cyl(p.m6_hole, 20, 0, 0, -1)).cut(hexn).removeSplitter()
@@ -198,6 +205,7 @@ for n, s in (('arm', arm), ('fingers', fin)):
 assert p.arm_w / 2 - p.w_hole / 2 >= B.wall                                              # webs beside the holes
 assert p.spk_r0 - p.spk_w / 2 > ro and fin_r - p.w_hole / 2 - (p.spk_r1 + p.spk_w / 2) >= p.spk_web - 1e-9 and p.w_r - fin_r >= 10  # nothing runs into the next
 assert m3r + B.m3_drill / 2 <= ro - B.wall / 2                                           # M3 in the hub wall
+assert p.fin_gap / 2 - pw / math.sqrt(3) - p.m6_af / 2 > 0.5 and p.fin_root < p.fin_l - p.fin_ch   # root taper clear of the nut pocket
 assert p.fin_gap / 2 - p.fin_d / 2 - p.m6_af / 2 > 0.5 and pw / 2 - r_nut >= 1.0   # nut pocket (flats to the fingers) clear of them, wall to the sides
 assert c_off > r_face - p.vial_l / 2, "nose centre behind the tongue face (less than a hemisphere)"
 assert rd > p.arm_t / 2 - 1.5, "rim contact left and right of the arm's faces"
@@ -216,8 +224,8 @@ print("vial at r %.1f (pocket r %.1f to %.1f), axis x %.2f; arm %.1f wide there 
       % (r_v, r_v - r_face, r_v + r_face, x_v, p.arm_w / 2 - x_lo_boss, r_v - half, r_v + half, (p.vial_w - p.arm_t) / 2))
 print("tongues %.1f x %.1f, %.0f to the nose; nose R %.1f, cap %.2f high, %.1f across (cut to the arm's %.0f); in: %.2f mm deflection, strain %.1f %%, %.1f N; seated %.2f N"
       % (p.tongue_t, p.arm_t, p.tongue_a, nose_R, nose_h, 2 * nose_base, p.arm_t, travel, strain * 100, 3 * E_petg * I_t * travel / p.tongue_a ** 3, F_pre))
-print("finger plate: hexagonal fingers %.0f across flats at %.1f mm (clear %.1f between corners), %.0f long, plate %.0f thick, M6 nut pocket %.1f deep on the finger side; prints lying, plate %.0f x %.0f on the bed"
-      % (p.fin_d, p.fin_gap, p.fin_gap - 2 * r_hex, p.fin_l, p.pl_t, p.m6_nut_h, p.fin_gap + pw, p.pl_t))
+print("finger plate: hexagonal fingers %.0f across flats at %.1f mm (clear %.1f between corners, %.1f at the root), %.0f long, %.0f from %.0f across at the root, plate %.0f thick, M6 nut pocket %.1f deep on the finger side; prints lying, plate %.0f x %.0f on the bed"
+      % (p.fin_d, p.fin_gap, p.fin_gap - 2 * r_hex, p.fin_gap - 2 * pw / math.sqrt(3), p.fin_l, p.fin_root, pw, p.pl_t, p.m6_nut_h, p.fin_gap + pw, p.pl_t))
 
 doc = App.newDocument('PendulumArm')
 for n, s, f in (('Arm', arm, 'pendulum-arm'), ('Fingers', fin, 'pendulum-arm-fingers')):
