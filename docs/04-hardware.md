@@ -3016,26 +3016,24 @@ values marked [est] in the script are placeholders.
   beveled edges fit the lips, wide at the top and narrow at the bottom (builder 2026-12-23: cone, slender dovetail),
   14.7 mm at its root. Prints on its wheel face.
 - **Joint:** the tongue goes in from the wheel side 10 mm higher than seated (builder 2026-12-23); its taper, 1.48 mm
-  per side over the 10 mm, is more than the 1.28 mm undercut, so it passes between the lips. It slides 10 mm down. The
-  tongue's top end stands 1.2 mm proud over 4 mm as a square step, 22.8 mm wide, in a flat pocket in the backing that
-  runs through the way in; its lower end at r 35.3 mm is the stop and sets the radius (builder 2026-12-24: the tongue's
-  top edge as the stop, no extra pocket in the tongue). The detent is a nose on a spring tongue in the backing (13 × 2.1 mm), its root at the stub's end
-  (r 57 mm), its free end towards the hub (builder 2026-12-24: root at the bottom, so sliding in pushes the spring and
-  lifting out drags it). The nose sits on the free end, 16.1 mm from the root: a ridge 12.6 mm wide across the spring,
-  1.1 mm high, rounded on the pull side (R 3.1 mm, 50° at its foot), straight 70° towards the hub. It drops into a groove across the tongue that is
-  0.3 mm shallower and 0.2 mm nearer the hub, so the nose rests on the groove's pull side and draws the tongue onto
-  the stop: 0.47 mm deflected, 0.63 mm engaged (builder 2026-12-24: wide nose that springs in deeper, rounder and
-  flatter so it comes out easily by hand; the round nub in a 0.3 mm dimple held too weakly). Putting the tongue in
-  from the wheel side presses the nose flush (about 16 N); it then slides on the tongue's face (about 5 N friction)
-  and snaps in. About 6 N to lift it out (E 2 GPa, friction 0.3 [est]). The pull acts on the nose about 4 mm above
-  the spring's axis and bends the dragged spring out of the groove; with the root on the hub side it would push the
-  spring into the groove, about 12 N by the same estimate. Harder or softer: the spring's thickness. The preload
-  pushes the tongue's bevels onto the lips' flanks (0.05 mm per side [est], **TBD** first print): centred, no play
-  across or through the arm, about 3.4 N left.
+  per side over the 10 mm, is more than the 1.28 mm undercut, so it passes between the lips. It slides 10 mm down until the detent snaps in, and
+  the detent is the stop (builder 2026-12-24: no separate stop): a nose on a spring tongue in the backing (13 × 2.6 mm),
+  its root at the stub's end (r 57 mm), its free end towards the hub (builder 2026-12-24: sliding in pushes the spring,
+  lifting out drags it). The nose on the free end, 22.2 mm from the root, is a ridge 12.6 mm wide across the spring,
+  1.4 mm high, square towards the axle and rounded on its lower side (R 3.9 mm, 50° at its foot). It drops into a flat
+  groove across the tongue, 3.5 mm below the tongue's top end; the groove's square wall meets the nose's square face
+  (0.92 mm overlap) and stops the way down, which sets the radius. Pushing down on the square face bends the spring
+  into the groove, so it does not ride out. The groove's lower flank sits 0.2 mm nearer the hub and 0.3 mm shallower
+  than the nose's, so the nose rests on it (0.48 mm deflected) and draws the tongue onto the wall. Putting the tongue
+  in from the wheel side presses the nose flush (about 15 N); it slides on the tongue's face and snaps in. About 7 N
+  to lift it out over the rounded side (E 2 GPa, friction 0.3 [est]; with the root on the hub side about 12 N by the
+  same estimate, the pull would bend the spring into the groove). Harder or softer: the spring's thickness. The
+  preload pushes the tongue's bevels onto the lips' flanks (0.05 mm per side [est], **TBD** first print): centred, no
+  play across or through the arm, about 2.6 N left.
   Lift it 10 mm and it comes out towards the wheel. The script checks by boolean that the seated, sliding and
   lifted-out positions clear the upper part.
 - **Weakest sections:** over the 10 mm travel in each part: the upper part's 4 mm backing at r 21 to 31.3 mm
-  (32 mm wide, 2.6 mm under the step's 23.2 mm pocket), the lower part's 6 mm tongue at r 59 to 69.3 mm (14.7 mm wide).
+  (32 mm wide), the lower part's 6 mm tongue at r 59 to 69.3 mm (14.7 mm wide).
 - The two parts and the thicker arm change M and J_arm: take the scale reading and swing the empty arm again.
 
 ## 19 Balance clip, one per rim (draft 2026-12-19, per rim 2026-12-24)
