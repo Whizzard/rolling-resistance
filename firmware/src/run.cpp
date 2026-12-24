@@ -7,6 +7,7 @@
 #include "calib.h"
 #include "wallclock.h"
 #include "calc/settle.h"
+#include "calc/reststill.h"
 #include "calc/warmup.h"
 #include "calc/json.h"
 #include "calc/linfit.h"
@@ -129,6 +130,30 @@ uint32_t g_airRollMs = 0; // the wheel rolls on the drum since (0 = not yet: run
 bool g_wentBack = false;  // Back pressed: the next auto-start waits for one OK (review 2026-12-09: no drum start after STOP + Back)
 bool liftReady() {
   return settings::liftOn() && lift::isUp() && lift::sinceDoneMs() >= RUN_TARE_SETTLE_MS && state::phase() == state::IDLE && revsrc::standing();
+}
+// The zeros at rest (step 4 tare, post-run zero) wait for the drum really at rest (calc/reststill.h):
+// liftReady comes at STANDSTILL_KMH, while the shorted motor still brakes the creeping drum.
+calc::RestStill g_rest;
+const calc::RestStillCfg REST_CFG{REST_QUIET_MS, REST_WIN_MS, REST_STEP_NM, REST_STEADY_N};
+uint32_t g_restSinceMs = 0;   // liftReady since (0 = not)
+void restSample() {
+  static uint32_t reads = 0;
+  const uint32_t r = torque::readsTotal();
+  if (r == reads) return;
+  reads = r;
+  g_rest.sample(REST_CFG, millis(), torque::countsToNm(static_cast<float>(torque::lastRaw() - torque::tareOffset())),
+                speed::channel(speed::CH_MARK).sinceMs);
+}
+bool zeroReady() {
+  if (!liftReady()) { g_restSinceMs = 0; return false; }
+  const uint32_t now = millis();
+  if (!g_restSinceMs) g_restSinceMs = now ? now : 1;
+  const bool rest = g_rest.atRest(REST_CFG), late = now - g_restSinceMs >= REST_WAIT_MAX_MS;
+  if (!rest && !late) return false;
+  rawNote("event zero_rest wait_ms=%lu settled=%d", static_cast<unsigned long>(now - g_restSinceMs), rest ? 1 : 0);
+  if (!rest) logger::note("Zero: drum not settled");
+  g_restSinceMs = 0;
+  return true;
 }
 // The drum runs down after a step and the next one drives anyway (builder 2026-12-12): with the wheel up
 // it need not stand first, the next drive picks it up where it is (state.cpp: start from COAST; the lift
@@ -1259,6 +1284,7 @@ void service() {
   static uint32_t spinSeq = 0;   // followed outside a run too: a manual spin-up is not the run's
   const bool spinNew = live::spin().seq != spinSeq;
   spinSeq = live::spin().seq;
+  restSample();
   if (g_step == S_OFF || g_step == S_ABORT || g_step == S_REPORT) return;
   if (!revsrc::standing()) g_r.rolled = true;
   histSample();
@@ -1318,7 +1344,7 @@ void service() {
       }
       break;
     case S_TARE:
-      if (g_sub == 0 && liftReady()) { state::startTare(); sub(1); break; }
+      if (g_sub == 0 && zeroReady()) { state::startTare(); sub(1); break; }
       if (g_sub == 1 && state::phase() == state::IDLE && !torque::tareBusy() && inSubMs() > RUN_TARE_SETTLE_MS) {
         // Ended by TARE_TIMEOUT_MS with fewer values (HX711 dropout): no zero of this run
         // (review 2026-12-06: the old offset was kept and the protocol called it step 4's).
@@ -1438,7 +1464,7 @@ void service() {
       break;
     case S_BLEED: serviceBleed(); break;
     case S_POST:
-      if (g_sub == 0 && liftReady()) { torque::sampleBegin(); sub(1); break; }
+      if (g_sub == 0 && zeroReady()) { torque::sampleBegin(); sub(1); break; }
       if (g_sub == 1 && inSubMs() >= RUN_ZERO_AVG_MS) {
         torque::sampleStop();
         g_r.zeroEndN = zeroDeviationN();

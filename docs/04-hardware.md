@@ -2231,7 +2231,7 @@ cannot go stale. No LittleFS, no second flash operation.
 | `WEBUI_CMD_REPOLL_MS` | 300 ms | est. Page: asks the run again this long after a run command |
 | `WEBUI_BTN_BUSY_MAX_MS` | 10000 ms | est. Page: a pressed button shows busy at most this long without the step changing |
 | `WEBUI_CLOCK_KEEP_MS` | 30000 ms | est. Page: the stand's clock (offset to local time) is the largest seen within this, so a state delivered late does not age the command timestamp (2026-12-10) |
-| `WEBUI_STOP_STALE_MS` | 1500 ms | est. Page: STOP is hidden only while a state younger than this says the drum stands |
+| `WEBUI_STOP_STALE_MS` | 3000 ms | calc. 3 × `WEBUI_POLL_IDLE_MS`. Page: STOP is hidden only while a state younger than this says the drum stands (1500 ms until 2026-12-24: STOP flashed at standstill when an idle push came 0.5 s late) |
 | `WEBUI_KMH_SHOW_MIN` | 1.0 km/h | spec. Page: the drum speed is shown as 0 below this (builder, 2026-12-08) |
 | `WEBUI_STOP_TICK_MS` | 500 ms | est. Page: STOP visibility is checked this often |
 | `WEBUI_RUN_REOPEN_MS` | 4000 ms | est. Page: a closed run window is not reopened by a state still in flight |

@@ -633,6 +633,11 @@ bus voltage, on top of which sits a slow trim. This is how the stand was driven 
 | `TREAD_MIN_MM` | 0.1 | mm | est | Tread thickness entered in the run header; outside this range it is unknown. In mm, as entered. |
 | `TREAD_MAX_MM` | 20 | mm | est | Upper end of the same range. |
 | `RUN_ZERO_AVG_MS` | 2000 | ms | est | Averaging time of the two zero-point checks, 160 cell values. |
+| `REST_QUIET_MS` | 4000 | ms | est | Zero at rest (tare, post-run zero) only after no drum mark for this long; one mark every 2.6 s at `STILL_STRICT_KMH`. "Drum still" comes at 3 km/h, the drum turned 8 s longer under the shorted motor (`data/sd/vmrr/2026-12-24-082551`). |
+| `REST_WIN_MS` | 1000 | ms | est | Window of the cell means compared for rest. |
+| `REST_STEP_NM` | 0.004 | Nm | meas/est | Largest change between consecutive window means at rest: 0.0026 Nm at rest, 0.008 Nm and more while settling (`data/sd/vmrr/2026-12-24-082551`). |
+| `REST_STEADY_N` | 2 | — | est | Steady window pairs in a row. |
+| `REST_WAIT_MAX_MS` | 30000 | ms | est | The zero is read anyway after this, with the note "Zero: drum not settled". |
 | `UNC_K_REL` | 0.002 | – | est | Type B share of the calibration factor for u(Crr) (R9): weights, averaging, linearity (the calibration reports linearity in % of load; replace the estimate once a few calibrations exist). Also the limit of the calibration history in Setup (drift, spread, linearity; web UI via `ui.uncK`, 2026-12-04). |
 | `UNC_ARM_REL` | 0.0012 | – | est | Cell arm `TORQUE_ARM_M`: 0.1 mm on 84 mm. Since the direct calibration (2026-11-28) the arm enters every torque; replaces `UNC_LCAL_REL` (0.001 on the calibration arm, dropped with it). The run CSV writes it as `unc_arm=` (before: `unc_lcal=`). |
 | `UNC_N_REL` | 0.005 | – | est | Wheel load: hanging scale on the gantry, position of the arm while weighing. |

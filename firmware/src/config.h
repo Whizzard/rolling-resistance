@@ -943,6 +943,17 @@ constexpr float    TREAD_MAX_MM = 20.0f;
 // protocol.md and as the QR code in report.pdf. A macro, so it joins string literals.
 #define REPORT_URL_BASE "https://vmrr.de/logs/"
 constexpr uint32_t RUN_ZERO_AVG_MS   = 2000;      // [est] averaging time of the zero checks
+// Drum really at rest before a zero is read (calc/reststill.h, builder 2026-12-24): "Drum still" comes at
+// STANDSTILL_KMH, the coast-down 2026-12-24-082551 turned 8 s longer under the shorted motor and the cell
+// was off by 0.1 to 0.5 Nm for 13 s. [est] No drum mark for REST_QUIET_MS (one every 2.6 s at
+// STILL_STRICT_KMH), then the cell means of consecutive REST_WIN_MS windows within REST_STEP_NM,
+// REST_STEADY_N times in a row ([meas] at rest 2026-12-24 within 0.0026 Nm, settling 0.008 Nm and more).
+// [est] After REST_WAIT_MAX_MS the zero is read anyway and the note says so.
+constexpr uint32_t REST_QUIET_MS     = 4000;
+constexpr uint32_t REST_WIN_MS       = 1000;
+constexpr float    REST_STEP_NM      = 0.004f;
+constexpr int      REST_STEADY_N     = 2;
+constexpr uint32_t REST_WAIT_MAX_MS  = 30000;
 // [est] Quarter-turn zero check, dropped from the firmware 2026-11-28; only tools/fake_stand.py
 // still reads it.
 constexpr float    RUN_TURN_DEG       = 90.0f;
@@ -1349,7 +1360,9 @@ constexpr uint32_t WEBUI_RUN_POLL_STUCK_MS = 5000; // [est] page: a run poll wit
 constexpr uint32_t WEBUI_CMD_REPOLL_MS  = 300;   // [est] page: asks the run again this long after a run command
 constexpr uint32_t WEBUI_BTN_BUSY_MAX_MS = 10000; // [est] page: a pressed button shows busy at most this long without the step changing
 constexpr uint32_t WEBUI_CLOCK_KEEP_MS  = 30000; // [est] page: the stand's clock offset is the largest seen within this; late states do not age the command timestamp (2026-12-10)
-constexpr uint32_t WEBUI_STOP_STALE_MS  = 1500;  // [est] page: STOP is hidden only while a state younger than this says the drum stands
+// [calc] Three idle pushes: at standstill the stand pushes only every WEBUI_POLL_IDLE_MS, and with 1500 ms (until
+// 2026-12-24) a push 0.5 s late lit STOP at standstill (builder; one /api/state took 2.07 s that morning).
+constexpr uint32_t WEBUI_STOP_STALE_MS  = 3 * WEBUI_POLL_IDLE_MS;  // page: STOP is hidden only while a state younger than this says the drum stands
 constexpr uint32_t WEBUI_STOP_TICK_MS   = 500;   // [est] page: STOP visibility is checked this often
 constexpr float    WEBUI_KMH_SHOW_MIN   = 1.0f;  // [spec] page shows 0 below this drum speed (builder 2026-12-08: the marks jitter there)
 constexpr uint32_t WEBUI_RUN_REOPEN_MS  = 4000;  // [est] page: a closed run window is not reopened by a state still in flight for this long

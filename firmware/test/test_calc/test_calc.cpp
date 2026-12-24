@@ -11,6 +11,7 @@
 
 #include <cstdio>
 
+#include "calc/reststill.h"
 #include "calc/runid.h"
 #include "calc/airspybook.h"
 #include "calc/crc32.h"
@@ -2016,6 +2017,31 @@ void test_missed_marks() {
   TEST_ASSERT_EQUAL_UINT32(1, calc::missedMarks(0.98, 0.0, 0.15));    // no interval before
 }
 
+// Drum at rest (calc/reststill.h): marks quiet AND the cell settled; a relaxing cell keeps it waiting.
+void test_rest_still() {
+  const calc::RestStillCfg c{4000, 1000, 0.004f, 2};
+  calc::RestStill r; r.reset();
+  uint32_t t = 0;
+  // marks still coming: never at rest
+  for (; t < 3000; t += 12) r.sample(c, t, -0.05f, 500);
+  TEST_ASSERT_FALSE(r.atRest(c));
+  // marks quiet, but the cell relaxes by 0.01 Nm/s (coast-down 2026-12-24 after the last mark)
+  uint32_t q = 4000;
+  for (int k = 0; k < 400; k++, t += 12, q += 12) r.sample(c, t, -0.20f + 0.01f * (k * 12) / 1000.0f, q);
+  TEST_ASSERT_FALSE(r.atRest(c));
+  // steady: at rest after two steady window pairs (3 windows)
+  for (int k = 0; k < 200; k++, t += 12, q += 12) r.sample(c, t, -0.05f, q);
+  for (int k = 0; k < 150; k++, t += 12, q += 12) r.sample(c, t, -0.05f, q);
+  TEST_ASSERT_TRUE(r.atRest(c));
+  // a mark starts it over
+  r.sample(c, t, -0.05f, 10);
+  TEST_ASSERT_FALSE(r.atRest(c));
+  // without a calibration only the marks count
+  calc::RestStill u; u.reset();
+  u.sample(c, 0, NAN, 4000);
+  TEST_ASSERT_TRUE(u.atRest(c));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_crc32_catalog_value);
@@ -2127,5 +2153,6 @@ int main(int, char**) {
   RUN_TEST(test_ui_pull);
   RUN_TEST(test_tacho_slip);
   RUN_TEST(test_missed_marks);
+  RUN_TEST(test_rest_still);
   return UNITY_END();
 }

@@ -521,7 +521,7 @@ another `TIRE_DROP_BAR` (review 2026-11-29). A pressure drop in the warm-up or m
 not a stop since 2026-12-12: the drum brakes the same; once it stands the run either lets the tire
 down to the next series stage it still holds (tire watch re-referenced there, as after every stage) or
 ends with the post-run, wheel lifted. It never drives on at the pressure that dropped. Back is offered only up to the plateaus, never
-when it would throw away measured plateaus. Cancel run ends it as before. The STOP bar is shown only while the drum turns or is driven, in the run window and (since 2026-12-04, builder) on every page; a stale or failed poll shows it.
+when it would throw away measured plateaus. Cancel run ends it as before. The STOP bar is shown only while the drum turns or is driven, in the run window and (since 2026-12-04, builder) on every page; a stale or failed poll shows it (stale: older than `WEBUI_STOP_STALE_MS` = 3 × `WEBUI_POLL_IDLE_MS` = 3 s since 2026-12-24, 1.5 s before; at standstill the stand pushes only once a second).
 
 ### 4.z Firmware update over WLAN (2026-12-02)
 
