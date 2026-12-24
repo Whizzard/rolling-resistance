@@ -12,8 +12,9 @@ comes off the axle without tools. DRAFT: values marked [est] are placeholders. F
              slender dovetail). No bleeder spoke slot (builder 2026-12-24: not needed). Finger plate hole 20 mm
              further up than on the one-piece arm (builder 2026-12-24).
     Joint    The tongue goes in from the wheel side (+z) a travel higher than seated: the taper over the travel is
-             larger than the undercut, so it passes between the lips. It slides the travel down; a lug on the
-             backing meets the closed top end of a pocket in the tongue (the stop down, defines r), a nose on the free end of a
+             larger than the undercut, so it passes between the lips. It slides the travel down; the tongue's top end
+             stands proud as a square step in a flat pocket in the backing and meets its lower end (the stop down, defines r;
+             builder 2026-12-24: no extra pocket in the tongue), a nose on the free end of a
              spring tongue in the backing whose root is at the stub's end (builder 2026-12-24: sliding in pushes it, lifting out drags it), a ridge across the spring's full width, drops into a groove across the
              tongue (builder 2026-12-24: wide nose, springs in deeper; was a round nub in a 0.3 mm dimple that
              held too weakly; then rounder and flatter on the pull side so it comes out by hand). The groove sits a little nearer the hub than the nose, so the
@@ -52,11 +53,11 @@ J = dict(
     lip_w=3.0,              # [est] lip width at the backing face
     ins_clr=0.2,            # [est] per side: tongue's widest edge to the lips' mouth while it goes in
     fit=0.05,               # [est] TBD first print: per side, seated; the detent's preload takes it up
-    lug_top=4.0,            # [est] tongue solid above its pocket
-    lug_w=6.0, lug_l=4.0, lug_h=2.0, lug_clr=0.2,   # [est] stop lug on the backing, its pocket clearance
-    det_w=13.0, det_t=1.8, det_gap=0.8,             # [est] spring tongue in the backing: width, thickness, slot around
+    stop_l=4.0, stop_h=1.2, stop_clr=0.2,           # [est] stop (builder 2026-12-24): the tongue's top end stands this long and this much proud into a flat pocket in the backing, square, and meets the pocket's lower end; clearance
+    stop_side=1.0,          # [est] per side: the step narrower than the channel at the backing face, the lips' roots stay whole
+    stop_wall=2.0,          # [est] backing between the pocket's end (the stop face) and the spring's slot
+    det_w=13.0, det_t=2.1, det_gap=0.8,             # [est] spring tongue in the backing: width, thickness, slot around
     det_end=2.0,            # [est] backing left beyond the spring's root at the stub's end (builder 2026-12-24: root at the bottom, so lifting drags the spring, sliding in pushes it)
-    nose_band=2.5,          # [est] nose bearing on the tongue's face either side of the stop pocket, which passes over its middle
     nose_h=1.1,                                     # [est] nose stands out of the backing face
     nose_a_pull=50.0, nose_a_back=70.0,             # [est] pull side (crossed going in and out): an arc from the top down to this angle at its foot (builder 2026-12-24: rounder, flatter); hub side straight, never crossed
     nose_pre=0.3, nose_s=0.2, nose_clr=0.2,         # [est] groove: this much shallower, this much nearer the hub, clearance per side across
@@ -72,10 +73,10 @@ r_b = ro + j.stub_l                             # stub's end
 r_l = r_b + T + j.end_clr                       # lower part full thickness from here
 tp = (j.pl_t * ta + j.ins_clr) / T              # taper per side per mm: over the travel more than the undercut
 g5 = lambda r: j.w0 - 2 * tp * (r - r_p)        # channel width at the backing face
-r_s = r_p + j.lug_top                           # stop: lug's top face = pocket's top end
-pk_l = j.lug_l + T + j.lug_clr                  # pocket length
+r_s = r_p + j.stop_l                            # stop face: the step's lower end = the pocket's lower end
+w_st = g5(r_s) - 2 * j.stop_side               # step width
 cot = lambda a: 1 / math.tan(math.radians(a))
-d_tip, d_root = r_s + j.lug_l + 1, r_b - j.det_end   # spring tongue: free end (hub side, clear of the lug), root (stub's end)
+d_tip, d_root = r_s + j.stop_wall + j.det_gap, r_b - j.det_end   # spring tongue: free end (hub side, behind the stop face), root (stub's end)
 k_st = zf - j.det_t                              # stem from the spring up to the backing face, 45 deg on the hub side
 r_n0 = d_tip + k_st + 0.5                        # nose's foot on the hub side: the stem stands on the spring's free end
 r_n = r_n0 + j.nose_h * cot(j.nose_a_back)      # its top
@@ -122,7 +123,8 @@ up = cyl(2 * ro, t).fuse(prism_xy([(-Wt / 2, 0), (Wt / 2, 0), (Wt / 2, r_p), (Wb
 up = up.cut(pa.hub_cut(t))
 up = up.cut(prism_xy([(-g5(r_p) / 2, r_u), (g5(r_p) / 2, r_u), (g5(r_p) / 2, r_p + 0.01), (-g5(r_p) / 2, r_p + 0.01)], zf, t + 1))  # way in
 up = up.cut(ruled(trap(r_p, g5(r_p) / 2, zf, t + 1), trap(r_b + 1, g5(r_b + 1) / 2, zf, t + 1)))                                     # dovetail seat
-up = up.fuse(Part.makeBox(j.lug_w, j.lug_l, j.lug_h + 0.5, V(-j.lug_w / 2, -(r_s + j.lug_l), zf - 0.5)))                             # stop lug
+w_pk = w_st + 2 * j.stop_clr
+up = up.cut(Part.makeBox(w_pk, r_s - r_u, j.stop_h + j.stop_clr + 0.01, V(-w_pk / 2, -r_s, zf - j.stop_h - j.stop_clr)))                # flat pocket for the step, through the way in
 hw_c = j.det_w / 2 + j.det_gap
 cav = [(-hw_c, d_tip - j.det_gap), (hw_c, d_tip - j.det_gap), (hw_c, d_root), (-hw_c, d_root)]
 up = up.cut(prism_xy(cav, j.det_t, zf + 0.01))
@@ -143,8 +145,7 @@ low = low.common(prism_xy([(-hw_l, r_l), (hw_l, r_l), (hw_l + big, r_l + big), (
 low = low.common(Part.Face(Part.makePolygon([V(big, -r_l, t + 1), V(big, -r_l, zf), V(big, -(r_l + j.root_ch), zf - j.root_ch), V(big, -(r_l + big), zf - j.root_ch),
                                              V(big, -(r_l + big), t + 1), V(big, -r_l, t + 1)])).extrude(V(-2 * big, 0, 0)))  # thickness 45 deg
 low = low.fuse(ruled(trap(r_p, g5(r_p) / 2 - j.fit, zf, t), trap(r_l + 1, g5(r_l + 1) / 2 - j.fit, zf, t)))   # tongue
-pk_w = j.lug_w + 2 * j.lug_clr
-low = low.cut(Part.makeBox(pk_w, pk_l, j.lug_h + j.lug_clr + 1, V(-pk_w / 2, -(r_s + pk_l), zf - 1)))
+low = low.fuse(Part.makeBox(w_st, j.stop_l, j.stop_h + 0.01, V(-w_st / 2, -r_s, zf - j.stop_h)))                                       # the step at the tongue's top end
 e = 0.5                                                                    # groove: the nose's profile, nose_pre shallower, nose_s nearer the hub
 groove = prism_rz([(r_n0 - e * cot(j.nose_a_back), zf - e), (r_n1 + e * cot(j.nose_a_pull), zf - e)] + [(r, zf + z) for r, z in reversed(prof)],
                   groove_w).translated(V(0, j.nose_s, -j.nose_pre))
@@ -167,8 +168,7 @@ assert clash(-0.3, 0) > 0 and clash(0, 1) > 0, "stop and dovetail hold"
 hw_mouth = lambda r: g5(r) / 2 - j.pl_t * ta                                # lips' inner edge at the wheel face
 assert all(hw_mouth(r - T) - (g5(r) / 2 - j.fit) >= j.ins_clr - 1e-9 for r in (r_p + T, r_b, r_l))
 assert r_n0 - k_st >= d_tip and r_n1 + 1 < d_root - 1, "stem on the spring, clear of its root"
-assert d_tip - j.det_gap >= r_s + j.lug_l + 0.2, "slot clear of the stop lug"
-assert (nose_w - pk_w) / 2 >= j.nose_band, "nose bears on the tongue either side of the pocket"
+assert d_tip - j.det_gap - r_s >= j.stop_wall - 1e-9 and j.stop_side > j.stop_clr, "stop face backed, pocket inside the channel"
 assert g5(r_n1 + T) / 2 - j.fit - j.pl_t * ta - nose_w / 2 >= 1.0, "nose on the tongue's face on the way in"
 assert g5(r_n1) / 2 - j.fit - j.pl_t * ta - groove_w / 2 >= 1.0, "groove inside the tongue's face"
 nose_at = lambda dz, dr=0: nose.translated(V(0, 0, -dz)).common(low.translated(V(0, dr, 0))).Volume   # nose deflected dz, lower part dr towards the hub
@@ -205,13 +205,13 @@ def pull_est(sgn):
 
 
 pull, pull_rev = pull_est(+1), pull_est(-1)
-print("travel %.0f: stop lug %.0f x %.0f x %.0f at r %.1f; detent nose %.1f wide at r %.1f to %.1f, %.1f out, rounded R %.1f to %.0f deg at the pull foot / %.0f deg hub side; "
+print("travel %.0f: stop step %.1f x %.0f x %.1f, face at r %.1f; detent nose %.1f wide at r %.1f to %.1f, %.1f out, rounded R %.1f to %.0f deg at the pull foot / %.0f deg hub side; "
       "seated %.2f deflected, %.2f engaged; spring %.2f x %.1f, root at r %.1f, %.1f to the nose: strain %.1f %%, %.1f N flush, %.1f N seated (%.2f of %.2f left after the bevels meet); "
       "pull to unlatch about %.0f N (mu %.1f; %.0f N with the root on the hub side)"
-      % (T, j.lug_w, j.lug_l, j.lug_h, r_s, nose_w, r_n0, r_n1, j.nose_h, R_n, j.nose_a_pull, j.nose_a_back, defl, j.nose_h - defl,
+      % (T, w_st, j.stop_l, j.stop_h, r_s, nose_w, r_n0, r_n1, j.nose_h, R_n, j.nose_a_pull, j.nose_a_back, defl, j.nose_h - defl,
          j.det_t, j.det_w, d_root, det_a, strain * 100, F(j.nose_h), F(defl - take_up), defl - take_up, defl, pull, mu, pull_rev))
-print("weakest: upper r %.1f to %.1f backing only %.0f x %.1f; lower r %.1f to %.1f tongue only %.0f x %.1f"
-      % (r_u, r_p, zf, Wt, r_b, r_l, j.pl_t, 2 * hw_l))
+print("weakest: upper r %.1f to %.1f backing only %.0f x %.1f, %.1f under the step's pocket (%.1f wide); lower r %.1f to %.1f tongue only %.0f x %.1f"
+      % (r_u, r_p, zf, Wt, zf - j.stop_h - j.stop_clr, w_pk, r_b, r_l, j.pl_t, 2 * hw_l))
 
 doc = App.newDocument('PendulumArmSplit')
 for n, s, f in (('Upper', up, 'pendulum-arm-split-upper'), ('Lower', low, 'pendulum-arm-split-lower')):
