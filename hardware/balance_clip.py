@@ -19,7 +19,7 @@ Rims: the rims of vmrr.de /admin/parts (api/parts, 2026-12-24) with their spoke 
 outer width and height from the rim makers' or dealers' data (source in RIMS), bed radius from the bead seat,
 the height and an estimated hook height.
 
-PRINT  standing on one end (builder 2026-12-19: on its side), the boss's axis horizontal, hence the cone. PETG.
+PRINT  standing on one end (builder 2026-12-19: on its side), the boss's axis horizontal, hence the cone. PLA (material.py).
 
 Frame: x along the rim (tangent at the clip's middle), y along the axle, z radially inwards (towards the hub),
 z = 0 the rim bed under the clip's middle; the legs reach to z < 0.
@@ -38,6 +38,7 @@ from FreeCAD import Vector as V
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 from printed_thread import internal_thread
+import material
 
 # rim: bead seat, spoke counts, outer width at the legs (a range: they spring open over it), height (spoke face to
 # the top of the flank); None = take the bed range and leg length from 'bed_r' / 'leg_l'; tip_grip overrides P's
@@ -77,7 +78,6 @@ P = dict(
     cb_clr=0.5,                    # [est] flat counterbore over the head's diameter
     boss_d0=13.0, boss_d1=9.0,     # builder 2026-12-19: root as an M12 washer's bore, top as M8
     boss_h=4.5,                    # [est] boss above the bridge ("a few mm")
-    strain_max=0.03,               # [est] leg root strain on the widest rim, PETG once-on clip
 )
 p = type('P', (), P)
 Y, Z = V(0, 1, 0), V(0, 0, 1)
@@ -154,15 +154,15 @@ def build(rim):
     assert d_cb / 2 < g_root / 2, "counterbore inside the bridge"
     d_wide = (w_hi - g_tip) / 2                      # tip deflection on the widest rim
     strain = 1.5 * p.t_leg * d_wide / leg_l ** 2     # cantilever, end load: eps = 3 t d / (2 L^2)
-    assert strain <= p.strain_max, "leg strain %.3f" % strain
+    assert strain <= material.STRAIN_ONCE, "leg strain %.3f" % strain
     turns = (zt - p.m5_k) / p.m5_pitch
     bb = body.optimalBoundingBox()
     out = ["%s (%d, %s spokes): bed r %.0f to %.0f; nipples at %.1f to %.1f mm from the middle, slit %.1f wide from %.1f to the end at %.1f; curved to r %.0f, ends %.2f off the r %.0f bed"
            % (q['name'], q['bsd'], '/'.join(str(n) for n in q['spokes']), bed[0], bed[1], min(half), max(half), w_s, x_a, x_b, R, sag(bed[0]) - sag(R), bed[0]),
            "  legs %.0f long, %.1f thick: root %.1f apart, tips %.1f on a %.1f to %.1f rim: tips open %.2f to %.2f each, root strain %.1f %%"
            % (leg_l, p.t_leg, g_root, g_tip, w_lo, w_hi, (w_lo - g_tip) / 2, d_wide, 100 * strain),
-           "  counterbore %.1f x %.2f for the ISO 7380 head, printed M5 %.1f long (%.1f turns); %.1f x %.1f x %.1f mm, %.2f cm3, about %.1f g PETG"
-           % (d_cb, p.m5_k, zt - p.m5_k, turns, bb.XLength, bb.YLength, bb.ZLength, body.Volume / 1000, body.Volume / 1000 * 1.27)]
+           "  counterbore %.1f x %.2f for the ISO 7380 head, printed M5 %.1f long (%.1f turns); %.1f x %.1f x %.1f mm, %.2f cm3, about %.1f g %s"
+           % (d_cb, p.m5_k, zt - p.m5_k, turns, bb.XLength, bb.YLength, bb.ZLength, body.Volume / 1000, body.Volume / 1000 * material.RHO, material.NAME)]
     return body, out
 
 

@@ -38,7 +38,7 @@ SNAP: the front claws stand apart by gap2 = neck2_d * gap_w / neck_d, the same r
 as the lower collar (30 / 33). The head and the neck push them apart when the weight is
 slid in from +y; the front arches flex outwards and spring back into the groove. The
 generator computes the spread each front claw needs to let head, neck and body pass and
-the strain at the arch root (PETG).
+the strain at the arch root (PLA, material.py).
 
 200 g weight, builder's measurements with calipers 2026-11-26: neck Ø 21 (round groove,
 about 8 long), head Ø 27, body Ø 28, overall height 46, neck centre to top edge 8.
@@ -67,6 +67,8 @@ import sys
 
 sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material  # noqa: E402  print material (builder 2026-12-24: PLA)
 import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
@@ -112,7 +114,7 @@ PARAMS = [
     ('roof_w_in',  8.0, 'Flat roof underside (bridge, clamp seat), ESTIMATED'),
     ('roof_t',     6.0, 'Roof thickness, ESTIMATED'),
     ('hole_d',     2.0, 'Cable hole, builder 2026-11-28'),
-    ('rho_petg',  1.27, 'PETG density g/cm3, typical datasheet value (solid)'),
+    ('rho',       material.RHO, 'Print material density g/cm3, material.py'),
 ]
 
 
@@ -459,7 +461,7 @@ def main():
     s = obj.Shape; bb = s.BoundBox
     vol = s.Volume / 1000
     print('Outer size  %.1f x %.1f x %.1f mm' % (bb.XLength, bb.YLength, bb.ZLength))
-    print('Volume      %.1f cm3, solid PETG at %.2f g/cm3: %.1f g' % (vol, P['rho_petg'], vol * P['rho_petg']))
+    print('Volume      %.1f cm3, solid %s at %.2f g/cm3: %.1f g' % (vol, material.NAME, P['rho'], vol * P['rho']))
     print('Valid       %s, solids %d' % (s.isValid(), len(s.Solids)))
     print('Plausible   %s' % check(obj))
     of = overhang_faces(s)
@@ -479,14 +481,14 @@ def main():
     Lc = P['z_v'] - P['coll_h']
     eps = 12 * P['arm_w'] * sp / (Lc * Lc)
     print('Insertion   each front nose moves out %.1f mm; the side post (%.0f mm in x) bows over %.0f mm between collar and roof:'
-          ' strain approx. %.1f %% (PETG: 2 %% for repeated snapping)' % (sp, P['arm_w'], Lc, 100 * eps))
+          ' strain approx. %.1f %% (%s: %.1f %% for repeated snapping)' % (sp, P['arm_w'], Lc, 100 * eps, material.NAME, 100 * material.STRAIN_SNAP))
     print('Noses       underside %.1f above the collar (clearing a full-diameter 1000 g head would need %.1f)' % (P['nose_above'], P['z_n2_head'] - P['nose_a'] - P['coll_h']))
     print('Claws       tip circle %.1f (neck %.1f + fit %.1f - %.1f)' % (2 * P['x_i2'], P['neck2_d'], P['fit'], P['claw_tight']))
     print('Heights     1000 g head top z %.1f, 200 g neck centre z %.1f (dual clip 42.5), head top %.1f, body bottom %.1f;'
           ' roof underside %.1f, top %.1f (flat %.1f wide)'
           % (P['z_head'], zn, P['z_head2'], P['z_head2'] - P['total2_h'], P['z_ru'], P['z_ro'], 2 * P['x_ro']))
     c = s.Solids[0].CenterOfMass if len(s.Solids) == 1 else s.CenterOfMass
-    m_clip = vol * P['rho_petg']
+    m_clip = vol * P['rho']
     for m, yw, zw, name in ((1000.0, 0.0, P['coll_h'] - 20, '1000 g'), (500.0, 0.0, P['coll_h'] - 15, '500 g'), (200.0, 0.0, zn - 18, '200 g')):
         yc = (m_clip * c.y + m * yw) / (m_clip + m); zc = (m_clip * c.z + m * zw) / (m_clip + m)
         print('Load line   %s: seat at x = y = 0, clip tilt about the hole approx. %.2f deg' % (name, math.degrees(math.atan2(yc, P['z_ro'] - zc))))

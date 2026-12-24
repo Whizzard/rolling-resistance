@@ -88,7 +88,7 @@ P = dict(
     # clamp
     fork_t=3.0,                    # [est] fork plate under the AirSpy
     fork_r=7.0,                    # [est] fork outline around the stem; on the closed side (+y) an arc proud of the clamp's width (builder 2026-12-09)
-    slot_fit=0.5, mouth_snap=0.2,  # [est] fork slot this much wider than the stem; its mouth this much narrower: snaps on (PETG)
+    slot_fit=0.5, mouth_snap=0.2,  # [est] fork slot this much wider than the stem; its mouth this much narrower: snaps on (sized for PETG; PLA since 2026-12-24 is stiffer: TBD on the print)
     wire_s_hole=1.5,               # [spec] hole for the spring steel wire across the fork (builder 2026-12-11; 1.2 before), rests on the spokes
                                    # just above the nipples, keeps the clamp from turning (builder 2026-12-09)
     wire_s_wall=1.4,               # [est] wall round that hole: a bead under the fork plate along the wire (builder 2026-12-11: the hole

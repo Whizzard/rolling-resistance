@@ -31,6 +31,8 @@ import os
 import sys
 
 sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material  # noqa: E402  print material (builder 2026-12-24: PLA)
 import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
@@ -86,5 +88,5 @@ doc.recompute()
 doc.saveAs(os.path.join(out, 'shaft-prism.FCStd'))
 solid.exportStep(os.path.join(out, 'shaft-prism.step'))
 bb = solid.BoundBox
-print("size %.1f x %.1f x %.1f mm, %.1f cm3, about %.0f g solid PETG"
-      % (bb.XLength, bb.YLength, bb.ZLength, solid.Volume / 1000, solid.Volume * 1.27e-3))
+print("size %.1f x %.1f x %.1f mm, %.1f cm3, about %.0f g solid %s"
+      % (bb.XLength, bb.YLength, bb.ZLength, solid.Volume / 1000, solid.Volume / 1000 * material.RHO, material.NAME))

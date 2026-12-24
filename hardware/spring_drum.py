@@ -18,8 +18,8 @@ stainless 301, strip 25.40 x 0.30 mm, Di 23.25 mm, De 30.50 mm, 35.40 N (sodeman
               (lift the inner end, turn the drum the way that opens it, push).
 
 PRINT  both flat, no support: the body standing on flank A (the cone of A rises towards the drum, the
-lower seat's shoulder a 45 deg cone), flank B lying on its outer face. PETG (PLA creeps
-under the constant press fit and the strip's grip; ABS warps).
+lower seat's shoulder a 45 deg cone), flank B lying on its outer face. PLA (material.py; builder 2026-12-24). PLA creeps
+under the constant press fit and the strip's grip: check the bearing seats and the coil's grip after a while (PETG was meant; ABS warps).
 
 Frame: z = drum axis, z = 0 the outer face of flank A.
 Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/spring_drum.py

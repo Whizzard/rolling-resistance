@@ -85,8 +85,8 @@ detected and skipped.
 
 PRINTING: back on the bed. The lip of the claw (claw_lip = 4 mm) and the nose
 (1.5 mm) are overhangs without support from below; the nose prints freely, the
-lip needs supports or is left as a short bridge. PETG recommended — the plate
-flexes when snapping in, PLA fatigues from that.
+lip needs supports or is left as a short bridge. PLA (material.py; builder 2026-12-24) — the plate
+flexes when snapping in and PLA fatigues from that: watch for cracks (PETG would last longer).
 
 Feature tree:
     Arm_Vertical    rectangle arm_w x (length across both walls), z = 0...plate_t

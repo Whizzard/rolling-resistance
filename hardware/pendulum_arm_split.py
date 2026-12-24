@@ -32,6 +32,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material
 import pendulum_arm as pa
 import FreeCAD as App
 import Part
@@ -60,8 +61,6 @@ J = dict(
     nose_a_pull=50.0,                               # [est] lower side (crossed going in and out): an arc from the top down to this angle at its foot (builder 2026-12-24: rounder, flatter)
                                                     # hub side square (builder 2026-12-24: sharp edge towards the axle, the stop down once it snaps in)
     nose_pre=0.3, nose_s=0.2, nose_clr=0.2,         # [est] groove: its lower flank this much shallower and this much nearer the hub than the nose's (so it draws the tongue onto the square wall); clearance per side across
-    E=3500.0,               # [datasheet] PLA, typical 3.5 GPa (builder 2026-12-24: prints in PLA)
-    strain_max=0.015,       # [est] PLA spring, repeated snapping: brittler than PETG
     root_ch=6.0,            # [est] lower part: thickness grows 45 deg from the tongue over this length
 )
 j = type('J', (), J)
@@ -178,9 +177,9 @@ assert nose_at(j.nose_h + 0.02, 1.5) < 1e-3, "nose pressed flush rides the tongu
 assert d_root <= r_b - 1 and hw_c <= g5(d_root) / 2 - 1, "spring tongue inside the backing under the channel"
 assert fin_r - p.w_hole / 2 >= r_l + zf, "finger plate hole where the arm has its full thickness"
 strain = 3 * j.det_t * j.nose_h / (2 * det_a ** 2)
-assert strain <= j.strain_max
+assert strain <= material.STRAIN_SNAP
 I_d = j.det_w * j.det_t ** 3 / 12
-F = lambda d: 3 * j.E * I_d * d / det_a ** 3
+F = lambda d: 3 * material.E * I_d * d / det_a ** 3
 take_up = j.fit / ta                                                       # bevels meet when the tongue moves this far out
 assert defl > take_up, "detent preload centres the tongue on the flanks"
 

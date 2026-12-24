@@ -39,7 +39,7 @@ Profile (y-z), from top to bottom:
               the cheeks.
 
 Fitting: push straight on from above (cheeks spring claw_d + preload/2 per side,
-with leg_t = 2 and a 25 mm lever about 0.9 % strain at the root -- PETG), or hook one
+with leg_t = 2 and a 25 mm lever about 0.9 % strain at the root -- PLA, under material.STRAIN_SNAP), or hook one
 claw in at an angle and press the other side down. Removing: push one cheek outwards
 at its lower edge.
 
@@ -49,8 +49,8 @@ the spreadsheet "Parameter" through expressions. Dimensions in mm.
 Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/level_saddle.py
 Produces hardware/level-saddle.FCStd, .step.
 
-Printing: standing on the end face, the U lies on the bed. PETG (springs better than
-PLA), 3 walls, 100 % infill does no harm at 7 cm3. With brim, the footprint is only
+Printing: standing on the end face, the U lies on the bed. PLA (material.py; builder 2026-12-24, PETG
+would spring better), 3 walls, 100 % infill does no harm at 7 cm3. With brim, the footprint is only
 19 x 33 mm at 40 mm height.
 """
 
@@ -59,6 +59,8 @@ import sys
 
 sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material  # noqa: E402  print material (builder 2026-12-24: PLA)
 import FreeCAD as App
 import Part
 import Sketcher
@@ -281,7 +283,7 @@ def check(body, sh):
           % (bw, bh, 2 * yo, zr - zbot, 2 * L2, P(sh, 'deck_t'), lt, rt, P(sh, 'rim_h')))
     print('Cheeks inside top %.2f, bottom %.2f (tube %.1f): preload %.2f per side; claw %.1f under the tube, slope from %+.2f to %+.2f'
           % (2 * yi, 2 * ycl, bw, P(sh, 'preload') / 2, P(sh, 'claw_d'), ztip, zroot))
-    print('Pushing on: %.2f mm spring travel per cheek over a %.1f mm lever, strain at the root approx. %.2f %% (PETG < 2 ok, PLA marginal)' % (d, L, 100 * eps))
+    print('Pushing on: %.2f mm spring travel per cheek over a %.1f mm lever, strain at the root approx. %.2f %% (%s limit %.1f %%)' % (d, L, 100 * eps, material.NAME, 100 * material.STRAIN_SNAP))
     return ok
 
 

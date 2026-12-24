@@ -10,7 +10,7 @@ Hook for the calibration weight's string at the drum edge (builder 2026-12-19). 
              either direction without being pinched. The inner corner is a small fillet: the drum edge is
              chamfered (builder 2026-12-19), so it clears; a relief bore there only weakened it.
 
-PRINT  on the plate's outer face (screw-head side): the thread vertical, the tongue standing up, no support. PETG.
+PRINT  on the plate's outer face (screw-head side): the thread vertical, the tongue standing up, no support. PLA (material.py).
 
 Frame: x along the drum axis, x = 0 the end face, the drum at x > 0; z radial, z = 0 the drum surface, the drum at
 z < 0; y tangential.
@@ -23,6 +23,8 @@ import re
 import sys
 
 sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material  # noqa: E402  print material (builder 2026-12-24: PLA)
 import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
@@ -91,7 +93,7 @@ print("tongue %.0f thick, %.0f long on the surface, string hole %.0f at %.0f, gr
       % (p.t_t, x_end, p.str_d, p.str_x, p.groove_w, p.groove_h, sag, p.w))
 print("screw M5 x %.0f (plate %.0f + %.0f into the hole)" % (p.t_p + p.m5_insert, p.t_p, p.m5_insert))
 bb = body.BoundBox
-print("hook %.1f x %.1f x %.1f mm, %.2f cm3, about %.1f g PETG" % (bb.XLength, bb.YLength, bb.ZLength, body.Volume / 1000, body.Volume / 1000 * 1.27))
+print("hook %.1f x %.1f x %.1f mm, %.2f cm3, about %.1f g %s" % (bb.XLength, bb.YLength, bb.ZLength, body.Volume / 1000, body.Volume / 1000 * material.RHO, material.NAME))
 
 doc = App.newDocument('DrumHook')
 doc.addObject('Part::Feature', 'DrumHook').Shape = body

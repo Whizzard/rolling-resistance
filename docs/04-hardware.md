@@ -1,5 +1,8 @@
 # Hardware
 
+Printed parts are PLA (builder 2026-12-24; most were sized for PETG before). Stiffness, density and the strain
+limits for springs and snaps are in [material.py](../hardware/material.py), which the scripts import.
+
 ## 1 Block diagram
 
 ```
@@ -1159,18 +1162,18 @@ the neck length) whose bottom is the neck Ø.
 | Lower seat | as the clip above: collar inside Ø 33.6, opening 30 to +y, side webs, side posts 8 × 8 mm at 48 mm clear |
 | Arches | each a web on the bed from the collar, a vertical 6 × 6 mm column outside the 1000 g head (front columns centred at x ±27.6, y 9.5, turned towards their claw, clear of the side posts; back column centred at y −27), then a branch rising inward at exactly **45°** to the claw. The branch underside is the extended lower flank of the claw, one straight line from the column to the tip; the inside corner column/branch is filleted (R 4), the outer corners rounded (R 3) |
 | Claws | nose with its tip on r = 10.8 (groove bottom 10.5 + 0.3 play), 1.0 mm high at the tip, 45° flanks, top 3.0 mm above the neck centre; trimmed so that, with the weight seated, they stay clear of head (Ø 27) and body (Ø 28). Tips at 27.9°, 152.1° and 270° around the neck: the three contact points enclose the neck (largest gap 124°), so the weight is held and centred on the wire axis |
-| Snap | the front claws stand **19.1 mm** apart, from the lower collar's ratio 30 / 33 applied to the 21 mm groove: **1.9 mm snap travel** at the groove bottom. Sliding the weight in from +y, head, neck and body push each front claw out by up to **1.5 mm** (computed by the generator over the whole path); the front arches flex like a 34 mm cantilever, 6 mm thick: about **1.1 % strain** at the root, fine for PETG (2 % as a limit for repeated snapping) |
+| Snap | the front claws stand **19.1 mm** apart, from the lower collar's ratio 30 / 33 applied to the 21 mm groove: **1.9 mm snap travel** at the groove bottom. Sliding the weight in from +y, head, neck and body push each front claw out by up to **1.5 mm** (computed by the generator over the whole path); the front arches flex like a 34 mm cantilever, 6 mm thick: about **1.1 % strain** at the root, fine for PLA (1.5 % as a limit for repeated snapping [est], [material.py](../hardware/material.py)) |
 | Heights | 200 g neck centre z 42.5 (set by "branch underside reaches the column at 3 mm above the 1000 g head"), head top z 50.5; its body hangs down to z 4.5 through the lower collar (Ø 28 < 33.6, and through the 30 mm opening when put in); pivot z 104.5 (clip above: 77), posts to z 112.5 |
 | Clearances (checked by the generator) | 1000 g head at rest and on its way in, 3 mm free above it; 200 g weight at rest (no claw inside head, groove or body), its body down through the collar; spread of the front claws over the insertion path; rider legs (12 mm below the tube, as the first rider; now 8.7, so more room) 2 mm above the 200 g head; front columns separate from the side posts |
 | Load line | the clip swings freely about the wire, so clip and weight settle with their common centre of gravity under the wire: the torque is m · g · L_cal for each weight, L_cal set by the wire hole in the rider. All seats are centred on the wire axis; the clip hangs within 0.2° of plumb |
 | Tare | rider and clip hang on the arm permanently, also while zeroing; only the weights go on and off. The clip mass is in the tare, m in m · g · L_cal is the weight alone |
-| Size | 64 × 44.4 × 112.5 mm, 24.3 cm³; about 31 g as solid PETG (1.27 g/cm³, typical datasheet value; with infill less, weigh it) |
+| Size | 64 × 44.4 × 112.5 mm, 24.3 cm³; about 30 g as solid PLA (1.24 g/cm³, typical datasheet value; with infill less, weigh it) |
 | Overhangs | none beyond 45°: checked on every face and on 0.3 mm slices (each layer within 45° of the one below); only the wire hole is a short horizontal bridge, as in the clip above |
 | Model | Part solids (booleans), not a sketch tree: the claws lie in inclined planes and are trimmed by a revolved envelope. Change values in `PARAMS` in the generator; the spreadsheet in the FCStd documents them. Objects: Arch_FR · Arch_FL · Arch_B · WeightClipDual |
 | `hardware/weight_clip_dual.py` | builds the part, exports `.step` |
 
-> **Print:** standing on the collar, like the clip above. No support. PETG (the front
-> arches have to spring). **Check before trusting it:** the 200 g groove shape (semicircle
+> **Print:** standing on the collar, like the clip above. No support. PLA (the front
+> arches have to spring; builder prints PLA since 2026-12-24). **Check before trusting it:** the 200 g groove shape (semicircle
 > assumed): the weight must click in with all three claws in the groove.
 
 #### Lift for the 1000 g weight (draft)
@@ -1229,7 +1232,7 @@ claw height; the claws run on unchanged over the 30 mm between the bosses.
 | Size | 56 mm along the tube, 18.3 wide (23.3 over the bosses), 53.7 high; legs 1.5 mm, 8.7 mm below the tube, top plate 4 mm, 0.3 mm play across; 19.0 cm³ |
 | Claws | reach 1.5 mm under the tube (from the leg inside), 0.8 mm end face, 45° lead-in underneath; the top face rises 0.4 mm from the tip to the leg (about 15°), as in `hardware/level_saddle.py` |
 | Claw height | chosen so that, with the top plate resting on the tube and the legs unloaded, the slope just touches the tube's lower edge: tip 0.36 mm below the tube bottom (`claw_gap`, derived from claw depth, rise and play). No vertical play, no preload; tightening the screws pulls the legs in, and the slope turns that into a pull that holds the top plate on the tube |
-| Mounting | press straight on: each leg springs 1.35 mm over 25 mm, about 0.5 % strain at the root (PETG). To remove, loosen the screws and push one leg outward at its lower edge |
+| Mounting | press straight on: each leg springs 1.35 mm over 25 mm, about 0.5 % strain at the root (PLA). To remove, loosen the screws and push one leg outward at its lower edge |
 | M6 height | axis 3.2 mm below the tube bottom (`screw_below = m6_thru / 2`): through-hole top on the tube bottom in the model, 0.2 mm below it with the top plate resting on the tube, the M6 shank 0.4 mm below it. Over the holes only a skin of the claw slope remains (under 0.5 mm) |
 | Inner bosses | at each screw on both legs: 13 mm along the tube (45° run-in towards the middle, as outside), 1.5 mm deep (leg inside to the claw tip line), from 8.7 mm below the tube up to the claw top line (0.16 mm below the tube bottom in the model, the claw slope above). At the bottom a 45° lead-in over 1.5 mm, so the tube top edge spreads the legs when pushing on, by the same 1.35 mm as at the claws |
 | Walls | 2.3 mm of leg under the through-hole (`under_wall`, kept from the first version: 12 − 6.5 − 3.2), so the legs end 8.7 mm below the tube (`leg_below`, derived). Outer bosses from the leg bottom to 2.3 mm above the tube bottom, 5.5 mm each side of the axis |
@@ -1239,7 +1242,7 @@ claw height; the claws run on unchanged over the 30 mm between the bosses.
 
 > **Print:** lying on its end face, so the profile reads as a U on the bed. All walls
 > vertical; hump and bosses (outer and inner) have 45° run-ins on the side facing the bed; the claws are
-> profile edges; the cross holes are short bridges. No support. PETG for the claws.
+> profile edges; the cross holes are short bridges. No support. PLA (builder 2026-12-24).
 
 ### 7.12 Saddle for a second vial on the calibration arm
 
@@ -1256,13 +1259,13 @@ walls, and is **glued** to the deck. The profile is constant over the 40 mm leng
 | Rim | 1.95 mm thick, 3 mm high, flush with the cheeks outside; 0.3 mm play for the vial |
 | Cheeks | 2.0 mm, tilted inward: 15.3 clear at the deck, **14.4 at the claws, so 0.3 mm preload per side** on the 15 mm tube |
 | Claws | reach 1.5 mm under the tube. The top face rises 0.4 mm from the tip to the cheek (about 15°): the preload pushes the claw inward and the slope turns that into a pull that presses the deck onto the tube, self-tightening and insensitive to a few tenths in tube height. Tip 0.15 mm below the tube bottom, 0.8 mm end face, 45° lead-in underneath |
-| Mounting | press straight on (each cheek springs 1.8 mm over 25 mm, about 0.9 % strain at the root, fine for PETG, marginal for PLA) or hook one claw and press the other side down. To remove, push one cheek outward at its lower edge |
+| Mounting | press straight on (each cheek springs 1.8 mm over 25 mm, about 0.9 % strain at the root, under the 1.5 % PLA limit [est]) or hook one claw and press the other side down. To remove, push one cheek outward at its lower edge |
 | Size | 40 along the tube, 19.3 wide, 33 high; 7.0 cm³ |
 | Feature tree | one sketch `Sk_Profile` (closed 20-point polygon on YZ) · Saddle |
 | `hardware/level_saddle.py` | builds the tree, exports `.step`; tube, vial, preload and claw are parameters |
 
 > **Print:** lying on its end face, the U on the bed. All walls vertical, all slopes are
-> profile edges, no overhang. PETG, 3 walls, brim: the footprint is only 19 × 33 mm at
+> profile edges, no overhang. PLA, 3 walls, brim: the footprint is only 19 × 33 mm at
 > 40 mm height.
 
 ### 7.13 Cup for the check weight
@@ -1299,7 +1302,7 @@ above and marks its vertical centre plane. As of 2026-11-27, not printed yet.
 | V | 90°, opening downwards, for shafts **Ø 16 to 20**: the symmetry plane of the V is the shaft's centre plane for every diameter (axis 11.3 / 14.1 mm below the vertex, contacts at ±5.7 / ±7.1 mm). Small relief at the vertex. The generator asserts both V faces at exactly 45° |
 | Stop | vertical face at x = 0, facing left: a steel ruler lies flat on the shelf on the left and is pushed against it, so its zero sits exactly above the axis. For distances to the right, turn the prism round |
 | Vial | block vial 15.1 × 15.1 × 40 (as §7.8) along the ruler, on the right; the stop is the left end wall of its pocket. Bubble centred = stop face plumb (the prism can rock on the shaft). Visible from above and both long sides, taped |
-| Size | 92.8 × 20 × 36.1 mm, wings of equal length so it balances on the shaft; about 31 g solid PETG |
+| Size | 92.8 × 20 × 36.1 mm, wings of equal length so it balances on the shaft; about 30 g solid PLA |
 | Print | lying on its side: the part is one extruded profile, no overhang, no support; V faces and stop come out as smooth walls |
 | `hardware/shaft_prism.py` | builds the part, exports `.step` |
 
@@ -1357,8 +1360,9 @@ and wheel `LOAD_EMPTY_KG` included); ±10 % spring tolerance is typical, so the 
 | Bearings | 6800 (10 × 19 × 5, the velomobile's idler pulley bearing), one in each end on the 10 mm axle, seats 18.90 × 5 (0.1 press). Each seat ends in a flat shoulder for the outer ring; the 15 mm bore between them clears the inner rings, which are held on the axle from outside (washers against the inner rings only) |
 | Assembly | flank B is a ring pressed onto a 24 mm spigot: the coil goes on over that end (inner end lifted, drum turned the way that opens it, pushed over the 0.8 mm chamfer) |
 
-> **Print:** body standing on flank A, flank B lying on its outer face, no support. PETG (PLA creeps
-> under the press fits and the strip's grip, ABS warps).
+> **Print:** body standing on flank A, flank B lying on its outer face, no support. PLA (builder
+> 2026-12-24); it creeps under the press fits and the strip's grip: check the bearing seats and the coil's grip
+> after a while (PETG was meant, ABS warps).
 
 Fork (`hardware/spring_fork.py`, `spring-fork-cheek.step`, print 2): two identical cheeks on the side
 faces of a 40 × 40 Nut 8 profile, the drum 20 mm above its top (flanks 2 mm clear). Pushed down onto the
@@ -1369,7 +1373,7 @@ onto the upper lip. The lip thickness is **TBD** (2.2 mm
 assumed, measure). No T-nut: the claw fills the slot there, the M8 hole was dropped (builder 2026-12-11). The axle is an **M6 bolt** through both cheeks (builder): each cheek carries a 10 mm
 stub (9.85 mm: the inner ring slides) for its bearing's inner ring and a 12 mm shoulder against the inner
 ring only, 0.3 mm axial play per side so the bearings never bind. The stubs stop 0.4 mm apart, so tightening the M6 (grip 52 mm, about M6 × 60)
-clamps both cheeks onto the profile, never the bearings. Lying on the outer face, no support, PETG.
+clamps both cheeks onto the profile, never the bearings. Lying on the outer face, no support, PLA.
 
 Flat counterbore for the T-nut M6 (builder 2026-12-20: too much material round the screws, the M6 was too short to reach
 the T-nut): Ø 11 mm [est] from the outer face, 4.0 mm deep, so the head's seat is 2.0 mm above the profile's face and
@@ -2982,9 +2986,9 @@ The physical pendulum about the wheel axis for J_wheel ([09-measurement-theory](
   (centre r 218.5 mm) shows the arm level for the scale reading. It sits in a window through the arm, centred on the
   arm's mid-plane and standing out 3.55 mm on both faces; the arm stays 8 mm thick and widens to 23.7 mm there only on
   the side away from the knife edge, so a scale under the arm still meets the knife first. At each end face a spring
-  tongue (1.2 mm, 12 mm from its root to the nose) with a flat spherical nose (R 10.6 mm, cut to the arm's 8 mm) that
+  tongue (1.0 mm for PLA, builder 2026-12-24; 1.2 mm for PETG before; 12 mm from its root to the nose) with a flat spherical nose (R 10.6 mm, cut to the arm's 8 mm) that
   seats on the rim of the vial's end recess, Ø 9 mm [est] (**TBD** measure), 1 mm deep, with 0.3 mm preload: about
-  1.2 N seated, 1.3 mm of spring and 5.2 N while the vial goes in; 2 mm of room behind each tongue (builder
+  1.2 N seated, 1.3 mm of spring (1.4 % strain) and 5.3 N while the vial goes in; 2 mm of room behind each tongue (builder
   2026-12-24: more room to give way, was 1 mm). The vial reads from both faces; a vial with a marked
   top goes in top towards the edge without the knife.
 - **Finger plate:** two hexagonal fingers, 6 mm across flats, 27.5 mm apart, 60 mm long (builder 2026-12-23: the
@@ -3090,7 +3094,7 @@ are placeholders.
   groove [est] across the underside so the string leaves either way unpinched. Inner corner a 1 mm fillet [est]:
   the drum edge is chamfered and clears it (builder 2026-12-19: no relief bore, it only weakened it; chamfer
   size **TBD**, the fillet must stay inside it).
-- 14 mm wide [est], 31 × 14 × 25 mm, about 3.4 g PETG. Prints on the plate's outer face, no support.
+- 14 mm wide [est], 31 × 14 × 25 mm, about 3.4 g PETG (the script as of 2026-12-24: 32.2 × 14.0 × 24.0 mm, about 3.6 g PLA). Prints on the plate's outer face, no support.
 
 ## 21 V clip for the calibration weights at the drum edge (draft 2026-12-21)
 
@@ -3109,12 +3113,12 @@ value is eyeballed ([est] in the script).
   either. Inner radius 1000 g neck + 0.3 mm; as printed each jaw sits 6 mm inwards, so its middle holds the
   200 g neck (nose 1 mm high, 45 degree flanks, for its round groove). The 1000 g springs each jaw 6 mm out.
 - **Snap:** going in, each jaw opens 1.3 mm for the 200 g and 7.3 mm for the 1000 g; for the 1000 g that is
-  about 2.3 % strain in posts and legs (rough cantilever estimate): PETG, or open it by hand.
+  about 2.3 % strain in posts and legs (rough cantilever estimate): over the 2 % PLA limit [est], open it by hand.
 - **Print:** standing on the jaws, no support.
 - **2026-12-22:** the 200 g slipped through (builder), so the posts lean in: each foot 5 mm further in than
   the bend, the bottom 10 mm narrower, the webs from jaw to post half as long (about 5 mm instead of 11).
   The script is ahead of this section (printed lying, 14 mm plate, 22 mm posts, 2.2 mm arms); see its
-  parameter table. 52.4 × 44.9 × 14.0 mm lying, about 6.5 g PETG.
+  parameter table. 52.4 × 44.9 × 14.0 mm lying, about 6.5 g PETG (the script as of 2026-12-24: 4.3 cm³, about 5.3 g PLA).
 
 ## 22 C clips for the valve stem (draft 2026-12-22)
 

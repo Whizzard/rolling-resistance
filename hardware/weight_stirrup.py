@@ -33,6 +33,8 @@ import sys
 
 sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material  # noqa: E402  print material (builder 2026-12-24: PLA)
 import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
@@ -59,7 +61,7 @@ PARAMS = [
     ('roof_w_in',  8.0, 'Flat roof underside (bridge, clamp seat)'),
     ('roof_t',     6.0, 'Roof thickness'),
     ('hole_d',     2.0, 'Cable hole, builder 2026-11-28'),
-    ('rho_petg',   1.27, 'PETG density g/cm3, typical datasheet value (solid)'),
+    ('rho',        material.RHO, 'Print material density g/cm3, material.py'),
 ]
 P = {n: v for n, v, _ in PARAMS}
 
@@ -135,8 +137,8 @@ def main():
           and not inside(0, 0, (I['z_ru'] + I['z_ro']) / 2) and inside(3, 0, (I['z_ru'] + I['z_ro']) / 2)
           and not inside(0, 0, I['z_headtop'] + 1) and not inside(I['xi'] - 0.5, 0, I['z_stand'] + 40)
           and inside(I['xi'] + 1, 0, I['z_stand'] + 40))
-    print('Size        %.1f x %.1f x %.1f mm, %.1f cm3, solid PETG %.0f g, valid %s, solids %d'
-          % (bb.XLength, bb.YLength, bb.ZLength, vol, vol * P['rho_petg'], shape.isValid(), len(shape.Solids)))
+    print('Size        %.1f x %.1f x %.1f mm, %.1f cm3, solid %s %.0f g, valid %s, solids %d'
+          % (bb.XLength, bb.YLength, bb.ZLength, vol, material.NAME, vol * P['rho'], shape.isValid(), len(shape.Solids)))
     print('Check       %s (floor, recess, hole, roof, head and body clear)' % ok)
     print('2 kg        body Ø %.1f, overall %.1f, head Ø %.1f (ESTIMATED: scaled Ø, KERN height)' % (W2['body'], W2['total'], W2['head']))
     ds_ = I['ds']

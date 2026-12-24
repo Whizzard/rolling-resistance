@@ -57,6 +57,8 @@ import os
 import sys
 
 sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material  # noqa: E402  print material (builder 2026-12-24: PLA)
 import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
@@ -403,5 +405,5 @@ for name, shp, flip in (('hanger', H, False), ('cradle', L, False), ('base (upsi
     oh = overhangs(shp, flip)
     print("overhangs %-20s %s" % (name, "none" if not oh else
           "; ".join("%.0f mm2 at z %.1f (nz %.2f)" % o for o in sorted(oh, reverse=True)[:6])))
-print("solid PETG: hanger %.0f g, cradle %.0f g, base %.0f g"
-      % (H.Volume * 1.27e-3, L.Volume * 1.27e-3, B.Volume * 1.27e-3))
+print("solid %s: hanger %.0f g, cradle %.0f g, base %.0f g"
+      % (material.NAME, H.Volume / 1000 * material.RHO, L.Volume / 1000 * material.RHO, B.Volume / 1000 * material.RHO))

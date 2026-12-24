@@ -38,7 +38,7 @@ Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/we
 Produces hardware/weight-clip.FCStd, .step.
 
 Printing: standing on the collar. Posts vertical or at 45 degrees, the wire hole is
-horizontal and small -- no overhangs beyond 45 degrees. PETG, 3 to 4 walls; 1 kg is
+horizontal and small -- no overhangs beyond 45 degrees. PLA (material.py), 3 to 4 walls; 1 kg is
 nothing for this part, the collar only has to tolerate the springing when pushed on (gap_w).
 """
 

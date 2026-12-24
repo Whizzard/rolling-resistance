@@ -30,7 +30,7 @@ PARAMS = [
     ('stem_d',    5.8, 'Valve stem under the AirSpy, measured (valve_lever.py)'),
     ('fit',       0.3, 'Bore over the stem, total [est]'),
     ('wall',      1.6, 'Ring wall [est]'),
-    ('snap',      0.8, 'Slot this much narrower than the stem: snaps on (PETG) [est]'),
+    ('snap',      0.8, 'Slot this much narrower than the stem: snaps on (sized for PETG; PLA since 2026-12-24 is stiffer: TBD on the print) [est]'),
     ('chamfer',   0.4, 'Edge chamfer at both ends, also against elephant foot [est]'),
     ('gap_min',  10.0, 'Smallest gap AirSpy to spoke (builder 2026-12-22: say 10)'),
     ('gap_max',  30.0, 'Largest gap (builder 2026-12-22: say 30)'),

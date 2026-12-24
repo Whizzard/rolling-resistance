@@ -19,7 +19,7 @@ the profile.
             screws into it, no nut there. Rib, T-nut hole and outline as the plain cheek.
     Fit     the profile is 40 wide, the drum 33 long: 3.5 mm per side, the shoulder bridges it.
 
-PRINT  lying on the outer face, rib, shoulder and stub up, no support. PETG.
+PRINT  lying on the outer face, rib, shoulder and stub up, no support. PLA (material.py).
 
 Frame: x across the profile = drum axis, x = 0 the profile's (and drum's) middle; y along the profile;
 z up, z = 0 the profile's top face; the cheek on the +x side face (the other one is the same part).

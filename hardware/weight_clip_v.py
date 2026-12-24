@@ -44,6 +44,8 @@ import sys
 
 sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material  # noqa: E402  print material (builder 2026-12-24: PLA)
 import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
@@ -81,7 +83,7 @@ PARAMS = [
     ('round_out', 3.0, 'Rounding of outer frame corners [est]'),
     ('round_in',  2.0, 'Rounding of inner frame corners [est]'),
     ('bend_r',   12.0, 'Inner radius of the bends post to V (outer = bend_r + post_w), builder 2026-12-21: rounder; 8, then 9 before; 12 since 2026-12-22 [est]'),
-    ('rho_petg',  1.27, 'PETG density g/cm3, typical datasheet value (solid)'),
+    ('rho',       material.RHO, 'Print material density g/cm3, material.py'),
 ]
 P = {n: v for n, v, _ in PARAMS}
 
@@ -257,7 +259,7 @@ def main():
     Part.export([obj], os.path.join(here, 'weight-clip-v.step'))
     s = obj.Shape; bb = s.optimalBoundingBox()
     print('Outer size  %.1f x %.1f x %.1f mm' % (bb.XLength, bb.YLength, bb.ZLength))
-    print('Volume      %.1f cm3, solid PETG %.1f g' % (s.Volume / 1000, s.Volume / 1000 * P['rho_petg']))
+    print('Volume      %.1f cm3, solid %s %.1f g' % (s.Volume / 1000, material.NAME, s.Volume / 1000 * P['rho']))
     print('Valid       %s, solids %d' % (s.isValid(), len(s.Solids)))
     print('Plausible   %s' % ok)
     # Snap travel per jaw: tip half gap at rest vs neck radius

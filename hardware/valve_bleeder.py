@@ -39,6 +39,8 @@ import os
 import sys
 
 sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material  # noqa: E402  print material (builder 2026-12-24: PLA)
 import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
@@ -101,7 +103,6 @@ P = dict(
     hinge_up=9.0,                  # hinge above the slot floor: clamp swings clear, free length of the cheeks [est]
     chk_end=9.0, chk_ch=2.5,       # cheeks end this far beyond the hinge, 45 deg corners, no round (builder 2026-12-07) [est]
     chk_ht=2.0, chk_play=0.1,      # head cheek: thickness, play to the clamp, closed by the M4 [est]
-    e_print=3500.0,                # MPa, PLA, for the cheek flex [est, typical datasheet value]
     face_gap=0.3,                  # spoke stands this far proud of the clamp face, the M4 squeezes it against the nut cheek [est]
     grip_min=10.0,                 # least length over which the spoke is pressed, at every angle (builder 2026-12-07: more than 6 mm) [est]
     tg_t=3.0, tg_r=3.5, tg_l=8.0,  # clamp = tongue: thickness, below the hinge, along the spoke either side of it [est]
@@ -275,8 +276,8 @@ pk_wall = chk_face.OuterWire.distToShape(hex_face)[0]
 assert a_b > 0 and a_t > 0 and pk_wall >= p.wall - 1e-6 and ro_c - (ri_c + p.bore_top) >= p.wall and len(cap.Solids) == 1
 # head cheek = cantilever from the slot floor, closed by chk_play at the screw (the nut cheek rests on the spoke)
 cl_i = 2 * p.cap_bed * p.chk_ht ** 3 / 12
-cl_f = 3 * p.e_print * cl_i * p.chk_play / p.hinge_up ** 3
-cl_s = 1.5 * p.e_print * p.chk_ht * p.chk_play / p.hinge_up ** 2
+cl_f = 3 * material.E * cl_i * p.chk_play / p.hinge_up ** 3
+cl_s = 1.5 * material.E * p.chk_ht * p.chk_play / p.hinge_up ** 2
 
 # --- clamp = tongue of the clevis, local: hinge = x axis, x = 0 its face to the nut cheek, +y along the spoke towards the ring,
 # spoke at +z in a groove of that face, proud by face_gap: the M4 pulls the head cheek in, it presses the clamp, the clamp the
@@ -330,7 +331,7 @@ print("ear with the nut pocket %.1f mm (head side %.1f), eye radius %.1f, pocket
 print("clamp: spoke %.2f mm from the hinge axis, %.2f mm past the M4 shank, web to the hole %.2f mm; %.2f mm off the valve axis, proud of the clamp face %.2f mm" % (ce, ce - p.m4_d / 2 - p.spoke_d / 2, p.ch_web_in, abs(xt0 + gx), p.face_gap - 0.01))
 print("bottom over the swing (min): spoke to the round body %.2f mm, spoke to the M4 shank %.2f mm, spoke pressed on the nut cheek over %.1f mm" % (min(g[0] for g in gaps), min(g[1] for g in gaps), min(g[2] for g in gaps)))
 print("cap clevis x %.1f to %.1f: nut cheek %.1f, clamp %.1f, head cheek %.1f, %.1f wide; nut pocket wall %.2f mm; bore teardrop wall %.2f mm, flat %.1f mm wide" % (xa0, xb2, xa1 - xa0, p.tg_t, p.chk_ht, 2 * p.cap_bed, pk_wall, ro_c - ri_c - p.bore_top, 2 * a_b))
-print("head cheek %.1f mm, free %.1f mm: closing %.1f mm takes %.0f N, root stress %.0f MPa along the layers at E %.0f MPa" % (p.chk_ht, p.hinge_up, p.chk_play, cl_f, cl_s, p.e_print))
+print("head cheek %.1f mm, free %.1f mm: closing %.1f mm takes %.0f N, root stress %.0f MPa along the layers at E %.0f MPa" % (p.chk_ht, p.hinge_up, p.chk_play, cl_f, cl_s, material.E))
 print("M4 x %.0f at the ring needs %.1f mm, M4 x %.0f at the cap %.1f mm; cap %.1f mm long" % (p.m4_l, xn - p.nut_d + p.m4_nut_h + xo, p.m4_l_cap, xb2 - (xa0 + p.nut_d - p.m4_nut_h), cap.optimalBoundingBox(True, False).ZLength))
 
 out = os.path.dirname(os.path.abspath(__file__))

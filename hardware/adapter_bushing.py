@@ -9,7 +9,7 @@ Adapter bushings for a 12 mm bore (builder 2026-12-21). Values marked [est] are 
                      slid in from the end face) and a radial M6 hole: a wing screw M6 x 10..12 clamps the 12 mm rod.
 
 All diameters nominal as given; no print compensation (set it in the slicer).
-PRINT  standing on the big end face (the 25 / flange face), chamfer up, no support. PETG.
+PRINT  standing on the big end face (the 25 / flange face), chamfer up, no support. PLA (material.py).
 
 Frame: z along the axis, z = 0 the front (chamfered) end, the bushing at z > 0.
 Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/adapter_bushing.py
@@ -19,6 +19,8 @@ import os
 import sys
 
 sys.path.append('/Applications/FreeCAD.app/Contents/Resources/lib')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material  # noqa: E402  print material (builder 2026-12-24: PLA)
 import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
@@ -120,6 +122,6 @@ for k, b in parts.items():
     doc.addObject('Part::Feature', k.replace('-', '_')).Shape = b.translated(V(x, 0, 0))
     b.exportStep(os.path.join(here, 'adapter-bushing-%s.step' % k))
     vol = b.Volume / 1000
-    print("  %-14s %.2f cm3, about %.1f g PETG" % (k, vol, vol * 1.27))
+    print("  %-14s %.2f cm3, about %.1f g %s" % (k, vol, vol * material.RHO, material.NAME))
     x += 40
 doc.recompute(); doc.saveAs(os.path.join(here, 'adapter-bushing.FCStd'))

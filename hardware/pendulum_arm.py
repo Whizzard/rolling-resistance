@@ -42,6 +42,9 @@ import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import material
+
 here = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -84,7 +87,7 @@ P = dict(
     nose_seat=1.0,                         # [est] nose sits on the recess rim this far beyond the end face: sets its sphere
                                            #       (flat, wider than the recess, cut off by the arm's faces)
     nose_pre=0.3,                          # [est] nose this far into the vial beyond seating: preload
-    tongue_t=1.2, tongue_a=12.0,           # [est] spring tongue: thickness, root to nose (PETG strain under 2 %)
+    tongue_t=1.0, tongue_a=12.0,           # [est] spring tongue: thickness, root to nose (PLA strain under material.STRAIN_SNAP; 1.2 for PETG until 2026-12-24)
     tongue_gap=1.0,                        # [est] slots around the tongue
     tongue_back=2.0,                       # [est] room behind the tongue to spring into (builder 2026-12-24: more, was tongue_gap)
     tongue_face=0.3,                       # [est] tongue face to the vial's end face, seated
@@ -193,9 +196,8 @@ def build(t=p.arm_t, spoke_slot=True, fin_r_=fin_r):
     nose_base = math.sqrt(nose_R ** 2 - (nose_R - nose_h) ** 2)
     travel = nose_h - p.tongue_face                             # tongue deflection to let the vial in
     strain = 3 * p.tongue_t * travel / (2 * p.tongue_a ** 2)
-    E_petg = 2000.0                                             # [datasheet] PETG about 2 GPa
     I_t = t * p.tongue_t ** 3 / 12
-    F_pre = 3 * E_petg * I_t * p.nose_pre / p.tongue_a ** 3
+    F_pre = 3 * material.E * I_t * p.nose_pre / p.tongue_a ** 3
 
     # --- finger plate: local frame, M6 on z, fingers along +z at x = +-fin_gap/2, plate on z 0..pl_t.
     # Prints lying on its -y face: the fingers' lower flat is flush with it (axis at y = -pw/2 + fin_d/2).
@@ -231,7 +233,7 @@ def build(t=p.arm_t, spoke_slot=True, fin_r_=fin_r):
     assert c_off > r_face - p.vial_l / 2, "nose centre behind the tongue face (less than a hemisphere)"
     assert rd > t / 2 - 1.5, "rim contact left and right of the arm's faces"
     assert nose_base <= x_hi - p.tongue_gap - x_v, "nose clear of the tongue's free end"
-    assert strain <= 0.02, "tongue strain when the vial goes in"
+    assert strain <= material.STRAIN_SNAP, "tongue strain when the vial goes in"
     assert travel <= p.tongue_back - 0.5, "room behind the tongue while the vial goes in"
     assert r_v - half - taper - p.w_r - p.w_hole / 2 >= 20, "boss clear of the weights"
     assert r_v + half <= p.s_r - p.wire_hole / 2 - p.vial_scale_gap + 1e-6, "pocket ends before the wire hole"
@@ -245,7 +247,7 @@ def build(t=p.arm_t, spoke_slot=True, fin_r_=fin_r):
     print("vial at r %.1f (pocket r %.1f to %.1f), axis x %.2f; arm %.1f wide there (widened away from the knife, 45 deg tapers), r %.1f to %.1f; vial stands out %.2f on each face"
           % (r_v, r_v - r_face, r_v + r_face, x_v, p.arm_w / 2 - x_lo_boss, r_v - half, r_v + half, (p.vial_w - t) / 2))
     print("tongues %.1f x %.1f, %.0f to the nose; nose R %.1f, cap %.2f high, %.1f across (cut to the arm's %.0f); in: %.2f mm deflection, strain %.1f %%, %.1f N; seated %.2f N"
-          % (p.tongue_t, t, p.tongue_a, nose_R, nose_h, 2 * nose_base, t, travel, strain * 100, 3 * E_petg * I_t * travel / p.tongue_a ** 3, F_pre))
+          % (p.tongue_t, t, p.tongue_a, nose_R, nose_h, 2 * nose_base, t, travel, strain * 100, 3 * material.E * I_t * travel / p.tongue_a ** 3, F_pre))
     print("finger plate: hexagonal fingers %.0f across flats at %.1f mm (clear %.1f between corners, %.1f at the root), %.0f long, %.0f from %.0f across at the root, plate %.0f thick, M6 nut pocket %.1f deep on the finger side; prints lying, plate %.0f x %.0f on the bed"
           % (p.fin_d, p.fin_gap, p.fin_gap - 2 * r_hex, p.fin_gap - 2 * pw / math.sqrt(3), p.fin_l, p.fin_root, pw, p.pl_t, p.m6_nut_h, p.fin_gap + pw, p.pl_t))
 
