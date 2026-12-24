@@ -3007,29 +3007,35 @@ builds the one-piece arm 10 mm thick (builder 2026-12-23: may be 2 mm thicker; t
 nearer the axle, at r 88 mm (builder 2026-12-24: 30 mm, then 1 cm lower); weights, vial, knife edge and scale point as above. Not printed;
 values marked [est] in the script are placeholders.
 
-- **Upper part:** hub and a stub 40 mm beyond the hub (builder 2026-12-23: at most 40), to r 59 mm, 30 to 23 mm
-  wide. The half away from the wheel is the backing; on its wheel side the dovetail seat: two lips with 12° undercut
-  flanks either side of a 5 mm deep channel that narrows outwards from 24 to 17 mm (builder 2026-12-24: dovetail on
+- **Upper part:** hub and a stub 40 mm beyond the hub (builder 2026-12-23: at most 40), to r 59 mm, 32 to 23.8 mm
+  wide. The 4 mm away from the wheel are the backing; on its wheel side the dovetail seat: two lips with 12° undercut
+  flanks either side of a 6 mm deep channel that narrows outwards from 26 to 17.8 mm (builder 2026-12-24: backing
+  thinner, the lips carry much of it; tongue thicker, the long arm hangs on it) (builder 2026-12-24: dovetail on
   the wheel side, so the part prints on its bed face like the one-piece arm and nothing bridges).
-- **Lower part:** the arm from r 69.3 mm on, with a tongue up to r 31.3 mm: a 5 mm plate on the wheel side whose
+- **Lower part:** the arm from r 69.3 mm on, with a tongue up to r 31.3 mm: a 6 mm plate on the wheel side whose
   beveled edges fit the lips, wide at the top and narrow at the bottom (builder 2026-12-23: cone, slender dovetail),
-  14.3 mm at its root. Prints on its wheel face.
-- **Joint:** the tongue goes in from the wheel side 10 mm higher than seated (builder 2026-12-23); its taper, 1.26 mm
-  per side over the 10 mm, is more than the 1.06 mm undercut, so it passes between the lips. It slides 10 mm down. A
+  14.7 mm at its root. Prints on its wheel face.
+- **Joint:** the tongue goes in from the wheel side 10 mm higher than seated (builder 2026-12-23); its taper, 1.48 mm
+  per side over the 10 mm, is more than the 1.28 mm undercut, so it passes between the lips. It slides 10 mm down. A
   lug on the backing (6 × 4 × 2 mm) meets the closed top end of a pocket in the tongue: the stop, which sets the
-  radius. The detent is a nose on a spring tongue in the backing (11.5 × 1.45 mm, 11.1 mm root to nose): a ridge 11.1 mm
-  wide across the spring, 1.1 mm high, rounded on the pull side (R 3.1 mm, 50° at its foot), straight 70° towards the
-  hub. It drops into a groove across the tongue that is 0.3 mm shallower and 0.2 mm nearer the hub, so the nose rests
-  on the groove's pull side and draws the tongue onto the stop: 0.47 mm deflected, 0.63 mm engaged (builder 2026-12-24:
-  wide nose that springs in deeper, rounder and flatter so it comes out easily by hand; the round nub in a 0.3 mm dimple
-  held too weakly). Spring force about 14 N with the nose flush; pushing the tongue in over the nose takes about 7 N along the slide, then about 3 N of friction until it snaps in; about 7 N to pull it out (E 2 GPa, friction 0.3 [est]; the round nub
-  about 9 N by the same estimate, but over 0.3 mm only). Harder or softer: the spring's thickness. The preload pushes the
-  tongue's bevels onto the lips' flanks (0.05 mm per side [est], **TBD** first print): centred, no play across or
-  through the arm, about 3 N left.
+  radius. The detent is a nose on a spring tongue in the backing (13 × 1.8 mm), its root at the stub's end
+  (r 57 mm), its free end towards the hub (builder 2026-12-24: root at the bottom, so sliding in pushes the spring and
+  lifting out drags it). The nose sits on the free end, 13.6 mm from the root: a ridge 12.6 mm wide across the spring,
+  1.1 mm high, rounded on the pull side (R 3.1 mm, 50° at its foot), straight 70° towards the hub; the stop pocket
+  passes over its middle, 3.1 mm bear on the tongue either side. It drops into a groove across the tongue that is
+  0.3 mm shallower and 0.2 mm nearer the hub, so the nose rests on the groove's pull side and draws the tongue onto
+  the stop: 0.47 mm deflected, 0.63 mm engaged (builder 2026-12-24: wide nose that springs in deeper, rounder and
+  flatter so it comes out easily by hand; the round nub in a 0.3 mm dimple held too weakly). Putting the tongue in
+  from the wheel side presses the nose flush (about 17 N); it then slides on the tongue's face (about 5 N friction)
+  and snaps in. About 6 N to lift it out (E 2 GPa, friction 0.3 [est]). The pull acts on the nose about 4 mm above
+  the spring's axis and bends the dragged spring out of the groove; with the root on the hub side it would push the
+  spring into the groove, about 15 N by the same estimate. Harder or softer: the spring's thickness. The preload
+  pushes the tongue's bevels onto the lips' flanks (0.05 mm per side [est], **TBD** first print): centred, no play
+  across or through the arm, about 3.5 N left.
   Lift it 10 mm and it comes out towards the wheel. The script checks by boolean that the seated, sliding and
   lifted-out positions clear the upper part.
-- **Weakest sections:** 5 mm half thickness over the 10 mm travel in each part: the upper part's backing at r 21 to
-  31.3 mm (30 mm wide), the lower part's tongue at r 59 to 69.3 mm (14.3 mm wide).
+- **Weakest sections:** over the 10 mm travel in each part: the upper part's 4 mm backing at r 21 to 31.3 mm
+  (32 mm wide), the lower part's 6 mm tongue at r 59 to 69.3 mm (14.7 mm wide).
 - The two parts and the thicker arm change M and J_arm: take the scale reading and swing the empty arm again.
 
 ## 19 Balance clip, one per rim (draft 2026-12-19, per rim 2026-12-24)
