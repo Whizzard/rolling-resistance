@@ -3022,7 +3022,7 @@ values marked [est] in the script are placeholders.
   hub. It drops into a groove across the tongue that is 0.3 mm shallower and 0.2 mm nearer the hub, so the nose rests
   on the groove's pull side and draws the tongue onto the stop: 0.47 mm deflected, 0.63 mm engaged (builder 2026-12-24:
   wide nose that springs in deeper, rounder and flatter so it comes out easily by hand; the round nub in a 0.3 mm dimple
-  held too weakly). About 14 N to press it flush, about 7 N to pull it out (E 2 GPa, friction 0.3 [est]; the round nub
+  held too weakly). Spring force about 14 N with the nose flush; pushing the tongue in over the nose takes about 7 N along the slide, then about 3 N of friction until it snaps in; about 7 N to pull it out (E 2 GPa, friction 0.3 [est]; the round nub
   about 9 N by the same estimate, but over 0.3 mm only). Harder or softer: the spring's thickness. The preload pushes the
   tongue's bevels onto the lips' flanks (0.05 mm per side [est], **TBD** first print): centred, no play across or
   through the arm, about 3 N left.
