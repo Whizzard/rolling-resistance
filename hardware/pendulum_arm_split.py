@@ -53,13 +53,15 @@ J = dict(
     lip_w=3.0,              # [est] lip width at the backing face
     ins_clr=0.2,            # [est] per side: tongue's widest edge to the lips' mouth while it goes in
     fit=0.05,               # [est] TBD first print: per side, seated; the detent's preload takes it up
-    stop_wall=3.5,          # [est] tongue left between its top end and the groove, whose square hub-side wall is the stop down
-    det_w=13.0, det_t=2.6, det_gap=0.8,             # [est] spring tongue in the backing: width, thickness, slot around
+    stop_wall=3.7,          # [est] tongue left between its top end and the groove, whose square hub-side wall is the stop down
+    det_w=13.0, det_t=2.2, det_gap=0.8,             # [est] spring tongue in the backing: width, thickness, slot around
     det_end=2.0,            # [est] backing left beyond the spring's root at the stub's end (builder 2026-12-24: root at the bottom, so lifting drags the spring, sliding in pushes it)
     nose_h=1.4,                                     # [est] nose stands out of the backing face (builder 2026-12-24: groove a little deeper)
     nose_a_pull=50.0,                               # [est] lower side (crossed going in and out): an arc from the top down to this angle at its foot (builder 2026-12-24: rounder, flatter)
                                                     # hub side square (builder 2026-12-24: sharp edge towards the axle, the stop down once it snaps in)
     nose_pre=0.3, nose_s=0.2, nose_clr=0.2,         # [est] groove: its lower flank this much shallower and this much nearer the hub than the nose's (so it draws the tongue onto the square wall); clearance per side across
+    E=3500.0,               # [datasheet] PLA, typical 3.5 GPa (builder 2026-12-24: prints in PLA)
+    strain_max=0.015,       # [est] PLA spring, repeated snapping: brittler than PETG
     root_ch=6.0,            # [est] lower part: thickness grows 45 deg from the tongue over this length
 )
 j = type('J', (), J)
@@ -176,9 +178,9 @@ assert nose_at(j.nose_h + 0.02, 1.5) < 1e-3, "nose pressed flush rides the tongu
 assert d_root <= r_b - 1 and hw_c <= g5(d_root) / 2 - 1, "spring tongue inside the backing under the channel"
 assert fin_r - p.w_hole / 2 >= r_l + zf, "finger plate hole where the arm has its full thickness"
 strain = 3 * j.det_t * j.nose_h / (2 * det_a ** 2)
-assert strain <= 0.02
+assert strain <= j.strain_max
 I_d = j.det_w * j.det_t ** 3 / 12
-F = lambda d: 3 * A['E_petg'] * I_d * d / det_a ** 3
+F = lambda d: 3 * j.E * I_d * d / det_a ** 3
 take_up = j.fit / ta                                                       # bevels meet when the tongue moves this far out
 assert defl > take_up, "detent preload centres the tongue on the flanks"
 
@@ -186,7 +188,7 @@ print("arm %.0f thick (lip %.0f under the bearing); stub to r %.1f (%.0f beyond 
       % (t, t - p.brg_w, r_b, j.stub_l, Wt, Wb, r_l, r_p, r_l, fin_r))
 print("dovetail %.0f deep, flanks %.0f deg, taper %.2f mm per side per 10 mm (%.1f deg); channel %.1f to %.1f at the backing face; tongue %.1f at its root (%.1f at the wheel face)"
       % (j.pl_t, j.dt_a, tp * 10, math.degrees(math.atan(tp)), g5(r_p), g5(r_b), 2 * hw_l, 2 * hw_l - 2 * j.pl_t * ta))
-mu = 0.3                                                                   # [est] PETG on PETG
+mu = 0.3                                                                   # [est] PLA on PLA
 # Lifting the lower part: the nose climbs the groove's flank. The pull along r acts on the nose at the contact's height above the spring's
 # axis; with the root at the stub's end it drags the free end and bends it out of the groove (sign +1), with the root on the hub side it
 # would push the free end and bend it into the groove (-1, nearly self-locking at the flank's steep foot).

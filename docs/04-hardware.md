@@ -3017,19 +3017,19 @@ values marked [est] in the script are placeholders.
   14.7 mm at its root. Prints on its wheel face.
 - **Joint:** the tongue goes in from the wheel side 10 mm higher than seated (builder 2026-12-23); its taper, 1.48 mm
   per side over the 10 mm, is more than the 1.28 mm undercut, so it passes between the lips. It slides 10 mm down until the detent snaps in, and
-  the detent is the stop (builder 2026-12-24: no separate stop): a nose on a spring tongue in the backing (13 × 2.6 mm),
+  the detent is the stop (builder 2026-12-24: no separate stop): a nose on a spring tongue in the backing (13 × 2.2 mm, PLA: builder 2026-12-24),
   its root at the stub's end (r 57 mm), its free end towards the hub (builder 2026-12-24: sliding in pushes the spring,
-  lifting out drags it). The nose on the free end, 22.2 mm from the root, is a ridge 12.6 mm wide across the spring,
+  lifting out drags it). The nose on the free end, 22.0 mm from the root, is a ridge 12.6 mm wide across the spring,
   1.4 mm high, square towards the axle and rounded on its lower side (R 3.9 mm, 50° at its foot). It drops into a flat
-  groove across the tongue, 3.5 mm below the tongue's top end; the groove's square wall meets the nose's square face
+  groove across the tongue, 3.7 mm below the tongue's top end; the groove's square wall meets the nose's square face
   (0.92 mm overlap) and stops the way down, which sets the radius. Pushing down on the square face bends the spring
   into the groove, so it does not ride out. The groove's lower flank sits 0.2 mm nearer the hub and 0.3 mm shallower
   than the nose's, so the nose rests on it (0.48 mm deflected) and draws the tongue onto the wall. Putting the tongue
-  in from the wheel side presses the nose flush (about 15 N); it slides on the tongue's face and snaps in. About 7 N
-  to lift it out over the rounded side (E 2 GPa, friction 0.3 [est]; with the root on the hub side about 12 N by the
+  in from the wheel side presses the nose flush (about 16 N); it slides on the tongue's face and snaps in. About 7 N
+  to lift it out over the rounded side (PLA E 3.5 GPa, friction 0.3 [est], 1.0 % strain at the root; with the root on the hub side about 13 N by the
   same estimate, the pull would bend the spring into the groove). Harder or softer: the spring's thickness. The
   preload pushes the tongue's bevels onto the lips' flanks (0.05 mm per side [est], **TBD** first print): centred, no
-  play across or through the arm, about 2.6 N left.
+  play across or through the arm, about 2.8 N left.
   Lift it 10 mm and it comes out towards the wheel. The script checks by boolean that the seated, sliding and
   lifted-out positions clear the upper part.
 - **Weakest sections:** over the 10 mm travel in each part: the upper part's 4 mm backing at r 21 to 31.3 mm
