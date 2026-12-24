@@ -8,6 +8,16 @@ Entries before 2026-11-25 were written on 2026-11-26 from the builder's notes an
 and from commit messages and dated passages in the documents (those name their source).
 Days with only design or documentation work are left out.
 
+## 2026-12-24
+
+**Drum coast-down, no tire**, 65 km/h to standstill with the drive released, raw recording
+`data/sd/vmrr/2026-12-24-082551`. The load cell keeps reading during the coast: the motor's own drag
+(rotor on stator, inside the cradle) is 0.06 Nm near standstill and 0.14 Nm at 62 km/h. External loss =
+cell − J·dω/dt with the learned J 1.653 kg·m²: 0.046 Nm + 2.11·10⁻⁴·ω², against the driven baseline
+0.0092 + 2.19·10⁻⁴·ω²; 0.03 to 0.036 Nm higher at 15 to 60 km/h (0.06 to 0.08 N at the drum surface,
+Crr 0.0002 at 417 N). Cell zero before and after equal to 0.003 Nm, no hysteresis in the cradle. Not the
+cause of the GP5000 gap of 2026-12-02 (0.7 N).
+
 ## 2026-12-23
 
 **First 622 wheel, tubeless: Vittoria Corsa Pro Speed 28-622** on DT Swiss XR 331 and the drive hub, pressure
