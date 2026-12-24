@@ -3017,14 +3017,15 @@ values marked [est] in the script are placeholders.
 - **Joint:** the tongue goes in from the wheel side 10 mm higher than seated (builder 2026-12-23); its taper, 1.26 mm
   per side over the 10 mm, is more than the 1.06 mm undercut, so it passes between the lips. It slides 10 mm down. A
   lug on the backing (6 × 4 × 2 mm) meets the closed top end of a pocket in the tongue: the stop, which sets the
-  radius. The detent is a nose on a spring tongue in the backing (9 × 1.2 mm, 11.7 mm root to nose): a ridge 8.6 mm wide
-  across the spring, 1.5 mm high with a 1 mm flat top, 55° flank on the pull side and 70° towards the hub. It drops into
-  a groove across the tongue that is 0.3 mm shallower and 0.2 mm nearer the hub, so the nose rests on the groove's pull
-  flank and draws the tongue onto the stop: 0.59 mm deflected, 0.91 mm engaged (builder 2026-12-24: wide nose, steeper
-  on the pull side, deeper spring travel; the round nub in a 0.3 mm dimple held too weakly). About 7 N to press it flush,
-  about 22 N to pull it out (friction 0.3 [est]; the round nub needed about 13 N). The preload pushes the tongue's
-  bevels onto the lips' flanks (0.05 mm per side [est], **TBD** first print): centred, no play across or through the
-  arm, about 1.7 N left.
+  radius. The detent is a nose on a spring tongue in the backing (11.5 × 1.45 mm, 11.1 mm root to nose): a ridge 11.1 mm
+  wide across the spring, 1.1 mm high, rounded on the pull side (R 3.1 mm, 50° at its foot), straight 70° towards the
+  hub. It drops into a groove across the tongue that is 0.3 mm shallower and 0.2 mm nearer the hub, so the nose rests
+  on the groove's pull side and draws the tongue onto the stop: 0.47 mm deflected, 0.63 mm engaged (builder 2026-12-24:
+  wide nose that springs in deeper, rounder and flatter so it comes out easily by hand; the round nub in a 0.3 mm dimple
+  held too weakly). About 14 N to press it flush, about 7 N to pull it out (E 2 GPa, friction 0.3 [est]; the round nub
+  about 9 N by the same estimate, but over 0.3 mm only). Harder or softer: the spring's thickness. The preload pushes the
+  tongue's bevels onto the lips' flanks (0.05 mm per side [est], **TBD** first print): centred, no play across or
+  through the arm, about 3 N left.
   Lift it 10 mm and it comes out towards the wheel. The script checks by boolean that the seated, sliding and
   lifted-out positions clear the upper part.
 - **Weakest sections:** 5 mm half thickness over the 10 mm travel in each part: the upper part's backing at r 21 to

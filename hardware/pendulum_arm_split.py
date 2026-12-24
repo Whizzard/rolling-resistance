@@ -15,8 +15,8 @@ comes off the axle without tools. DRAFT: values marked [est] are placeholders. F
              larger than the undercut, so it passes between the lips. It slides the travel down; a lug on the
              backing meets the closed top end of a pocket in the tongue (the stop down, defines r), a nose on a
              spring tongue in the backing, a ridge across the spring's full width, drops into a groove across the
-             tongue (builder 2026-12-24: wide nose, steeper on the pull side, springs in deeper; was a round nub in
-             a 0.3 mm dimple that held too weakly). The groove sits a little nearer the hub than the nose, so the
+             tongue (builder 2026-12-24: wide nose, springs in deeper; was a round nub in a 0.3 mm dimple that
+             held too weakly; then rounder and flatter on the pull side so it comes out by hand). The groove sits a little nearer the hub than the nose, so the
              nose rests on its pull-side flank and draws the tongue onto the stop. Its preload presses the tongue's bevels onto the lips' flanks: centred and free of play across and through
              the arm. Lift the travel and it comes out towards the wheel.
 
@@ -55,9 +55,9 @@ J = dict(
     lug_top=4.0,            # [est] tongue solid above its pocket
     lug_w=6.0, lug_l=4.0, lug_h=2.0, lug_clr=0.2,   # [est] stop lug on the backing, its pocket clearance
     det_rgap=1.5,           # [est] nub's way on the tongue clear of the pocket's end
-    det_w=9.0, det_t=1.2, det_gap=0.8,              # [est] spring tongue in the backing: width, thickness, slot around; root as near the lug as allowed
-    nose_h=1.5, nose_land=1.0,                      # [est] nose stands out of the backing face; flat top along r (builder 2026-12-24: wide, not pointed)
-    nose_a_pull=55.0, nose_a_back=70.0,             # [est] flank angles from the face: pull side (crossed going in and out), hub side (never crossed)
+    det_w=11.5, det_t=1.45, det_gap=0.8,             # [est] spring tongue in the backing: width, thickness, slot around; root as near the lug as allowed
+    nose_h=1.1,                                     # [est] nose stands out of the backing face
+    nose_a_pull=50.0, nose_a_back=70.0,             # [est] pull side (crossed going in and out): an arc from the top down to this angle at its foot (builder 2026-12-24: rounder, flatter); hub side straight, never crossed
     nose_pre=0.3, nose_s=0.2, nose_clr=0.2,         # [est] groove: this much shallower, this much nearer the hub, clearance per side across
     root_ch=6.0,            # [est] lower part: thickness grows 45 deg from the tongue over this length
 )
@@ -75,14 +75,29 @@ r_s = r_p + j.lug_top                           # stop: lug's top face = pocket'
 pk_l = j.lug_l + T + j.lug_clr                  # pocket length
 cot = lambda a: 1 / math.tan(math.radians(a))
 r_n0 = r_s + pk_l + j.det_rgap                  # nose's foot on the hub side, beyond the pocket
-r_l0 = r_n0 + j.nose_h * cot(j.nose_a_back)     # its flat top
-r_l1 = r_l0 + j.nose_land
-r_n1 = r_l1 + j.nose_h * cot(j.nose_a_pull)     # foot on the pull side
-r_n = (r_l0 + r_l1) / 2
+r_n = r_n0 + j.nose_h * cot(j.nose_a_back)      # its top
+R_n = j.nose_h / (1 - math.cos(math.radians(j.nose_a_pull)))   # pull side: arc tangent to the face direction at the top
+r_n1 = r_n + R_n * math.sin(math.radians(j.nose_a_pull))       # foot on the pull side
+arc = [(r_n + R_n * math.sin(math.radians(j.nose_a_pull) * i / 12), j.nose_h - R_n * (1 - math.cos(math.radians(j.nose_a_pull) * i / 12))) for i in range(13)]
+prof = [(r_n0, 0.0)] + arc                       # nose height above the backing face along r, hub foot to pull foot
 d_r0, d_r1 = r_s + j.lug_l + 1, r_n1 + 1        # spring tongue: root (hub side, clear of the lug), free end
 det_a = r_n - d_r0                              # root to the nose
 nose_w, groove_w = j.det_w - 0.4, j.det_w - 0.4 + 2 * j.nose_clr
-defl = j.nose_pre + j.nose_s * math.tan(math.radians(j.nose_a_pull))   # seated: the nose rides up the groove's pull flank by this
+
+
+def z_at(pts, r):                                # piecewise linear, 0 outside
+    for (r0, z0), (r1, z1) in zip(pts, pts[1:]):
+        if r0 <= r <= r1:
+            return z0 + (z1 - z0) * (r - r0) / (r1 - r0)
+    return 0.0
+
+
+def defl_at(dr):                                 # nose deflection with the lower part dr towards the hub (groove nose_s + dr nearer the hub, nose_pre shallower)
+    rs = [r_n0 + (r_n1 - r_n0) * i / 400 for i in range(401)]
+    return max(z_at(prof, r) - max(0.0, z_at(prof, r + j.nose_s + dr) - j.nose_pre) for r in rs)
+
+
+defl = defl_at(0)                                # seated: the nose rides up the groove's pull flank by this
 fin_r = pa.fin_r - j.fin_up
 
 A = pa.build(t, spoke_slot=False, fin_r_=fin_r)  # the one-piece arm at this thickness
@@ -116,7 +131,7 @@ def prism_rz(pts, w):                            # outline in (r, z), w wide acr
 
 
 k_st = zf - j.det_t                              # stem from the spring up to the backing face, 45 deg on the hub side
-nose = prism_rz([(r_n0 - k_st, j.det_t - 0.01), (d_r1, j.det_t - 0.01), (r_n1, zf), (r_l1, zf + j.nose_h), (r_l0, zf + j.nose_h), (r_n0, zf)], nose_w)
+nose = prism_rz([(r_n0 - k_st, j.det_t - 0.01), (d_r1, j.det_t - 0.01)] + [(r, zf + z) for r, z in reversed(prof)], nose_w)
 up = up.fuse(nose).removeSplitter()
 
 # --- lower part
@@ -129,7 +144,7 @@ low = low.fuse(ruled(trap(r_p, g5(r_p) / 2 - j.fit, zf, t), trap(r_l + 1, g5(r_l
 pk_w = j.lug_w + 2 * j.lug_clr
 low = low.cut(Part.makeBox(pk_w, pk_l, j.lug_h + j.lug_clr + 1, V(-pk_w / 2, -(r_s + pk_l), zf - 1)))
 e = 0.5                                                                    # groove: the nose's profile, nose_pre shallower, nose_s nearer the hub
-groove = prism_rz([(r_n0 - e * cot(j.nose_a_back), zf - e), (r_n1 + e * cot(j.nose_a_pull), zf - e), (r_n1, zf), (r_l1, zf + j.nose_h), (r_l0, zf + j.nose_h), (r_n0, zf)],
+groove = prism_rz([(r_n0 - e * cot(j.nose_a_back), zf - e), (r_n1 + e * cot(j.nose_a_pull), zf - e)] + [(r, zf + z) for r, z in reversed(prof)],
                   groove_w).translated(V(0, j.nose_s, -j.nose_pre))
 low = low.cut(groove).removeSplitter()
 
@@ -170,11 +185,12 @@ print("arm %.0f thick (lip %.0f under the bearing); stub to r %.1f (%.0f beyond 
 print("dovetail %.0f deep, flanks %.0f deg, taper %.2f mm per side per 10 mm (%.1f deg); channel %.1f to %.1f at the backing face; tongue %.1f at its root (%.1f at the wheel face)"
       % (j.pl_t, j.dt_a, tp * 10, math.degrees(math.atan(tp)), g5(r_p), g5(r_b), 2 * hw_l, 2 * hw_l - 2 * j.pl_t * ta))
 mu = 0.3                                                                   # [est] PETG on PETG
-pull = F(j.nose_h) * math.tan(math.radians(j.nose_a_pull) + math.atan(mu))
-print("travel %.0f: stop lug %.0f x %.0f x %.0f at r %.1f; detent nose %.1f wide at r %.1f to %.1f, %.1f out, flat top %.1f, flanks %.0f deg pull side / %.0f deg hub side; "
+dd = [defl_at(i * 0.02) for i in range(200)]                              # lifting the lower part: deflection, and the pull it takes
+pull = max(F(dd[i] - take_up) * math.tan(math.atan((dd[i + 1] - dd[i]) / 0.02) + math.atan(mu)) for i in range(199) if dd[i + 1] > dd[i])
+print("travel %.0f: stop lug %.0f x %.0f x %.0f at r %.1f; detent nose %.1f wide at r %.1f to %.1f, %.1f out, rounded R %.1f to %.0f deg at the pull foot / %.0f deg hub side; "
       "seated %.2f deflected, %.2f engaged; spring %.1f x %.0f, %.1f to the root: strain %.1f %%, %.1f N flush, %.1f N seated (%.2f of %.2f left after the bevels meet); "
       "pull to unlatch about %.0f N (mu %.1f)"
-      % (T, j.lug_w, j.lug_l, j.lug_h, r_s, nose_w, r_n0, r_n1, j.nose_h, j.nose_land, j.nose_a_pull, j.nose_a_back, defl, j.nose_h - defl,
+      % (T, j.lug_w, j.lug_l, j.lug_h, r_s, nose_w, r_n0, r_n1, j.nose_h, R_n, j.nose_a_pull, j.nose_a_back, defl, j.nose_h - defl,
          j.det_t, j.det_w, det_a, strain * 100, F(j.nose_h), F(defl - take_up), defl - take_up, defl, pull, mu))
 print("weakest: upper r %.1f to %.1f backing only %.0f x %.1f; lower r %.1f to %.1f tongue only %.0f x %.1f"
       % (r_u, r_p, zf, Wt, r_b, r_l, j.pl_t, 2 * hw_l))
