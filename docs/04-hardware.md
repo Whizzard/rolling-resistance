@@ -3041,9 +3041,8 @@ values marked [est] in the script are placeholders.
   inside like the stub's taper (0.1 mm per side), 10.2 mm across the faces, outside rounded (31.0 × 14.2 mm). Its
   wheel-side wall is bowed 1.0 mm in; pushed up it wedges on the taper and the flattened wall presses the tongue
   and the lips onto the backing: about 70 N [rough, beam with free ends], 1.2 % strain (PLA creeps, the preload
-  will ease). Slip it over the tongue before the lower part goes in, park it on the arm (20 mm wide), push it up
-  once seated; take it off before unlatching, it holds the spring. Adds 2 mm on both faces at r 49 to 59 mm:
-  **TBD** clearance to the hub flange on the wheel side. Prints lying on its wide end.
+  will ease). It covers the spring, which cannot unlatch while it is on. Adds 2 mm on both faces at r 49 to 59 mm:
+  **TBD** clearance to the hub flange on the wheel side.
 - **Weakest sections:** over the 10 mm travel in each part: the upper part's 4 mm backing at r 21 to 31.3 mm
   (32 mm wide), the lower part's 6 mm tongue at r 59 to 69.3 mm (14.7 mm wide).
 - The two parts and the thicker arm change M and J_arm: take the scale reading and swing the empty arm again.
