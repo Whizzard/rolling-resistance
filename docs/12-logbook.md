@@ -12,9 +12,12 @@ Days with only design or documentation work are left out.
 
 **GP5000 S TR 30-584 on drum 2.0**, automatic series 7.0 / 6.1 / 5.1 / 4.1 bar, 33 kg + wheel, 15 °C
 (vmrr.de runs `continental-gp5000-s-tr-30-584-2026-12-24-0908` to `-0947`, `data/sd/vmrr/`). At 28.8 km/h
-Crr 0.00438 / 0.00452 / 0.00477 / 0.00513: as on the aluminium drum (2026-12-02, 0.0046 at 5.1 bar), so the
-drum surface was not the cause. BRR 30-622 at 29 km/h (comparison page, 2022): 0.00292 at 5.0 bar, 0.00322
-at 4.0 bar; the gap is about +0.0019 at both pressures (+60 %). W14 −0.58 N: the post-run zero was read
+Crr 0.00438 / 0.00452 / 0.00477 / 0.00513. The same tire, wheel, load and temperature on drum 2.0 with the
+10 kg weight (stand 0.4, series `-2026-12-11-1543` to `-1620`) gave 0.00391 at 5.04 bar and 0.00425 at
+4.12 bar: since the springs about +0.00086 at every speed and pressure, a constant 0.29 N more drag under
+load (raw and idle loss of both series in the protocols). The wheel load of stand 0.5 is still the one
+measured on 2026-12-11 with the weight. BRR 30-622 at 29 km/h (comparison page, 2022): 0.00292 at 5.0 bar,
+0.00322 at 4.0 bar. W14 −0.58 N: the post-run zero was read
 at "Drum still" (3 km/h) while the shorted motor still braked the drum (raw recording, step 13.1).
 
 **Drum coast-down, no tire**, 65 km/h to standstill with the drive released, raw recording
