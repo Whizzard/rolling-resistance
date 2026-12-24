@@ -110,7 +110,8 @@ def main():
           "## Calibration state", "| Quantity | Value | Origin |", "|---|---|---|",
           f"| N_per_count | {st['npc']:.8f} N/count | {st['calWhy']} |",
           f"| A0 / B0 | {run['a0']:.5f} Nm / {run['b0']:.7f} | pre-run of this run, before {run['a0Old']:.5f} / — |",
-          f"| A1 / B1 / J_wheel | {st['a1']:.5f} / {st['b1']:.8f} / {st['jWheel']:.4f} kg·m² | pre-run of this run (wheel spin-down), J measured (bifilar) |", "",
+          f"| A1 / B1 / J_wheel | {st['a1']:.5f} / {st['b1']:.8f} / {st['jWheel']:.4f} kg·m² | pre-run of this run (wheel spin-down), J measured (bifilar) |",
+          f"| Wheel circumference | {st['uWheelMem'] / 1000:.4f} m | speed ratio |", "",   # the site's drum-to-flat factor needs it
           "## Idle loss pre-run", "| v km/h | M Nm | M raw Nm | J·dω/dt Nm | σ_U Nm |", "|---|---|---|---|---|"]
     o += [f"| {p[0]:.1f} | {p[2]:.4f} | {p[2] + p[5]:.4f} | {p[5]:.4f} | {p[3]:.4f} |" for p in run["pre"]]
     o += ["", f"## Warm-up {run['anchorKmh']:.1f} km/h", "| min | M Nm | P W | Crr corr. | p bar | T AirSpy °C |", "|---|---|---|---|---|---|"]

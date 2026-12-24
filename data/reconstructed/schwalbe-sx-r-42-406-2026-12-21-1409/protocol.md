@@ -32,6 +32,7 @@ Stand revision: Drum 2.0: plywood drum, 15 mm film-faced, circumference 2.934 m 
 | N_per_count | 0.00002369 N/count | 23.695 µN/count · 2026-12-02 17:27, direct |
 | A0 / B0 | 0.03984 Nm / 0.0002225 | pre-run of this run, before 0.04048 / — |
 | A1 / B1 / J_wheel | 0.01014 / 0.00002245 / 0.0345 kg·m² | pre-run of this run (wheel spin-down), J measured (bifilar) |
+| Wheel circumference | 1.5230 m | speed ratio |
 
 ## Idle loss pre-run
 | v km/h | M Nm | M raw Nm | J·dω/dt Nm | σ_U Nm |
