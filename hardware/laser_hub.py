@@ -7,9 +7,12 @@ to the axle: on the drum (a line drawn by turning the drum against a fixed pen) 
 the slip angle as the difference between a reading in front of and behind the contact point (chat 2026-12-24).
 
     Hub      OD 36, 30 long between the outer faces of the bearings (builder: 30 mm over the outsides), both seats 7 deep
-             from the faces, a 25 mm shoulder bore between them (bears on the outer rings only).
-    Clamps   two rings on a base on the hub, the module axis along y (tangential), low over the build plate (builder:
-             need not sit in the middle). Each ring slit towards +z, joined at the bottom; an M4 across the slit from
+             from the faces, a 25 mm shoulder bore between them (bears on the outer rings only). The ledge over the
+             lower seat (printed face down) is a 45 deg cone (builder 2026-12-24: no overhang); the lower bearing stops
+             on it at its outer edge, the upper one sits on a flat ledge (printed face up).
+    Clamps   two rings grown out of the hub, the module axis along y (tangential), low over the build plate (builder:
+             need not sit in the middle), as close to the axle as the bearing seat allows: between the clamps the
+             module lies in a groove cut into the hub's mantle (builder 2026-12-24: more compact). Each ring slit towards +z, joined at the bottom; an M4 across the slit from
              the outside (+x) threads straight into the material of the inner half. The back end of the module is free
              for the cable; a battery can be stuck onto the base or the hub.
     Line     the round module turns in the clamps about its own axis: loosen, turn, tighten.
@@ -47,7 +50,7 @@ P = dict(
     laser_d=12.0,                          # builder 2026-12-24: 12 mm round module
     bore_d=12.2,                           # [est] clamp bore, 0.1 per side
     wall=2.5,                              # [est] ring wall around the bore
-    base_x=20.0,                           # [est] top of the base, 2 mm over the hub
+    seat_wall=2.0,                         # [est] least wall between the module bore and a bearing seat
     clamp_y=(-13.0, 13.0), clamp_w=12.0,   # [est] ring centres along the beam, width of a ring
     slit=1.5,                              # [est]
     m4_clear=4.5, m4_core=3.3,             # [spec] ISO 273 medium clearance; tap drill M4
@@ -55,31 +58,35 @@ P = dict(
     screw_wall=2.0,                        # [est] wall between the bore and the screw hole
     top_wall=2.5,                          # [est] over the screw hole
     hole_stop=2.0,                         # [est] the threaded hole ends this far outside the shoulder bore
+    hole_min=8.0,                          # [est] the threaded hole reaches at least this far in (x)
 )
 p = type('P', (), P)
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
 
 r_b = p.bore_d / 2
 zc = p.wall + r_b                                   # module axis: the ring stands on the bed
-xm = p.base_x + p.wall + r_b                        # module axis over the base
+xm = p.brg_od / 2 + p.seat_wall + r_b              # module axis: closest to the axle at y = 0, over the seat
 x_out = xm + r_b + p.wall                           # outer face of the rings
 z_s = zc + r_b + p.screw_wall + p.m4_clear / 2      # screw axis
 z_top = z_s + p.m4_clear / 2 + p.top_wall
-x_stop = p.shoulder_d / 2 + p.hole_stop             # end of the threaded hole
+# end of the threaded hole: clear of the shoulder bore, measured at the hole's edge nearest the axle (y)
+_yn = min(abs(y) for y in p.clamp_y) - p.m4_core / 2
+x_stop = max(p.hole_min, ((p.shoulder_d / 2 + p.hole_stop) ** 2 - _yn ** 2) ** 0.5 if _yn < p.shoulder_d / 2 + p.hole_stop else 0.0)
 
 
 def hub_body():
     L = p.hub_len
     body = Part.makeCylinder(p.hub_od / 2, L)
     y0, y1 = p.clamp_y[0] - p.clamp_w / 2, p.clamp_y[1] + p.clamp_w / 2
-    body = body.fuse(Part.makeBox(p.base_x, y1 - y0, z_top, V(0, y0, 0)))          # base, into the hub
     for yc in p.clamp_y:
-        body = body.fuse(Part.makeBox(x_out - p.base_x, p.clamp_w, z_top, V(p.base_x, yc - p.clamp_w / 2, 0)))
+        body = body.fuse(Part.makeBox(x_out, p.clamp_w, z_top, V(0, yc - p.clamp_w / 2, 0)))
     # bearing seats and shoulder bore
     rs, w = p.brg_od / 2, p.brg_w
     for z in (0.0, L - w):
         body = body.cut(Part.makeCylinder(rs, w, V(0, 0, z)))
     body = body.cut(Part.makeCylinder(p.shoulder_d / 2, L))
+    led = rs - p.shoulder_d / 2                        # 45 deg cone from the lower seat to the shoulder bore
+    body = body.cut(Part.makeCone(rs, p.shoulder_d / 2, led, V(0, 0, w)))
     for zf, d in ((0.0, 1), (L, -1)):
         body = body.cut(Part.makeCone(rs + p.ch, rs, p.ch, V(0, 0, zf), V(0, 0, d)))
     # module bore along y, slits towards +z, M4 across from +x
@@ -99,7 +106,7 @@ hub = hub_body()
 # --- checks
 assert hub.isValid() and len(hub.Solids) == 1
 assert z_top <= p.hub_len, "clamps inside the hub length"
-assert p.base_x - p.hub_od / 2 >= 1.0, "base over the hub"
+assert xm - r_b - p.brg_od / 2 >= p.seat_wall - 1e-9, "wall to the bearing seat"
 assert z_s - p.m4_clear / 2 > p.brg_w and z_s + p.m4_clear / 2 < p.hub_len - p.brg_w, "threaded hole between the seats"
 assert p.clamp_w >= p.head_d + 2.0, "counterbore inside the ring width"
 gap = (p.clamp_y[1] - p.clamp_y[0]) - p.clamp_w
