@@ -2870,7 +2870,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
        (the default) with the ETRTO alone; everything else is entered on vmrr.de after the run. */
     var cur = (m.q >= 0 && m.q < ps.length && !ps[m.q].miss) ? m.q : -2;
     var et = String(m.r || "").split("-");
-    /* The list opens in stages (builder 2026-12-23): ETRTO, then the tire's maker, then the wheels (plRender). */
+    /* The list opens in stages (builder 2026-12-23): wheel size, then the tire's maker, then the wheels (plRender). */
     var sel = '<input type="hidden" id="rProf" value="' + cur + '">'
       + '<div class="pdrop" id="rProfD">' + (cur >= 0 ? profCard(ps[cur], cur, false) : unkCard(false)) + '</div>'
       + '<div class="plist" id="rProfL" hidden></div>';
@@ -2974,10 +2974,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("rUnk").hidden = v >= 0;
     $("profInfo").innerHTML = !p ? "" : (p.a1 !== null ? "Stored wheel model from " + (p.run ? "run " + esc(p.run) : "spin-down wizard") + ": usable in a pressure series." : "Wheel model is measured in step 6.");
   }
-  /* Wheel list in stages (builder 2026-12-23): ETRTO, then the tire's maker (first word of its name), then the
-     wheels with that tire size and maker. Unknown wheel always on top. A chosen wheel opens on its own stage. */
+  /* Wheel list in stages (builder 2026-12-23): wheel size (the ETRTO's bead seat diameter, without the width,
+     builder 2026-12-24), then the tire's maker (first word of its name), then the wheels with that size and maker. Unknown wheel always on top. A chosen wheel opens on its own stage. */
   var plE = null, plM = null;
   function plEtrto(p) { var t = findItem("tire", p.t); return (t && t.e) || "?"; }
+  function plBsd(p) { return plEtrto(p).split("-")[1] || "?"; }
   function plMaker(p) { return String(p.t || "?").split(" ")[0]; }
   function plUniq(a) { return a.filter(function (x, k) { return a.indexOf(x) === k; }); }
   function plChips(cls, vals, on, lab) {
@@ -2992,12 +2993,11 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     ok.sort(function (a, b) { var ea = ps[a].ep || 0, eb = ps[b].ep || 0;
       if (!ea !== !eb) return ea ? 1 : -1;
       return (eb - ea) || (b - a); });
-    var es = plUniq(ok.map(function (k) { return plEtrto(ps[k]); })).sort(function (a, b) {
-      var A = a.split("-"), B = b.split("-"); return (+B[1] || 0) - (+A[1] || 0) || (+A[0] || 0) - (+B[0] || 0); });
+    var es = plUniq(ok.map(function (k) { return plBsd(ps[k]); })).sort(function (a, b) { return (+b || 0) - (+a || 0); });
     if (es.length === 1) plE = es[0];
-    h += plChips("plE", es, plE, "Tire size");
+    h += plChips("plE", es, plE, "Wheel size");
     if (plE !== null) {
-      var inE = ok.filter(function (k) { return plEtrto(ps[k]) === plE; });
+      var inE = ok.filter(function (k) { return plBsd(ps[k]) === plE; });
       var ms = plUniq(inE.map(function (k) { return plMaker(ps[k]); })).sort();
       if (ms.length === 1) plM = ms[0];
       h += plChips("plM", ms, plM, "Maker");
@@ -3025,7 +3025,7 @@ footer { font-size: 11px; color: #8795a1; margin-top: 14px; line-height: 1.6; }
     $("rProfD").onclick = function () {
       if (!$("rProfL").hidden) { $("rProfL").hidden = true; return; }
       var v = +$("rProf").value, p = v >= 0 && profData ? profData.prof[v] : null;
-      if (p) { plE = plEtrto(p); plM = plMaker(p); }
+      if (p) { plE = plBsd(p); plM = plMaker(p); }
       plRender(); $("rProfL").hidden = false;
     };
     var sp = document.getElementsByClassName("rSpd");
