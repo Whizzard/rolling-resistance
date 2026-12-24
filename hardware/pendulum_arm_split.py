@@ -25,7 +25,13 @@ Frame as pendulum_arm.py: origin = axle axis on the bed face, +z towards the whe
 Prints: the upper part on its bed face (-z; backing on the bed, the lips stand up), the lower part on its wheel face
 (+z, the tongue plate on the bed).
 Invocation:  /Applications/FreeCAD.app/Contents/Resources/bin/python hardware/pendulum_arm_split.py
-Produces hardware/pendulum-arm-split.FCStd, pendulum-arm-split-upper.step, pendulum-arm-split-lower.step
+Produces hardware/pendulum-arm-split.FCStd, pendulum-arm-split-upper.step, pendulum-arm-split-lower.step,
+pendulum-arm-split-ring.step
+
+    Ring     (builder 2026-12-24: the joint sits a little loose) a sleeve pushed up from below over the stub's lower
+             end, tapered like the stub so it wedges there, outside rounded. Its wheel-side wall is bowed in: pushed
+             flat it presses the tongue and the lips onto the backing. Slip it over the tongue before the lower part
+             goes in, park it on the arm, push it up once the tongue is seated. Prints lying on its wide end.
 """
 import math
 import os
@@ -61,6 +67,8 @@ J = dict(
     nose_a_pull=50.0,                               # [est] lower side (crossed going in and out): an arc from the top down to this angle at its foot (builder 2026-12-24: rounder, flatter)
                                                     # hub side square (builder 2026-12-24: sharp edge towards the axle, the stop down once it snaps in)
     nose_pre=0.3, nose_s=0.2, nose_clr=0.2,         # [est] groove: its lower flank this much shallower and this much nearer the hub than the nose's (so it draws the tongue onto the square wall); clearance per side across
+    ring_h=10.0, ring_w=2.0, ring_bow=1.0,          # clamp ring (builder 2026-12-24: the joint still sits a little loose): height along r, wall (2 to 3), wheel-side wall bowed in this much
+    ring_clr=0.1, ring_zclr=0.1, ring_ci=0.6,       # [est] per side across, on the faces; inner corner reliefs (the stub's corners are sharp)
     root_ch=6.0,            # [est] lower part: thickness grows 45 deg from the tongue over this length
 )
 j = type('J', (), J)
@@ -149,6 +157,36 @@ groove = prism_rz([(r_n0, zf - e), (r_n1 + e * cot(j.nose_a_pull), zf - e)] + [(
                   groove_w).translated(V(0, j.nose_s, -j.nose_pre)).common(Part.makeBox(groove_w + 2, big, t, V(-groove_w / 2 - 1, -r_n0 - big, 0)))
 low = low.cut(groove).removeSplitter()
 
+# --- clamp ring: sections across the arm (x, z) at r, lofted along r; the stub's half width falls linearly from r_p to r_b
+hw_stub = lambda r: Wt / 2 + (Wb - Wt) / 2 * (r - r_p) / (r_b - r_p)
+zb, zt = -j.ring_zclr, t + j.ring_zclr
+
+
+def ring_wires(r, bow):
+    hi = hw_stub(r) + j.ring_clr
+    y = -r
+    P = lambda x, z: V(x, y, z)
+    top = Part.Arc(P(hi, zt), P(0, zt - bow), P(-hi, zt)).toShape() if bow > 0 else Part.makeLine(P(hi, zt), P(-hi, zt))
+    base = Part.Wire([Part.makeLine(P(-hi, zb), P(hi, zb)), Part.makeLine(P(hi, zb), P(hi, zt)), top, Part.makeLine(P(-hi, zt), P(-hi, zb))])
+    outer = base.makeOffset2D(j.ring_w, 0)                        # arc joins: outside rounded with the wall's radius
+    return base, outer
+
+
+def ring_solid(bow):
+    r0, r1 = r_b - j.ring_h, r_b
+    (b0, o0), (b1, o1) = ring_wires(r0, bow), ring_wires(r1, bow)
+    s_ = Part.makeLoft([o0, o1], True, True).cut(Part.makeLoft([b0, b1], True, True))
+    circ = lambda x, r, z: Part.Wire(Part.makeCircle(j.ring_ci, V(x, -r, z), V(0, 1, 0)))
+    for sx in (-1, 1):                                            # corner reliefs along the inner corners
+        for zc in (zb, zt):
+            ra, rb_ = r0 - 0.5, r1 + 0.5
+            s_ = s_.cut(Part.makeLoft([circ(sx * (hw_stub(ra) + j.ring_clr), ra, zc), circ(sx * (hw_stub(rb_) + j.ring_clr), rb_, zc)], True, True))
+    return s_.removeSplitter()
+
+
+ring = ring_solid(j.ring_bow)
+ring_flat = ring_solid(0)
+
 # --- checks
 for n, s in (('upper', up), ('lower', low)):
     assert s.isValid() and len(s.Solids) == 1, n
@@ -176,6 +214,14 @@ assert nose_at(defl, -0.1) > 0 and nose_at(j.nose_h - 0.1, -0.1) > 0, "the groov
 assert nose_at(j.nose_h + 0.02, 1.5) < 1e-3, "nose pressed flush rides the tongue's face"
 assert d_root <= r_b - 1 and hw_c <= g5(d_root) / 2 - 1, "spring tongue inside the backing under the channel"
 assert fin_r - p.w_hole / 2 >= r_l + zf, "finger plate hole where the arm has its full thickness"
+assert ring.isValid() and len(ring.Solids) == 1, "ring"
+assert ring_flat.common(up).Volume < 1e-3 and ring_flat.common(low).Volume < 1e-3, "ring clear of the joint but for its bowed wall"
+assert ring.common(up).Volume > 0 and ring.common(low).Volume > 0, "the bowed wall presses the lips and the tongue"
+assert hw_stub(r_b) + j.ring_clr - j.ring_ci > p.arm_w / 2 + 0.5, "ring passes over the lower arm"
+L_bow = 2 * (hw_stub(r_b) + j.ring_clr)
+ring_strain = 4 * (j.ring_bow - j.ring_zclr) * j.ring_w / L_bow ** 2       # bowed wall pushed flat, ends free to turn: curvature change 8 d / L^2
+assert ring_strain <= material.STRAIN_SNAP, "ring wall strain"
+ring_F = 48 * material.E * (j.ring_h * j.ring_w ** 3 / 12) * (j.ring_bow - j.ring_zclr) / L_bow ** 3   # [est] as a beam with free ends, load in the middle
 strain = 3 * j.det_t * j.nose_h / (2 * det_a ** 2)
 assert strain <= material.STRAIN_SNAP
 I_d = j.det_w * j.det_t ** 3 / 12
@@ -210,11 +256,14 @@ print("travel %.0f: detent nose %.1f wide at r %.1f to %.1f, %.1f out, square to
       "%.1f N seated (%.2f of %.2f left after the bevels meet); pull to unlatch about %.0f N (mu %.1f; %.0f N with the root on the hub side)"
       % (T, nose_w, r_n0, r_n1, j.nose_h, stop_hgt, r_s, R_n, j.nose_a_pull, defl,
          j.det_t, j.det_w, d_root, det_a, strain * 100, F(j.nose_h), F(defl - take_up), defl - take_up, defl, pull, mu, pull_rev))
+print("ring %.0f high, wall %.1f, %.1f to %.1f wide inside (r %.1f to %.1f), %.1f across the faces, wheel-side wall bowed %.1f: about %.0f N clamping [rough], %.1f %% strain; outside %.1f x %.1f"
+      % (j.ring_h, j.ring_w, 2 * (hw_stub(r_b - j.ring_h) + j.ring_clr), 2 * (hw_stub(r_b) + j.ring_clr), r_b - j.ring_h, r_b, zt - zb, j.ring_bow, ring_F, ring_strain * 100,
+         2 * (hw_stub(r_b - j.ring_h) + j.ring_clr + j.ring_w), zt - zb + 2 * j.ring_w))
 print("weakest: upper r %.1f to %.1f backing only %.0f x %.1f; lower r %.1f to %.1f tongue only %.0f x %.1f"
       % (r_u, r_p, zf, Wt, r_b, r_l, j.pl_t, 2 * hw_l))
 
 doc = App.newDocument('PendulumArmSplit')
-for n, s, f in (('Upper', up, 'pendulum-arm-split-upper'), ('Lower', low, 'pendulum-arm-split-lower')):
+for n, s, f in (('Upper', up, 'pendulum-arm-split-upper'), ('Lower', low, 'pendulum-arm-split-lower'), ('Ring', ring, 'pendulum-arm-split-ring')):
     o = doc.addObject('Part::Feature', n); o.Shape = s
     s.exportStep(os.path.join(here, f + '.step'))
     bb = s.BoundBox
