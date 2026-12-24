@@ -49,7 +49,9 @@ P = dict(
     ch=0.6,                                # [est] chamfer at the seat entries
     laser_d=12.0,                          # builder 2026-12-24: 12 mm round module
     bore_d=12.2,                           # [est] clamp bore, 0.1 per side
-    wall=2.5,                              # [est] ring wall around the bore
+    wall=2.5,                              # [est] ring wall under the bore: the hinge, bent along the layers
+    wall_out=5.0,                          # [est] outer wall beside the bore: bent across the layers by the screw
+                                           #       (builder 2026-12-24: not so thin there, layer adhesion)
     seat_wall=2.0,                         # [est] least wall between the module bore and a bearing seat
     clamp_y=(-13.0, 13.0), clamp_w=12.0,   # [est] ring centres along the beam, width of a ring
     slit=1.5,                              # [est]
@@ -66,7 +68,7 @@ X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
 r_b = p.bore_d / 2
 zc = p.wall + r_b                                   # module axis: the ring stands on the bed
 xm = p.brg_od / 2 + p.seat_wall + r_b              # module axis: closest to the axle at y = 0, over the seat
-x_out = xm + r_b + p.wall                           # outer face of the rings
+x_out = xm + r_b + p.wall_out                       # outer face of the rings
 z_s = zc + r_b + p.screw_wall + p.m4_clear / 2      # screw axis
 z_top = z_s + p.m4_clear / 2 + p.top_wall
 # end of the threaded hole: clear of the shoulder bore, measured at the hole's edge nearest the axle (y)
