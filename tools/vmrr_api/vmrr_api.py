@@ -768,6 +768,20 @@ table.runs{{display:block;overflow-x:auto;white-space:nowrap}} table.runs td{{wo
         sys.stderr.write(f"assigned {rid} -> {new}\n")
         return ""
 
+    def do_HEAD(self):
+        """Only the sitemap (crawlers and validators check it with HEAD); headers as GET, no body."""
+        if self.path.split("?")[0] != "/sitemap.xml":
+            self.send_response(405)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        body = sitemap(WEBROOT, LOGS).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/xml; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/")
         if path == "/admin/me":
