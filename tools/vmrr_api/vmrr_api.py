@@ -51,6 +51,9 @@ Stand revisions (2026-12-22, builder): which revisions the chart legend ticks by
   POST /admin/passkey/remove    form: id
 A browser without a login is sent to /admin/login instead of the Basic prompt.
 
+Sitemap (2026-12-26, builder): GET /sitemap.xml lists the site's pages and every published run, lastmod from
+the files' mtimes, German alternates as ?lang=de (site.js). Public; robots.txt (hosts repo) points to it.
+
 Auth: "Authorization: Bearer <token>", the token in TOKEN_FILE equals UPLOAD_TOKEN in the
 firmware's secrets.h. Python 3.9 standard library only (AlmaLinux 9). Listens on localhost,
 nginx forwards /api/ (sites/vmrr.de/vmrr-de.conf in the hosts repo).
@@ -153,6 +156,38 @@ def newest_first(dirs):
 
 
 PATH_RE = re.compile(r"^/api/runs/([^/]+)/([^/]+)$")
+
+# Pages for /sitemap.xml: (path, files under WEBROOT whose newest mtime is the page's lastmod). The html
+# shell renders the .md in the browser (site.js mdPage), so both count.
+SITE_PAGES = (("/", ("index.html", "runs.js")), ("/logs/", ("logs.html",)),
+              ("/stand", ("stand.html", "stand.md", "stand.de.md")), ("/build", ("build.html", "build.md", "build.de.md")),
+              ("/faq", ("faq.html", "faq.md", "faq.de.md")), ("/firmware", ("firmware.html", "firmware/index.md", "firmware/index.de.md")))
+SITE_LANGS = ("en", "de")   # site.js LANGS, the default first; ?lang=xx selects one (reports themselves stay English)
+
+
+def sitemap(webroot, logs):
+    """sitemap.xml with xhtml:link alternates per language; runs newest first."""
+    def mtime(paths):
+        ts = [p.stat().st_mtime for p in paths if p.exists()]
+        return time.strftime("%Y-%m-%d", time.gmtime(max(ts))) if ts else None
+
+    def url(loc, lm, alt=""):
+        return f"<url><loc>{html.escape(loc)}</loc>" + (f"<lastmod>{lm}</lastmod>" if lm else "") + alt + "</url>"
+
+    def page(path, files):
+        """English is the default (x-default), German ?lang=de; each version listed with all alternates."""
+        locs = {l: ORIGIN + path + ("" if l == SITE_LANGS[0] else f"?lang={l}") for l in SITE_LANGS}
+        alt = "".join(f'<xhtml:link rel="alternate" hreflang="{l}" href="{html.escape(u)}"/>' for l, u in locs.items())
+        alt += f'<xhtml:link rel="alternate" hreflang="x-default" href="{html.escape(locs[SITE_LANGS[0]])}"/>'
+        lm = mtime(files)
+        return "\n".join(url(u, lm, alt) for u in locs.values())
+
+    runs = [d for d in newest_first(logs.iterdir()) if d.is_dir() and ID_RE.match(d.name)] if logs.exists() else []
+    out = [page(p, [webroot / f for f in fs] + ([r / "protocol.md" for r in runs[:1]] if p in ("/", "/logs/") else []))
+           for p, fs in SITE_PAGES]
+    out += [url(f"{ORIGIN}/logs/{r.name}", mtime([r / "protocol.md", r / "revision.md"])) for r in runs]
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+            'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "\n".join(out) + "\n</urlset>\n")
 
 
 # Browser side of the passkeys (WebAuthn), shared by the login page and /admin.
@@ -758,6 +793,8 @@ table.runs{{display:block;overflow-x:auto;white-space:nowrap}} table.runs td{{wo
             if not self.admin_ok():
                 return
             return self.send_body(json.dumps(auth.register_options(PASSKEYS_FILE)).encode(), "application/json")
+        if path == "/sitemap.xml":
+            return self.send_body(sitemap(WEBROOT, LOGS).encode(), "application/xml; charset=utf-8")
         if path == "/api/parts":
             P = partslib.Parts(PARTS_FILE)
             js = {partslib.LISTS[t].lower(): P.items[t] for t in partslib.FIELDS}
