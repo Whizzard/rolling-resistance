@@ -51,7 +51,7 @@ Stand revisions (2026-12-22, builder): which revisions the chart legend ticks by
   POST /admin/passkey/remove    form: id
 A browser without a login is sent to /admin/login instead of the Basic prompt.
 
-Sitemap (2026-12-26, builder): GET /sitemap.xml lists the site's pages and every published run, lastmod from
+Sitemap (2026-12-26, builder): GET /sitemap.xml lists the site's pages and every published run (none while REPORTS_NOINDEX), lastmod from
 the files' mtimes, German alternates as ?lang=de (site.js). Public; robots.txt (hosts repo) points to it.
 
 Report pages (2026-12-26, SEO): GET /logs/ and /logs/<id> serve logs.html with title, description and preview
