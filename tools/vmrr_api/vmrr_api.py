@@ -54,6 +54,10 @@ A browser without a login is sent to /admin/login instead of the Basic prompt.
 Sitemap (2026-12-26, builder): GET /sitemap.xml lists the site's pages and every published run, lastmod from
 the files' mtimes, German alternates as ?lang=de (site.js). Public; robots.txt (hosts repo) points to it.
 
+Report pages (2026-12-26, SEO): GET /logs/ and /logs/<id> serve logs.html with title, description and preview
+tags of that run and a short English text (class "pre") that the page script replaces; an unknown or hidden
+id answers 404 with noindex (the page script still shows a hidden run to the admin).
+
 Auth: "Authorization: Bearer <token>", the token in TOKEN_FILE equals UPLOAD_TOKEN in the
 firmware's secrets.h. Python 3.9 standard library only (AlmaLinux 9). Listens on localhost,
 nginx forwards /api/ (sites/vmrr.de/vmrr-de.conf in the hosts repo).
@@ -66,6 +70,7 @@ import html
 import json
 import mimetypes
 import http.server
+import io
 import os
 import pathlib
 import re
@@ -257,6 +262,54 @@ RUN_FIGURES_JS = r"""
 
 def token():
     return pathlib.Path(TOKEN_FILE).read_text().strip()
+
+
+def proto_head(text):
+    """{key: value} of the first two lines of protocol.md ("Tire: X · ETRTO: Y · ..."), the run's header."""
+    out = {}
+    for part in " · ".join(text.splitlines()[2:4]).split(" · "):
+        k, sep, v = part.strip().partition(": ")
+        if sep and k not in out:
+            out[k] = v.strip()
+    return out
+
+
+def page_meta(page, title, desc, url):
+    """logs.html with <title>, description and the og: tags set (the shell carries all of them, hosts repo)."""
+    e = lambda x: html.escape(x, quote=True)
+    page = re.sub(r"<title>[^<]*</title>", lambda m: f"<title>{e(title)}</title>", page, count=1)
+    for attr, key, val in (("name", "description", desc), ("property", "og:description", desc),
+                           ("property", "og:title", title), ("property", "og:url", url)):
+        page = re.sub(rf'<meta {attr}="{key}" content="[^"]*">', lambda m: f'<meta {attr}="{key}" content="{e(val)}">', page, count=1)
+    return page
+
+
+def logs_page(webroot, logs, rid, runs):
+    """(status, html) of /logs/ (rid None) or /logs/<rid>. runs: [(id, tire)] newest first, for the overview."""
+    page = (webroot / "logs.html").read_text()
+    box = '<div id="app"><p class="muted">…</p></div>'
+    if rid is None:
+        items = "".join(f'<li><a href="/logs/{urllib.parse.quote(i)}">{html.escape(t or i)}</a> '
+                        f'<span class="muted">{html.escape((ID_TIME_RE.search(i) or [""])[0][:10])}</span></li>' for i, t in runs)
+        return 200, page.replace(box, f'<div id="app"><div class="pre"><h1>Test reports</h1><ul>{items}</ul></div></div>', 1)
+    d = logs / rid
+    if not ID_RE.match(rid) or not (d / "protocol.md").is_file():
+        return 404, page.replace("<head>", '<head>\n<meta name="robots" content="noindex">', 1)
+    proto = (d / "protocol.md").read_text(errors="replace")
+    h = proto_head(proto)
+    tire = h.get("Tire", rid)
+    name = tire if not h.get("ETRTO") or h["ETRTO"] in tire else f"{tire} {h['ETRTO']}"   # runs.js tireName
+    m = re.search(r"· start (\d{4}-\d\d-\d\d)", proto)
+    facts = [f"{v} cold" if k == "Pressure cold" else f"{k.lower()} {v.split(' (')[0]}"
+             for k, v in h.items() if k in ("Pressure cold", "Wheel load", "Tube", "Rim")]
+    desc = (f"{name}: rolling resistance test report of the vmrr.de drum test stand"
+            + (f", {m[1]}" if m else "") + ("; " + ", ".join(facts) if facts else "") + ". Power and Crr per speed, PDF and data.")
+    title = f"{name} · vmrr.de"   # as logs.html sets it
+    e = urllib.parse.quote(rid)
+    body = (f'<div id="app"><div class="pre"><h1>{html.escape(name)}</h1><p>{html.escape(desc)}</p>'
+            f'<p><a href="/logs/{e}/report.pdf">Report (PDF)</a> · <a href="/logs/{e}/protocol.md">Protocol (Markdown)</a> · '
+            f'<a href="/logs/{e}/points.csv">Measuring points (CSV)</a> · <a href="/logs/">all reports</a></p></div></div>')
+    return 200, page_meta(page, title, desc, f"{ORIGIN}/logs/{rid}").replace(box, body, 1)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -769,18 +822,20 @@ table.runs{{display:block;overflow-x:auto;white-space:nowrap}} table.runs td{{wo
         return ""
 
     def do_HEAD(self):
-        """Only the sitemap (crawlers and validators check it with HEAD); headers as GET, no body."""
-        if self.path.split("?")[0] != "/sitemap.xml":
+        """The public pages (crawlers and validators check them with HEAD): GET into a buffer, only its headers out."""
+        path = self.path.split("?")[0].rstrip("/")
+        if path != "/sitemap.xml" and path != "/logs" and not path.startswith("/logs/"):
             self.send_response(405)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        body = sitemap(WEBROOT, LOGS).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/xml; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
+        real, buf = self.wfile, io.BytesIO()
+        self.wfile = buf
+        try:
+            self.do_GET()
+        finally:
+            self.wfile = real
+        real.write(buf.getvalue().split(b"\r\n\r\n", 1)[0] + b"\r\n\r\n")
 
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/")
@@ -807,6 +862,19 @@ table.runs{{display:block;overflow-x:auto;white-space:nowrap}} table.runs td{{wo
             if not self.admin_ok():
                 return
             return self.send_body(json.dumps(auth.register_options(PASSKEYS_FILE)).encode(), "application/json")
+        if path == "/logs" or path.startswith("/logs/"):
+            rid = urllib.parse.unquote(path[len("/logs/"):]) if path != "/logs" else None
+            if rid is not None and "/" in rid:
+                return self.reply(404, "path")
+            code, body = logs_page(WEBROOT, LOGS, rid, self.runs(LOGS) if rid is None else [])
+            body = body.encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/sitemap.xml":
             return self.send_body(sitemap(WEBROOT, LOGS).encode(), "application/xml; charset=utf-8")
         if path == "/api/parts":
