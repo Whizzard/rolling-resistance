@@ -167,6 +167,10 @@ PATH_RE = re.compile(r"^/api/runs/([^/]+)/([^/]+)$")
 SITE_PAGES = (("/", ("index.html", "runs.js")), ("/logs/", ("logs.html",)),
               ("/stand", ("stand.html", "stand.md", "stand.de.md")), ("/build", ("build.html", "build.md", "build.de.md")),
               ("/faq", ("faq.html", "faq.md", "faq.de.md")), ("/firmware", ("firmware.html", "firmware/index.md", "firmware/index.de.md")))
+# Beta (builder 2026-12-26): until the absolute values are confirmed, the report pages (/logs/, /logs/<id>) carry
+# noindex and stay out of the sitemap. False when site.js drops its beta notice.
+REPORTS_NOINDEX = True
+NOINDEX = '<head>\n<meta name="robots" content="noindex">'
 SITE_LANGS = ("en", "de")   # site.js LANGS, the default first; ?lang=xx selects one (reports themselves stay English)
 
 
@@ -189,7 +193,8 @@ def sitemap(webroot, logs):
 
     runs = [d for d in newest_first(logs.iterdir()) if d.is_dir() and ID_RE.match(d.name)] if logs.exists() else []
     out = [page(p, [webroot / f for f in fs] + ([r / "protocol.md" for r in runs[:1]] if p in ("/", "/logs/") else []))
-           for p, fs in SITE_PAGES]
+           for p, fs in SITE_PAGES if not (REPORTS_NOINDEX and p.startswith("/logs/"))]
+    runs = [] if REPORTS_NOINDEX else runs
     out += [url(f"{ORIGIN}/logs/{r.name}", mtime([r / "protocol.md", r / "revision.md"])) for r in runs]
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
             'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "\n".join(out) + "\n</urlset>\n")
@@ -287,6 +292,8 @@ def page_meta(page, title, desc, url):
 def logs_page(webroot, logs, rid, runs):
     """(status, html) of /logs/ (rid None) or /logs/<rid>. runs: [(id, tire)] newest first, for the overview."""
     page = (webroot / "logs.html").read_text()
+    if REPORTS_NOINDEX:
+        page = page.replace("<head>", NOINDEX, 1)
     box = '<div id="app"><p class="muted">…</p></div>'
     if rid is None:
         items = "".join(f'<li><a href="/logs/{urllib.parse.quote(i)}">{html.escape(t or i)}</a> '
@@ -294,7 +301,7 @@ def logs_page(webroot, logs, rid, runs):
         return 200, page.replace(box, f'<div id="app"><div class="pre"><h1>Test reports</h1><ul>{items}</ul></div></div>', 1)
     d = logs / rid
     if not ID_RE.match(rid) or not (d / "protocol.md").is_file():
-        return 404, page.replace("<head>", '<head>\n<meta name="robots" content="noindex">', 1)
+        return 404, page if REPORTS_NOINDEX else page.replace("<head>", NOINDEX, 1)
     proto = (d / "protocol.md").read_text(errors="replace")
     h = proto_head(proto)
     tire = h.get("Tire", rid)
