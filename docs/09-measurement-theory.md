@@ -916,6 +916,35 @@ offset circle, the high point marked with its angle. Title line: `e_pp`, `e_1` w
 The raw 80 SPS stream is on the SD ([10-firmware](10-firmware.md)), so the evaluation can also run
 on the server afterwards.
 
+**Limits against resonance and hopping** (builder 2027-01-01), per revolution from the same cells, as
+ratios to the mean load `F̄`, thresholds TBD from the first runs with the cells:
+
+| Stage | Criterion | Reaction |
+|---|---|---|
+| 1 quality | `ΔF_rms / F̄` above a limit | point kept, flagged, logged |
+| 2 hopping | `F_min / F̄` below a limit over several revolutions | point invalid; the speed band is skipped or the point moved a few km/h, the band remembered |
+| 3 safety | wheel repeatedly free (`F_min ≈ 0`) or `F_max` above the cell limit (40 kg each) | lift the wheel and coast, fault; into [07-safety](07-safety.md) §4 |
+
+The mean load stays right under ripple; only the slight non-linearity of the rolling force in the load
+biases it (exponent about 1.2 [est]: about 0.1 % at 10 % rms, about 1 % at 30 %), so stage 1 may be
+generous.
+
+**Natural frequency:** arm and wheel on the tire, `f_n = √(k_tire / m_eff) / 2π`; the spring (12 N/mm)
+hardly counts. The load step on every lowering rings the arm: `f_n` and damping from the cells (up to
+about 40 Hz at 80 SPS). Hopping threatens where an order of the wheel revolution meets it,
+`v = f_n · U_wheel / k`, k = 1, 2, 3 …; the firmware can show these speeds before the run and tell an
+unrest's order from the wheel speed. `k_tire` and `m_eff` TBD; `k_tire` rises with the pressure.
+
+**Moving the resonance off the plateaus:**
+1. Less excitation first: the runout above (reseat the tire at the high point), the wheel balanced.
+2. Ballast at the arm's far end: it counts as `m · (r / a)²` at the axle, at the tab (705 mm of
+   205 mm) about 12 times. A few hundred grams shift `f_n` by tens of percent; the load they add the
+   actuator takes out, because the load is set and measured, not given by the mass. The firmware can
+   propose the ballast from the measured `f_n` and the plateau speeds.
+3. A damper between arm and frame only if needed: it lowers the peak but does not move it, its mean
+   force is zero (mean load unchanged), but its loss comes from the drive and adds to the drag.
+4. Fallback: points either side of the band, the value at the plateau interpolated and flagged.
+
 ## 10 What This Method Does Not Deliver
 
 | | |

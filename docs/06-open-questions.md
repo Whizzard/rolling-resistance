@@ -255,7 +255,9 @@ tire; the warm-up settles on the torque. An IR sensor on the tread would measure
 ### C11 Loaded runout — **planned (builder 2027-01-01)**
 Tires that do not run true swing the arm by more than 10 mm at its end. Measure the runout under load
 from the wheel load cells during every lowering, with a polar plot in the report:
-[09-measurement-theory](09-measurement-theory.md) §9.5. Waits for the wheel load cells (E4).
+[09-measurement-theory](09-measurement-theory.md) §9.5. With it three limit stages against resonance
+and hopping, `f_n` from the ringing at every lowering, critical speeds and ballast at the arm end to
+move them (§9.5). Waits for the wheel load cells (E4).
 
 ### C7 Calibration at the drum circumference — **for later**
 Idea (builder, 2026-11-29): a weight hanging at the drum circumference with the motor blocked.
