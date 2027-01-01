@@ -883,6 +883,39 @@ Open (A11). A steel or PA roller of the same size instead of the tire, same
 wheel load: its hysteresis is negligible, what is measured is practically only the
 load-dependent bearing share of 4.7 mNm. That turns the residual error into a correction.
 
+### 9.5 Loaded Runout — Planned
+
+As of 2027-01-01, planned with the wheel load cells ([06-open-questions](06-open-questions.md) C11,
+builder 2027-01-01). Tires that do not run true swing the arm by more than 10 mm at its end (builder).
+
+**Quantity:** the **loaded radial runout** `e_pp`, the peak-to-peak travel of the axle in mm over one
+wheel revolution, rolling on the drum under the run's load and pressure. Alongside it the first
+harmonic `e_1` (amplitude in mm and angle after the valve: the eccentric seat) and the 2nd and 3rd
+(oval, bead not seated), and the load ripple ±kg it causes. It is not the free runout of a dial
+gauge: it contains the tire's stiffness non-uniformity, which is what the stand feels.
+
+**Principle:** without preload the spring alone carries the axle, at `k_axle = q² · k_rod`
+(about 12 N/mm [est] for 2 × Sist-Parts Nr. 455 in series). Quasi-static, the force between axle and
+arm follows the axle travel: `δ(φ) = ΔF(φ) / k_axle`. 3 mm are about 36 N, far above the cell noise.
+
+1. `k_axle` from the lowering itself: the rod moves at the measured actuator speed, the load rises
+   linearly, the slope is `k_axle / q`. Measured again on every lowering.
+2. Rolling slowly: the lowering phase already holds `LIFT_LOWER_KMH` (10 km/h). The arm's inertia adds
+   `m_eff · ω²` to the stiffness, about 4 % there with 7 kg at the axle [est], about 35 % at
+   30 km/h; `m_eff` TBD from the arm pendulum (§9.2a).
+3. Synchronous averaging on the wheel magnet (§3.8), 20 to 50 revolutions [est], 80 SPS: about 60
+   samples per revolution at 10 km/h. Drum runout averages out, it repeats with the drum.
+4. Fourier coefficients of the averaged revolution: `e_1`, `e_2`, `e_3`; `e_pp` from the series up to
+   the 8th harmonic [est], so the noise does not widen it.
+
+**Report:** a polar plot per run. 0° is the valve at the top, the angle runs in the direction of
+rotation; the radius is a reference circle plus the travel, magnified, with a scale bar (1 mm). The
+averaged revolution bold, the single revolutions faint (spread), the first harmonic as a dashed
+offset circle, the high point marked with its angle. Title line: `e_pp`, `e_1` with angle, load ripple.
+
+The raw 80 SPS stream is on the SD ([10-firmware](10-firmware.md)), so the evaluation can also run
+on the server afterwards.
+
 ## 10 What This Method Does Not Deliver
 
 | | |

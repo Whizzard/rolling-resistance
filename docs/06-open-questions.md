@@ -252,6 +252,11 @@ The AirSpy sits on the valve outside the tire and reads about the air temperatur
 2026-11-30). The warm-up criterion `WARMUP_TTIRE_K_PER_MIN` therefore says little about the
 tire; the warm-up settles on the torque. An IR sensor on the tread would measure the tire itself.
 
+### C11 Loaded runout — **planned (builder 2027-01-01)**
+Tires that do not run true swing the arm by more than 10 mm at its end. Measure the runout under load
+from the wheel load cells during every lowering, with a polar plot in the report:
+[09-measurement-theory](09-measurement-theory.md) §9.5. Waits for the wheel load cells (E4).
+
 ### C7 Calibration at the drum circumference — **for later**
 Idea (builder, 2026-11-29): a weight hanging at the drum circumference with the motor blocked.
 Calibrates right where the load acts, without the cell arm and its length, and without any lever.
