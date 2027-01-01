@@ -6,7 +6,8 @@ State of the decisions (builder, up to 2027-01-01):
   - springs: 2 x Sist-Parts Druckfeder Nr. 455 (3.2 x 35.2 x 280 mm, eBay 233187964879), IN SERIES on one rod,
     centring washer between them, guided on a tube hanging from the top plate, not cut, NO preload;
   - the fork beams end just in front of the drum; a 40 x 5 aluminium flat bar on edge, screwed to their end faces,
-    is the cross bar; on its front a tab on a rubber-metal bush carries the rod (the tire runout swings it at 1/rev);
+    is the cross bar; on its front a tab on a PTFE-lined spherical plain bearing carries the rod (it turns 20 deg over the
+    lift, and the tire runout swings it at 1/rev);
   - the slider sits left of the mast, away from the drum (builder 2027-01-01); a bracket carries the pivot;
   - the actuator (eBay 860139776183, 12 V, 500 mm stroke, 30 mm/s, 250 N, end switch) pulls the rod down: spring
     on the tab -> wheel load; it pushes up: the stop nut under the tab lifts the arm. Its foot pivots on a clevis
@@ -80,7 +81,7 @@ for iso, r, ls in WHEELS:
                           (BEAM_END_X + BAR_T, tab_z + 8)], fc="#d6dde3", ec=C_ARM))
     ax.add_patch(Circle((BEAM_END_X + 14, tab_z), 7, fc="#222", ec="#222"))
     ax.text(ROD_X + 45, bz0 - 125, "flat bar 40 x 5 on the beam end faces (M8)\n"
-            "tab on a rubber-metal bush", fontsize=7.5, color=C_ARM, ha="left", va="top")
+            "tab on a PTFE spherical bearing", fontsize=7.5, color=C_ARM, ha="left", va="top")
     # spring stack, loaded at LOADS[1]
     l_load = stack_free - s[LOADS[1]]
     z_sp0 = tab_z + 8
