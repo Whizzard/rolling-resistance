@@ -21,7 +21,9 @@ K_ONE = 81500 * D_WIRE ** 4 / (8 * D_MEAN ** 3 * N_ACT)   # N/mm per spring
 WASHER = 5                                         # centring washer between two springs [est]
 # actuator (eBay 860139776183, values from the listing)
 STROKE, SPEED, F_ACT = 500.0, 30.0, 250.0
-BODY_L = 600                                       # drawn only: retracted length TBD (not in the listing)
+BODY_L = 600                                       # [meas] body top (rod exit) to the lower end: retracted 600 hole to hole,
+                                                   # 620 overall, the rod 20 out of the body (builder 2027-01-01)
+ROD_EYE = 10                                       # [meas] rod eye hole above the body top when retracted (same)
 # operation
 LIFT = 70.0                                        # at the axle (builder: > 50 mm)
 GAP = 30.0                                         # rod travel reserve beyond the load point

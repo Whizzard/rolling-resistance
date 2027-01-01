@@ -15,7 +15,7 @@ State of the decisions (builder, up to 2027-01-01):
   - homing on the end switch, contact and load timed by the wheel load cells.
 
 Frame and parts in sketch_util.py; a 205 (config LOAD_ARM_A_M). Values marked [est] are estimates; the
-spring rate is NOT stated by the seller (coils counted on the photo), the actuator's retracted length is TBD.
+spring rate is NOT stated by the seller (coils counted on the photo).
 
     .venv/bin/python hardware/spring_load_c.py
 
@@ -150,7 +150,7 @@ lines += ["Actuator stroke at %.0f kg: lift %.0f + spring %.0f + reserve %.0f = 
           % (LOADS[-1], rod_lift, s[LOADS[-1]], GAP, stroke_use, STROKE, stroke_use / SPEED, SPEED),
           "Actuator force at %.0f kg: %.0f N of %.0f (80 %% = %.0f N)" % (LOADS[-1], f_rod(LOADS[-1]), F_ACT, 0.8 * F_ACT),
           "Limit: wheel load cells 2 x 40 kg -> about 60 kg on the drum [est]",
-          "Frame from 08-stand (drawing, not re-measured), drum 30 above the floor (builder); actuator retracted length TBD, body drawn %d" % BODY_L]
+          "Frame from 08-stand (drawing, not re-measured), drum 30 above the floor (builder); actuator 600 hole to hole retracted (measured)"]
 ax.text(-540, -140, "\n".join(lines), fontsize=8, color=C_NOTE, va="top", family="monospace",
         bbox=dict(fc="white", ec="#d6dde3"))
 ax.set_title("Wheel load by springs + actuator, option C, side view (mm)  ·  As of 2027-01-01\n"

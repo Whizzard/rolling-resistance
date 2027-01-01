@@ -28,7 +28,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, Rectangle, Polygon
 from sketch_util import (DRUM_GAP, spring, G, PROF, SLIDER_X, SLIDER_L, BEAM_Z0, M_EMPTY, K_ONE, WASHER, L_FREE, N_ACT, STROKE,
-                         SPEED, F_ACT, BODY_L, LIFT, GAP, LOADS, WHEELS, C_ARM, C_SPR, C_ACT, C_STAND, C_NOTE, C_DIM,
+                         SPEED, F_ACT, BODY_L, ROD_EYE, LIFT, GAP, LOADS, WHEELS, C_ARM, C_SPR, C_ACT, C_STAND, C_NOTE, C_DIM,
                          DRUM_Z, DRUM_R, FLOOR_Z, axle_z, lever, dim, spring_stack, frame, slider)
 
 A_ARM = 150                                        # pivot -> axle, moved closer (builder 2027-01-01, value [est])
@@ -39,7 +39,6 @@ BAR_T = 5                                          # 40 x 5 flat bar on the rear
 BAR_X = ROD_X + 30                                 # rear end faces of the beams, tab 30 behind [est]
 BEAM_FRONT_X = 60                                  # beam front ends just past the axle (wheel load cells) [est]
 K_ROD = K_ONE                                      # one spring
-ROD_EYE = 40                                       # rod eye above the body top when retracted [est]
 ROD_LOW = 60                                       # rod from the lower plate down to the rod eye [est]
 
 q, theta, dx_tab = lever(ROD_X, A_ARM)
@@ -149,9 +148,9 @@ lines += ["Actuator stroke at %.0f kg: lift %.0f + spring %.0f + reserve %.0f = 
           "Actuator force at %.0f kg: %.0f N of %.0f (80 %% = %.0f N)" % (LOADS[-1], f_rod(LOADS[-1]), F_ACT, 0.8 * F_ACT),
           "Tab and spring ends count q^2 = %.1f x at the axle (option C: 12.9 x)" % (q * q),
           "Empty load 7 kg at the axle assumed; the beams behind the pivot lower it (TBD), the rod force rises",
-          "Actuator body bottom at %.0f kg: z %.0f (622), z %.0f (349) with the body drawn %d" % (LOADS[1], BOT[0], BOT[1], BODY_L),
+          "Actuator body bottom at %.0f kg: z %.0f (622), z %.0f (349) (body %d, measured)" % (LOADS[1], BOT[0], BOT[1], BODY_L),
           "Limit: wheel load cells 2 x 40 kg -> about 60 kg on the drum [est]",
-          "Frame from 08-stand (drawing, not re-measured), drum 30 above the floor (builder); actuator retracted length TBD, body drawn %d" % BODY_L]
+          "Frame from 08-stand (drawing, not re-measured), drum 30 above the floor (builder); actuator 600 hole to hole retracted (measured)"]
 ax.text(-690, -200, "\n".join(lines), fontsize=8, color=C_NOTE, va="top", family="monospace",
         bbox=dict(fc="white", ec="#d6dde3"))
 ax.set_title("Wheel load by springs + actuator behind the pivot, pushing (option E), side view (mm)  ·  "
